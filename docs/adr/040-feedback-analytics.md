@@ -1,6 +1,6 @@
 # ADR-040: Feedback analytics are a report from the stored decisions, and an override is a note on one
 
-- Status: Proposed (written 2026-12-11 under FEAT-008.6; acceptance is the owner's decision)
+- Status: Proposed (written 2026-12-11 under FEAT-008.6; decided by the owner on 2026-12-13, accepted when TASK-019 lands)
 - Date: 2026-12-11
 - Decision ID: D36
 - Related: ADR-004, ADR-011, ADR-019, ADR-023, ADR-024, ADR-026, FR-2.16, FR-5.4, FR-5.5, FR-5.6
@@ -50,3 +50,12 @@ For overrides: a field on the decision record (records are written once and neve
 - Whether recording an override should have a permission of its own instead of `audit`.
 - Whether aggregates should outlive the retention of the records.
 - Whether `decidedBy` belongs in the trace after all, as a change of the output contract.
+
+## Owner's decisions (2026-12-13)
+
+The owner settled the open points on 2026-12-13. The record stays Proposed until TASK-019 builds what changed, because an accepted record does not describe code that does not exist.
+
+- A decision carries an id the caller receives. TASK-019 builds it, and the record is accepted when it lands.
+- Recording an override keeps the `audit` permission.
+- Aggregates do not outlive the retention of the records.
+- `decidedBy` stays on the decision record and out of the trace, so the output contract does not change.

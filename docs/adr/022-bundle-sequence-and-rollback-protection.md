@@ -1,7 +1,7 @@
 # ADR-022: A sequence in every bundle, and refusing bundles that are not newer
 
-- Status: Proposed (written 2026-12-11 under TASK-010; acceptance is the owner's decision)
-- Date: 2026-12-11
+- Status: Accepted (2026-12-13 by the owner; written 2026-12-11 under TASK-010)
+- Date: 2026-12-13
 - Decision ID: D18
 - Related: ADR-005, ADR-012, ADR-018, ADR-020, FR-3.1, FR-3.3, FR-3.5, NFR-7, NFR-12
 - Settled by: TASK-010
@@ -51,3 +51,10 @@ Forces:
 
 - Whether the check should also apply without trusted keys. It was left out because it adds no protection there.
 - Whether a restored Registry should continue from the highest sequence it ever issued, which would need that number stored outside the backup.
+
+## Owner's decisions (2026-12-13)
+
+The record was accepted on 2026-12-13. Its open points were settled as follows.
+
+- The check does not run without trusted keys: without signatures it protects nothing.
+- A restored Registry does not continue from a sequence stored outside the backup. `sync.acceptOlderBundles` stays the documented step after a restore.

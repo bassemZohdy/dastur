@@ -1,7 +1,7 @@
 # ADR-035: The in-process library is the decision service with Verdict's bundle checks
 
-- Status: Proposed (written 2026-12-11 under FEAT-007.6; acceptance is the owner's decision)
-- Date: 2026-12-11
+- Status: Accepted (2026-12-13 by the owner; written 2026-12-11 under FEAT-007.6)
+- Date: 2026-12-13
 - Decision ID: D31
 - Related: ADR-002, ADR-005, ADR-016, ADR-018, ADR-020, ADR-022, ADR-023, ADR-030, ADR-034, FR-4.11, NFR-1
 - Settled by: FEAT-007.6
@@ -45,3 +45,11 @@ Forces:
 1. Whether the library should offer bundle sync (polling the bundle endpoint) as an optional helper.
 2. Whether to move the bundle checks into one shared function, at the cost of Verdict's setting names in its error messages.
 3. Whether the package name and API are to be kept stable from here.
+
+## Owner's decisions (2026-12-13)
+
+The record was accepted on 2026-12-13. Its open points were settled as follows.
+
+- Bundle sync as a helper: not now.
+- One shared function for the bundle checks: not now.
+- The package name and API are not stable yet: the library is experimental until a 1.0 release, and `docs/embedding.md` says so.

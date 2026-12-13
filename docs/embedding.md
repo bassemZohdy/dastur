@@ -11,6 +11,8 @@ not written in Go, when several programs should share one runtime, or
 when you want its operations (sync, health, metrics, decision log) without
 writing them.
 
+The package is experimental until a 1.0 release: its name and API may still change (ADR-035).
+
 ## The same decisions
 
 The library is the decision service that every interface of Verdict is

@@ -1,7 +1,7 @@
 # ADR-026: Decision records are shipped to a store in Studio, kept for a retention, and explored there
 
-- Status: Proposed (written 2026-12-11 under FEAT-006.4; acceptance is the owner's decision)
-- Date: 2026-12-11
+- Status: Accepted (2026-12-13 by the owner; written 2026-12-11 under FEAT-006.4)
+- Date: 2026-12-13
 - Decision ID: D22
 - Related: ADR-002, ADR-012, ADR-015, ADR-021, ADR-023, ADR-024, FR-2.16, FR-5.1, FR-5.2, FR-5.3, FR-5.4, FR-5.5
 - Settled by: FEAT-006.4, FEAT-006.5
@@ -64,3 +64,11 @@ What-if replay (FR-5.5, FEAT-006.5) reads from this store:
 - Whether reading decisions should have a permission of its own instead of sharing `audit`.
 - Whether a limit on the number of stored records, or sampling in Verdict, is wanted before production use.
 - Whether a second store adapter (object storage or a column store) is in scope for Phase 3 or later.
+
+## Owner's decisions (2026-12-13)
+
+The record was accepted on 2026-12-13. Its open points were settled as follows.
+
+- Reading decisions keeps sharing the `audit` permission.
+- A limit on stored records, or sampling in Verdict: not now.
+- A second store adapter: not now.

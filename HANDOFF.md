@@ -6,8 +6,8 @@ Snapshot: 2026-12-11.
 
 - **Phases 0 to 5 are complete** and recorded in `CHANGELOG.md`
   (TASK-001 to TASK-003, TASK-009, FEAT-004 to FEAT-008).
-  `TODO.md` is empty: the roadmap of the README is built. What is open
-  is the owner's: ADR-017 to ADR-040 are Proposed, and
+  `TODO.md` is empty: the roadmap of the README is built. On 2026-12-13
+  the owner settled ADR-017 to ADR-040 (see "For the owner to decide"), and
   `docs/ecosystem.md` lists what was never verified (container images,
   the CI workflow, the operator as a pod, the mirror across regions).
 - What exists: the evaluation core and bundles (`core/`), Verdict with HTTP
@@ -116,79 +116,32 @@ Snapshot: 2026-12-11.
 
 ## For the owner to decide
 
-- **ADR-026 (D22), the decision store**, is Proposed. Open in it: whether
-  reading decisions gets a permission of its own (it shares `audit`),
-  whether the number of stored records should be bounded or sampled, and
-  whether another store adapter is wanted.
-- **ADR-025 (D21), review and approval**, is Proposed. Open in it:
-  whether an emergency bypass is wanted, whether more than one approval or
-  review only for chosen environments is needed, and whether the
-  `reviewer` role should hold the new `review` permission by default (it
-  now does, so existing reviewers can approve once review is turned on).
-- **ADR-024 (D20), namespaces**, is Proposed. Open in it: whether
-  constraints should also be checked at promotion, whether a Studio can
-  require a namespace for every policy, and which further constraints are
-  wanted.
-- **ADR-023 (D19), shadow and advisory modes**, is Proposed. It reads
-  FR-4.9 for advisory as "returned and marked as not binding" and changed
-  the requirement text to say so. Open in it: whether advisory results
-  should be withheld unless asked for, whether shadow evaluation should run
-  after the response, and whether going to enforce must always be reviewed.
-- **ADR-022 (D18), rollback protection for bundles**, is Proposed. Open in
-  it: whether the check should also run without trusted keys, and whether a
-  restored Registry should continue from the highest sequence it issued.
+Settled on 2026-12-13:
 
-- **Signatures are optional by default.** A Verdict without
-  `sync.trustedKeys` accepts unsigned bundles and only warns
-  (`docs/security-review.md`, finding 2). Requiring them would break every
-  existing setup, the quickstart included, so it was left as a decision.
+- **ADR-017 and ADR-019 to ADR-036 and ADR-038 are Accepted.** Each ends
+  with "Owner's decisions (2026-12-13)", which settles its open points.
+  Most open points are "not now"; the ones wanted are backlog tasks.
+- **ADR-018, ADR-037, ADR-039 and ADR-040 are decided but stay Proposed**
+  until the code follows: signatures required by default (TASK-018), the
+  decision id returned to the caller (TASK-019), and the Java package,
+  Maven group and CRD group under bassem.dev (TASK-020). Each task's last
+  step is accepting its record.
+- **Cedar is not planned.** ADR-017 decision 3 was reworded before
+  acceptance: if Cedar is added it is an evaluator leaf, and where it runs
+  is decided with the use case.
+- **Performance targets.** Above 100 rules, the in-process target is p50
+  under 3 µs per rule evaluated (README section 5.10). The cheaper fixes
+  come first (TASK-026); rule indexing (TASK-015) waits for a real policy
+  that needs it.
+- **Secrets.** FR-7.4 and ADR-007 now say environment variables and
+  mounted files only; a secret store is reached through its file mount.
 
-- **ADR-021 (D17), fleet view and bundle notification**, is Proposed.
-  Choices in it: the fleet is fed by headers on the bundle request, on by
-  default; a notification is only a hint and polling always continues;
-  Studio instances find each other's publishes by looking at the Registry
-  every second; a Unix socket counts as loopback for the
-  unauthenticated-interface rule.
-- **ADR-020 (D16), environments and promotion**, is Proposed. Choices in it:
-  promotion is per policy version, not per bundle; a version may go to an
-  environment if it was ever active in the one before; saved tests are not
-  run again at promotion; the environment list is configuration; whoever
-  may publish may promote to the last environment.
-- **ADR-019 (D15), authentication and roles**, is Proposed. The role table
-  is a choice: writing and publishing are separate roles, `reviewer` reads
-  policies and the audit log and nothing more until Phase 3, and only
-  `reviewer` and `admin` read the audit log. Roles come from a claim of the
-  identity provider; Studio stores no role assignments. It adds the
-  dependency `github.com/golang-jwt/jwt/v5`.
-- **ADR-018 (D14), bundle signing**, is Proposed. Open in it: whether
-  verification should become mandatory outside development (FEAT-005.11
-  revisits this), and whether rollback protection is needed.
-- **ADR-017 (D13)** is reviewed and still Proposed. The review corrected two
-  things: Cedar is an evaluator leaf for Phase 4, not a condition language;
-  and the two conditions for a second runtime are alternatives. Accepting the
-  record, and whether to add a Cedar evaluator to the Phase 4 plan, are open.
-- **The 1,000-rule performance target.** A 1,000-rule policy evaluated to its
-  last rule takes 2.51 ms against a target of 0.2 ms. The cost is expression
-  evaluation, not the runtime. The targets in README section 5.10 are left
-  unchanged; they need either rule indexing (Phase 5) or a figure per rule
-  evaluated. `bench/BASELINE.md` lists three cheaper things to try first.
-- **The Phase 0 specs were reviewed by an independent automated pass, not by
-  the owner.** Decisions taken while writing them:
-  - The policy document carries its rules under `body`, and `outcomeType` is
-    an object (`kind: enum` or `kind: value`).
-  - Trace entries carry a `status` per rule, and the trace has
-    `onIndeterminateApplied` and `indeterminate`.
-  - The prefix `PM_` is reserved: an unknown `PM_*` environment variable
-    stops startup. The Compose file uses other `PM_*` names on the host for
-    interpolation only and passes none of them into the components.
-  - The operations interface has no authentication in Phase 1. On a
-    non-loopback address it logs a warning instead of requiring the
-    acknowledgment that ADR-016 asks of decision interfaces.
-  - Studio's bundle holds the latest version of every policy, so a request
-    that pins an older version gets VERSION_NOT_FOUND from Verdict.
-  - An invalid input to a policy with `onIndeterminate: fail-closed` answers
-    with status FIRED and the closed outcome, and the trace records the
-    INDETERMINATE cause.
+Still open:
+
+- **ADR-041 (D37)** collects the choices made without a record (combinator
+  and decision-table semantics, saved test cases per policy, redaction in
+  the policy, the Phase 0 specification choices). It is Proposed for the
+  owner to read, with three points worth a second look.
 
 ## Working locally
 

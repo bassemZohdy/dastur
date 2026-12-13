@@ -1,7 +1,7 @@
 # ADR-023: Shadow and advisory modes
 
-- Status: Proposed (written 2026-12-11 under FEAT-006.1; acceptance is the owner's decision)
-- Date: 2026-12-11
+- Status: Accepted (2026-12-13 by the owner; written 2026-12-11 under FEAT-006.1)
+- Date: 2026-12-13
 - Decision ID: D19
 - Related: ADR-005, ADR-006, ADR-016, ADR-020, FR-4.9, FR-5.1, FR-2.11, FR-2.13, FR-6.4
 - Settled by: FEAT-006.1
@@ -58,3 +58,11 @@ Forces:
 - Whether an advisory result should also be withheld from callers that do not ask for it explicitly.
 - Whether a shadow evaluation should run after the response is sent, to keep it off the latency of the answer. It would need a bound on the work queued.
 - Whether going from `shadow` or `advisory` to `enforce` must always be reviewed (FR-6.4 asks for it for agent leaves). FEAT-006.3 adds review; this record does not require it.
+
+## Owner's decisions (2026-12-13)
+
+The record was accepted on 2026-12-13. Its open points were settled as follows.
+
+- An advisory result is returned and marked as not binding, not withheld.
+- Shadow evaluation after the response is sent: not now.
+- Going from `shadow` or `advisory` to `enforce` is reviewed only where review is switched on (ADR-025); agent leaves keep their own rule (ADR-033).

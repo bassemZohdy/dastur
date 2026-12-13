@@ -1,7 +1,7 @@
 # ADR-030: An evaluator leaf is a child of a rule set, with its timeout and circuit breaker in the policy
 
-- Status: Proposed (written 2026-12-11 under FEAT-007.1; acceptance is the owner's decision)
-- Date: 2026-12-11
+- Status: Accepted (2026-12-13 by the owner; written 2026-12-11 under FEAT-007.1)
+- Date: 2026-12-13
 - Decision ID: D26
 - Related: ADR-004, ADR-007, ADR-013, ADR-015, ADR-023, ADR-028, FR-1.11, FR-4.10, FR-6.4, NFR-12
 - Settled by: FEAT-007.1
@@ -60,3 +60,12 @@ Forces:
 - Replay of a decision with a leaf asks the evaluator again. Recording a leaf's answer in the decision record, so that replay can use it, is not built.
 - Whether a namespace can limit which evaluators its policies may name (ADR-024).
 - The 30s upper bound for `timeout` is a guess for agents; a decision endpoint has its own, usually shorter, request timeout.
+
+## Owner's decisions (2026-12-13)
+
+The record was accepted on 2026-12-13. Its open points were settled as follows.
+
+- Stand-in answers for leaves in Studio test runs, saved test cases and replay: TASK-016.
+- Recording a leaf's answer in the decision record for replay: not now.
+- A namespace may limit which evaluators its policies name (TASK-023).
+- The 30s upper bound for `timeout` stays.

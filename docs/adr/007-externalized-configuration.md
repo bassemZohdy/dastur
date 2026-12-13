@@ -4,6 +4,7 @@
 - Date: 2026-12-09
 - Related: ADR-002, ADR-005, ADR-006, FR-7.1 to FR-7.9, NFR-10, NFR-13
 - Settled by: TASK-001.3
+- Amended by the owner on 2026-12-13: secrets come from environment variables and mounted files only. A secret store is reached through its file mount (for example Vault Agent, a Kubernetes secret or the secrets store CSI driver), and there is no store adapter. FR-7.4 says the same.
 
 ## Context
 

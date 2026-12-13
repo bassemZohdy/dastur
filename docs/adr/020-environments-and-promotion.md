@@ -1,7 +1,7 @@
 # ADR-020: Environments and promotion
 
-- Status: Proposed (written 2026-12-11 under FEAT-005.8; acceptance is the owner's decision)
-- Date: 2026-12-11
+- Status: Accepted (2026-12-13 by the owner; written 2026-12-11 under FEAT-005.8)
+- Date: 2026-12-13
 - Decision ID: D16
 - Related: ADR-005, ADR-012, ADR-018, ADR-019, FR-2.8, FR-2.11, FR-2.13, FR-3.1, FR-3.2, FR-3.6, FR-7.7
 - Settled by: FEAT-005.8
@@ -63,3 +63,9 @@ A promotion needs the `publish` permission (ADR-019) and is written to the audit
 - Whoever may publish may also promote to the last environment. A separate permission for promotion to production is an open point for the review workflow in Phase 3.
 - A policy cannot be removed from an environment yet; there is no policy deletion at all so far.
 - Percentage rollout and instant rollback to the previous bundle (FR-3.6) remain Phase 3; this record gives them the per-environment bundle to work on.
+
+## Owner's decisions (2026-12-13)
+
+The record was accepted on 2026-12-13. Its open points were settled as follows.
+
+- Accepted as written: promotion per policy version, the environment list as configuration, and saved tests not run again at promotion.

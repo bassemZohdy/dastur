@@ -1,7 +1,7 @@
 # ADR-028: Outcome types are shared by name and pinned at publish, a rule set can ask another policy, and escalate is a status of its own
 
-- Status: Proposed (written 2026-12-11 under FEAT-006.7; acceptance is the owner's decision)
-- Date: 2026-12-11
+- Status: Accepted (2026-12-13 by the owner; written 2026-12-11 under FEAT-006.7)
+- Date: 2026-12-13
 - Decision ID: D9, D24
 - Related: ADR-003, ADR-004, ADR-005, ADR-011, ADR-013, ADR-022, ADR-023, ADR-024, FR-1.9, FR-1.10, FR-4.3, FR-4.8
 - Settled by: FEAT-006.7
@@ -69,3 +69,12 @@ A caller treats `ESCALATE` as "do not proceed; hand the decision on". A caller t
 2. Whether references across namespaces should be allowed with an explicit grant.
 3. Whether changing a shared type should need review, or list the policies that use it.
 4. Whether `ESCALATE` should carry a target (a queue, a role). It carries none today; the policy id and the reason are what the caller has.
+
+## Owner's decisions (2026-12-13)
+
+The record was accepted on 2026-12-13. Its open points were settled as follows.
+
+- A reference does not pin a version: a fix to a shared policy reaches the policies that use it.
+- References across namespaces: not now.
+- Changing a shared outcome type lists the policies that use it (TASK-024); it does not need review of its own.
+- `ESCALATE` carries no target; the caller routes on the policy id and the reason.

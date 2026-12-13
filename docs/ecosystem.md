@@ -76,15 +76,15 @@ Analytics need decision records, so a region behind a mirror must leave the mirr
 - **The CI workflow has not been seen running.** It was written and extended alongside the code, including the `kubernetes` job.
 - **The operator has never run as a pod**, and only Kubernetes 1.37 was tested.
 - **The mirror has not run across regions**, behind a load balancer, or with a long outage of Studio.
-- **No SDK is published to a package registry.** Names such as the Java package `io.github.bassemzohdy.policymanager` and the CRD group `policymanager.bassemzohdy.github.io` are proposals.
+- **No SDK is published to a package registry.** Names such as the Java package `io.github.bassemzohdy.policymanager` and the CRD group `policymanager.bassemzohdy.github.io` are to be renamed under bassem.dev (TASK-020).
 - **Analytics were not run on a large store.** A report reads up to 50,000 records when asked; its cost on PostgreSQL with months of decisions was not measured.
 - **Records of older runtimes** do not name the rule that decided; the report attributes them only when one rule fired.
 
-## Open points for the owner
+## Owner's decisions (2026-12-13)
 
-Each decision record ends with its own list. The ones that affect how the parts fit:
+Each decision record ends with the owner's decisions on its open points. The ones that affect how the parts fit:
 
-- Whether Studio should have an operation to retire a policy, which `pm sync` and the operator could then drive.
-- Whether a decision should carry an id that the caller receives, so that a system outside Studio can record an override.
-- Whether and where to publish the SDKs, and under which names.
-- Whether the operator needs leader election for more than one replica.
+- Studio gets an operation to retire a policy, which `pm sync --prune` and deleting a `Policy` object drive (TASK-021).
+- A decision carries an id that the caller receives, so that a system outside Studio can record an override (TASK-019).
+- The Java package and Maven group become `dev.bassem.policymanager` and the CRD group `policymanager.bassem.dev`, and the SDKs are versioned with the product (TASK-020). Nothing is published before that.
+- Leader election for more than one operator replica: not now.

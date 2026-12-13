@@ -1,6 +1,6 @@
 # ADR-039: A Kubernetes operator that is a client of Studio
 
-- Status: Proposed (written 2026-12-11 under FEAT-008.5; acceptance is the owner's decision)
+- Status: Proposed (written 2026-12-11 under FEAT-008.5; decided by the owner on 2026-12-13, accepted when TASK-020 lands)
 - Date: 2026-12-11
 - Decision ID: D35
 - Related: ADR-002, ADR-007, ADR-020, ADR-025, ADR-038, FR-2.15, FR-6.7, FR-6.8
@@ -54,3 +54,12 @@ Tested against an API server stand-in in the ordinary test run, and against a re
 - Whether an admission webhook that validates with Core is wanted, so that an invalid policy is refused at `kubectl apply`.
 - Whether deleting an object should do something in Studio once Studio can retire a policy.
 - Whether to adopt client-go if leader election or events are wanted.
+
+## Owner's decisions (2026-12-13)
+
+The owner settled the open points on 2026-12-13. The record stays Proposed until TASK-020 builds what changed, because an accepted record does not describe code that does not exist.
+
+- The API group becomes `policymanager.bassem.dev`, before any object exists. TASK-020 renames it, and the record is accepted when it lands.
+- An admission webhook: not now.
+- Deleting an object retires the policy in Studio once Studio can retire one (TASK-021).
+- client-go, leader election and events: not now.

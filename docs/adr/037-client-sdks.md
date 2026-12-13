@@ -1,6 +1,6 @@
 # ADR-037: Client SDKs are thin HTTP clients, held to one rule by a shared harness
 
-- Status: Proposed (written 2026-12-11 under FEAT-008.2; acceptance is the owner's decision)
+- Status: Proposed (written 2026-12-11 under FEAT-008.2; decided by the owner on 2026-12-13, accepted when TASK-020 lands)
 - Date: 2026-12-11
 - Decision ID: D33
 - Related: ADR-003, ADR-012, ADR-016, ADR-018, ADR-035, FR-4.1, FR-6.6, NFR-1
@@ -47,3 +47,11 @@ Forces:
 - Whether and where to publish (Go module path as is; PyPI, npm and Maven Central names are not reserved). The Java package and Maven group `io.github.bassemzohdy` follow the repository's address and are easy to change before a first release, and hard after.
 - Whether the SDKs should be versioned with the product or by themselves.
 - Whether an asyncio client for Python is wanted.
+
+## Owner's decisions (2026-12-13)
+
+The owner settled the open points on 2026-12-13. The record stays Proposed until TASK-020 builds what changed, because an accepted record does not describe code that does not exist.
+
+- Names follow the owner's domain, not the repository's address: the Java package and Maven group become `dev.bassem.policymanager`. TASK-020 renames them, and the record is accepted when it lands. Nothing is published before that.
+- The SDKs are versioned with the product.
+- An asyncio client for Python: not now.

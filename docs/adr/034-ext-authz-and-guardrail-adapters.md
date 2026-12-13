@@ -1,7 +1,7 @@
 # ADR-034: Envoy ext_authz and a guardrail webhook as adapters, and advice never blocks through an adapter
 
-- Status: Proposed (written 2026-12-11 under FEAT-007.5; acceptance is the owner's decision)
-- Date: 2026-12-11
+- Status: Accepted (2026-12-13 by the owner; written 2026-12-11 under FEAT-007.5)
+- Date: 2026-12-13
 - Decision ID: D30
 - Related: ADR-006, ADR-016, ADR-029, ADR-032, FR-6.5, FR-8.14, FR-2.7
 - Settled by: FEAT-007.5
@@ -64,3 +64,9 @@ Forces:
 2. Whether the guardrail contract should follow a specific gateway's hook once one is chosen.
 3. Whether to run both behind real counterparts in CI.
 4. Whether the HTTP form of ext_authz is wanted.
+
+## Owner's decisions (2026-12-13)
+
+The record was accepted on 2026-12-13. Its open points were settled as follows.
+
+- Every open point is left for later: none is planned now.

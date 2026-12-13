@@ -1,7 +1,7 @@
 # ADR-029: The AuthZEN adapter maps a request to one configured policy and its answer to a boolean
 
-- Status: Proposed (written 2026-12-11 under FEAT-006.8; acceptance is the owner's decision)
-- Date: 2026-12-11
+- Status: Accepted (2026-12-13 by the owner; written 2026-12-11 under FEAT-006.8)
+- Date: 2026-12-13
 - Decision ID: D25
 - Related: ADR-003, ADR-016, ADR-023, ADR-028, FR-4.6, FR-8.4, FR-8.9, FR-8.14, NFR-12
 - Settled by: FEAT-006.8
@@ -58,3 +58,12 @@ The mapping does not change what a policy decides: the same input on `/v1/decide
 2. Whether to serve the metadata document, which needs the external URL of the runtime as a new setting.
 3. Whether an advisory policy should be refused by the adapter instead of documented as unsuitable. Settled differently by ADR-034: an advisory policy answers `true` and its word is in `context.advice`.
 4. Running the interoperability suite before the adapter is called conformant.
+
+## Owner's decisions (2026-12-13)
+
+The record was accepted on 2026-12-13. Its open points were settled as follows.
+
+- Mapping stays by resource type only for now.
+- The metadata document: not now.
+- Point 3 stays settled by ADR-034.
+- The adapter is not called conformant until the interoperability suite has run; running it is not planned yet.

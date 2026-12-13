@@ -1,7 +1,7 @@
 # ADR-019: Authentication modes and Studio roles
 
-- Status: Proposed (written 2026-12-11 under FEAT-005.7; acceptance is the owner's decision)
-- Date: 2026-12-11
+- Status: Accepted (2026-12-13 by the owner; written 2026-12-11 under FEAT-005.7)
+- Date: 2026-12-13
 - Decision ID: D15
 - Related: ADR-007, ADR-016, ADR-018, FR-2.6, FR-2.13, FR-2.14, FR-8.5, FR-8.6, NFR-7, NFR-11
 - Settled by: FEAT-005.7
@@ -88,3 +88,9 @@ The UI uses the authorization code flow with PKCE as a public client. The browse
 - The operations interface of Verdict and the bundle endpoint of Studio are unchanged: the first has no authentication, the second its own API key.
 - The `reviewer` role only reads until review and approval arrive in Phase 3.
 - Open for FEAT-005.11 (security review): whether `token` and `none` should be refused on non-loopback addresses outright, a sign-out at the provider, and token refresh.
+
+## Owner's decisions (2026-12-13)
+
+The record was accepted on 2026-12-13. Its open points were settled as follows.
+
+- Accepted as written: the role table, roles from an identity provider claim, and the `golang-jwt` dependency stand.

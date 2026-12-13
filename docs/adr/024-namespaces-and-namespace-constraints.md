@@ -1,7 +1,7 @@
 # ADR-024: Namespaces, namespace constraints and roles limited to a namespace
 
-- Status: Proposed (written 2026-12-11 under FEAT-006.2; acceptance is the owner's decision)
-- Date: 2026-12-11
+- Status: Accepted (2026-12-13 by the owner; written 2026-12-11 under FEAT-006.2)
+- Date: 2026-12-13
 - Decision ID: D20
 - Related: ADR-006, ADR-011, ADR-019, ADR-023, FR-2.14, FR-2.17, FR-7.8
 - Settled by: FEAT-006.2
@@ -59,3 +59,11 @@ The session reports what holds everywhere (`permissions`) and what holds per nam
 - Whether constraints should also be checked at promotion.
 - Whether a Studio should be able to require that every policy has a namespace.
 - Whether constraints beyond these three are wanted first (allowed languages, required owner, required test cases).
+
+## Owner's decisions (2026-12-13)
+
+The record was accepted on 2026-12-13. Its open points were settled as follows.
+
+- Constraints checked at promotion: not now.
+- A Studio requiring a namespace on every policy: not now.
+- Further constraints: a namespace may limit which evaluators its policies name and forbid enforcing agents (TASK-023). Allowed languages, a required owner and required test cases: not now.

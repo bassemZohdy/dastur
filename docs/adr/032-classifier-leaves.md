@@ -1,7 +1,7 @@
 # ADR-032: A classifier leaf returns scores, and thresholds in the policy decide
 
-- Status: Proposed (written 2026-12-11 under FEAT-007.3; acceptance is the owner's decision)
-- Date: 2026-12-11
+- Status: Accepted (2026-12-13 by the owner; written 2026-12-11 under FEAT-007.3)
+- Date: 2026-12-13
 - Decision ID: D28
 - Related: ADR-007, ADR-013, ADR-030, ADR-031, FR-6.3, FR-5.2, NFR-12
 - Settled by: FEAT-007.3
@@ -45,3 +45,11 @@ Forces:
 - A mapping onto the API of a specific model server; today a classifier speaks the evaluator protocol (ADR-031).
 - Combining labels (for example two scores together) in one entry.
 - Whether the text sent to a classifier should honour the policy's redaction paths.
+
+## Owner's decisions (2026-12-13)
+
+The record was accepted on 2026-12-13. Its open points were settled as follows.
+
+- A mapping onto a specific model server: not now.
+- Combining labels in one entry: not now.
+- The text sent to a classifier honours the policy's redaction paths (TASK-022).

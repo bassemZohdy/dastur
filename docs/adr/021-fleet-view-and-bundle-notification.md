@@ -1,7 +1,7 @@
 # ADR-021: Fleet view from bundle requests, and how bundle notification works
 
-- Status: Proposed (written 2026-12-11 under FEAT-005.9; acceptance is the owner's decision)
-- Date: 2026-12-11
+- Status: Accepted (2026-12-13 by the owner; written 2026-12-11 under FEAT-005.9)
+- Date: 2026-12-13
 - Decision ID: D17
 - Related: ADR-002, ADR-005, ADR-016, ADR-018, ADR-020, FR-2.12, FR-3.2, FR-3.4, FR-8.12, FR-8.13
 - Settled by: FEAT-005.9
@@ -60,3 +60,9 @@ Forces:
 - With a long poll interval and no notification, the view is as old as the interval.
 - A proxy between Verdict and Studio must pass a long-lived response without buffering. Studio sends `X-Accel-Buffering: no`; where a proxy still buffers, the runtime falls back to polling by itself.
 - gRPC clients that honour proxy environment variables may need to be told not to use the proxy for a `unix:` target.
+
+## Owner's decisions (2026-12-13)
+
+The record was accepted on 2026-12-13. Its open points were settled as follows.
+
+- Accepted as written: the fleet from bundle request headers, notification as a hint with polling always on, and a Unix socket counting as loopback.

@@ -1,7 +1,7 @@
 # ADR-017: Runtime flavors and performance budget
 
-- Status: Proposed (reviewed 2026-12-11 under TASK-009; acceptance is the owner's decision)
-- Date: 2026-12-09
+- Status: Accepted (2026-12-13 by the owner; reviewed 2026-12-11 under TASK-009)
+- Date: 2026-12-13
 - Decision ID: D13
 - Related: ADR-003, ADR-008, ADR-009, ADR-015, ADR-016, NFR-1, NFR-2, NFR-14, NFR-15, README section 5.10
 - Review task: TASK-009
@@ -15,7 +15,7 @@ Two separate runtimes would mean two data planes to build, test, secure, patch a
 
 The repository already has the pieces to avoid that. The contract is written once (ADR-003). Engines and languages are pluggable and gated by shared conformance vectors (ADR-015). Interfaces are adapters over one service (ADR-016). A second implementation of Core in another language can be validated against the same vectors without sharing code (ADR-008, Consequences).
 
-## Decision (proposed)
+## Decision
 
 **1. One Verdict runtime first.** Build the recommended stack of ADR-008 (Go with CEL) as the only runtime, with the engine interface of ADR-015 in place from the first commit.
 
@@ -25,12 +25,12 @@ The repository already has the pieces to avoid that. The contract is written onc
 - be benchmarked against the performance targets in README section 5.10 before it is released,
 - use the same Studio and the same bundle, so that choosing a flavor is operational configuration and never changes a decision (ADR-007, NFR-13).
 
-**3. Cedar is an evaluator inside the Go runtime, not a second runtime.** A Cedar policy set is a whole decision with its own combinator (forbid overrides permit, deny when nothing permits), so it plugs in as an evaluator leaf of ADR-015 (`cedar@1`, Phase 4), not as the condition language of a `when`. It is for authorization-shaped policies with an ALLOW or DENY outcome only. cedar-go is the implementation: the spike found it mature and conformant enough for evaluation (`bench/cedar-spike.md`). A Cedar evaluator may be registered only when its adapter:
+**3. Cedar is not planned; if it is added, it is an evaluator leaf.** A Cedar policy set is a whole decision with its own combinator (forbid overrides permit, deny when nothing permits), so if Cedar is added it plugs in as an evaluator leaf of ADR-015 (`cedar@1`), not as the condition language of a `when`. It would be for authorization-shaped policies with an ALLOW or DENY outcome only. No Cedar evaluator is planned: the spike found that `cel@1` gives the same decisions as Cedar on the example authorization policy, and no requirement needs Cedar. Where it would run, inside Verdict with cedar-go (an exception to ADR-031, which keeps evaluators out of the runtime) or as an evaluator service over HTTP (ADR-031), is decided with the use case that asks for it. cedar-go was found mature and conformant enough for evaluation (`bench/cedar-spike.md`). A Cedar evaluator may be registered only when its adapter:
 - turns any Cedar evaluation error into INDETERMINATE and applies `onIndeterminate` (ADR-011). Cedar itself skips a failing policy and still answers, so a failing `forbid` yields Allow; the spike reproduced this,
 - defines how the decision input becomes a Cedar request, and refuses inputs Cedar cannot hold (numbers with decimals, null),
 - passes language vectors for `cedar@1` that include the two points above.
 
-Cedar is not the generic condition language, because its shape does not fit guardrails or business rules. Cedar's provable analysis is not part of cedar-go. If it is wanted, it is an authoring-time check that Studio or CI runs with the Cedar tooling, outside the decision path.
+Cedar is not the generic condition language, because its shape does not fit guardrails or business rules. Cedar's provable analysis is not part of cedar-go, and an authoring-time Cedar check is not wanted.
 
 **4. The trigger for a second runtime is measured, not assumed.** A second runtime (for example Rust) is considered only when at least one of these two conditions holds:
 - **Performance.** The Go runtime misses the p99 targets of section 5.10 after profiling, and the profile points at the runtime itself (for example garbage-collection pauses) and not at expression evaluation, serialization, policy lookup, logging or the network hop.
@@ -69,3 +69,14 @@ Evidence: the cedar-go spike (`bench/cedar-spike.md`) and the Phase 1 benchmark 
 - That flavors share one contract, one bundle and one set of conformance vectors.
 - The two trigger conditions for a second runtime, as alternatives, and that an authoring-time capability is not a trigger.
 - Whether Cedar analysis as an authoring-time check is wanted at all; nothing is planned for it yet.
+
+## Owner's decisions (2026-12-13)
+
+The record was accepted on 2026-12-13. Its open points were settled as follows.
+
+- One Verdict runtime first, with a second only behind the trigger in decision 4: accepted.
+- Flavors share one contract, one bundle and one set of conformance vectors: accepted.
+- The two trigger conditions are alternatives, and an authoring-time capability is not a trigger: accepted.
+- Cedar: no Cedar evaluator is planned. Decision 3 was reworded to say so before acceptance. If a use case asks for Cedar, whether it runs inside Verdict (cedar-go, an exception to ADR-031) or as an evaluator service over HTTP (ADR-031) is decided then.
+- Cedar analysis as an authoring-time check: not wanted.
+- The large-policy performance targets of README section 5.10 are restated per rule evaluated (see that section). Rule indexing (TASK-015) waits until a real policy needs it, and the cheaper fixes in `bench/BASELINE.md` come first (TASK-026).

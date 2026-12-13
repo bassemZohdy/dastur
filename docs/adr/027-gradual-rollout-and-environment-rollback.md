@@ -1,7 +1,7 @@
 # ADR-027: A change reaches a share of an environment's runtimes first, and an environment is rolled back in one step
 
-- Status: Proposed (written 2026-12-11 under FEAT-006.6; acceptance is the owner's decision)
-- Date: 2026-12-11
+- Status: Accepted (2026-12-13 by the owner; written 2026-12-11 under FEAT-006.6)
+- Date: 2026-12-13
 - Decision ID: D23
 - Related: ADR-002, ADR-016, ADR-018, ADR-021, ADR-022, ADR-024, ADR-025, FR-2.12, FR-3.6, NFR-4
 - Settled by: FEAT-006.6
@@ -56,3 +56,12 @@ Forces:
 - Whether a rollback should also write an entry to the history of each policy it changed. Today the history of the policy shows the active version, and the audit log of the environment says why it changed.
 - Whether steps should advance on their own after a time without errors. Today every step is a person's decision.
 - Whether the share should be settable per publish instead of per environment.
+
+## Owner's decisions (2026-12-13)
+
+The record was accepted on 2026-12-13. Its open points were settled as follows.
+
+- A permission or review for raising the share: not now.
+- History entries for each policy a rollback changes: not now.
+- Steps advancing on their own: not now; every step stays a person's decision.
+- A share per publish: not now.

@@ -1,7 +1,7 @@
 # ADR-031: Evaluators are reached over HTTP, from an evaluators file of the runtime
 
-- Status: Proposed (written 2026-12-11 under FEAT-007.2; acceptance is the owner's decision)
-- Date: 2026-12-11
+- Status: Accepted (2026-12-13 by the owner; written 2026-12-11 under FEAT-007.2)
+- Date: 2026-12-13
 - Decision ID: D27
 - Related: ADR-007, ADR-015, ADR-030, FR-6.2, FR-1.11, FR-4.10, NFR-12
 - Settled by: FEAT-007.2
@@ -48,3 +48,9 @@ Forces:
 - mTLS to an evaluator, and custom CA certificates beyond those of the system.
 - Embedding OPA as a library behind the same contract, for runtimes without a network path to a server.
 - Reloading the evaluators file without a restart.
+
+## Owner's decisions (2026-12-13)
+
+The record was accepted on 2026-12-13. Its open points were settled as follows.
+
+- Every open point is left for later: none is planned now.

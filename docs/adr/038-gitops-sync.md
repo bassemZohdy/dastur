@@ -1,7 +1,7 @@
 # ADR-038: Git is synchronised into Studio by a command the pipeline runs
 
-- Status: Proposed (written 2026-12-11 under FEAT-008.4; acceptance is the owner's decision)
-- Date: 2026-12-11
+- Status: Accepted (2026-12-13 by the owner; written 2026-12-11 under FEAT-008.4)
+- Date: 2026-12-13
 - Decision ID: D34
 - Related: ADR-002, ADR-019, ADR-020, ADR-025, ADR-033, FR-2.7, FR-2.15, FR-6.1, FR-6.7
 - Settled by: FEAT-008.4
@@ -46,3 +46,11 @@ Forces:
 - Whether a retire operation is wanted in Studio, and with it a `--prune` that the directory could drive.
 - Whether sync should also carry shared outcome types and profiles.
 - Whether a signed commit or a verified pipeline identity should be something Studio can require of a publish.
+
+## Owner's decisions (2026-12-13)
+
+The record was accepted on 2026-12-13. Its open points were settled as follows.
+
+- A retire operation in Studio, and `pm sync --prune` using it: wanted (TASK-021).
+- Syncing shared outcome types and profiles: not now.
+- Requiring a signed commit or a verified pipeline identity: not now.

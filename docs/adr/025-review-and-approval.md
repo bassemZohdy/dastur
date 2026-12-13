@@ -1,7 +1,7 @@
 # ADR-025: Review and approval before publish or promotion
 
-- Status: Proposed (written 2026-12-11 under FEAT-006.3; acceptance is the owner's decision)
-- Date: 2026-12-11
+- Status: Accepted (2026-12-13 by the owner; written 2026-12-11 under FEAT-006.3)
+- Date: 2026-12-13
 - Decision ID: D21
 - Related: ADR-011, ADR-019, ADR-020, ADR-024, FR-2.5, FR-2.14, FR-2.15
 - Settled by: FEAT-006.3
@@ -51,3 +51,12 @@ Forces:
 - Whether a bypass for emergencies is wanted, and who would hold it.
 - Whether more than one approval, or review only for chosen environments (for example prod), is needed.
 - Whether the `reviewer` role should hold `review` by default, as it now does.
+
+## Owner's decisions (2026-12-13)
+
+The record was accepted on 2026-12-13. Its open points were settled as follows.
+
+- No emergency bypass. Switching review off in configuration is the way out, and Studio's audit log does not record it; TASK-025 documents this.
+- One approval is enough.
+- Review required only in chosen environments (for example prod): wanted (TASK-025).
+- The `reviewer` role keeps the `review` permission by default.

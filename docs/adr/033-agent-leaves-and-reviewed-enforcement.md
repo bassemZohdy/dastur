@@ -1,7 +1,7 @@
 # ADR-033: An agent leaf comes last, and enforces only in a version that records its review
 
-- Status: Proposed (written 2026-12-11 under FEAT-007.4; acceptance is the owner's decision)
-- Date: 2026-12-11
+- Status: Accepted (2026-12-13 by the owner; written 2026-12-11 under FEAT-007.4)
+- Date: 2026-12-13
 - Decision ID: D29
 - Related: ADR-004, ADR-023, ADR-025, ADR-030, FR-6.4, FR-2.15, FR-4.9, NFR-12
 - Settled by: FEAT-007.4
@@ -52,3 +52,11 @@ Forces:
 - Whether an approval should expire, or be tied to the evaluator's reported version.
 - Whether a namespace may forbid enforcing agents altogether (ADR-024).
 - A built-in way to call a model as an agent; today an agent is a service that speaks the evaluator protocol.
+
+## Owner's decisions (2026-12-13)
+
+The record was accepted on 2026-12-13. Its open points were settled as follows.
+
+- Approvals do not expire and are not tied to the evaluator's version for now.
+- A namespace may forbid enforcing agents (TASK-023).
+- A built-in way to call a model: not now.

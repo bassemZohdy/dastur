@@ -1,7 +1,7 @@
 # ADR-036: A bundle mirror passes requests through and serves what it kept when the upstream is away
 
-- Status: Proposed (written 2026-12-11 under FEAT-008.1; acceptance is the owner's decision)
-- Date: 2026-12-11
+- Status: Accepted (2026-12-13 by the owner; written 2026-12-11 under FEAT-008.1)
+- Date: 2026-12-13
 - Decision ID: D32
 - Related: ADR-005, ADR-007, ADR-018, ADR-020, ADR-021, ADR-022, ADR-026, ADR-027, FR-3.4, FR-3.7, FR-2.12, NFR-4
 - Settled by: FEAT-008.1
@@ -51,3 +51,9 @@ Forces:
 2. Whether decision records should be buffered in the mirror during an outage.
 3. A metrics endpoint for the mirror, and a place for mirrors in the fleet view.
 4. Whether to add the mirror to the Compose quickstart.
+
+## Owner's decisions (2026-12-13)
+
+The record was accepted on 2026-12-13. Its open points were settled as follows.
+
+- Every open point is left for later: none is planned now.
