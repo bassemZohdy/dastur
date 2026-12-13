@@ -135,7 +135,6 @@ Settled on 2026-12-13:
   that needs it.
 - **Secrets.** FR-7.4 and ADR-007 now say environment variables and
   mounted files only; a secret store is reached through its file mount.
-
 - **ADR-041 (D37)**, the choices made without a record, was decided by the
   owner with three changes: `onChildIndeterminate` gains a stated outcome
   beside skip and propagate (amends ADR-011, TASK-029), saved test cases
