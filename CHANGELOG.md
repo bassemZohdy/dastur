@@ -45,6 +45,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Owner's decisions on ADR-041 (2026-12-13)
+  - ADR-041 decided with three changes and Proposed until they land: saved test cases belong to a version (TASK-027), a non-loopback operations interface needs the acknowledgment (TASK-028), and `onChildIndeterminate` takes `propagate`, `skip` or a stated outcome in every combinator, amending ADR-011 (TASK-029). `README.md` section 8, `HANDOFF.md` and the ADR index updated.
 - Owner's decisions on ADR-017 to ADR-040 (2026-12-13)
   - Accepted: ADR-017 (decision 3 reworded first: no Cedar evaluator is planned, and if one is added it is an evaluator leaf whose place is decided with the use case), ADR-019 to ADR-036 and ADR-038. Each record from ADR-017 to ADR-040 ends with "Owner's decisions (2026-12-13)" on its open points.
   - Decided and still Proposed until the code follows: ADR-018 (signatures required by default, TASK-018), ADR-040 (decision id to the caller, TASK-019), ADR-037 and ADR-039 (names under bassem.dev, TASK-020).

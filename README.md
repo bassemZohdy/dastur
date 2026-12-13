@@ -482,7 +482,7 @@ Phase 1 is valid when all of these hold:
 
 ## 8. Open decisions
 
-D1 to D7, D9 to D13, D15 to D32 and D34 are settled and their records in [docs/adr](docs/adr/README.md) are accepted. D14, D33, D35 and D36 were decided by the owner on 2026-12-13 and stay proposed until the backlog task that builds the change lands. D37 collects choices made without a record and is proposed for the owner to read. D8 only matters later, so it is revisited when its phase starts.
+D1 to D7, D9 to D13, D15 to D32 and D34 are settled and their records in [docs/adr](docs/adr/README.md) are accepted. D14, D33, D35, D36 and D37 were decided by the owner on 2026-12-13 and stay proposed until the backlog task that builds the change lands. D8 only matters later, so it is revisited when its phase starts.
 
 | # | Decision | Notes |
 |---|---|---|
@@ -522,7 +522,7 @@ D1 to D7, D9 to D13, D15 to D32 and D34 are settled and their records in [docs/a
 | D34 | GitOps | Accepted 2026-12-13: Git is brought into Studio by a command that the pipeline runs and that uses the same API and gates as a person; Studio does not read Git, and nothing is retired because a file is gone ([ADR-038](docs/adr/038-gitops-sync.md)). |
 | D35 | Kubernetes operator | Decided by the owner 2026-12-13, proposed until TASK-020 lands: a `Policy` custom resource whose operator is a client of Studio's API and of nothing else; it holds no state and is not in the decision path, and it calls the Kubernetes API directly instead of through client-go ([ADR-039](docs/adr/039-kubernetes-operator.md)). |
 | D36 | Feedback analytics | Decided by the owner 2026-12-13, proposed until TASK-019 lands: a report computed from the stored decisions, exact because the evaluator names the rules that decided beside the output and outside the output contract; an override is a note on a stored decision; nothing changes a policy by itself ([ADR-040](docs/adr/040-feedback-analytics.md)). |
-| D37 | Choices made without a record | Proposed 2026-12-13 for the owner to read: the combinator and decision-table semantics, saved test cases per policy, redaction in the policy, and the Phase 0 specification choices that `HANDOFF.md` listed ([ADR-041](docs/adr/041-choices-made-without-a-record.md)). |
+| D37 | Choices made without a record | Decided 2026-12-13, Proposed until TASK-027 to TASK-029 land: the combinator and decision-table semantics, redaction in the policy and the Phase 0 specification choices are kept; saved test cases belong to a version; a non-loopback operations interface needs the acknowledgment; `onChildIndeterminate` gains a stated outcome, amending ADR-011 ([ADR-041](docs/adr/041-choices-made-without-a-record.md)). |
 
 Where each decision is recorded:
 

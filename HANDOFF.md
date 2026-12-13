@@ -136,12 +136,11 @@ Settled on 2026-12-13:
 - **Secrets.** FR-7.4 and ADR-007 now say environment variables and
   mounted files only; a secret store is reached through its file mount.
 
-Still open:
-
-- **ADR-041 (D37)** collects the choices made without a record (combinator
-  and decision-table semantics, saved test cases per policy, redaction in
-  the policy, the Phase 0 specification choices). It is Proposed for the
-  owner to read, with three points worth a second look.
+- **ADR-041 (D37)**, the choices made without a record, was decided by the
+  owner with three changes: `onChildIndeterminate` gains a stated outcome
+  beside skip and propagate (amends ADR-011, TASK-029), saved test cases
+  belong to a version (TASK-027), and a non-loopback operations interface
+  needs the acknowledgment (TASK-028). It stays Proposed until they land.
 
 ## Working locally
 

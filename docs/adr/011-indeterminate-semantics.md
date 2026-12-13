@@ -5,6 +5,7 @@
 - Decision ID: D4
 - Related: ADR-004, ADR-006, ADR-009, FR-4.2, FR-4.3, FR-4.8
 - Settled by: TASK-001.5
+- Amended by the owner on 2026-12-13 (ADR-041, point 5): `onChildIndeterminate` takes `propagate` (the default), `skip` or `{ outcome: <value> }`, in every combinator; built under TASK-029.
 
 ## Context
 

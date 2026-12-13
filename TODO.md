@@ -31,6 +31,12 @@
   - Done when: review can be required for named environments only, a publish or promotion into one waits for an approval and into another does not, and the docs say that switching review off in configuration is not in Studio's audit log; `bash .todo/check.sh`
 - [ ] **TASK-026** · P2 · mid · Cheaper speed fixes for large policies before rule indexing (README 5.10)
   - Done when: runtime cost accounting is skipped for expressions whose worst-case cost is known at compile time to be under the limit with every vector still passing, the cause of the per-rule growth past 100 rules is found or ruled out, and bench/BASELINE.md records the new figures; `bash .todo/check.sh`
+- [ ] **TASK-027** · P2 · mid · Saved test cases belong to a version (ADR-041)
+  - Done when: a published version keeps the test cases it was published with, a new draft starts with them, the publish check runs the draft's own cases, a rollback brings back the older version's cases, and the Studio API, pm sync and the docs say so; `bash .todo/check.sh`
+- [ ] **TASK-028** · P2 · low · A non-loopback operations interface needs the acknowledgment (ADR-041)
+  - Done when: Verdict refuses to start with an unauthenticated operations interface on a non-loopback address unless verdict.interfaces.management.allowUnauthenticatedNonLoopback is true, the deploy files that need it set it, and docs/configuration.md and docs/security-review.md say so; `bash .todo/check.sh`
+- [ ] **TASK-029** · P2 · mid · A rule set can give a stated outcome for a child that cannot decide (ADR-041, amends ADR-011)
+  - Done when: onChildIndeterminate accepts propagate, skip or an outcome in every combinator, an outcome that does not fit the outcome type is invalid, the trace marks the child and the outcome used, the validator warns, and conformance vectors cover each combinator; `bash .todo/check.sh`
 - [ ] **TASK-015** · P2 · high · Rule indexing for large policies (NFR-1, NFR-2), once a real policy needs it
   - Done when: a policy of 1,000 rules whose conditions compare input fields with constants is decided without evaluating every rule, every conformance vector still passes with identical outputs and traces, and bench/BASELINE.md records the new figures next to the old; `bash .todo/check.sh`
   - Links: Depends: TASK-026
