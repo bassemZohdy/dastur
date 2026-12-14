@@ -104,3 +104,40 @@ namespaces:
 		}
 	})
 }
+
+// A namespace that says what an undecidable policy answers is not undone by
+// a rule set that answers otherwise for a child that cannot decide.
+func TestNamespaceIndeterminateOutcomeCoversChildOutcomes(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "namespaces.yaml")
+	if err := os.WriteFile(file, []byte(`
+namespaces:
+  - id: failclosed
+    constraints:
+      indeterminateOutcome: [DENY]
+`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	eachStore(t, func(t *testing.T, store Store) {
+		_, c := newStudio(t, store, "PM_STUDIO_NAMESPACES_FILE="+file)
+		with := func(child any) map[string]any {
+			d := agentPolicy(t, "advisory")
+			d["namespace"] = "failclosed"
+			d["onIndeterminate"] = map[string]any{"outcome": "DENY"}
+			d["body"].(map[string]any)["onChildIndeterminate"] = child
+			return d
+		}
+		for name, tc := range map[string]struct {
+			child any
+			bad   bool
+		}{
+			"an outcome that is not accepted":   {map[string]any{"outcome": "ALLOW"}, true},
+			"an outcome that is accepted":       {map[string]any{"outcome": "DENY"}, false},
+			"propagate leaves it INDETERMINATE": {"propagate", false},
+		} {
+			got := fmt.Sprint(issuesOf(t, c, with(tc.child)))
+			if has := strings.Contains(got, "NAMESPACE_CONSTRAINT"); has != tc.bad {
+				t.Errorf("%s: %s", name, got)
+			}
+		}
+	})
+}

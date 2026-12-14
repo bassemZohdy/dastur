@@ -200,6 +200,14 @@ func (s *Service) namespaceIssues(doc map[string]any, p *core.Policy) core.Issue
 		}
 	}
 	if len(c.IndeterminateOutcome) > 0 {
+		// A rule set that answers for a child that cannot decide (ADR-041)
+		// gives an outcome in place of INDETERMINATE, so it has to be one
+		// the namespace accepts there too, or the requirement is undone.
+		for _, o := range childIndeterminateOutcomes(doc["body"], "/body") {
+			if !containsValue(c.IndeterminateOutcome, o.value) {
+				out = append(out, fail("NAMESPACE_CONSTRAINT", o.path, "namespace %s requires that what cannot be evaluated answers %s, and this rule set answers %s for a child that cannot decide", name, oneOf(c.IndeterminateOutcome), show(o.value)))
+			}
+		}
 		if got, has := p.IndeterminateOutcome(); !has {
 			out = append(out, fail("NAMESPACE_CONSTRAINT", "/onIndeterminate", "namespace %s requires that a policy which cannot be evaluated answers %s, and this policy answers with no outcome (onIndeterminate: %s)", name, oneOf(c.IndeterminateOutcome), show(doc["onIndeterminate"])))
 		} else if !containsValue(c.IndeterminateOutcome, got) {
@@ -210,6 +218,40 @@ func (s *Service) namespaceIssues(doc map[string]any, p *core.Policy) core.Issue
 }
 
 type docLeaf struct{ path, name, typ string }
+
+type childOutcome struct {
+	path  string
+	value any
+}
+
+// childIndeterminateOutcomes finds the outcomes that rule sets of a body
+// give for a child that cannot decide (onChildIndeterminate: {outcome}).
+func childIndeterminateOutcomes(v any, path string) []childOutcome {
+	var out []childOutcome
+	switch n := v.(type) {
+	case map[string]any:
+		if oc, ok := n["onChildIndeterminate"].(map[string]any); ok {
+			if val, has := oc["outcome"]; has {
+				out = append(out, childOutcome{path + "/onChildIndeterminate/outcome", val})
+			}
+		}
+		keys := make([]string, 0, len(n))
+		for k := range n {
+			if k != "params" {
+				keys = append(keys, k)
+			}
+		}
+		slices.Sort(keys)
+		for _, k := range keys {
+			out = append(out, childIndeterminateOutcomes(n[k], path+"/"+k)...)
+		}
+	case []any:
+		for i, e := range n {
+			out = append(out, childIndeterminateOutcomes(e, fmt.Sprintf("%s/%d", path, i))...)
+		}
+	}
+	return out
+}
 
 // hasPolicyRef reports whether a body has a child that refers to a policy.
 func hasPolicyRef(v any) bool {

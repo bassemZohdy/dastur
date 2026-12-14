@@ -407,7 +407,10 @@ func (r *Runtime) reconcile(ctx context.Context, p *Policy) {
 			return
 		}
 	}
-	st := Status{ObservedGeneration: p.Metadata.Generation}
+	// The policy this object brought into Studio, from an earlier success.
+	// Deleting the object retires that policy and no other, so the id is
+	// recorded only after Studio accepted the object, never from a refusal.
+	st := Status{ObservedGeneration: p.Metadata.Generation, PolicyID: p.Status.PolicyID}
 	failed := false
 
 	doc, tests, problem := r.read(p)
@@ -415,9 +418,9 @@ func (r *Runtime) reconcile(ctx context.Context, p *Policy) {
 	case problem != "":
 		st.Phase, st.Message = PhaseRefused, problem
 	default:
-		st.PolicyID, _ = doc["id"].(string)
-		if o := r.owner(st.PolicyID); o != nil && o.key() != key {
-			st.Phase, st.Message = PhaseRefused, fmt.Sprintf("policy %s is defined by the Policy object %s, which is older; one policy has one object", st.PolicyID, o.key())
+		id, _ := doc["id"].(string)
+		if o := r.owner(id); o != nil && o.key() != key {
+			st.Phase, st.Message = PhaseRefused, fmt.Sprintf("policy %s is defined by the Policy object %s, which is older; one policy has one object", id, o.key())
 			break
 		}
 		note := fmt.Sprintf("Kubernetes Policy %s, generation %d", key, p.Metadata.Generation)
@@ -430,7 +433,7 @@ func (r *Runtime) reconcile(ctx context.Context, p *Policy) {
 			st.Phase, st.Message, failed = PhaseError, err.Error(), true
 			break
 		}
-		st.Version = res.Version
+		st.PolicyID, st.Version = id, res.Version
 		switch res.Action {
 		case studioclient.InReview, studioclient.Waiting:
 			st.Phase, st.Review = PhaseInReview, res.Review

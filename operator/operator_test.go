@@ -330,6 +330,18 @@ func TestOperator(t *testing.T) {
 		t.Error("the policy is still defined by another object and must not be retired")
 	}
 
+	// An object Studio never accepted brought no policy in, so deleting it
+	// retires nothing, even though its document names a policy that exists.
+	w.apply("policies", "impostor", window("maintenance-window", 20))
+	w.eventually("the object that names a policy of another object to be refused", "policies", "impostor", func(st operator.Status) bool {
+		return st.Phase == operator.PhaseRefused && st.PolicyID == ""
+	})
+	w.api.delete("policies", "impostor")
+	w.eventuallyGone("policies", "impostor")
+	if w.get("/v1/policies/maintenance-window")["retired"] == true {
+		t.Error("deleting an object Studio refused must not retire the policy it named")
+	}
+
 	// Deleting the object that defines a policy retires it (ADR-039): the
 	// object waits for that while Studio is away, and then goes.
 	w.down.Store(true)

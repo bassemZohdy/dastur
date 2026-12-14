@@ -78,3 +78,38 @@ func TestRetireIsRefusedDuringARollout(t *testing.T) {
 		}
 	})
 }
+
+// A request to retire is about the policy as it was asked: a publish after
+// it leaves nothing to approve.
+func TestRetireReviewGoesStaleWhenThePolicyChanges(t *testing.T) {
+	eachStore(t, func(t *testing.T, store Store) {
+		iss, c := reviewStudio(t, store)
+		publisher := c.as(iss, "sam", "publisher", "reviewer")
+		reviewer := c.as(iss, "rae", "reviewer")
+		author := c.as(iss, "dana", "author")
+		doc := example(t, "guardrail-agent-tool.yaml")
+		delete(doc, "version")
+		id := doc["id"].(string)
+		author.do("POST", "/v1/policies", map[string]any{"document": doc})
+		_, m, _, _ := publisher.do("POST", "/v1/policies/"+id+"/publish", nil)
+		reviewer.do("POST", fmt.Sprintf("/v1/reviews/%v/approve", m["id"]), nil)
+
+		_, m, _, _ = publisher.do("POST", "/v1/policies/"+id+"/retire", nil)
+		retire := fmt.Sprint(m["id"])
+		// The policy changes: a new version is published (and approved).
+		doc["description"] = "changed after the request to retire"
+		author.do("PUT", "/v1/policies/"+id+"/draft", map[string]any{"document": doc, "revision": 0})
+		_, m, _, _ = publisher.do("POST", "/v1/policies/"+id+"/publish", nil)
+		reviewer.do("POST", fmt.Sprintf("/v1/reviews/%v/approve", m["id"]), nil)
+
+		if _, m, _, _ := reviewer.do("GET", "/v1/policies/"+id, nil); m["latestVersion"] != float64(2) {
+			t.Fatalf("the second version must be published: %v", m)
+		}
+		if s, m, _, _ := reviewer.do("POST", "/v1/reviews/"+retire+"/approve", nil); s < 400 {
+			t.Errorf("approving a request that went stale must fail: %d %v", s, m)
+		}
+		if _, m, _, _ := reviewer.do("GET", "/v1/policies/"+id, nil); m["retired"] == true {
+			t.Errorf("a stale approval must not retire the new version: %v", m)
+		}
+	})
+}

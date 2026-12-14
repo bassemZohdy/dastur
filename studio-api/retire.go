@@ -86,6 +86,7 @@ func (s *Service) announceAll(announce map[string]string) {
 // also finish the rollout of the other policies. It returns the new bundle
 // hash of each environment that changed.
 func (s *Service) retireTx(ctx context.Context, tx Tx, id string, extra map[string]any) (map[string]string, error) {
+	approving, _ := extra["review"].(int64)
 	announce := map[string]string{}
 	now := s.now()
 	removed := map[string]any{}
@@ -123,6 +124,9 @@ func (s *Service) retireTx(ctx context.Context, tx Tx, id string, extra map[stri
 	if err := s.outdateReviews(ctx, tx, id, 0, "the policy was retired after the request"); err != nil {
 		return nil, err
 	}
+	if err := s.outdateRetireReviews(ctx, tx, id, approving, "the policy was retired without this review"); err != nil {
+		return nil, err
+	}
 	details := map[string]any{"removedFrom": removed}
 	for k, v := range extra {
 		details[k] = v
@@ -141,6 +145,9 @@ func (s *Service) Unretire(ctx context.Context, id string) (*PolicySummary, *Err
 			return err
 		}
 		if err := tx.SetRetired(id, false); err != nil {
+			return err
+		}
+		if err := s.outdateRetireReviews(ctx, tx, id, 0, "the retirement was lifted after the request"); err != nil {
 			return err
 		}
 		return s.audit(ctx, tx, ActionUnretire, id, nil)

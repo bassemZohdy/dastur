@@ -401,3 +401,21 @@ func (s *Service) outdateReviews(ctx context.Context, tx Tx, id string, except i
 	}
 	return s.audit(ctx, tx, ActionReviewOutdated, id, reviewDetails(r))
 }
+
+// outdateRetireReviews closes the pending request to retire a policy whose
+// state changed since it was asked: a publish, a promotion, a retirement or
+// its lifting. What a reviewer approved was retiring what was there then,
+// so the request is made again against what is there now. except is the
+// review being approved, if any.
+func (s *Service) outdateRetireReviews(ctx context.Context, tx Tx, id string, except int64, why string) error {
+	r, err := pendingReview(tx, id, ReviewRetire, "")
+	if err != nil || r == nil || r.ID == except {
+		return err
+	}
+	now := s.now()
+	r.Status, r.DecidedAt, r.Reason = ReviewOutdated, &now, why
+	if err := tx.UpdateReview(*r); err != nil {
+		return err
+	}
+	return s.audit(ctx, tx, ActionReviewOutdated, id, reviewDetails(r))
+}

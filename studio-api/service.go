@@ -741,6 +741,9 @@ func (s *Service) publishChecked(ctx context.Context, tx Tx, id string, revision
 	if err := s.outdateReviews(ctx, tx, id, approving, "the draft was published without this review"); err != nil {
 		return nil, err
 	}
+	if err := s.outdateRetireReviews(ctx, tx, id, approving, "the policy was published after the request"); err != nil {
+		return nil, err
+	}
 	share, err := s.stage(ctx, tx, env, stable, before, hash)
 	if err != nil {
 		return nil, err

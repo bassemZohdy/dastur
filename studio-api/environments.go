@@ -311,6 +311,10 @@ func (s *Service) promoteTx(ctx context.Context, tx Tx, id string, version int, 
 	if err != nil {
 		return nil, err
 	}
+	approving, _ := extra["review"].(int64)
+	if err := s.outdateRetireReviews(ctx, tx, id, approving, "the policy was promoted after the request"); err != nil {
+		return nil, err
+	}
 	details := map[string]any{"version": version, "environment": environment, "bundle": hash, "mode": modeOf(v.Document)}
 	if share < 100 {
 		details["rolloutShare"] = share
