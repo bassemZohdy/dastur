@@ -90,7 +90,7 @@ type ruleIndex struct {
 
 // indexField holds the rules indexed on one input field.
 type indexField struct {
-	path    []string // input.a.b is [a b]
+	path    []string            // input.a.b is [a b]
 	all     map[indexKind][]int // positions of the rules indexed on this field, by the kind of their constant
 	buckets map[indexKey][]int
 }
