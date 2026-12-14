@@ -134,8 +134,8 @@ history below records earlier milestones.
 
 ## Not verified
 
-- The operator still needs a test running as a pod (TASK-017), and the
-  mirror has yet to be tested across regions.
+- The mirror has yet to be tested across regions. The operator runs as a
+  pod in CI since TASK-017.
 - [Ecosystem verification](docs/ecosystem.md#what-remains-unverified) also
   tracks package publication, analytics at scale, and other limits.
 - The benchmark ran on a shared 4-core cloud VM with the load generator in the
