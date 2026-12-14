@@ -58,7 +58,7 @@ type grpcAdapter struct {
 func (r *Runtime) newGRPCServer(tc *tls.Config, auth *authenticator) *grpc.Server {
 	const prefix = "interfaces.grpc"
 	timeout := r.cfg.Duration(prefix + ".requestTimeout")
-	unary := func(ctx context.Context, req any, _ *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (any, error) {
+	checked := func(ctx context.Context, req any, _ *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (any, error) {
 		md, _ := metadata.FromIncomingContext(ctx)
 		var certs []*x509.Certificate
 		if p, ok := peer.FromContext(ctx); ok {
@@ -88,6 +88,14 @@ func (r *Runtime) newGRPCServer(tc *tls.Config, auth *authenticator) *grpc.Serve
 			return nil, grpcError(&service.Error{Code: codeTimeout, Message: "the request did not finish within the request timeout"})
 		}
 		return res.v, res.err
+	}
+	// Each call is a span that continues the caller's trace (NFR-9). With
+	// tracing off the span does nothing.
+	unary := func(ctx context.Context, req any, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (any, error) {
+		ctx, end := r.tracer.GRPC(ctx, info.FullMethod)
+		v, err := checked(ctx, req, info, handler)
+		end(err, status.Code(err).String())
+		return v, err
 	}
 	opts := []grpc.ServerOption{
 		grpc.MaxRecvMsgSize(int(r.cfg.Int(prefix + ".maxRequestBytes"))),
@@ -129,6 +137,7 @@ func (a *grpcAdapter) Decide(ctx context.Context, in *pb.DecideRequest) (*pb.Dec
 	if perr != nil {
 		return nil, grpcError(perr)
 	}
+	annotateDecision(ctx, out)
 	resp, err := toProto(out)
 	if err != nil {
 		a.r.requestError(InterfaceGRPC, service.Internal)

@@ -400,7 +400,7 @@ Numeric targets are initial proposals. They are validated against a benchmark in
 | NFR-6 | Determinism | The same input and bundle always produce the same output for deterministic policies. |
 | NFR-7 | Security | Authenticated decision API. Signed bundles. Least-privilege Studio roles. Secrets never stored in policies or logs. |
 | NFR-8 | Privacy | Decision logs can contain personal data, so redaction, retention and access controls are configurable. |
-| NFR-9 | Observability | Latency histograms, decision counts by policy and status, bundle version and load errors as metrics. OpenTelemetry tracing. Structured logs. |
+| NFR-9 | Observability | Latency histograms, decision counts by policy and status, bundle version and load errors as metrics. OpenTelemetry tracing ([docs/tracing.md](docs/tracing.md)). Structured logs. |
 | NFR-10 | Portability | Container images. Runs on Kubernetes, including as a non-root user with an arbitrary UID. No cloud-vendor lock-in. |
 | NFR-11 | Self-hosting | No external SaaS dependency and no telemetry sent out of the deployment. |
 | NFR-12 | Safe failure | An invalid bundle is rejected and the previous one stays active. Unknown policy or missing bundle yields an explicit error, never an implicit allow. |
