@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	"github.com/google/cel-go/cel"
+	"github.com/google/cel-go/checker"
 	celast "github.com/google/cel-go/common/ast"
 	"github.com/google/cel-go/common/types"
 	"github.com/google/cel-go/common/types/ref"
@@ -76,6 +77,10 @@ func (*Engine) Capabilities() engine.Capabilities {
 type compiled struct {
 	program cel.Program
 	fields  []string
+	// tracked reports whether the program counts cost at run time. It is
+	// false when the worst-case cost is known at compile time to be under
+	// CostLimit, so the limit cannot be reached.
+	tracked bool
 }
 
 // Compile implements engine.Engine.
@@ -96,11 +101,31 @@ func (e *Engine) Compile(source string, kind engine.ResultKind, _ map[string]any
 			return nil, []engine.CompileError{{Line: 1, Column: 1, Message: fmt.Sprintf("a condition must be a boolean expression, this one is of type %s", t)}}
 		}
 	}
-	program, err := e.env.Program(ast, cel.CostLimit(CostLimit), cel.EvalOptions(cel.OptOptimize))
+	// Runtime cost accounting makes cel-go observe every node. Skip it when
+	// the static worst case (no size estimates, so any size-dependent
+	// expression is unbounded) is under the limit: the limit cannot trigger.
+	track := true
+	if est, err := e.env.EstimateCost(ast, noEstimates{}); err == nil && est.Max < CostLimit {
+		track = false
+	}
+	opts := []cel.ProgramOption{cel.EvalOptions(cel.OptOptimize)}
+	if track {
+		opts = append(opts, cel.CostLimit(CostLimit))
+	}
+	program, err := e.env.Program(ast, opts...)
 	if err != nil {
 		return nil, []engine.CompileError{{Message: err.Error()}}
 	}
-	return &compiled{program: program, fields: fieldsOf(ast)}, nil
+	return &compiled{program: program, fields: fieldsOf(ast), tracked: track}, nil
+}
+
+// noEstimates gives the cost estimator no size knowledge, so the estimate is
+// an upper bound only for expressions whose cost does not depend on sizes.
+type noEstimates struct{}
+
+func (noEstimates) EstimateSize(checker.AstNode) *checker.SizeEstimate { return nil }
+func (noEstimates) EstimateCallCost(string, string, *checker.AstNode, []checker.AstNode) *checker.CallEstimate {
+	return nil
 }
 
 // fieldsOf collects the select chains rooted at `input`, for example
