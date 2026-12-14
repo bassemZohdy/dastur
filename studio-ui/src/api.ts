@@ -14,6 +14,7 @@ export interface TraceNode {
   policy?: string; version?: number; defaultApplied?: boolean; onIndeterminateApplied?: boolean; evaluated?: TraceNode[];
   evaluator?: string; evaluatorType?: string; scores?: Record<string, number>;
 }
+export interface OutcomeTypeUse { id: string; namespace?: string; draft?: boolean; versions: number[] }
 export interface SharedOutcomeType { name: string; description?: string; kind: 'enum' | 'value'; values?: string[]; closed?: string; open?: string; schema?: Doc }
 export interface Output {
   status: 'FIRED' | 'NOT_APPLICABLE' | 'INDETERMINATE' | 'ESCALATE';
@@ -156,6 +157,8 @@ export const api = {
     return call<{ policies: PolicySummary[] }>('GET', `/v1/policies${query ? `?${query}` : ''}`).then(r => r.policies);
   },
   listOutcomeTypes: () => call<{ outcomeTypes: SharedOutcomeType[] }>('GET', '/v1/outcome-types').then(r => r.outcomeTypes),
+  putOutcomeType: (name: string, definition: Doc) => call<SharedOutcomeType>('PUT', `/v1/outcome-types/${name}`, definition),
+  outcomeTypeUsage: (name: string) => call<{ outcomeType: string; policies: OutcomeTypeUse[] }>('GET', `/v1/outcome-types/${name}/usage`).then(r => r.policies),
   listNamespaces: () => call<{ namespaces: Namespace[] }>('GET', '/v1/namespaces').then(r => r.namespaces),
   getPolicy: (id: string) => call<PolicySummary>('GET', `/v1/policies/${id}`),
   createPolicy: (document: Doc) => call<Draft>('POST', '/v1/policies', { document }),

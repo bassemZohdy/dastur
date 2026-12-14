@@ -878,7 +878,26 @@ func Handler(s *Service, o HandlerOptions) http.Handler {
 		t, e := s.PutOutcomeType(r.Context(), name, in)
 		return 200, t, e
 	})
-	api("DELETE /v1/outcome-types/{id}", PermConfigure, func(_ http.ResponseWriter, r *http.Request) (int, any, *Error) {
+	api("GET /v1/outcome-types/{id}/usage", PermRead, func(_ http.ResponseWriter, r *http.Request) (int, any, *Error) {
+		name := r.PathValue("id")
+		if !validID(name) {
+			return 0, nil, errf(CodeNotFound, "there is no outcome type '%s'", name)
+		}
+		list, e := s.OutcomeTypeUsage(r.Context(), name)
+		if e != nil {
+			return 0, nil, e
+		}
+		// Only the policies the caller may read.
+		id := identityOf(r.Context())
+		visible := make([]OutcomeTypeUse, 0, len(list))
+		for _, u := range list {
+			if id.CanIn(PermRead, u.Namespace) {
+				visible = append(visible, u)
+			}
+		}
+		return 200, map[string]any{"outcomeType": name, "policies": visible}, nil
+	})
+	api("DELETE /v1/outcome-types/{id}", PermConfigure,func(_ http.ResponseWriter, r *http.Request) (int, any, *Error) {
 		name := r.PathValue("id")
 		if !validID(name) {
 			return 0, nil, errf(CodeNotFound, "there is no outcome type '%s'", name)
