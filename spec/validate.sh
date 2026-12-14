@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Spec and config parse check (TASK-002.1). Every *.json, *.yaml and *.yml
-# under spec/ and config/ must parse, when python3 or ruby is available.
+# under spec/, config/ and examples/ must parse, when python3 or ruby is available.
 # Schema validation, examples, OpenAPI checks and conformance vectors are Go
 # tests (go test ./spec/ ./config/ ./core/...), run by .todo/check.sh.
 set -eu
@@ -24,9 +24,9 @@ if [ -n "$json_parser" ]; then
     fi
     echo "ok json: $f"
     json_files=$((json_files + 1))
-  done < <(find spec config -type f -name '*.json' 2>/dev/null || true)
+  done < <(find spec config examples -type f -name '*.json' 2>/dev/null || true)
   if [ "$json_files" -eq 0 ]; then
-    echo "no JSON files under spec/ or config/"
+    echo "no JSON files under spec/, config/ or examples/"
   fi
 else
   echo "no JSON parser available (python3 json / ruby missing): JSON parse skipped"

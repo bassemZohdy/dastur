@@ -1,0 +1,35 @@
+{
+  "id": "company-guardrail",
+  "description": "The company-wide base rules for agent tool calls. Project policies refer to it (see project-guardrail) so that these rules are written, reviewed and changed in one place.",
+  "owner": "platform-safety",
+  "scope": { "kind": "agent-action" },
+  "inputSchema": {
+    "type": "object",
+    "required": ["tool"],
+    "properties": {
+      "tool": { "type": "string" },
+      "recipientDomain": { "type": "string" }
+    }
+  },
+  "language": "cel@1",
+  "outcomeType": { "kind": "enum", "values": ["ALLOW", "DENY"], "closed": "DENY", "open": "ALLOW" },
+  "body": {
+    "kind": "ruleSet",
+    "combinator": "deny-overrides",
+    "rules": [
+      {
+        "id": "no-shell",
+        "when": "input.tool == \"shell\"",
+        "then": { "outcome": "DENY", "reason": "Company rule: no shell access" }
+      },
+      {
+        "id": "no-external-email",
+        "when": "input.tool == \"send_email\" && input.recipientDomain != \"example.org\"",
+        "then": { "outcome": "DENY", "reason": "Company rule: no email to outside domains" }
+      }
+    ]
+  },
+  "default": { "outcome": "ALLOW" },
+  "onIndeterminate": "fail-closed",
+  "mode": "enforce"
+}

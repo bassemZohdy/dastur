@@ -1,0 +1,40 @@
+{
+  "id": "rbac-document-access",
+  "description": "Role-based access: which actions each role may take on documents. Anything no role grants is denied.",
+  "owner": "platform-security",
+  "scope": { "kind": "data-access" },
+  "inputSchema": {
+    "type": "object",
+    "required": ["action", "roles"],
+    "properties": {
+      "action": { "type": "string", "enum": ["read", "write", "delete"] },
+      "roles": { "type": "array", "items": { "type": "string" } }
+    }
+  },
+  "language": "cel@1",
+  "outcomeType": { "kind": "enum", "values": ["ALLOW", "DENY"], "closed": "DENY", "open": "ALLOW" },
+  "body": {
+    "kind": "ruleSet",
+    "combinator": "first-match",
+    "rules": [
+      {
+        "id": "admin-can-do-anything",
+        "when": "\"admin\" in input.roles",
+        "then": { "outcome": "ALLOW", "reason": "Admins may do everything" }
+      },
+      {
+        "id": "editor-can-read-and-write",
+        "when": "\"editor\" in input.roles && input.action in [\"read\", \"write\"]",
+        "then": { "outcome": "ALLOW", "reason": "Editors may read and write" }
+      },
+      {
+        "id": "viewer-can-read",
+        "when": "\"viewer\" in input.roles && input.action == \"read\"",
+        "then": { "outcome": "ALLOW", "reason": "Viewers may read" }
+      }
+    ]
+  },
+  "default": { "outcome": "DENY", "reason": "No role grants this action" },
+  "onIndeterminate": "fail-closed",
+  "mode": "enforce"
+}

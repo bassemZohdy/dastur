@@ -1,0 +1,32 @@
+{
+  "id": "project-guardrail",
+  "description": "A project policy that builds on company-guardrail: it asks that policy first (use: rules, so only what its rules decide counts) and adds a rule of its own. Publish company-guardrail to the same environment before this one; the reference resolves to whichever version of it is active.",
+  "owner": "project-atlas",
+  "scope": { "kind": "agent-action", "project": "atlas" },
+  "inputSchema": {
+    "type": "object",
+    "required": ["tool"],
+    "properties": {
+      "tool": { "type": "string" },
+      "recipientDomain": { "type": "string" },
+      "path": { "type": "string" }
+    }
+  },
+  "language": "cel@1",
+  "outcomeType": { "kind": "enum", "values": ["ALLOW", "DENY"], "closed": "DENY", "open": "ALLOW" },
+  "body": {
+    "kind": "ruleSet",
+    "combinator": "deny-overrides",
+    "rules": [
+      { "kind": "policy", "id": "company-rules", "policy": "company-guardrail", "use": "rules" },
+      {
+        "id": "no-writes-outside-workspace",
+        "when": "input.tool == \"write_file\" && !input.path.startsWith(\"/workspace/\")",
+        "then": { "outcome": "DENY", "reason": "Project rule: files are written under /workspace only" }
+      }
+    ]
+  },
+  "default": { "outcome": "ALLOW" },
+  "onIndeterminate": "fail-closed",
+  "mode": "enforce"
+}

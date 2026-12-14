@@ -1,0 +1,54 @@
+{
+  "tests": [
+    {
+      "name": "owner may write",
+      "input": {
+        "action": "write",
+        "user": { "id": "dana", "department": "sales" },
+        "resource": { "owner": "dana", "department": "sales" }
+      },
+      "expect": { "status": "FIRED", "outcome": "ALLOW", "rule": "owner-has-full-access" }
+    },
+    {
+      "name": "manager of the department may write",
+      "input": {
+        "action": "write",
+        "user": { "id": "mo", "department": "sales", "isManager": true },
+        "resource": { "owner": "dana", "department": "sales" }
+      },
+      "expect": { "outcome": "ALLOW", "rule": "department-manager-has-full-access" }
+    },
+    {
+      "name": "colleague may read",
+      "input": {
+        "action": "read",
+        "user": { "id": "sam", "department": "sales" },
+        "resource": { "owner": "dana", "department": "sales" }
+      },
+      "expect": { "outcome": "ALLOW", "rule": "department-can-read" }
+    },
+    {
+      "name": "colleague may not write",
+      "input": {
+        "action": "write",
+        "user": { "id": "sam", "department": "sales", "isManager": false },
+        "resource": { "owner": "dana", "department": "sales" }
+      },
+      "expect": { "outcome": "DENY", "defaultApplied": true }
+    },
+    {
+      "name": "a manager of another department is a stranger",
+      "input": {
+        "action": "read",
+        "user": { "id": "ria", "department": "legal", "isManager": true },
+        "resource": { "owner": "dana", "department": "sales" }
+      },
+      "expect": { "outcome": "DENY", "defaultApplied": true }
+    },
+    {
+      "name": "a request without a resource is invalid and fails closed",
+      "input": { "action": "read", "user": { "id": "sam", "department": "sales" } },
+      "expect": { "outcome": "DENY", "onIndeterminateApplied": true }
+    }
+  ]
+}

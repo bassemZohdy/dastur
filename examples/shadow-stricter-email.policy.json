@@ -1,0 +1,26 @@
+{
+  "id": "shadow-stricter-email",
+  "description": "A candidate rule in shadow mode: it is evaluated and logged on every request but gives the caller no verdict (the answer is NOT_APPLICABLE). Watch the decision log to see how often it would deny before switching mode to enforce in a new version.",
+  "owner": "platform-safety",
+  "scope": { "kind": "agent-action" },
+  "inputSchema": {
+    "type": "object",
+    "required": ["tool"],
+    "properties": {
+      "tool": { "type": "string" },
+      "recipientDomain": { "type": "string" },
+      "attachments": { "type": "integer", "minimum": 0 }
+    }
+  },
+  "language": "cel@1",
+  "outcomeType": { "kind": "enum", "values": ["ALLOW", "DENY"], "closed": "DENY", "open": "ALLOW" },
+  "body": {
+    "kind": "rule",
+    "id": "no-attachments-to-outside",
+    "when": "input.tool == \"send_email\" && input.recipientDomain != \"example.org\" && has(input.attachments) && input.attachments > 0",
+    "then": { "outcome": "DENY", "reason": "Candidate: no attachments to outside domains" }
+  },
+  "default": { "outcome": "ALLOW" },
+  "onIndeterminate": "fail-open",
+  "mode": "shadow"
+}

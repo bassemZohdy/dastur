@@ -1,0 +1,44 @@
+{
+  "id": "rate-limit",
+  "description": "Quota rule on counters the caller sends: how many requests the client made in the current minute and day, and the limits of its plan. Verdict keeps no counters; the caller (gateway, SDK) counts and the policy decides what the counts mean. Daily quota is checked before the per-minute burst limit.",
+  "owner": "api-platform",
+  "scope": { "kind": "rate-limit", "product": "public-api" },
+  "inputSchema": {
+    "type": "object",
+    "required": ["requestsLastMinute", "requestsToday", "plan"],
+    "properties": {
+      "requestsLastMinute": { "type": "integer", "minimum": 0 },
+      "requestsToday": { "type": "integer", "minimum": 0 },
+      "plan": { "type": "string", "enum": ["free", "pro"] }
+    }
+  },
+  "language": "cel@1",
+  "outcomeType": { "kind": "enum", "values": ["ALLOW", "THROTTLE", "DENY"], "closed": "DENY", "open": "ALLOW" },
+  "body": {
+    "kind": "ruleSet",
+    "combinator": "first-match",
+    "rules": [
+      {
+        "id": "daily-quota-used",
+        "when": "input.requestsToday >= (input.plan == \"pro\" ? 100000 : 1000)",
+        "then": {
+          "outcome": "DENY",
+          "reason": "The daily quota is used up",
+          "obligations": [{ "type": "retry-after", "seconds": 3600 }]
+        }
+      },
+      {
+        "id": "burst-limit",
+        "when": "input.requestsLastMinute >= (input.plan == \"pro\" ? 600 : 60)",
+        "then": {
+          "outcome": "THROTTLE",
+          "reason": "Too many requests in the last minute",
+          "obligations": [{ "type": "retry-after", "seconds": 60 }]
+        }
+      }
+    ]
+  },
+  "default": { "outcome": "ALLOW" },
+  "onIndeterminate": "fail-open",
+  "mode": "enforce"
+}

@@ -1,0 +1,34 @@
+{
+  "tests": [
+    {
+      "name": "a small payment is approved",
+      "input": { "amount": 250 },
+      "expect": { "status": "FIRED", "outcome": "APPROVE", "rule": "small-amount" }
+    },
+    {
+      "name": "the limit itself is still small",
+      "input": { "amount": 1000 },
+      "expect": { "outcome": "APPROVE" }
+    },
+    {
+      "name": "a mid-size payment with an approver is approved",
+      "input": { "amount": 20000, "approvedBy": "fatima" },
+      "expect": { "outcome": "APPROVE", "rule": "approved-by-a-person" }
+    },
+    {
+      "name": "a mid-size payment without an approver is escalated",
+      "input": { "amount": 20000 },
+      "expect": { "status": "ESCALATE", "outcome": null }
+    },
+    {
+      "name": "a payment above the hard limit is rejected even with an approver",
+      "input": { "amount": 90000, "approvedBy": "fatima" },
+      "expect": { "status": "FIRED", "outcome": "REJECT", "rule": "above-hard-limit" }
+    },
+    {
+      "name": "a negative amount is invalid input and is escalated",
+      "input": { "amount": -5 },
+      "expect": { "status": "ESCALATE" }
+    }
+  ]
+}

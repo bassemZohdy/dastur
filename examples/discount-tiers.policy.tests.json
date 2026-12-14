@@ -1,0 +1,39 @@
+{
+  "tests": [
+    {
+      "name": "gold with a large order gets the best discount",
+      "input": { "tier": "gold", "orderTotal": 800 },
+      "expect": { "status": "FIRED", "outcome": 20, "rule": "gold-large" }
+    },
+    {
+      "name": "gold with a small order gets 15",
+      "input": { "tier": "gold", "orderTotal": 40 },
+      "expect": { "outcome": 15, "rule": "gold" }
+    },
+    {
+      "name": "silver with a large order gets 10",
+      "input": { "tier": "silver", "orderTotal": 500 },
+      "expect": { "outcome": 10, "rule": "silver-large" }
+    },
+    {
+      "name": "silver with a small order gets 5",
+      "input": { "tier": "silver", "orderTotal": 499.99 },
+      "expect": { "outcome": 5, "rule": "silver" }
+    },
+    {
+      "name": "bronze with a very large order gets 3",
+      "input": { "tier": "bronze", "orderTotal": 1000 },
+      "expect": { "outcome": 3, "rule": "any-large" }
+    },
+    {
+      "name": "bronze with a small order gets no discount",
+      "input": { "tier": "bronze", "orderTotal": 20 },
+      "expect": { "outcome": 0, "defaultApplied": true }
+    },
+    {
+      "name": "an unknown tier is invalid input",
+      "input": { "tier": "platinum", "orderTotal": 20 },
+      "expect": { "status": "INDETERMINATE" }
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "id": "business-hours",
+  "description": "Time-window rule: back-office actions are allowed Monday to Friday, 08:00 to 17:59 UTC. A policy never reads a clock (evaluation is deterministic), so the caller sends the hour and the weekday.",
+  "owner": "operations",
+  "scope": { "kind": "business-rule", "area": "back-office" },
+  "inputSchema": {
+    "type": "object",
+    "required": ["hourUtc", "dayOfWeek"],
+    "properties": {
+      "hourUtc": { "type": "integer", "minimum": 0, "maximum": 23 },
+      "dayOfWeek": { "type": "integer", "minimum": 1, "maximum": 7, "description": "1 is Monday, 7 is Sunday." }
+    }
+  },
+  "language": "cel@1",
+  "outcomeType": { "kind": "enum", "values": ["ALLOW", "DENY"], "closed": "DENY", "open": "ALLOW" },
+  "body": {
+    "kind": "rule",
+    "id": "inside-business-hours",
+    "when": "input.dayOfWeek <= 5 && input.hourUtc >= 8 && input.hourUtc < 18",
+    "then": { "outcome": "ALLOW", "reason": "Inside business hours" }
+  },
+  "default": { "outcome": "DENY", "reason": "Outside business hours (Monday to Friday, 08:00 to 17:59 UTC)" },
+  "onIndeterminate": "fail-closed",
+  "mode": "enforce"
+}
