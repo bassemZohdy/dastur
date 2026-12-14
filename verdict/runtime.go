@@ -61,29 +61,30 @@ type Runtime struct {
 	log         *slog.Logger
 	metrics     *metrics
 	dlog        *decisionLog
-	shipper     *shipper       // nil unless decisionLog.ship.enabled
-	environment string         // the environment whose bundles are accepted; empty accepts any
-	acceptOlder bool           // accept a bundle that is not newer than the active one (ADR-022)
-	verifier    *sign.Verifier // nil: bundle signatures are not checked
+	shipper     *shipper // nil unless decisionLog.ship.enabled
+	environment string   // the environment whose bundles are accepted; empty accepts any
+	acceptOlder bool     // accept a bundle that is not newer than the active one (ADR-022)
+	verifier    *sign.Verifier
 	now         func() time.Time
 
-	loadOptions  bundle.LoadOptions
-	bundleFile   string // sync.bundleFile: the bundle to start from, "" for none
-	saveBundle   bool   // sync.saveBundle: keep bundleFile up to date
-	syncInterval time.Duration
-	syncTimeout  time.Duration
-	sync         syncState
-	syncDone     chan struct{}
-	wake         chan struct{} // a notification asks for a poll now
-	instance     string        // the name of this instance in Studio's fleet view
-	reports      bool          // bundle requests describe this instance (sync.report.enabled)
-	started      time.Time
-	pushURL      string // the notification stream; "" when sync.push is off
-	pushIdle     time.Duration
-	pushClient   *http.Client
-	pushState    atomic.Int32
-	pushDone     chan struct{}
-	cancel       context.CancelFunc
+	loadOptions   bundle.LoadOptions
+	allowUnsigned bool   // permits unverified bundles when no trusted keys are configured
+	bundleFile    string // sync.bundleFile: the bundle to start from, "" for none
+	saveBundle    bool   // sync.saveBundle: keep bundleFile up to date
+	syncInterval  time.Duration
+	syncTimeout   time.Duration
+	sync          syncState
+	syncDone      chan struct{}
+	wake          chan struct{} // a notification asks for a poll now
+	instance      string        // the name of this instance in Studio's fleet view
+	reports       bool          // bundle requests describe this instance (sync.report.enabled)
+	started       time.Time
+	pushURL       string // the notification stream; "" when sync.push is off
+	pushIdle      time.Duration
+	pushClient    *http.Client
+	pushState     atomic.Int32
+	pushDone      chan struct{}
+	cancel        context.CancelFunc
 
 	mu        sync.Mutex
 	listeners map[string]net.Listener
@@ -151,6 +152,7 @@ func New(cfg *config.Config, opts Options) (*Runtime, error) {
 		return nil, fmt.Errorf("sync.trustedKeys: %w", err)
 	}
 	r.verifier = verifier
+	r.allowUnsigned = cfg.Bool("sync.allowUnsigned")
 	r.environment = cfg.String("sync.environment")
 	r.acceptOlder = cfg.Bool("sync.acceptOlderBundles")
 	r.source = opts.Source
@@ -241,8 +243,10 @@ func (r *Runtime) Start(ctx context.Context) (err error) {
 	r.log.Info("effective configuration", "config", r.cfg.Masked())
 	if r.verifier != nil {
 		r.log.Info("only signed bundles are accepted", "trustedKeyIds", strings.Join(r.verifier.KeyIDs(), ","))
+	} else if r.allowUnsigned {
+		r.log.Warn("bundle signatures are not checked because sync.allowUnsigned is true; configure sync.trustedKeys to verify bundles")
 	} else {
-		r.log.Warn("bundle signatures are not checked; set sync.trustedKeys to accept only signed bundles (FR-3.3)")
+		r.log.Warn("bundles will be refused until sync.trustedKeys is configured")
 	}
 	for _, w := range r.cfg.Warnings() {
 		r.log.Warn(w)

@@ -249,6 +249,11 @@ func (r *Runtime) activate(raw []byte, signature, etag, origin string) error {
 		if err := r.verifier.Verify(raw, signature); err != nil {
 			return err
 		}
+	} else if !r.allowUnsigned {
+		if strings.TrimSpace(signature) == "" {
+			return errors.New("unsigned bundle refused: configure sync.trustedKeys and sign bundles, or explicitly set sync.allowUnsigned for local development")
+		}
+		return errors.New("bundle signature cannot be verified: configure sync.trustedKeys, or explicitly set sync.allowUnsigned for local development")
 	}
 	loaded, err := bundle.Load(raw, r.engines, r.loadOptions)
 	if err != nil {
@@ -303,9 +308,8 @@ func (r *Runtime) loadBundleFile() error {
 	raw, err := readFileLimited(r.bundleFile, r.loadOptions.MaxBytes)
 	if err == nil {
 		signature := ""
-		if r.verifier != nil {
-			// A missing signature file is an unsigned bundle, which the
-			// verifier refuses with a message that says so.
+		if r.verifier != nil || !r.allowUnsigned {
+			// A missing signature file means the bundle is unsigned.
 			if sig, serr := readFileLimited(r.bundleFile+sign.FileSuffix, 4096); serr == nil {
 				signature = string(sig)
 			} else if !errors.Is(serr, os.ErrNotExist) {

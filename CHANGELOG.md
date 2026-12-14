@@ -45,6 +45,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **TASK-018** (fix): Verdict requires a trusted bundle signature by default for endpoint sync and local bundle files. The local Compose quickstart explicitly allows unsigned bundles, and trusted keys always require verification. Ref: docs/adr/018-bundle-signing.md. Validated: `bash .todo/check.sh`. Docs: updated HANDOFF.md, README.md, deploy/README.md, docs/adr/018-bundle-signing.md, docs/adr/README.md, docs/configuration.md, docs/security-review.md.
 - **TASK-012** (docs): Record the passing CI run on main, including the Compose quickstart and browser test, and document the remaining verification gaps. Validated: `bash .todo/check.sh`. Docs: updated HANDOFF.md, README.md, docs/ecosystem.md.
 - Owner's decisions on ADR-041 (2026-12-13)
   - ADR-041 decided with three changes and Proposed until they land: saved test cases belong to a version (TASK-027), a non-loopback operations interface needs the acknowledgment (TASK-028), and `onChildIndeterminate` takes `propagate`, `skip` or a stated outcome in every combinator, amending ADR-011 (TASK-029). `README.md` section 8, `HANDOFF.md` and the ADR index updated.

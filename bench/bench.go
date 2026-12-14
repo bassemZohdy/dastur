@@ -294,6 +294,7 @@ func runEndpoint(iface string, n, callers int, reload bool, o Options) (Endpoint
 	res := Endpoint{Interface: iface, Rules: n, Concurrency: callers}
 	cfg, err := config.Load(config.Verdict, config.Source{Env: []string{
 		"PM_VERDICT_SYNC_URL=http://unused.invalid/v1/bundles/latest", "PM_VERDICT_SYNC_INTERVAL=1h",
+		"PM_VERDICT_SYNC_ALLOW_UNSIGNED=true",
 		"PM_VERDICT_INTERFACES_HTTP_LISTEN=127.0.0.1:0", "PM_VERDICT_INTERFACES_GRPC_ENABLED=true",
 		"PM_VERDICT_INTERFACES_GRPC_LISTEN=127.0.0.1:0", "PM_VERDICT_INTERFACES_MANAGEMENT_LISTEN=127.0.0.1:0",
 	}})

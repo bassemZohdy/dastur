@@ -1,10 +1,10 @@
 # ADR-018: Bundle signing
 
-- Status: Proposed (written 2026-12-11 under FEAT-005.6; decided by the owner on 2026-12-13, accepted when TASK-018 lands)
+- Status: Accepted (decided 2026-12-13, implemented in TASK-018)
 - Date: 2026-12-11
 - Decision ID: D14
 - Related: ADR-002, ADR-005, ADR-007, ADR-016, FR-3.1, FR-3.2, FR-3.3, FR-3.5, NFR-7
-- Settled by: FEAT-005.6
+- Settled by: FEAT-005.6, TASK-018
 
 ## Context
 
@@ -40,7 +40,7 @@ Forces:
    The value is `ed25519:<key id>:<base64 signature>`. The key id is the first 16 hex characters of the SHA-256 of the public key; it only tells the verifier which trusted key to try.
 4. **Studio signs when it serves.** The private key is the setting `studio.signing.privateKey` (a secret, normally given through `PM_STUDIO_SIGNING_PRIVATE_KEY_FILE`), an Ed25519 key in PKCS#8 PEM. Signing at serving time needs no stored signatures, so the bundle already published is signed as soon as a key is configured, and a new key takes effect at the next request.
 5. **Verdict verifies before anything else.** `verdict.sync.trustedKeys` lists the public keys it trusts, each as `ed25519:<base64 of the 32 bytes>`. When the list is not empty, a bundle from the endpoint or from the bundle file is accepted only with a signature that one of those keys made. An unsigned bundle, a signature by an unknown key, a damaged signature and a signature for other bytes are all refused the same way: the bundle is rejected, the active bundle stays, and the rejection is counted and logged like any other bad bundle. The check runs before the archive is opened, so unverified bytes are never parsed.
-6. **Verification is on when keys are configured.** With no trusted key, Verdict accepts unsigned bundles as before and says so in its startup log. This keeps the quickstart at one command; the security review (FEAT-005.11) decides whether production profiles should refuse to start without keys.
+6. **Verification is required by default.** Without trusted keys, Verdict refuses bundles from both the endpoint and the local file. With no trusted keys, `verdict.sync.allowUnsigned: true` opts out of verification. The local Compose quickstart sets it because it has no signing key. Configuring a trusted key always requires verification, even when the opt-out is set.
 7. **Rotation.** Add the new public key to every Verdict, switch Studio to the new private key, then remove the old public key. Verdict trusts every listed key, so each step is safe on its own.
 8. **Saved bundles.** When Verdict saves the bundle it activated (`sync.saveBundle`), it saves the signature with it, so the next start verifies the file the same way.
 
@@ -52,14 +52,7 @@ Forces:
 - A third-party tool can verify a bundle with any Ed25519 implementation: hash the file, prefix it, check the signature.
 - The decision API and the bundle format do not change.
 
-## To confirm
-
-- The owner accepts Ed25519 detached signatures as the scheme, and that rollback protection is deferred.
-- Whether verification should become mandatory outside development (decision 6).
-
 ## Owner's decisions (2026-12-13)
 
-The owner settled the open points on 2026-12-13. The record stays Proposed until TASK-018 builds what changed, because an accepted record does not describe code that does not exist.
-
-- Verification becomes mandatory by default: a Verdict refuses unsigned bundles unless a setting allows them, and the Compose quickstart sets that setting. TASK-018 builds it, and the record is accepted when it lands.
+- TASK-018 makes verification mandatory by default and lets Compose explicitly opt out for the local demo.
 - Ed25519 detached signatures stay the scheme. Rollback protection is provided by ADR-022.

@@ -155,8 +155,9 @@ that differs, and a configuration that is not valid changes nothing.
 
 ## Signed bundles
 
-The quickstart serves unsigned bundles. To have Verdict accept only bundles
-your Studio signed ([ADR-018](../docs/adr/018-bundle-signing.md)):
+Verdict requires bundle signatures by default. The local quickstart has no
+signing key, so Compose explicitly sets `PM_VERDICT_SYNC_ALLOW_UNSIGNED=true`.
+For a signed deployment ([ADR-018](../docs/adr/018-bundle-signing.md)):
 
 1. Make a key pair. The private key goes to the file; the public key is
    printed.
@@ -169,12 +170,13 @@ your Studio signed ([ADR-018](../docs/adr/018-bundle-signing.md)):
    `PM_STUDIO_SIGNING_PRIVATE_KEY_FILE=/path/to/studio-signing.pem`.
 3. Give every Verdict the printed public key:
    `PM_VERDICT_SYNC_TRUSTED_KEYS=ed25519:...`.
+4. Remove `PM_VERDICT_SYNC_ALLOW_UNSIGNED` from the deployment. With trusted
+   keys configured, Verdict always verifies signatures.
 
-Both components say in their startup log whether signing and verification are
-on. With a trusted key set, Verdict rejects an unsigned or wrongly signed
-bundle and keeps deciding with the one it has; the rejection is logged and
-counted as a `rejected` sync in the metrics. A bundle loaded from a file needs its
-signature next to it, in `<bundle file>.sig`.
+Both components report their signing configuration at startup. Verdict rejects
+an unsigned or wrongly signed bundle and keeps deciding with the one it has.
+The rejection is logged and counted as a `rejected` sync in the metrics. A
+bundle loaded from a file needs its signature next to it, in `<bundle file>.sig`.
 
 To rotate, list the old and the new public key in
 `PM_VERDICT_SYNC_TRUSTED_KEYS`, switch Studio to the new private key, then

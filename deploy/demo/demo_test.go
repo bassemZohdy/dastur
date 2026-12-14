@@ -41,6 +41,7 @@ func TestDemo(t *testing.T) {
 	}
 	vcfg, err := config.Load(config.Verdict, config.Source{Env: []string{
 		"PM_VERDICT_SYNC_URL=http://" + st.Addr() + "/v1/bundles/latest", "PM_VERDICT_SYNC_API_KEY=" + bundleKey,
+		"PM_VERDICT_SYNC_ALLOW_UNSIGNED=true",
 		"PM_VERDICT_SYNC_INTERVAL=100ms", "PM_VERDICT_INTERFACES_HTTP_LISTEN=127.0.0.1:0",
 		"PM_VERDICT_INTERFACES_HTTP_AUTH_MODE=apiKey", "PM_VERDICT_INTERFACES_HTTP_AUTH_API_KEY=" + verdictKey,
 		"PM_VERDICT_INTERFACES_MANAGEMENT_LISTEN=127.0.0.1:0", "PM_VERDICT_DECISION_LOG_SINK=discard",

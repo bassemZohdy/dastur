@@ -11,8 +11,6 @@
 - [ ] **TASK-017** · P2 · mid · The operator runs as a pod in a CI cluster
   - Done when: a CI job starts a local cluster, installs the manifests of deploy/kubernetes with the built image, and a created Policy object reaches the status Published against a Studio in the cluster; `bash .todo/check.sh`
   - Links: Depends: TASK-013
-- [ ] **TASK-018** · P1 · mid · Verdict refuses unsigned bundles by default (ADR-018)
-  - Done when: a Verdict without trusted keys refuses an unsigned bundle with a clear message unless a setting such as verdict.sync.allowUnsigned allows it, the Compose quickstart sets it and says why, docs/security-review.md finding 2 and ADR-018 are updated, and ADR-018 is Accepted; `bash .todo/check.sh`
 - [ ] **TASK-019** · P2 · low · Return the decision id to the caller (ADR-040)
   - Done when: a decide answer over HTTP, gRPC and the in-process library carries the id of its decision record, the output schema and the proto have the field, the vectors still pass, and ADR-040 is Accepted; `bash .todo/check.sh`
 - [ ] **TASK-020** · P2 · mid · Java SDK and CRD names under bassem.dev, SDKs versioned with the product (ADR-037, ADR-039)

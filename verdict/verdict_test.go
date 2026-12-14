@@ -34,12 +34,14 @@ import (
 )
 
 const testKey = "0123456789abcdef0123456789abcdef"
+const allowUnsignedFixtures = "PM_VERDICT_SYNC_ALLOW_UNSIGNED=true"
 
 // start runs a Verdict on free loopback ports with in-memory ports.
 func start(t *testing.T, env ...string) (*Runtime, *MemorySource, *MemorySink) {
 	t.Helper()
 	base := []string{
 		"PM_VERDICT_SYNC_URL=http://unused.invalid/v1/bundles/latest",
+		allowUnsignedFixtures,
 		"PM_VERDICT_INTERFACES_HTTP_LISTEN=127.0.0.1:0",
 		"PM_VERDICT_INTERFACES_GRPC_LISTEN=127.0.0.1:0",
 		"PM_VERDICT_INTERFACES_MANAGEMENT_LISTEN=127.0.0.1:0",
@@ -698,11 +700,11 @@ func TestHTTPSource(t *testing.T) {
 	defer srv.Close()
 	url := "http://" + l.Addr().String() + "/v1/bundles/latest"
 
-	run := func(key string, max int64) *Runtime {
-		cfg, err := config.Load(config.Verdict, config.Source{Env: []string{
+	run := func(key string, max int64, env ...string) *Runtime {
+		cfg, err := config.Load(config.Verdict, config.Source{Env: append([]string{
 			"PM_VERDICT_SYNC_URL=" + url, "PM_VERDICT_SYNC_API_KEY=" + key, "PM_VERDICT_SYNC_INTERVAL=1h", fmt.Sprintf("PM_VERDICT_LIMITS_MAX_BUNDLE_BYTES=%d", max),
 			"PM_VERDICT_INTERFACES_HTTP_LISTEN=127.0.0.1:0", "PM_VERDICT_INTERFACES_MANAGEMENT_ENABLED=false", "PM_VERDICT_DECISION_LOG_SINK=discard",
-		}})
+		}, env...)})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -713,7 +715,7 @@ func TestHTTPSource(t *testing.T) {
 		return rt
 	}
 	ctx := context.Background()
-	rt := run(testKey, 1<<20)
+	rt := run(testKey, 1<<20, allowUnsignedFixtures)
 	state = "none"
 	if r, err := rt.SyncOnce(ctx); r != "none" || err != nil {
 		t.Errorf("nothing published: %s %v", r, err)
@@ -723,6 +725,10 @@ func TestHTTPSource(t *testing.T) {
 		t.Errorf("a bundle that does not match its announced hash: %s", r)
 	}
 	state = "ok"
+	secure := run(testKey, 1<<20)
+	if r, err := secure.SyncOnce(ctx); r != "rejected" || err == nil || !strings.Contains(err.Error(), "unsigned bundle refused") || secure.Service().Bundle() != nil {
+		t.Errorf("TASK-018: unsigned endpoint response must be rejected by default: %s %v", r, err)
+	}
 	if r, err := rt.SyncOnce(ctx); r != "updated" || err != nil {
 		t.Errorf("first pull: %s %v", r, err)
 	}
@@ -754,7 +760,7 @@ func TestStartFromBundleFile(t *testing.T) {
 	v2 := buildBundle(t, examplePolicy(t, "guardrail-agent-tool.yaml", 2))
 	dir := t.TempDir()
 	file := filepath.Join(dir, "bundle.tar.gz")
-	listen := []string{"PM_VERDICT_INTERFACES_HTTP_LISTEN=127.0.0.1:0", "PM_VERDICT_INTERFACES_MANAGEMENT_LISTEN=127.0.0.1:0", "PM_VERDICT_SYNC_INTERVAL=1h"}
+	listen := []string{"PM_VERDICT_INTERFACES_HTTP_LISTEN=127.0.0.1:0", "PM_VERDICT_INTERFACES_MANAGEMENT_LISTEN=127.0.0.1:0", "PM_VERDICT_SYNC_INTERVAL=1h", allowUnsignedFixtures}
 	build := func(src BundleSource, env ...string) (*Runtime, error) {
 		cfg, err := config.Load(config.Verdict, config.Source{Env: append(append([]string{}, listen...), env...)})
 		if err != nil {
@@ -1243,12 +1249,18 @@ func TestSignedBundleFile(t *testing.T) {
 
 	// A file without a signature is an unsigned bundle.
 	write(file, v1)
+	if _, err := build(nil); err == nil || !strings.Contains(err.Error(), "sync.allowUnsigned") {
+		t.Errorf("TASK-018: an unsigned file must be refused by default with an explanation: %v", err)
+	}
 	if _, err := build(nil, trust); err == nil || !strings.Contains(err.Error(), "not signed") {
 		t.Errorf("an unsigned file: %v", err)
 	}
-	// The same file is fine for a runtime that checks no signatures.
-	if rt, err := build(nil); err != nil || version(rt) != float64(1) {
-		t.Errorf("no trusted keys: %v", err)
+	// A development runtime can explicitly opt in. The flag cannot bypass keys.
+	if rt, err := build(nil, allowUnsignedFixtures); err != nil || version(rt) != float64(1) {
+		t.Errorf("explicit opt-in with no trusted keys: %v", err)
+	}
+	if _, err := build(nil, trust, allowUnsignedFixtures); err == nil || !strings.Contains(err.Error(), "not signed") {
+		t.Errorf("unsigned opt-in with trusted keys must still verify: %v", err)
 	}
 	// With its signature it starts.
 	write(file+sign.FileSuffix, []byte(signer.Sign(v1)+"\n"))

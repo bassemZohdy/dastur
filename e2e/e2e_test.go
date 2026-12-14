@@ -78,6 +78,7 @@ func startVerdict(t *testing.T, syncURL string, env ...string) *verdict.Runtime 
 	t.Helper()
 	cfg, err := config.Load(config.Verdict, config.Source{Env: append([]string{
 		"PM_VERDICT_SYNC_URL=" + syncURL, "PM_VERDICT_SYNC_API_KEY=" + bundleKey, "PM_VERDICT_SYNC_INTERVAL=100ms", "PM_VERDICT_SYNC_TIMEOUT=1s",
+		"PM_VERDICT_SYNC_ALLOW_UNSIGNED=true",
 		"PM_VERDICT_INTERFACES_HTTP_LISTEN=127.0.0.1:0", "PM_VERDICT_INTERFACES_MANAGEMENT_LISTEN=127.0.0.1:0", "PM_VERDICT_DECISION_LOG_SINK=discard",
 	}, env...)})
 	if err != nil {

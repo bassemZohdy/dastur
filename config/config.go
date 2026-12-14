@@ -701,7 +701,7 @@ func (c *Config) Warnings() []string {
 			if !strings.HasPrefix(u, "http://") || loopbackURL(u) {
 				continue
 			}
-			if c.String("sync.trustedKeys") == "" {
+			if c.String("sync.trustedKeys") == "" && c.Bool("sync.allowUnsigned") {
 				out = append(out, fmt.Sprintf("%s is a plain HTTP address and sync.trustedKeys is empty: whoever can answer for that address decides the policies; use https, or sign the bundles", k))
 			}
 			if c.String("sync.apiKey") != "" {

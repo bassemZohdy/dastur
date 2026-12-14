@@ -208,6 +208,7 @@ func startVerdict(t *testing.T) (*verdict.Runtime, *verdict.MemorySource) {
 	t.Helper()
 	cfg, err := config.Load(config.Verdict, config.Source{Env: []string{
 		"PM_VERDICT_SYNC_URL=http://unused.invalid/v1/bundles/latest", "PM_VERDICT_SYNC_INTERVAL=1h",
+		"PM_VERDICT_SYNC_ALLOW_UNSIGNED=true",
 		"PM_VERDICT_INTERFACES_HTTP_LISTEN=127.0.0.1:0", "PM_VERDICT_INTERFACES_MANAGEMENT_LISTEN=127.0.0.1:0",
 		"PM_VERDICT_INTERFACES_HTTP_AUTH_MODE=apiKey", "PM_VERDICT_INTERFACES_HTTP_AUTH_API_KEY=" + apiKey,
 		"PM_VERDICT_INTERFACES_HTTP_ENDPOINTS_BATCH=true", "PM_VERDICT_DECISION_LOG_SINK=discard",

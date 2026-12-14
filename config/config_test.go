@@ -245,8 +245,8 @@ func TestAcknowledgedUnauthenticatedAccessWarns(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if w := cfg.Warnings(); len(w) != 2 || !strings.Contains(w[1], "allowUnauthenticatedNonLoopback is true") {
-		t.Errorf("expected the acknowledgment and the plain HTTP address to be warned about, got %v", w)
+	if w := cfg.Warnings(); len(w) != 1 || !strings.Contains(w[0], "allowUnauthenticatedNonLoopback is true") {
+		t.Errorf("expected the acknowledgment to be warned about, got %v", w)
 	}
 }
 
@@ -258,8 +258,10 @@ func TestPlainHTTPBundleAddressWarns(t *testing.T) {
 		env  []string
 		want []string
 	}{
-		{[]string{"PM_VERDICT_SYNC_URL=http://studio:8081/v1/bundles/latest"}, []string{"sync.trustedKeys is empty"}},
-		{[]string{"PM_VERDICT_SYNC_URL=http://studio:8081/v1/bundles/latest", "PM_VERDICT_SYNC_API_KEY=0123456789abcdef0123"}, []string{"sync.trustedKeys is empty", "sent to it unencrypted"}},
+		{[]string{"PM_VERDICT_SYNC_URL=http://studio:8081/v1/bundles/latest"}, nil},
+		{[]string{"PM_VERDICT_SYNC_URL=http://studio:8081/v1/bundles/latest", "PM_VERDICT_SYNC_ALLOW_UNSIGNED=true"}, []string{"sync.trustedKeys is empty"}},
+		{[]string{"PM_VERDICT_SYNC_URL=http://studio:8081/v1/bundles/latest", "PM_VERDICT_SYNC_API_KEY=0123456789abcdef0123"}, []string{"sent to it unencrypted"}},
+		{[]string{"PM_VERDICT_SYNC_URL=http://studio:8081/v1/bundles/latest", "PM_VERDICT_SYNC_ALLOW_UNSIGNED=true", "PM_VERDICT_SYNC_API_KEY=0123456789abcdef0123"}, []string{"sync.trustedKeys is empty", "sent to it unencrypted"}},
 		{[]string{"PM_VERDICT_SYNC_URL=http://studio:8081/v1/bundles/latest", "PM_VERDICT_SYNC_TRUSTED_KEYS=ed25519:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="}, nil},
 		{[]string{"PM_VERDICT_SYNC_URL=https://studio.example.com/v1/bundles/latest", "PM_VERDICT_SYNC_API_KEY=0123456789abcdef0123"}, nil},
 		{[]string{"PM_VERDICT_SYNC_URL=http://127.0.0.1:8081/v1/bundles/latest", "PM_VERDICT_SYNC_API_KEY=0123456789abcdef0123"}, nil},
