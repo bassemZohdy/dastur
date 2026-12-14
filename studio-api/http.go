@@ -642,6 +642,18 @@ func Handler(s *Service, o HandlerOptions) http.Handler {
 		v, e := s.GetVersion(r.Context(), id, n)
 		return 200, v, e
 	})
+	api("GET /v1/policies/{id}/versions/{version}/tests", PermRead, func(_ http.ResponseWriter, r *http.Request) (int, any, *Error) {
+		id, e := pathID(r)
+		if e != nil {
+			return 0, nil, e
+		}
+		n, err := strconv.Atoi(r.PathValue("version"))
+		if err != nil || n < 1 {
+			return 0, nil, errf(CodeNotFound, "policy '%s' has no version %s", id, r.PathValue("version"))
+		}
+		t, e := s.GetVersionTests(r.Context(), id, n)
+		return 200, t, e
+	})
 	api("GET /v1/policies/{id}/tests", PermRead, func(_ http.ResponseWriter, r *http.Request) (int, any, *Error) {
 		id, e := pathID(r)
 		if e != nil {

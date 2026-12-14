@@ -277,8 +277,8 @@ func (a *app) sync(args []string) error {
 			e.Action = studioclient.Unchanged
 			say("%s: %s is unchanged at version %d\n", s.c.file, s.id, st.Version)
 		case len(st.Changes) == 0 && st.Revision == 0:
-			e.Action = "update-tests"
-			say("%s: %s is unchanged at version %d; its test cases differ\n", s.c.file, s.id, st.Version)
+			e.Action = "publish"
+			say("%s: %s is unchanged at version %d; its test cases differ, so it is published as a new version\n", s.c.file, s.id, st.Version)
 		case len(st.Changes) == 0:
 			e.Action = "publish"
 			say("%s: %s is saved in Studio as a draft and not published\n", s.c.file, s.id)
@@ -294,7 +294,7 @@ func (a *app) sync(args []string) error {
 			}
 			say("%s", indent(core.FormatDiff(st.Changes)))
 		}
-		todo := e.Action == "create" || e.Action == "publish" || e.Action == "update-tests"
+		todo := e.Action == "create" || e.Action == "publish"
 		if todo {
 			pending++
 		}
@@ -318,8 +318,6 @@ func (a *app) sync(args []string) error {
 					say("  published as version %d in bundle %s\n", res.Version, res.Bundle)
 				case studioclient.InReview:
 					say("  not live yet: review %d asks to publish it and waits for a reviewer\n", res.Review)
-				case studioclient.TestsUpdated:
-					say("  test cases replaced\n")
 				}
 			}
 		}

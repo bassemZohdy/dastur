@@ -15,8 +15,8 @@ It needs the address of Studio in `POLICY_STUDIO_URL` (or `--studio`) and a toke
 1. **Reads every policy file under the directory**, in subdirectories too: each `.yaml`, `.yml` or `.json` file that is not a test-cases file (`NAME.tests.yaml`). A file that is not a policy document stops the run, and so does an id that two files define. Names that start with a dot are passed over.
 2. **Validates and tests all of them** with the same Core that Studio and Verdict run. The test cases of `fee.yaml` are in `fee.tests.yaml` beside it. If one file is invalid or one case fails, nothing is sent for any file.
 3. **Compares each with Studio** and prints what differs, as the same structural diff as `pm diff`.
-4. **Publishes what differs**, a policy after the ones it refers to: the draft is saved, the test cases are saved, and Studio is asked to publish with the commit as the note.
-5. **Changes nothing for what is the same.** Run it again and it prints `nothing to do` and writes nothing, not even to the audit log.
+4. **Publishes what differs**, a policy after the ones it refers to: the draft is saved with its test cases, and Studio is asked to publish with the commit as the note. Test cases belong to a version ([ADR-041](adr/041-choices-made-without-a-record.md)): a version is published with them and keeps them, so a change to `fee.tests.yaml` alone is published as a new version.
+5. **Changes nothing for what is the same**, document and test cases. Run it again and it prints `nothing to do` and writes nothing, not even to the audit log.
 
 `--dry-run` stops after step 3. `--json` prints the result as one JSON document.
 
