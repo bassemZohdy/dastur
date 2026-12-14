@@ -58,9 +58,14 @@
               "x-secret": true
             },
             "trustedKeys": {
-              "description": "Public keys whose bundle signatures Verdict accepts (FR-3.3, ADR-018), separated by commas or white space, each as ed25519:<base64 of the 32-byte key>. When the list is not empty, a bundle from the endpoint or from bundleFile is accepted only with a valid signature by one of these keys; anything else is rejected and the active bundle stays. Empty accepts unsigned bundles, and the startup log says so. List two keys while rotating.",
+              "description": "Public keys whose bundle signatures Verdict accepts (FR-3.3, ADR-018), separated by commas or white space, each as ed25519:<base64 of the 32-byte key>. When the list is not empty, a bundle from the endpoint or bundleFile is accepted only with a valid signature by one of these keys. With an empty list, bundles are refused unless allowUnsigned is true. List two keys while rotating.",
               "type": "string",
               "default": ""
+            },
+            "allowUnsigned": {
+              "description": "Allow Verdict to load bundles without checking signatures when no trusted keys are configured. Use only for local demos and tests. Setting trustedKeys always requires signature verification.",
+              "type": "boolean",
+              "default": false
             },
             "acceptOlderBundles": {
               "description": "Accept a bundle that is older than the active one (ADR-022). By default a Verdict that verifies signatures (trustedKeys) refuses a bundle whose sequence is not higher than that of its active bundle, so that a copy of an old bundle, which still carries a valid signature, cannot bring back rules that were withdrawn. Set this to true only for the time it takes to recover after the Registry was restored from a backup or replaced, when its bundles start again from a lower sequence. Without trustedKeys the sequence is not checked, because an unsigned bundle can claim any.",

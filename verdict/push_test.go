@@ -275,6 +275,7 @@ func TestBundleRequestsDescribeTheInstance(t *testing.T) {
 	newRuntime := func(env ...string) *Runtime {
 		cfg, err := config.Load(config.Verdict, config.Source{Env: append([]string{
 			"PM_VERDICT_SYNC_URL=" + srv.URL + "/v1/bundles/latest", "PM_VERDICT_SYNC_INTERVAL=30s",
+			allowUnsignedFixtures,
 			"PM_VERDICT_INTERFACES_HTTP_LISTEN=127.0.0.1:0", "PM_VERDICT_INTERFACES_MANAGEMENT_LISTEN=127.0.0.1:0",
 		}, env...)})
 		if err != nil {

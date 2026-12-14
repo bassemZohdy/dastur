@@ -40,7 +40,7 @@ Accepting a record means changing its status and date in the same commit that ca
 | [015](015-pluggable-engines-and-ports.md) | Pluggable engines and ports | Accepted | D11 | TASK-001.9 |
 | [016](016-decision-interfaces-and-feature-flags.md) | Interfaces and interface feature flags | Accepted | D12 | TASK-001.10 |
 | [017](017-runtime-flavors-and-performance-budget.md) | Runtime flavors and performance budget | Accepted (2026-12-13) | D13 | TASK-009 |
-| [018](018-bundle-signing.md) | Bundle signing | Proposed (decided 2026-12-13; accepted when TASK-018 lands) | D14 | FEAT-005.6 |
+| [018](018-bundle-signing.md) | Bundle signing | Accepted (decided 2026-12-13) | D14 | FEAT-005.6, TASK-018 |
 | [019](019-authentication-and-roles.md) | Authentication modes and Studio roles | Accepted (2026-12-13) | D15 | FEAT-005.7 |
 | [020](020-environments-and-promotion.md) | Environments and promotion | Accepted (2026-12-13) | D16 | FEAT-005.8 |
 | [021](021-fleet-view-and-bundle-notification.md) | Fleet view from bundle requests, and how bundle notification works | Accepted (2026-12-13) | D17 | FEAT-005.9 |

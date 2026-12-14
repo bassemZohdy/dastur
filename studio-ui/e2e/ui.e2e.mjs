@@ -291,6 +291,7 @@ try {
   execFileSync('go', ['build', '-o', verdictBin, './verdict/cmd/verdict'], { cwd: repo, stdio: 'inherit' });
   verdict = spawn(verdictBin, [], {
     env: {
+      PM_VERDICT_SYNC_ALLOW_UNSIGNED: 'true',
       PATH: process.env.PATH, PM_VERDICT_SYNC_URL: `${base}/v1/bundles/latest`, PM_VERDICT_SYNC_PUSH_ENABLED: 'true', PM_VERDICT_SYNC_REPORT_INSTANCE_ID: 'verdict-ui-e2e',
       PM_VERDICT_SYNC_INTERVAL: '1s', PM_VERDICT_INTERFACES_HTTP_LISTEN: `127.0.0.1:${port + 1000}`, PM_VERDICT_INTERFACES_MANAGEMENT_LISTEN: `127.0.0.1:${port + 2000}`,
       PM_VERDICT_LOG_LEVEL: 'error', PM_VERDICT_DECISION_LOG_SINK: 'discard', PM_VERDICT_DECISION_LOG_SHIP_ENABLED: 'true', PM_VERDICT_DECISION_LOG_SHIP_INTERVAL: '200ms',

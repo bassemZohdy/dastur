@@ -127,6 +127,7 @@ func TestExternalEngineLeaves(t *testing.T) {
 `), 0o600)
 	cfg, err := config.Load(config.Verdict, config.Source{Env: []string{
 		"PM_VERDICT_SYNC_URL=http://unused.invalid/v1/bundles/latest", "PM_VERDICT_INTERFACES_HTTP_LISTEN=127.0.0.1:0",
+		allowUnsignedFixtures,
 		"PM_VERDICT_INTERFACES_MANAGEMENT_LISTEN=127.0.0.1:0", "PM_VERDICT_SYNC_INTERVAL=1h", "PM_VERDICT_EVALUATORS_FILE=" + file,
 	}})
 	if err != nil {
@@ -247,6 +248,7 @@ func TestClassifierLeaf(t *testing.T) {
 	os.WriteFile(file, []byte(`evaluators: [{name: content-classifier, type: classifier, protocol: http, url: "`+classifier.URL+`"}]`), 0o600)
 	cfg, err := config.Load(config.Verdict, config.Source{Env: []string{
 		"PM_VERDICT_SYNC_URL=http://unused.invalid/v1/bundles/latest", "PM_VERDICT_INTERFACES_HTTP_LISTEN=127.0.0.1:0",
+		allowUnsignedFixtures,
 		"PM_VERDICT_INTERFACES_MANAGEMENT_LISTEN=127.0.0.1:0", "PM_VERDICT_SYNC_INTERVAL=1h", "PM_VERDICT_EVALUATORS_FILE=" + file,
 	}})
 	if err != nil {

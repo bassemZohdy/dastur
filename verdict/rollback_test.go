@@ -120,7 +120,7 @@ func TestOlderBundleIsRefused(t *testing.T) {
 	os.Remove(file + sign.FileSuffix)
 	src = &MemorySource{}
 	src.Set(second)
-	open := run(src)
+	open := run(src, allowUnsignedFixtures)
 	src.Set(first)
 	if result, err := open.SyncOnce(context.Background()); result != "updated" || err != nil || serving(open) != 1 {
 		t.Errorf("without trusted keys: %s %v", result, err)

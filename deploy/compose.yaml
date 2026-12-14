@@ -67,6 +67,8 @@ services:
     <<: *hardening
     environment:
       PM_VERDICT_SYNC_URL: http://studio:8081/v1/bundles/latest
+      # The local demo has no signing key. Leave this off in real deployments.
+      PM_VERDICT_SYNC_ALLOW_UNSIGNED: "true"
       PM_VERDICT_SYNC_API_KEY: ${PM_DEMO_BUNDLE_KEY:-dev-only-bundle-key}
       PM_VERDICT_SYNC_INTERVAL: ${PM_DEMO_SYNC_INTERVAL:-2s}
       # Send every decision record to Studio as well as to stdout.

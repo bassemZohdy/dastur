@@ -22,6 +22,7 @@ func TestShadowThenEnforce(t *testing.T) {
 
 	cfg, err := config.Load(config.Verdict, config.Source{Env: []string{
 		"PM_VERDICT_SYNC_URL=" + studioURL + "/v1/bundles/latest", "PM_VERDICT_SYNC_API_KEY=" + bundleKey, "PM_VERDICT_SYNC_INTERVAL=100ms",
+		"PM_VERDICT_SYNC_ALLOW_UNSIGNED=true",
 		"PM_VERDICT_INTERFACES_HTTP_LISTEN=127.0.0.1:0", "PM_VERDICT_INTERFACES_MANAGEMENT_LISTEN=127.0.0.1:0",
 	}})
 	if err != nil {

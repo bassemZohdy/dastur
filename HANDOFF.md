@@ -48,11 +48,10 @@ Snapshot: 2026-12-11.
   signed bundles: Studio signs each bundle it serves with an Ed25519 key
   (`studio.signing.privateKey`), Verdict accepts only bundles signed by a key
   in `verdict.sync.trustedKeys`, and `pm keygen` makes the pair
-  (`deploy/README.md`, "Signed bundles"). To know: verification is opt-in, an
-  empty key list accepts unsigned bundles and the startup log says so; a
-  signature covers the bundle hash only, so an attacker who can answer for
-  Studio can replay an older signed bundle (no rollback protection); and the
-  Compose quickstart stays unsigned. FEAT-005.7, authentication: `jwt`
+  (`deploy/README.md`, "Signed bundles"). TASK-018 makes verification the
+  default, and the unsigned Compose demo explicitly sets `sync.allowUnsigned`.
+  TASK-010 adds signed bundle sequences for rollback protection.
+  FEAT-005.7, authentication: `jwt`
   and `mtls` on Verdict's decision interfaces, `oidc` for Studio with the
   five roles enforced from `spec/roles.yaml`, and sign-in in the UI
   (`deploy/README.md`, "Sign-in and roles"). To know: it was tested against a
@@ -116,12 +115,11 @@ Snapshot: 2026-12-11.
 
 Settled on 2026-12-13:
 
-- **ADR-017 and ADR-019 to ADR-036 and ADR-038 are Accepted.** Each ends
+- **ADR-017 to ADR-036 and ADR-038 are Accepted.** Each ends
   with "Owner's decisions (2026-12-13)", which settles its open points.
   Most open points are "not now"; the ones wanted are backlog tasks.
-- **ADR-018, ADR-037, ADR-039 and ADR-040 are decided but stay Proposed**
-  until the code follows: signatures required by default (TASK-018), the
-  decision id returned to the caller (TASK-019), and the Java package,
+- **ADR-037, ADR-039 and ADR-040 are decided but stay Proposed**
+  until the code follows: the decision id returned to the caller (TASK-019), and the Java package,
   Maven group and CRD group under bassem.dev (TASK-020). Each task's last
   step is accepting its record.
 - **Cedar is not planned.** ADR-017 decision 3 was reworded before
