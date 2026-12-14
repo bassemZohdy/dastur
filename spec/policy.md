@@ -460,6 +460,7 @@ lenient policy, and changing a threshold is a new version.
 |---|---|
 | The text is absent or empty | `N`; the classifier is not asked |
 | The text is not a string | `I`, cause `INVALID_INPUT` |
+| The text is, or lies inside, a value under a `log.redact` path | `I`, cause `INVALID_INPUT`; the classifier is not asked |
 | A label asked about has no score, or a score outside 0 to 1 | `I`, cause `EVALUATOR_ERROR`. A missing score is never read as 0. |
 | The classifier fails or is late | as for any leaf |
 

@@ -52,4 +52,4 @@ The record was accepted on 2026-12-13. Its open points were settled as follows.
 
 - A mapping onto a specific model server: not now.
 - Combining labels in one entry: not now.
-- The text sent to a classifier honours the policy's redaction paths (TASK-022).
+- The text sent to a classifier honours the policy's redaction paths (TASK-022). A text that is, or lies inside, a value under a `log.redact` input path is not sent; the leaf is INDETERMINATE (`INVALID_INPUT`), not "does not apply", so a guardrail cannot pass for want of a text it may not see. The text is never masked to `[REDACTED]` and scored, which would read as harmless. Redaction otherwise still affects only the log.

@@ -163,3 +163,15 @@ func redactAt(v any, path []string) (any, bool) {
 	}
 	return v, false
 }
+
+// Input returns the input with only the redaction paths of the input
+// applied. A classifier is sent text from the input, and the policy keeps
+// these values out of the log, so it keeps them from a classifier too
+// (ADR-032). The argument is not changed.
+func (r *Redaction) Input(input map[string]any) map[string]any {
+	if r == nil {
+		return input
+	}
+	out, _ := r.Apply(input, Output{})
+	return out
+}
