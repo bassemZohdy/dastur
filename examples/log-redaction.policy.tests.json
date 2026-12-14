@@ -1,0 +1,40 @@
+{
+  "tests": [
+    {
+      "name": "an agent covering the region may look the customer up",
+      "input": {
+        "agentId": "a-17",
+        "ticketText": "My card ending 4242 was charged twice",
+        "customer": { "id": "c-9", "email": "dana@example.com", "region": "EU" },
+        "supportRegions": ["EU", "UK"]
+      },
+      "expect": { "status": "FIRED", "outcome": "ALLOW", "rule": "agent-serves-region" }
+    },
+    {
+      "name": "another region is denied",
+      "input": {
+        "agentId": "a-17",
+        "customer": { "id": "c-9", "email": "dana@example.com", "region": "US" },
+        "supportRegions": ["EU", "UK"]
+      },
+      "expect": { "outcome": "DENY", "defaultApplied": true }
+    },
+    {
+      "name": "an agent without regions is denied",
+      "input": {
+        "agentId": "a-18",
+        "customer": { "id": "c-9", "email": "dana@example.com", "region": "EU" }
+      },
+      "expect": { "outcome": "DENY", "defaultApplied": true }
+    },
+    {
+      "name": "a customer without an e-mail is invalid input and fails closed",
+      "input": {
+        "agentId": "a-17",
+        "customer": { "id": "c-9", "region": "EU" },
+        "supportRegions": ["EU"]
+      },
+      "expect": { "outcome": "DENY", "onIndeterminateApplied": true }
+    }
+  ]
+}

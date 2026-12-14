@@ -1,0 +1,34 @@
+{
+  "tests": [
+    {
+      "name": "admin may delete",
+      "input": { "action": "delete", "roles": ["admin"] },
+      "expect": { "status": "FIRED", "outcome": "ALLOW", "rule": "admin-can-do-anything" }
+    },
+    {
+      "name": "editor may write",
+      "input": { "action": "write", "roles": ["editor"] },
+      "expect": { "status": "FIRED", "outcome": "ALLOW", "rule": "editor-can-read-and-write" }
+    },
+    {
+      "name": "editor may not delete",
+      "input": { "action": "delete", "roles": ["editor"] },
+      "expect": { "status": "FIRED", "outcome": "DENY", "defaultApplied": true }
+    },
+    {
+      "name": "viewer may read but not write",
+      "input": { "action": "write", "roles": ["viewer"] },
+      "expect": { "status": "FIRED", "outcome": "DENY", "reason": "No role grants this action" }
+    },
+    {
+      "name": "a user without roles is denied",
+      "input": { "action": "read", "roles": [] },
+      "expect": { "outcome": "DENY", "defaultApplied": true }
+    },
+    {
+      "name": "an unknown action is invalid input and fails closed",
+      "input": { "action": "export", "roles": ["admin"] },
+      "expect": { "outcome": "DENY", "onIndeterminateApplied": true, "reason": "Input does not match the input schema" }
+    }
+  ]
+}

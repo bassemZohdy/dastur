@@ -1,0 +1,29 @@
+{
+  "tests": [
+    {
+      "name": "shell is denied",
+      "input": { "tool": "shell" },
+      "expect": { "status": "FIRED", "outcome": "DENY", "rule": "no-shell" }
+    },
+    {
+      "name": "external email is denied",
+      "input": { "tool": "send_email", "recipientDomain": "gmail.com" },
+      "expect": { "outcome": "DENY", "rule": "no-external-email" }
+    },
+    {
+      "name": "internal email is allowed",
+      "input": { "tool": "send_email", "recipientDomain": "example.org" },
+      "expect": { "outcome": "ALLOW", "defaultApplied": true }
+    },
+    {
+      "name": "any other tool is allowed",
+      "input": { "tool": "search" },
+      "expect": { "outcome": "ALLOW", "defaultApplied": true }
+    },
+    {
+      "name": "email without a recipient domain cannot be judged and fails closed",
+      "input": { "tool": "send_email" },
+      "expect": { "outcome": "DENY", "onIndeterminateApplied": true }
+    }
+  ]
+}

@@ -1,0 +1,54 @@
+{
+  "id": "discount-tiers",
+  "description": "Decision table: the discount in percent by customer tier and order total. Hit policy first: rows are tried top to bottom and the first match decides, so the more specific rows come first.",
+  "owner": "pricing",
+  "scope": { "kind": "pricing", "product": "orders" },
+  "inputSchema": {
+    "type": "object",
+    "required": ["tier", "orderTotal"],
+    "properties": {
+      "tier": { "type": "string", "enum": ["bronze", "silver", "gold"] },
+      "orderTotal": { "type": "number", "minimum": 0 }
+    }
+  },
+  "language": "cel@1",
+  "outcomeType": { "kind": "value", "schema": { "type": "number", "minimum": 0, "maximum": 100 } },
+  "body": {
+    "kind": "table",
+    "hitPolicy": "first",
+    "columns": [
+      { "id": "tier", "label": "Customer tier" },
+      { "id": "order-total", "label": "Order total" }
+    ],
+    "rows": [
+      {
+        "id": "gold-large",
+        "when": { "tier": "input.tier == \"gold\"", "order-total": "input.orderTotal >= 500.0" },
+        "then": { "outcome": 20, "reason": "Gold, order of 500 or more" }
+      },
+      {
+        "id": "gold",
+        "when": { "tier": "input.tier == \"gold\"" },
+        "then": { "outcome": 15, "reason": "Gold" }
+      },
+      {
+        "id": "silver-large",
+        "when": { "tier": "input.tier == \"silver\"", "order-total": "input.orderTotal >= 500.0" },
+        "then": { "outcome": 10, "reason": "Silver, order of 500 or more" }
+      },
+      {
+        "id": "silver",
+        "when": { "tier": "input.tier == \"silver\"" },
+        "then": { "outcome": 5, "reason": "Silver" }
+      },
+      {
+        "id": "any-large",
+        "when": { "order-total": "input.orderTotal >= 1000.0" },
+        "then": { "outcome": 3, "reason": "Order of 1000 or more" }
+      }
+    ]
+  },
+  "default": { "outcome": 0, "reason": "No discount" },
+  "onIndeterminate": "error",
+  "mode": "enforce"
+}

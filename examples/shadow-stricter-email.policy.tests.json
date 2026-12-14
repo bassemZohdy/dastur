@@ -1,0 +1,29 @@
+{
+  "tests": [
+    {
+      "name": "an attachment to an outside domain would be denied",
+      "input": { "tool": "send_email", "recipientDomain": "gmail.com", "attachments": 2 },
+      "expect": { "status": "FIRED", "outcome": "DENY", "rule": "no-attachments-to-outside" }
+    },
+    {
+      "name": "an attachment to the own domain is fine",
+      "input": { "tool": "send_email", "recipientDomain": "example.org", "attachments": 2 },
+      "expect": { "outcome": "ALLOW", "defaultApplied": true }
+    },
+    {
+      "name": "email without attachments is fine",
+      "input": { "tool": "send_email", "recipientDomain": "gmail.com", "attachments": 0 },
+      "expect": { "outcome": "ALLOW", "defaultApplied": true }
+    },
+    {
+      "name": "email without the attachments field is fine",
+      "input": { "tool": "send_email", "recipientDomain": "gmail.com" },
+      "expect": { "outcome": "ALLOW", "defaultApplied": true }
+    },
+    {
+      "name": "a negative attachment count is invalid input and fails open",
+      "input": { "tool": "send_email", "recipientDomain": "gmail.com", "attachments": -1 },
+      "expect": { "outcome": "ALLOW", "onIndeterminateApplied": true }
+    }
+  ]
+}

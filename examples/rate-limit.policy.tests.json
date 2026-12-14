@@ -1,0 +1,38 @@
+{
+  "tests": [
+    {
+      "name": "a quiet free client is allowed",
+      "input": { "requestsLastMinute": 3, "requestsToday": 40, "plan": "free" },
+      "expect": { "status": "FIRED", "outcome": "ALLOW", "defaultApplied": true }
+    },
+    {
+      "name": "a free client at 60 requests a minute is throttled",
+      "input": { "requestsLastMinute": 60, "requestsToday": 100, "plan": "free" },
+      "expect": {
+        "outcome": "THROTTLE",
+        "rule": "burst-limit",
+        "obligations": [{ "type": "retry-after", "seconds": 60 }]
+      }
+    },
+    {
+      "name": "the same rate is fine on the pro plan",
+      "input": { "requestsLastMinute": 60, "requestsToday": 100, "plan": "pro" },
+      "expect": { "outcome": "ALLOW" }
+    },
+    {
+      "name": "a used-up daily quota is denied before the burst limit is looked at",
+      "input": { "requestsLastMinute": 100, "requestsToday": 1000, "plan": "free" },
+      "expect": { "outcome": "DENY", "rule": "daily-quota-used" }
+    },
+    {
+      "name": "one below the daily quota is still allowed",
+      "input": { "requestsLastMinute": 1, "requestsToday": 999, "plan": "free" },
+      "expect": { "outcome": "ALLOW" }
+    },
+    {
+      "name": "a negative counter is invalid input and fails open",
+      "input": { "requestsLastMinute": -1, "requestsToday": 0, "plan": "free" },
+      "expect": { "outcome": "ALLOW", "onIndeterminateApplied": true }
+    }
+  ]
+}

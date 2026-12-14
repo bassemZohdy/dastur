@@ -1,0 +1,40 @@
+{
+  "id": "approval-escalation",
+  "description": "Amount limit with escalation. Up to 1000 is approved at once, above 50000 is refused. In between a payment needs an approver: without approvedBy the condition cannot be evaluated, the policy is INDETERMINATE and answers ESCALATE, which tells the caller to hand the decision to a person. It is not an allow and not a failure.",
+  "owner": "payments",
+  "scope": { "kind": "business-rule", "area": "payments" },
+  "inputSchema": {
+    "type": "object",
+    "required": ["amount"],
+    "properties": {
+      "amount": { "type": "number", "minimum": 0 },
+      "approvedBy": { "type": "string" }
+    }
+  },
+  "language": "cel@1",
+  "outcomeType": { "kind": "enum", "values": ["APPROVE", "REJECT"], "closed": "REJECT", "open": "APPROVE" },
+  "body": {
+    "kind": "ruleSet",
+    "combinator": "first-match",
+    "rules": [
+      {
+        "id": "small-amount",
+        "when": "input.amount <= 1000.0",
+        "then": { "outcome": "APPROVE", "reason": "Within the limit that needs no approval" }
+      },
+      {
+        "id": "above-hard-limit",
+        "when": "input.amount > 50000.0",
+        "then": { "outcome": "REJECT", "reason": "Above the hard limit of 50000" }
+      },
+      {
+        "id": "approved-by-a-person",
+        "when": "input.approvedBy != \"\"",
+        "then": { "outcome": "APPROVE", "reason": "A named approver signed off" }
+      }
+    ]
+  },
+  "default": "none",
+  "onIndeterminate": "escalate",
+  "mode": "enforce"
+}

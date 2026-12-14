@@ -1,0 +1,34 @@
+{
+  "tests": [
+    {
+      "name": "premium pays nothing",
+      "input": { "amount": 50000, "tier": "premium" },
+      "expect": { "status": "FIRED", "outcome": 0, "rule": "premium-is-free" }
+    },
+    {
+      "name": "a small transfer pays the minimum fee",
+      "input": { "amount": 100, "tier": "standard" },
+      "expect": { "outcome": 2.5, "defaultApplied": true }
+    },
+    {
+      "name": "a large transfer pays 0.1 percent",
+      "input": { "amount": 10000, "tier": "standard" },
+      "expect": { "outcome": 10, "rule": "percentage-above-minimum" }
+    },
+    {
+      "name": "at the break-even amount the minimum still applies",
+      "input": { "amount": 2500, "tier": "standard" },
+      "expect": { "outcome": 2.5, "defaultApplied": true }
+    },
+    {
+      "name": "a negative amount is invalid and has no fee",
+      "input": { "amount": -1, "tier": "standard" },
+      "expect": { "status": "INDETERMINATE", "outcome": null }
+    },
+    {
+      "name": "an unknown tier is invalid and has no fee",
+      "input": { "amount": 100, "tier": "gold" },
+      "expect": { "status": "INDETERMINATE" }
+    }
+  ]
+}

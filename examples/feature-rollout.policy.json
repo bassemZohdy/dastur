@@ -1,0 +1,42 @@
+{
+  "id": "feature-rollout",
+  "description": "Feature flag by attributes, without percentages: a feature is on for staff, for beta testers, and for enterprise accounts in launch countries. Everyone else gets it off. Policies are deterministic, so a percentage rollout is done by the caller sending a bucket attribute.",
+  "owner": "product",
+  "scope": { "kind": "feature-flag", "feature": "new-checkout" },
+  "inputSchema": {
+    "type": "object",
+    "required": ["plan", "country"],
+    "properties": {
+      "plan": { "type": "string", "enum": ["free", "pro", "enterprise"] },
+      "country": { "type": "string" },
+      "isStaff": { "type": "boolean" },
+      "betaTester": { "type": "boolean" }
+    }
+  },
+  "language": "cel@1",
+  "outcomeType": { "kind": "enum", "values": ["ENABLED", "DISABLED"], "closed": "DISABLED", "open": "ENABLED" },
+  "body": {
+    "kind": "ruleSet",
+    "combinator": "first-match",
+    "rules": [
+      {
+        "id": "staff",
+        "when": "has(input.isStaff) && input.isStaff",
+        "then": { "outcome": "ENABLED", "reason": "Staff see every feature first" }
+      },
+      {
+        "id": "beta-testers",
+        "when": "has(input.betaTester) && input.betaTester",
+        "then": { "outcome": "ENABLED", "reason": "The user joined the beta" }
+      },
+      {
+        "id": "enterprise-in-launch-countries",
+        "when": "input.plan == \"enterprise\" && input.country in [\"DE\", \"NL\", \"SE\"]",
+        "then": { "outcome": "ENABLED", "reason": "Enterprise accounts in the launch countries" }
+      }
+    ]
+  },
+  "default": { "outcome": "DISABLED", "reason": "Not rolled out to this user yet" },
+  "onIndeterminate": "fail-closed",
+  "mode": "enforce"
+}

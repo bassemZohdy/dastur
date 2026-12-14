@@ -1,0 +1,38 @@
+{
+  "id": "log-redaction",
+  "description": "Customer lookups by support agents. The decision is unchanged, but the e-mail address and the ticket text never reach the decision log: log.redact replaces them with [REDACTED] before a record leaves Verdict. Paths are JSON pointers below /input; * stands for every key or element.",
+  "owner": "support-platform",
+  "scope": { "kind": "data-access", "area": "support" },
+  "inputSchema": {
+    "type": "object",
+    "required": ["agentId", "customer"],
+    "properties": {
+      "agentId": { "type": "string" },
+      "ticketText": { "type": "string" },
+      "customer": {
+        "type": "object",
+        "required": ["id", "email", "region"],
+        "properties": {
+          "id": { "type": "string" },
+          "email": { "type": "string" },
+          "region": { "type": "string" }
+        }
+      },
+      "supportRegions": { "type": "array", "items": { "type": "string" } }
+    }
+  },
+  "language": "cel@1",
+  "outcomeType": { "kind": "enum", "values": ["ALLOW", "DENY"], "closed": "DENY", "open": "ALLOW" },
+  "body": {
+    "kind": "rule",
+    "id": "agent-serves-region",
+    "when": "has(input.supportRegions) && input.customer.region in input.supportRegions",
+    "then": { "outcome": "ALLOW", "reason": "The support agent covers the customer's region" }
+  },
+  "default": { "outcome": "DENY", "reason": "The customer is outside the agent's regions" },
+  "onIndeterminate": "fail-closed",
+  "mode": "enforce",
+  "log": {
+    "redact": ["/input/customer/email", "/input/ticketText"]
+  }
+}

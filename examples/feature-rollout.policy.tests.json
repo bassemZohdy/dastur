@@ -1,0 +1,34 @@
+{
+  "tests": [
+    {
+      "name": "staff get the feature",
+      "input": { "plan": "free", "country": "US", "isStaff": true },
+      "expect": { "status": "FIRED", "outcome": "ENABLED", "rule": "staff" }
+    },
+    {
+      "name": "beta testers get the feature",
+      "input": { "plan": "pro", "country": "US", "betaTester": true },
+      "expect": { "outcome": "ENABLED", "rule": "beta-testers" }
+    },
+    {
+      "name": "enterprise in a launch country gets the feature",
+      "input": { "plan": "enterprise", "country": "NL" },
+      "expect": { "outcome": "ENABLED", "rule": "enterprise-in-launch-countries" }
+    },
+    {
+      "name": "enterprise elsewhere does not",
+      "input": { "plan": "enterprise", "country": "US" },
+      "expect": { "outcome": "DISABLED", "defaultApplied": true }
+    },
+    {
+      "name": "a user who is explicitly not staff and not in the beta does not",
+      "input": { "plan": "free", "country": "DE", "isStaff": false, "betaTester": false },
+      "expect": { "outcome": "DISABLED", "defaultApplied": true }
+    },
+    {
+      "name": "an unknown plan is invalid and the feature stays off",
+      "input": { "plan": "trial", "country": "DE", "betaTester": true },
+      "expect": { "outcome": "DISABLED", "onIndeterminateApplied": true }
+    }
+  ]
+}

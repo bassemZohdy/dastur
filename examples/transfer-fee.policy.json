@@ -1,0 +1,35 @@
+{
+  "id": "transfer-fee",
+  "description": "Pricing: the fee for a transfer is a number computed from the input (outcomeExpr), not a label. Premium customers pay nothing; others pay 0.1 percent of the amount with a minimum of 2.50.",
+  "owner": "payments",
+  "scope": { "kind": "pricing", "product": "transfers" },
+  "inputSchema": {
+    "type": "object",
+    "required": ["amount", "tier"],
+    "properties": {
+      "amount": { "type": "number", "minimum": 0 },
+      "tier": { "type": "string", "enum": ["standard", "premium"] }
+    }
+  },
+  "language": "cel@1",
+  "outcomeType": { "kind": "value", "schema": { "type": "number", "minimum": 0 } },
+  "body": {
+    "kind": "ruleSet",
+    "combinator": "first-match",
+    "rules": [
+      {
+        "id": "premium-is-free",
+        "when": "input.tier == \"premium\"",
+        "then": { "outcome": 0, "reason": "Premium customers pay no fee" }
+      },
+      {
+        "id": "percentage-above-minimum",
+        "when": "input.amount * 0.001 > 2.5",
+        "then": { "outcomeExpr": "input.amount * 0.001", "reason": "0.1 percent of the amount" }
+      }
+    ]
+  },
+  "default": { "outcome": 2.5, "reason": "Minimum fee" },
+  "onIndeterminate": "error",
+  "mode": "enforce"
+}

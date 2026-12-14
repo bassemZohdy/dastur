@@ -1,0 +1,56 @@
+{
+  "id": "abac-owner-department",
+  "description": "Attribute-based access: the owner of a record, or a manager of the owning department, may change it; anyone in the department may read it.",
+  "owner": "platform-security",
+  "scope": { "kind": "data-access" },
+  "inputSchema": {
+    "type": "object",
+    "required": ["action", "user", "resource"],
+    "properties": {
+      "action": { "type": "string", "enum": ["read", "write"] },
+      "user": {
+        "type": "object",
+        "required": ["id", "department"],
+        "properties": {
+          "id": { "type": "string" },
+          "department": { "type": "string" },
+          "isManager": { "type": "boolean" }
+        }
+      },
+      "resource": {
+        "type": "object",
+        "required": ["owner", "department"],
+        "properties": {
+          "owner": { "type": "string" },
+          "department": { "type": "string" }
+        }
+      }
+    }
+  },
+  "language": "cel@1",
+  "outcomeType": { "kind": "enum", "values": ["ALLOW", "DENY"], "closed": "DENY", "open": "ALLOW" },
+  "body": {
+    "kind": "ruleSet",
+    "combinator": "first-match",
+    "rules": [
+      {
+        "id": "owner-has-full-access",
+        "when": "input.user.id == input.resource.owner",
+        "then": { "outcome": "ALLOW", "reason": "Owners may read and write their records" }
+      },
+      {
+        "id": "department-manager-has-full-access",
+        "when": "input.user.department == input.resource.department && has(input.user.isManager) && input.user.isManager",
+        "then": { "outcome": "ALLOW", "reason": "Managers may read and write the records of their department" }
+      },
+      {
+        "id": "department-can-read",
+        "when": "input.action == \"read\" && input.user.department == input.resource.department",
+        "then": { "outcome": "ALLOW", "reason": "Colleagues in the department may read" }
+      }
+    ]
+  },
+  "default": { "outcome": "DENY", "reason": "Not the owner and not in the owning department" },
+  "onIndeterminate": "fail-closed",
+  "mode": "enforce"
+}

@@ -1,0 +1,39 @@
+{
+  "tests": [
+    {
+      "name": "Tuesday at noon is open",
+      "input": { "hourUtc": 12, "dayOfWeek": 2 },
+      "expect": { "status": "FIRED", "outcome": "ALLOW", "rule": "inside-business-hours" }
+    },
+    {
+      "name": "the first hour is included",
+      "input": { "hourUtc": 8, "dayOfWeek": 1 },
+      "expect": { "outcome": "ALLOW" }
+    },
+    {
+      "name": "the last hour is included",
+      "input": { "hourUtc": 17, "dayOfWeek": 5 },
+      "expect": { "outcome": "ALLOW" }
+    },
+    {
+      "name": "18:00 is closed",
+      "input": { "hourUtc": 18, "dayOfWeek": 3 },
+      "expect": { "outcome": "DENY", "defaultApplied": true }
+    },
+    {
+      "name": "07:00 is closed",
+      "input": { "hourUtc": 7, "dayOfWeek": 3 },
+      "expect": { "outcome": "DENY", "defaultApplied": true }
+    },
+    {
+      "name": "Saturday is closed",
+      "input": { "hourUtc": 12, "dayOfWeek": 6 },
+      "expect": { "outcome": "DENY", "defaultApplied": true }
+    },
+    {
+      "name": "hour 25 is invalid input and fails closed",
+      "input": { "hourUtc": 25, "dayOfWeek": 2 },
+      "expect": { "outcome": "DENY", "onIndeterminateApplied": true }
+    }
+  ]
+}

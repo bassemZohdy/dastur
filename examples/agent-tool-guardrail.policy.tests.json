@@ -1,0 +1,46 @@
+{
+  "tests": [
+    {
+      "name": "shell is denied",
+      "input": { "tool": "shell" },
+      "expect": { "status": "FIRED", "outcome": "DENY", "rule": "block-shell" }
+    },
+    {
+      "name": "email to an outside domain is denied and logged",
+      "input": { "tool": "send_email", "recipientDomain": "external.com" },
+      "expect": {
+        "outcome": "DENY",
+        "reason": "External email is not allowed",
+        "obligations": [{ "type": "log" }]
+      }
+    },
+    {
+      "name": "email to the own domain is allowed",
+      "input": { "tool": "send_email", "recipientDomain": "example.org" },
+      "expect": { "outcome": "ALLOW", "defaultApplied": true }
+    },
+    {
+      "name": "a large transfer needs approval",
+      "input": { "tool": "transfer", "amount": 5000 },
+      "expect": {
+        "outcome": "MODIFY",
+        "obligations": [{ "type": "require-approval", "approver": "finance" }]
+      }
+    },
+    {
+      "name": "a small transfer is allowed",
+      "input": { "tool": "transfer", "amount": 100 },
+      "expect": { "outcome": "ALLOW" }
+    },
+    {
+      "name": "a tool that no rule mentions is allowed",
+      "input": { "tool": "search" },
+      "expect": { "outcome": "ALLOW", "defaultApplied": true }
+    },
+    {
+      "name": "a tool name that is not text fails closed",
+      "input": { "tool": 42 },
+      "expect": { "outcome": "DENY", "onIndeterminateApplied": true }
+    }
+  ]
+}

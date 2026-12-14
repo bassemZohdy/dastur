@@ -1,0 +1,19 @@
+{
+  "tests": [
+    {
+      "name": "shell is denied",
+      "input": { "tool": "shell" },
+      "expect": { "status": "FIRED", "outcome": "DENY", "rule": "block-shell" }
+    },
+    {
+      "name": "other tools are allowed",
+      "input": { "tool": "search" },
+      "expect": { "outcome": "ALLOW", "defaultApplied": true }
+    },
+    {
+      "name": "invalid input is escalated, not allowed",
+      "input": { "tool": 7 },
+      "expect": { "status": "ESCALATE", "outcome": null }
+    }
+  ]
+}
