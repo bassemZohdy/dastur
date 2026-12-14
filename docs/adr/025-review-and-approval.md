@@ -63,7 +63,7 @@ The record was accepted on 2026-12-13. Its open points were settled as follows.
 
 ### Review in chosen environments (TASK-025)
 
-`studio.review.environments` (for example `prod`) limits review to changes that reach the listed environments. Every name must be in `studio.environments`, and it needs `auth.mode: oidc`, like the other settings that ask for review. Set, it applies to those environments only and asks for review there also when `studio.review.required` is false; it also narrows a namespace's `review: required`. Empty keeps the behavior described above: every environment.
+`studio.review.environments` (for example `prod`) limits review to changes that reach the listed environments. Every name must be in `studio.environments`, and it needs `auth.mode: oidc`, like the other settings that ask for review. Set, it applies to those environments only and asks for review there also when `studio.review.required` is false; it narrows only that Studio-wide requirement: a namespace with `review: required` keeps review in every environment. Empty keeps the behavior described above: every environment.
 
 - A publish counts as a change to the first environment, a promotion to the environment it names. With `prod` listed, a publish into `dev` and a promotion into `staging` are carried out at once, and a promotion into `prod` waits for an approval.
 - The checks, the second-person rule and the audit entries are the same where review applies.

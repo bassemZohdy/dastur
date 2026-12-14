@@ -41,19 +41,19 @@ type ReviewOutcome struct {
 }
 
 // reviewRequired says whether a change to the policies of a namespace that
-// reaches an environment waits for a review. studio.review.environments,
-// when set, limits review to those environments and asks for it there.
+// reaches an environment waits for a review. A namespace that says
+// `review: required` always gets it, in every environment: a setting that
+// applies to everyone cannot take away what a namespace asked for.
+// studio.review.environments, when set, narrows only the Studio-wide
+// requirement, to those environments, and asks for review there.
 func (s *Service) reviewRequired(namespace, environment string) bool {
+	if ns := s.namespace(namespace); ns != nil && ns.Review == "required" {
+		return true
+	}
 	if len(s.ReviewEnvironments) > 0 {
 		return slices.Contains(s.ReviewEnvironments, environment)
 	}
-	if s.ReviewRequired {
-		return true
-	}
-	if ns := s.namespace(namespace); ns != nil {
-		return ns.Review == "required"
-	}
-	return false
+	return s.ReviewRequired
 }
 
 // ReviewRequiredAnywhere reports whether any policy can need a review, for
