@@ -224,29 +224,32 @@ func (p *Policy) Leaves() []Leaf { return p.leaves }
 func (p *Policy) NeedsAgentReview() bool { return p.agentReview }
 
 type node struct {
-	path        string   // where the node is in the document, for example /body/rules/0
-	sources     []string // the condition texts: when, or the cells of a table row
-	id          string
-	set         bool
-	combinator  string
-	skip        bool
-	children    []*node
-	order       []*node           // children in the order a priority set tries them
-	hitPolicy   string            // set on a decision table; its rows are the children
-	cells       []engine.Compiled // a table row: its cells in column order, in place of when
-	isRow       bool
-	unchecked   bool // the outcome is checked by the parent, not here
-	priority    int64
-	ref         *Policy   // a reference: the policy that is evaluated in its place
-	leaf        *leafEval // an evaluator leaf: who is asked in its place
-	refAnswer   bool      // the reference takes the other policy's answer, not only the result of its rules
-	when        engine.Compiled
-	outcome     any
-	outcomeExpr engine.Compiled
-	reason      string
-	obligations []map[string]any
-	indexed     bool // the rule index can rule this rule out (index.go)
-	pos         int  // position among the children of its rule set
+	path       string   // where the node is in the document, for example /body/rules/0
+	sources    []string // the condition texts: when, or the cells of a table row
+	id         string
+	set        bool
+	combinator string
+	skip       bool
+	// onChildIndeterminate: { outcome }: an INDETERMINATE child counts as FIRED with it (ADR-041).
+	childOutcome    any
+	hasChildOutcome bool
+	children        []*node
+	order           []*node           // children in the order a priority set tries them
+	hitPolicy       string            // set on a decision table; its rows are the children
+	cells           []engine.Compiled // a table row: its cells in column order, in place of when
+	isRow           bool
+	unchecked       bool // the outcome is checked by the parent, not here
+	priority        int64
+	ref             *Policy   // a reference: the policy that is evaluated in its place
+	leaf            *leafEval // an evaluator leaf: who is asked in its place
+	refAnswer       bool      // the reference takes the other policy's answer, not only the result of its rules
+	when            engine.Compiled
+	outcome         any
+	outcomeExpr     engine.Compiled
+	reason          string
+	obligations     []map[string]any
+	indexed         bool // the rule index can rule this rule out (index.go)
+	pos             int  // position among the children of its rule set
 }
 
 // Rules is the number of leaf rules.
@@ -704,10 +707,18 @@ func Compile(doc map[string]any, engines engine.Resolver, opts Options) (*Policy
 			if (n.combinator == "sum" || n.combinator == "max") && !p.outcome.number {
 				fail("COMBINATOR_NEEDS_NUMBER", path+"/combinator", "%s combines numbers: outcomeType.schema must have type number or integer", n.combinator)
 			}
-			if raw["onChildIndeterminate"] == "skip" {
-				n.skip = true
-				issues = append(issues, Issue{Severity: "warning", Code: "SKIP_CHILD_INDETERMINATE", Path: path + "/onChildIndeterminate",
-					Message: "onChildIndeterminate: skip ignores rules that fail to evaluate; a failing deny rule will not deny"})
+			switch oc := raw["onChildIndeterminate"].(type) {
+			case string:
+				if oc == "skip" {
+					n.skip = true
+					issues = append(issues, Issue{Severity: "warning", Code: "SKIP_CHILD_INDETERMINATE", Path: path + "/onChildIndeterminate",
+						Message: "onChildIndeterminate: skip ignores rules that fail to evaluate; a failing deny rule will not deny"})
+				}
+			case map[string]any:
+				// ADR-041: the child counts as FIRED with this outcome.
+				n.childOutcome, n.hasChildOutcome = checkOutcome(path+"/onChildIndeterminate/outcome", oc["outcome"]), true
+				issues = append(issues, Issue{Severity: "warning", Code: "OUTCOME_CHILD_INDETERMINATE", Path: path + "/onChildIndeterminate",
+					Message: "onChildIndeterminate: { outcome } makes a rule that fails to evaluate count as that outcome, whatever the rule would have said"})
 			}
 			if depth > 0 {
 				fail("NESTING_NOT_SUPPORTED", path, "a rule set inside a rule set is not available yet; Phase 1 accepts one level of rules (ADR-013)")

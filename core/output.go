@@ -112,7 +112,10 @@ type TraceNode struct {
 	Rule    string `json:"rule"`
 	Status  string `json:"status"`
 	Skipped bool   `json:"skipped,omitempty"`
-	Error   string `json:"error,omitempty"`
+	// UsedOutcome is the outcome that onChildIndeterminate: { outcome }
+	// used in place of an INDETERMINATE node (ADR-041).
+	UsedOutcome any    `json:"usedOutcome,omitempty"`
+	Error       string `json:"error,omitempty"`
 
 	Policy                 string      `json:"policy,omitempty"`
 	Version                int         `json:"version,omitempty"`

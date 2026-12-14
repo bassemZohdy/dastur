@@ -1,0 +1,317 @@
+# Policy-layer conformance vectors. Format: spec/conformance/README.md
+suite: child-indeterminate-outcome
+description: 'onChildIndeterminate: { outcome: <value> } makes an INDETERMINATE child count as FIRED with that outcome, in every combinator (ADR-011 as amended
+  by ADR-041). The trace keeps the child as INDETERMINATE and shows the outcome used as usedOutcome. A used outcome has no reason and no obligations. With sum,
+  an outcome of 0 works as skip.'
+policies:
+- id: co-deny
+  version: 1
+  scope:
+    kind: conformance
+  inputSchema:
+    type: object
+  language: neutral@1
+  outcomeType:
+    kind: enum
+    values: [ALLOW, DENY, MODIFY]
+    closed: DENY
+    open: ALLOW
+  body:
+    kind: ruleSet
+    combinator: deny-overrides
+    onChildIndeterminate: {outcome: DENY}
+    rules:
+    - {id: a, when: a, then: {outcome: ALLOW, reason: a allows}}
+    - {id: m, when: m, then: {outcome: MODIFY, reason: m modifies}}
+  default: {outcome: ALLOW}
+  onIndeterminate: fail-closed
+  mode: enforce
+- id: co-permit
+  version: 1
+  scope:
+    kind: conformance
+  inputSchema:
+    type: object
+  language: neutral@1
+  outcomeType:
+    kind: enum
+    values: [ALLOW, DENY, MODIFY]
+    closed: DENY
+    open: ALLOW
+  body:
+    kind: ruleSet
+    combinator: permit-overrides
+    onChildIndeterminate: {outcome: ALLOW}
+    rules:
+    - {id: d, when: d, then: {outcome: DENY, reason: d denies}}
+    - {id: m, when: m, then: {outcome: MODIFY, reason: m modifies}}
+  default: {outcome: DENY}
+  onIndeterminate: fail-closed
+  mode: enforce
+- id: co-first
+  version: 1
+  scope:
+    kind: conformance
+  inputSchema:
+    type: object
+  language: neutral@1
+  outcomeType:
+    kind: enum
+    values: [ALLOW, DENY]
+    closed: DENY
+    open: ALLOW
+  body:
+    kind: ruleSet
+    combinator: first-match
+    onChildIndeterminate: {outcome: DENY}
+    rules:
+    - {id: r1, when: r1, then: {outcome: ALLOW, reason: r1 allows}}
+    - {id: r2, when: r2, then: {outcome: ALLOW, reason: r2 allows}}
+  default: none
+  onIndeterminate: error
+  mode: enforce
+- id: co-priority
+  version: 1
+  scope:
+    kind: conformance
+  inputSchema:
+    type: object
+  language: neutral@1
+  outcomeType:
+    kind: enum
+    values: [ALLOW, DENY]
+    closed: DENY
+    open: ALLOW
+  body:
+    kind: ruleSet
+    combinator: priority
+    onChildIndeterminate: {outcome: DENY}
+    rules:
+    - {id: low, when: low, then: {outcome: ALLOW, reason: low allows}}
+    - {id: high, priority: 10, when: high, then: {outcome: ALLOW, reason: high allows}}
+  default: none
+  onIndeterminate: error
+  mode: enforce
+- id: co-sum
+  version: 1
+  scope:
+    kind: conformance
+  inputSchema:
+    type: object
+  language: neutral@1
+  outcomeType:
+    kind: value
+    schema: {type: integer, minimum: 0, maximum: 100}
+  body:
+    kind: ruleSet
+    combinator: sum
+    onChildIndeterminate: {outcome: 5}
+    rules:
+    - {id: a, when: a, then: {outcome: 1, reason: a adds}}
+    - {id: b, when: b, then: {outcome: 2, reason: b adds}}
+  default: none
+  onIndeterminate: error
+  mode: enforce
+- id: co-sum-zero
+  version: 1
+  scope:
+    kind: conformance
+  inputSchema:
+    type: object
+  language: neutral@1
+  outcomeType:
+    kind: value
+    schema: {type: integer, minimum: 0, maximum: 100}
+  body:
+    kind: ruleSet
+    combinator: sum
+    onChildIndeterminate: {outcome: 0}
+    rules:
+    - {id: a, when: a, then: {outcome: 1, reason: a adds}}
+    - {id: b, when: b, then: {outcome: 2, reason: b adds}}
+  default: none
+  onIndeterminate: error
+  mode: enforce
+- id: co-max
+  version: 1
+  scope:
+    kind: conformance
+  inputSchema:
+    type: object
+  language: neutral@1
+  outcomeType:
+    kind: value
+    schema: {type: number, minimum: 0, maximum: 100}
+  body:
+    kind: ruleSet
+    combinator: max
+    onChildIndeterminate: {outcome: 100}
+    rules:
+    - {id: a, when: a, then: {outcome: 10, reason: a scores}}
+    - {id: b, when: b, then: {outcome: 40, reason: b scores}}
+  default: none
+  onIndeterminate: error
+  mode: enforce
+cases:
+- name: 'deny-overrides: a failing child counts as the closed outcome and wins'
+  covers: [adr-011/child-outcome/deny-overrides]
+  policy: co-deny
+  conditions: {a: error, m: true}
+  expect:
+    output:
+      status: FIRED
+      outcome: DENY
+      obligations: []
+      trace:
+        policy: co-deny
+        version: 1
+        mode: enforce
+        defaultApplied: false
+        onIndeterminateApplied: false
+        evaluated:
+        - {rule: a, status: INDETERMINATE, usedOutcome: DENY}
+- name: 'deny-overrides: without a failing child the outcome is not used'
+  covers: [adr-011/child-outcome/deny-overrides]
+  policy: co-deny
+  conditions: {a: true, m: false}
+  expect:
+    output:
+      status: FIRED
+      outcome: ALLOW
+      reason: a allows
+      obligations: []
+      trace:
+        policy: co-deny
+        version: 1
+        mode: enforce
+        defaultApplied: false
+        onIndeterminateApplied: false
+        evaluated:
+        - {rule: a, status: FIRED}
+        - {rule: m, status: NOT_APPLICABLE}
+- name: 'permit-overrides: a failing child counts as the open outcome and wins'
+  covers: [adr-011/child-outcome/permit-overrides]
+  policy: co-permit
+  conditions: {d: true, m: error}
+  expect:
+    output:
+      status: FIRED
+      outcome: ALLOW
+      obligations: []
+      trace:
+        policy: co-permit
+        version: 1
+        mode: enforce
+        defaultApplied: false
+        onIndeterminateApplied: false
+        evaluated:
+        - {rule: d, status: FIRED}
+        - {rule: m, status: INDETERMINATE, usedOutcome: ALLOW}
+- name: 'first-match: a failing child decides with the stated outcome and stops evaluation'
+  covers: [adr-011/child-outcome/first-match]
+  policy: co-first
+  conditions: {r1: error, r2: true}
+  expect:
+    output:
+      status: FIRED
+      outcome: DENY
+      obligations: []
+      trace:
+        policy: co-first
+        version: 1
+        mode: enforce
+        defaultApplied: false
+        onIndeterminateApplied: false
+        evaluated:
+        - {rule: r1, status: INDETERMINATE, usedOutcome: DENY}
+- name: 'first-match: a child that does not apply is passed over before a failing one'
+  covers: [adr-011/child-outcome/first-match]
+  policy: co-first
+  conditions: {r1: false, r2: error}
+  expect:
+    output:
+      status: FIRED
+      outcome: DENY
+      obligations: []
+      trace:
+        policy: co-first
+        version: 1
+        mode: enforce
+        defaultApplied: false
+        onIndeterminateApplied: false
+        evaluated:
+        - {rule: r1, status: NOT_APPLICABLE}
+        - {rule: r2, status: INDETERMINATE, usedOutcome: DENY}
+- name: 'priority: the failing child of the highest priority decides with the stated outcome'
+  covers: [adr-011/child-outcome/priority]
+  policy: co-priority
+  conditions: {low: true, high: error}
+  expect:
+    output:
+      status: FIRED
+      outcome: DENY
+      obligations: []
+      trace:
+        policy: co-priority
+        version: 1
+        mode: enforce
+        defaultApplied: false
+        onIndeterminateApplied: false
+        evaluated:
+        - {rule: high, status: INDETERMINATE, usedOutcome: DENY}
+- name: 'sum: a failing child adds the stated outcome, with no reason'
+  covers: [adr-011/child-outcome/sum]
+  policy: co-sum
+  conditions: {a: error, b: true}
+  expect:
+    output:
+      status: FIRED
+      outcome: 7
+      reason: b adds
+      obligations: []
+      trace:
+        policy: co-sum
+        version: 1
+        mode: enforce
+        defaultApplied: false
+        onIndeterminateApplied: false
+        evaluated:
+        - {rule: a, status: INDETERMINATE, usedOutcome: 5}
+        - {rule: b, status: FIRED}
+- name: 'sum: an outcome of 0 adds nothing, like skip'
+  covers: [adr-011/child-outcome/sum]
+  policy: co-sum-zero
+  conditions: {a: error, b: true}
+  expect:
+    output:
+      status: FIRED
+      outcome: 2
+      reason: b adds
+      obligations: []
+      trace:
+        policy: co-sum-zero
+        version: 1
+        mode: enforce
+        defaultApplied: false
+        onIndeterminateApplied: false
+        evaluated:
+        - {rule: a, status: INDETERMINATE, usedOutcome: 0}
+        - {rule: b, status: FIRED}
+- name: 'max: a failing child counts as the highest score'
+  covers: [adr-011/child-outcome/max]
+  policy: co-max
+  conditions: {a: error, b: true}
+  expect:
+    output:
+      status: FIRED
+      outcome: 100
+      obligations: []
+      trace:
+        policy: co-max
+        version: 1
+        mode: enforce
+        defaultApplied: false
+        onIndeterminateApplied: false
+        evaluated:
+        - {rule: a, status: INDETERMINATE, usedOutcome: 100}
+        - {rule: b, status: FIRED}

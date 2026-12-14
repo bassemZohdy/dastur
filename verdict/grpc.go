@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/tls"
 	"crypto/x509"
+	"encoding/json"
 	"errors"
 	authv3 "github.com/envoyproxy/go-control-plane/envoy/service/auth/v3"
 	"google.golang.org/grpc/peer"
@@ -228,6 +229,11 @@ func nodesToProto(nodes []core.TraceNode) []*pb.TraceNode {
 	var out []*pb.TraceNode
 	for _, n := range nodes {
 		node := &pb.TraceNode{Rule: n.Rule, Status: n.Status, Skipped: n.Skipped, Error: optional(n.Error)}
+		if n.UsedOutcome != nil {
+			if b, err := json.Marshal(n.UsedOutcome); err == nil {
+				node.UsedOutcome = string(b)
+			}
+		}
 		if n.Policy != "" { // a reference to another policy
 			version := int64(n.Version)
 			node.Policy, node.Version = &n.Policy, &version
@@ -249,6 +255,12 @@ func nodesFromProto(nodes []*pb.TraceNode) []any {
 		node := map[string]any{"rule": n.GetRule(), "status": n.GetStatus()}
 		if n.GetSkipped() {
 			node["skipped"] = true
+		}
+		if n.GetUsedOutcome() != "" {
+			var v any
+			if json.Unmarshal([]byte(n.GetUsedOutcome()), &v) == nil {
+				node["usedOutcome"] = v
+			}
 		}
 		if n.Error != nil {
 			node["error"] = n.GetError()

@@ -96,6 +96,10 @@ message TraceNode {
   // Set on a classifier leaf that decides by thresholds: the score of each
   // label the policy asks about.
   map<string, double> scores = 12;
+  // Set on an indeterminate node that onChildIndeterminate: { outcome }
+  // counted as fired: the outcome that was used, as JSON text (an outcome
+  // is never null, so empty means none).
+  string used_outcome = 13;
 }
 
 message Indeterminate {

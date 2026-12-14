@@ -16,7 +16,7 @@ var requiredCoverage = []string{
 	"adr-011/first-match/1", "adr-011/first-match/2", "adr-011/first-match/3",
 	"adr-011/root/default", "adr-011/root/on-indeterminate",
 	"default/allow", "default/deny", "default/none",
-	"adr-011/skip",
+	"adr-011/skip", "adr-011/child-outcome/deny-overrides", "adr-011/child-outcome/permit-overrides", "adr-011/child-outcome/first-match", "adr-011/child-outcome/priority", "adr-011/child-outcome/sum", "adr-011/child-outcome/max",
 	"boundary/missing-field", "boundary/wrong-type", "boundary/expression-error",
 	// FEAT-006.7: escalate, references between policies, shared outcome types.
 	"fr-4.8/escalate", "fr-4.8/not-on-default",

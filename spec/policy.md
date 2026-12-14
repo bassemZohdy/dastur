@@ -53,7 +53,10 @@ these. Core reports each with a stable code. The files under
 | `TOO_MANY_RULES` | The policy is within the configured safety limit (operational, ADR-007). |
 
 `onChildIndeterminate: skip` is valid and produces the warning
-`SKIP_CHILD_INDETERMINATE` (ADR-011).
+`SKIP_CHILD_INDETERMINATE` (ADR-011). `onChildIndeterminate: { outcome: <value> }`
+is valid when the value conforms to `outcomeType` (else `INVALID_OUTCOME`, at
+`/body/onChildIndeterminate/outcome`) and produces the warning
+`OUTCOME_CHILD_INDETERMINATE` (ADR-041).
 
 ### Analysis warnings
 
@@ -202,6 +205,13 @@ has `type: number` or `type: integer`. Every child is evaluated, then:
 With `onChildIndeterminate: skip`, an `I` child counts as `N` in every
 combinator. The trace still shows it as `INDETERMINATE`, with
 `skipped: true`.
+
+With `onChildIndeterminate: { outcome: x }`, an `I` child counts as `F(x)` in
+every combinator, with no reason and no obligations: it wins `deny-overrides`
+when `x` is the closed outcome, ends `first-match` and `priority`, adds `x` to
+a `sum` (so `0` works as `skip`) and competes as `x` in a `max`. The trace
+still shows the child as `INDETERMINATE`, with `usedOutcome: x`. `propagate`
+is the default and leaves an `I` child to the rules above.
 
 **4. Decision table.** A table is rows of cells under named columns. A cell
 is a boolean expression in the policy's language, with `input` in scope like

@@ -383,8 +383,16 @@
         "combinator": { "enum": ["deny-overrides", "first-match", "permit-overrides", "priority", "sum", "max"] },
         "priority": { "$ref": "#/$defs/priority" },
         "onChildIndeterminate": {
-          "description": "skip treats an INDETERMINATE child as NOT_APPLICABLE. Off by default; the validator warns when it is used (ADR-011).",
-          "enum": ["propagate", "skip"]
+          "description": "What a child that cannot decide (INDETERMINATE) counts as. propagate, the default, leaves it to the combinator (ADR-011). skip treats it as NOT_APPLICABLE. { outcome } treats it as FIRED with that outcome, which must conform to outcomeType (ADR-041). The validator warns on skip and on an outcome.",
+          "oneOf": [
+            { "enum": ["propagate", "skip"] },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["outcome"],
+              "properties": { "outcome": { "not": { "type": "null" } } }
+            }
+          ]
         },
         "rules": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/node" } }
       }

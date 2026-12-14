@@ -1,0 +1,26 @@
+# INVALID (semantic, INVALID_OUTCOME): the outcome that stands in for a child that cannot decide is of the policy's outcome type (ADR-041).
+id: child-outcome-bad
+scope:
+  kind: agent-action
+inputSchema:
+  type: object
+language: cel@1
+outcomeType:
+  kind: enum
+  values: [ALLOW, DENY]
+  closed: DENY
+  open: ALLOW
+body:
+  kind: ruleSet
+  combinator: deny-overrides
+  onChildIndeterminate:
+    outcome: BLOCK
+  rules:
+    - id: r1
+      when: input.x == 1
+      then:
+        outcome: ALLOW
+default:
+  outcome: ALLOW
+onIndeterminate: fail-closed
+mode: enforce

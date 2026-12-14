@@ -416,12 +416,13 @@ function Rules({ doc, update, issues, policies }: { doc: Doc; update: Update; is
             })} />
           <Field label="When a rule cannot be evaluated" hint="Skipping hides failures: a deny rule that fails will not deny.">
             {id => (
-              <select id={id} value={body.onChildIndeterminate ?? 'propagate'} onChange={e => update(d => {
+              <select id={id} value={isObject(body.onChildIndeterminate) ? 'outcome' : body.onChildIndeterminate ?? 'propagate'} onChange={e => update(d => {
                 const v = (e.target as HTMLSelectElement).value;
-                if (v === 'skip') d.body.onChildIndeterminate = 'skip'; else delete d.body.onChildIndeterminate;
+                if (v === 'skip') d.body.onChildIndeterminate = 'skip'; else if (v !== 'outcome') delete d.body.onChildIndeterminate;
               })}>
                 <option value="propagate">Stop: the whole decision is indeterminate (recommended)</option>
                 <option value="skip">Skip that rule</option>
+                {isObject(body.onChildIndeterminate) && <option value="outcome">Count as a stated outcome (set in the raw view)</option>}
               </select>
             )}
           </Field>

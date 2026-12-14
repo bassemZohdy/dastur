@@ -55,7 +55,7 @@ This is also associative, with `N` as identity.
 
 For policies whose outcome type is a decision enum, `fail-closed` and `fail-open` are accepted as aliases. The outcome type declares which value is closed (for example DENY) and which is open (for example ALLOW). They are not valid for typed values such as a fee, where there is no closed or open value. README §4 and FR-4.3 are worded to this (TASK-001.5).
 
-A combinator may offer an explicit `onChildIndeterminate: skip` option. It is off by default, and the validator warns when it is used.
+A rule set may set `onChildIndeterminate` (amended by ADR-041, point 5), in every combinator. `propagate` is the default and leaves an `I` child to the rules of this record. `skip` counts the child as `N`. `{ outcome: <value> }` counts it as `F(value)`, and the value must conform to the outcome type (`INVALID_OUTCOME`). With `skip` or an outcome, the trace still shows the child as `INDETERMINATE` and marks it (`skipped: true`, or `usedOutcome`), and the validator warns (`SKIP_CHILD_INDETERMINATE`, `OUTCOME_CHILD_INDETERMINATE`).
 
 Invalid input, a missing required field and an expression error all produce `I`. None of them is ever turned into `N` or into an allow.
 
