@@ -5,21 +5,20 @@
 Use GitHub `main` and the acceptance criteria in [TODO.md](TODO.md). The
 history below records earlier milestones.
 
-- **All backlog tasks except TASK-015's "real policy" condition are built**
+- **The backlog is empty: every task is built**
   (TASK-014 to TASK-029, see `CHANGELOG.md`). TASK-015 (rule indexing) is
   built and verified against the conformance vectors and random inputs, but
   no real policy has needed it yet; the index applies only to rule sets of
   8 or more `input.field == constant` rules.
-- **TASK-017** (the operator as a pod in a kind cluster) has a CI job,
-  `kubernetes-pod`, and a script, `deploy/kubernetes/ci/test.sh`. It ran
-  locally end to end with stand-in images because the Dockerfile builds
-  failed in the local sandbox (403 from the `gcr.io` base image); whether the
-  real images build in that job is seen in CI.
+- **TASK-017 is complete.** The CI job `kubernetes-pod` built the real
+  images, started kind and brought a `Policy` object to Published in
+  [GitHub Actions run 49247882338](https://github.com/bassemZohdy/policy-manager/actions/runs/49247882338),
+  where all nine jobs passed, including the browser tests.
 - **Verified here only on a developer laptop** (not on a shared Linux
   runner): the benchmark figures of TASK-026 and TASK-015, and the PostgreSQL
   migrations of TASK-021 and TASK-027, which ran against PostgreSQL 16 in
   Docker. The real kube-apiserver test (`TestAgainstKubernetes`) did not run
-  locally.
+  locally; it passes in CI.
 - **Hand-edited generated code.** `protoc` was not installed, so
   `spec/decisionpb` was edited by hand for TASK-019 (`decision_id`) and
   TASK-029 (`used_outcome`), including the raw descriptor. Regenerate it with
