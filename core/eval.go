@@ -116,7 +116,14 @@ func (p *Policy) evaluateRules(ctx context.Context, input map[string]any, trace 
 	if err != nil {
 		return result{status: Indeterminate, cause: CauseInvalidInput, message: err.Error()}
 	}
-	return p.eval(p.root, evalInput{ctx: ctx, raw: input, prepared: prepared}, trace, true)
+	ei := evalInput{ctx: ctx, raw: input, prepared: prepared}
+	if p.index != nil {
+		ei.excluded = p.index.excluded(plain)
+		if cap(*trace) == 0 {
+			*trace = make([]TraceNode, 0, p.index.size)
+		}
+	}
+	return p.eval(p.root, ei, trace, true)
 }
 
 // evalInput is the input of one decision: as the caller sent it, for the
@@ -125,6 +132,9 @@ type evalInput struct {
 	ctx      context.Context
 	raw      map[string]any
 	prepared any
+	// excluded: the rules of the root rule set that the rule index ruled
+	// out for this input, by position (index.go).
+	excluded []bool
 }
 
 // evalReference evaluates the policy a reference stands for, with the
@@ -355,6 +365,11 @@ func (p *Policy) eval(n *node, in evalInput, trace *[]TraceNode, root bool) resu
 		return p.evalLeaf(n, in, trace)
 	}
 	if !n.set {
+		if n.indexed && in.excluded != nil && in.excluded[n.pos] {
+			// Ruled out by the index: the entry evaluating it would make.
+			*trace = append(*trace, TraceNode{Rule: n.id, Status: NotApplicable})
+			return result{status: NotApplicable}
+		}
 		res := p.evalRule(n, in)
 		*trace = append(*trace, TraceNode{Rule: n.id, Status: res.status, Error: res.message})
 		if res.status == Fired {

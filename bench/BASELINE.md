@@ -164,3 +164,43 @@ Verdict in one process, 10 s per case, policies whose conditions are all of
 one shape, the decision log writing to a sink that discards, no TLS and no
 authentication. A run on dedicated reference hardware with a separate load
 generator is still to be done before the figures are used for sizing.
+
+## Rule indexing (TASK-015)
+
+Rule sets with at least 8 rules whose conditions contain an equality between
+an input field and a constant (`input.tier == "gold" && ...`) are indexed when
+the policy is compiled (`core/index.go`). A decision looks up the input's
+values and does not run the conditions of the rules they rule out; it still
+appends the same NOT_APPLICABLE trace entry for each, so outputs and traces
+are identical to a scan (checked by `TestRuleIndexAgreesWithScan*` over random
+inputs and by every conformance vector).
+
+Not indexed, always evaluated: conditions with `||`, function calls or other
+forms the engine cannot describe as a conjunction of comparisons; table rows;
+references and evaluator leaves. A missing field, a null or a value of another
+kind than the constant rules nothing out, so INDETERMINATE decisions are
+unchanged. The harness policy above uses `(... && ...) || ...` conditions and
+so is not indexed: its figures in the tables above are unchanged and are the
+"old" figures.
+
+Go benchmark `BenchmarkDecide1000` (`core/index_bench_test.go`): 1,000 rules
+`input.tier == "tN" && input.amount >= 10.0`, first-match, the input matching
+the last rule, so the scan evaluates all 1,000 and the trace lists all 1,000.
+In-process, one decision, cel-go, no HTTP.
+
+| | Scanned (old) | Indexed (new) |
+|---|---|---|
+| ns per decision | 580,623 | 31,250 |
+| allocations per decision | 8,181 | 43 |
+| bytes per decision | 630,941 | 159,423 |
+| conditions evaluated | 1,000 | 1 |
+
+About 18 times faster. The remaining 31 µs is the 1,000 trace entries, which
+the output contract still requires; a policy of this shape is now under the
+3 µs per rule evaluated target by a wide margin and the 0.2 ms p50 target is
+met at 1,000 rules in process.
+
+Limits: one run on a laptop (Apple M5, darwin/arm64, Go benchmark with
+`-benchtime 2s`, other processes running), not comparable with the Linux VM
+figures above, and one policy shape. The old and new figures are from the same
+run on the same machine. The `pmbench` harness was not re-run for this.
