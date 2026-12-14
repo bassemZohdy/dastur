@@ -2219,6 +2219,8 @@ components:
           properties:
             defaultOutcome: { type: array, description: The policy must have a default with one of these outcomes. }
             indeterminateOutcome: { type: array, description: 'A policy that cannot be evaluated must answer one of these outcomes; `error` and `escalate` do not satisfy it.' }
+            allowedEvaluators: { type: array, items: { type: string }, description: The evaluators the leaves of a policy may name. }
+            forbidAgentEnforcement: { type: boolean, description: An agent leaf is allowed only in shadow or advisory mode. }
             modes:
               type: array
               description: The modes a policy may be published in.
