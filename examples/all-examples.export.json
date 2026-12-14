@@ -1,0 +1,2173 @@
+{
+  "format": "policy-manager.export/v1",
+  "exportedAt": "2026-12-14T00:00:00Z",
+  "policies": [
+    {
+      "source": "draft",
+      "document": {
+        "id": "abac-owner-department",
+        "description": "Attribute-based access: the owner of a record, or a manager of the owning department, may change it; anyone in the department may read it.",
+        "owner": "platform-security",
+        "scope": {
+          "kind": "data-access"
+        },
+        "inputSchema": {
+          "type": "object",
+          "required": [
+            "action",
+            "user",
+            "resource"
+          ],
+          "properties": {
+            "action": {
+              "type": "string",
+              "enum": [
+                "read",
+                "write"
+              ]
+            },
+            "user": {
+              "type": "object",
+              "required": [
+                "id",
+                "department"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "department": {
+                  "type": "string"
+                },
+                "isManager": {
+                  "type": "boolean"
+                }
+              }
+            },
+            "resource": {
+              "type": "object",
+              "required": [
+                "owner",
+                "department"
+              ],
+              "properties": {
+                "owner": {
+                  "type": "string"
+                },
+                "department": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "language": "cel@1",
+        "outcomeType": {
+          "kind": "enum",
+          "values": [
+            "ALLOW",
+            "DENY"
+          ],
+          "closed": "DENY",
+          "open": "ALLOW"
+        },
+        "body": {
+          "kind": "ruleSet",
+          "combinator": "first-match",
+          "rules": [
+            {
+              "id": "owner-has-full-access",
+              "when": "input.user.id == input.resource.owner",
+              "then": {
+                "outcome": "ALLOW",
+                "reason": "Owners may read and write their records"
+              }
+            },
+            {
+              "id": "department-manager-has-full-access",
+              "when": "input.user.department == input.resource.department && has(input.user.isManager) && input.user.isManager",
+              "then": {
+                "outcome": "ALLOW",
+                "reason": "Managers may read and write the records of their department"
+              }
+            },
+            {
+              "id": "department-can-read",
+              "when": "input.action == \"read\" && input.user.department == input.resource.department",
+              "then": {
+                "outcome": "ALLOW",
+                "reason": "Colleagues in the department may read"
+              }
+            }
+          ]
+        },
+        "default": {
+          "outcome": "DENY",
+          "reason": "Not the owner and not in the owning department"
+        },
+        "onIndeterminate": "fail-closed",
+        "mode": "enforce"
+      },
+      "tests": [
+        {
+          "name": "owner may write",
+          "input": {
+            "action": "write",
+            "user": {
+              "id": "dana",
+              "department": "sales"
+            },
+            "resource": {
+              "owner": "dana",
+              "department": "sales"
+            }
+          },
+          "expect": {
+            "status": "FIRED",
+            "outcome": "ALLOW",
+            "rule": "owner-has-full-access"
+          }
+        },
+        {
+          "name": "manager of the department may write",
+          "input": {
+            "action": "write",
+            "user": {
+              "id": "mo",
+              "department": "sales",
+              "isManager": true
+            },
+            "resource": {
+              "owner": "dana",
+              "department": "sales"
+            }
+          },
+          "expect": {
+            "outcome": "ALLOW",
+            "rule": "department-manager-has-full-access"
+          }
+        },
+        {
+          "name": "colleague may read",
+          "input": {
+            "action": "read",
+            "user": {
+              "id": "sam",
+              "department": "sales"
+            },
+            "resource": {
+              "owner": "dana",
+              "department": "sales"
+            }
+          },
+          "expect": {
+            "outcome": "ALLOW",
+            "rule": "department-can-read"
+          }
+        },
+        {
+          "name": "colleague may not write",
+          "input": {
+            "action": "write",
+            "user": {
+              "id": "sam",
+              "department": "sales",
+              "isManager": false
+            },
+            "resource": {
+              "owner": "dana",
+              "department": "sales"
+            }
+          },
+          "expect": {
+            "outcome": "DENY",
+            "defaultApplied": true
+          }
+        },
+        {
+          "name": "a manager of another department is a stranger",
+          "input": {
+            "action": "read",
+            "user": {
+              "id": "ria",
+              "department": "legal",
+              "isManager": true
+            },
+            "resource": {
+              "owner": "dana",
+              "department": "sales"
+            }
+          },
+          "expect": {
+            "outcome": "DENY",
+            "defaultApplied": true
+          }
+        },
+        {
+          "name": "a request without a resource is invalid and fails closed",
+          "input": {
+            "action": "read",
+            "user": {
+              "id": "sam",
+              "department": "sales"
+            }
+          },
+          "expect": {
+            "outcome": "DENY",
+            "onIndeterminateApplied": true
+          }
+        }
+      ]
+    },
+    {
+      "source": "draft",
+      "document": {
+        "id": "agent-tool-guardrail",
+        "description": "Guardrail for the tool calls of an AI agent. deny-overrides: when any rule says DENY, the call is denied, whatever else matches. Calls that no rule mentions are allowed.",
+        "owner": "platform-safety",
+        "scope": {
+          "kind": "agent-action"
+        },
+        "inputSchema": {
+          "type": "object",
+          "required": [
+            "tool"
+          ],
+          "properties": {
+            "agent": {
+              "type": "string"
+            },
+            "tool": {
+              "type": "string"
+            },
+            "recipientDomain": {
+              "type": "string"
+            },
+            "amount": {
+              "type": "number"
+            }
+          }
+        },
+        "language": "cel@1",
+        "outcomeType": {
+          "kind": "enum",
+          "values": [
+            "ALLOW",
+            "DENY",
+            "MODIFY"
+          ],
+          "closed": "DENY",
+          "open": "ALLOW"
+        },
+        "body": {
+          "kind": "ruleSet",
+          "combinator": "deny-overrides",
+          "rules": [
+            {
+              "id": "block-shell",
+              "when": "input.tool == \"shell\"",
+              "then": {
+                "outcome": "DENY",
+                "reason": "Shell access is not allowed"
+              }
+            },
+            {
+              "id": "block-external-email",
+              "when": "input.tool == \"send_email\" && input.recipientDomain != \"example.org\"",
+              "then": {
+                "outcome": "DENY",
+                "reason": "External email is not allowed",
+                "obligations": [
+                  {
+                    "type": "log"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "approve-large-transfers",
+              "when": "input.tool == \"transfer\" && input.amount > 1000.0",
+              "then": {
+                "outcome": "MODIFY",
+                "reason": "Large transfers need a second approval",
+                "obligations": [
+                  {
+                    "type": "require-approval",
+                    "approver": "finance"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "default": {
+          "outcome": "ALLOW"
+        },
+        "onIndeterminate": "fail-closed",
+        "mode": "enforce"
+      },
+      "tests": [
+        {
+          "name": "shell is denied",
+          "input": {
+            "tool": "shell"
+          },
+          "expect": {
+            "status": "FIRED",
+            "outcome": "DENY",
+            "rule": "block-shell"
+          }
+        },
+        {
+          "name": "email to an outside domain is denied and logged",
+          "input": {
+            "tool": "send_email",
+            "recipientDomain": "external.com"
+          },
+          "expect": {
+            "outcome": "DENY",
+            "reason": "External email is not allowed",
+            "obligations": [
+              {
+                "type": "log"
+              }
+            ]
+          }
+        },
+        {
+          "name": "email to the own domain is allowed",
+          "input": {
+            "tool": "send_email",
+            "recipientDomain": "example.org"
+          },
+          "expect": {
+            "outcome": "ALLOW",
+            "defaultApplied": true
+          }
+        },
+        {
+          "name": "a large transfer needs approval",
+          "input": {
+            "tool": "transfer",
+            "amount": 5000
+          },
+          "expect": {
+            "outcome": "MODIFY",
+            "obligations": [
+              {
+                "type": "require-approval",
+                "approver": "finance"
+              }
+            ]
+          }
+        },
+        {
+          "name": "a small transfer is allowed",
+          "input": {
+            "tool": "transfer",
+            "amount": 100
+          },
+          "expect": {
+            "outcome": "ALLOW"
+          }
+        },
+        {
+          "name": "a tool that no rule mentions is allowed",
+          "input": {
+            "tool": "search"
+          },
+          "expect": {
+            "outcome": "ALLOW",
+            "defaultApplied": true
+          }
+        },
+        {
+          "name": "a tool name that is not text fails closed",
+          "input": {
+            "tool": 42
+          },
+          "expect": {
+            "outcome": "DENY",
+            "onIndeterminateApplied": true
+          }
+        }
+      ]
+    },
+    {
+      "source": "draft",
+      "document": {
+        "id": "approval-escalation",
+        "description": "Amount limit with escalation. Up to 1000 is approved at once, above 50000 is refused. In between a payment needs an approver: without approvedBy the condition cannot be evaluated, the policy is INDETERMINATE and answers ESCALATE, which tells the caller to hand the decision to a person. It is not an allow and not a failure.",
+        "owner": "payments",
+        "scope": {
+          "kind": "business-rule",
+          "area": "payments"
+        },
+        "inputSchema": {
+          "type": "object",
+          "required": [
+            "amount"
+          ],
+          "properties": {
+            "amount": {
+              "type": "number",
+              "minimum": 0
+            },
+            "approvedBy": {
+              "type": "string"
+            }
+          }
+        },
+        "language": "cel@1",
+        "outcomeType": {
+          "kind": "enum",
+          "values": [
+            "APPROVE",
+            "REJECT"
+          ],
+          "closed": "REJECT",
+          "open": "APPROVE"
+        },
+        "body": {
+          "kind": "ruleSet",
+          "combinator": "first-match",
+          "rules": [
+            {
+              "id": "small-amount",
+              "when": "input.amount <= 1000.0",
+              "then": {
+                "outcome": "APPROVE",
+                "reason": "Within the limit that needs no approval"
+              }
+            },
+            {
+              "id": "above-hard-limit",
+              "when": "input.amount > 50000.0",
+              "then": {
+                "outcome": "REJECT",
+                "reason": "Above the hard limit of 50000"
+              }
+            },
+            {
+              "id": "approved-by-a-person",
+              "when": "input.approvedBy != \"\"",
+              "then": {
+                "outcome": "APPROVE",
+                "reason": "A named approver signed off"
+              }
+            }
+          ]
+        },
+        "default": "none",
+        "onIndeterminate": "escalate",
+        "mode": "enforce"
+      },
+      "tests": [
+        {
+          "name": "a small payment is approved",
+          "input": {
+            "amount": 250
+          },
+          "expect": {
+            "status": "FIRED",
+            "outcome": "APPROVE",
+            "rule": "small-amount"
+          }
+        },
+        {
+          "name": "the limit itself is still small",
+          "input": {
+            "amount": 1000
+          },
+          "expect": {
+            "outcome": "APPROVE"
+          }
+        },
+        {
+          "name": "a mid-size payment with an approver is approved",
+          "input": {
+            "amount": 20000,
+            "approvedBy": "fatima"
+          },
+          "expect": {
+            "outcome": "APPROVE",
+            "rule": "approved-by-a-person"
+          }
+        },
+        {
+          "name": "a mid-size payment without an approver is escalated",
+          "input": {
+            "amount": 20000
+          },
+          "expect": {
+            "status": "ESCALATE",
+            "outcome": null
+          }
+        },
+        {
+          "name": "a payment above the hard limit is rejected even with an approver",
+          "input": {
+            "amount": 90000,
+            "approvedBy": "fatima"
+          },
+          "expect": {
+            "status": "FIRED",
+            "outcome": "REJECT",
+            "rule": "above-hard-limit"
+          }
+        },
+        {
+          "name": "a negative amount is invalid input and is escalated",
+          "input": {
+            "amount": -5
+          },
+          "expect": {
+            "status": "ESCALATE"
+          }
+        }
+      ]
+    },
+    {
+      "source": "draft",
+      "document": {
+        "id": "business-hours",
+        "description": "Time-window rule: back-office actions are allowed Monday to Friday, 08:00 to 17:59 UTC. A policy never reads a clock (evaluation is deterministic), so the caller sends the hour and the weekday.",
+        "owner": "operations",
+        "scope": {
+          "kind": "business-rule",
+          "area": "back-office"
+        },
+        "inputSchema": {
+          "type": "object",
+          "required": [
+            "hourUtc",
+            "dayOfWeek"
+          ],
+          "properties": {
+            "hourUtc": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 23
+            },
+            "dayOfWeek": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 7,
+              "description": "1 is Monday, 7 is Sunday."
+            }
+          }
+        },
+        "language": "cel@1",
+        "outcomeType": {
+          "kind": "enum",
+          "values": [
+            "ALLOW",
+            "DENY"
+          ],
+          "closed": "DENY",
+          "open": "ALLOW"
+        },
+        "body": {
+          "kind": "rule",
+          "id": "inside-business-hours",
+          "when": "input.dayOfWeek <= 5 && input.hourUtc >= 8 && input.hourUtc < 18",
+          "then": {
+            "outcome": "ALLOW",
+            "reason": "Inside business hours"
+          }
+        },
+        "default": {
+          "outcome": "DENY",
+          "reason": "Outside business hours (Monday to Friday, 08:00 to 17:59 UTC)"
+        },
+        "onIndeterminate": "fail-closed",
+        "mode": "enforce"
+      },
+      "tests": [
+        {
+          "name": "Tuesday at noon is open",
+          "input": {
+            "hourUtc": 12,
+            "dayOfWeek": 2
+          },
+          "expect": {
+            "status": "FIRED",
+            "outcome": "ALLOW",
+            "rule": "inside-business-hours"
+          }
+        },
+        {
+          "name": "the first hour is included",
+          "input": {
+            "hourUtc": 8,
+            "dayOfWeek": 1
+          },
+          "expect": {
+            "outcome": "ALLOW"
+          }
+        },
+        {
+          "name": "the last hour is included",
+          "input": {
+            "hourUtc": 17,
+            "dayOfWeek": 5
+          },
+          "expect": {
+            "outcome": "ALLOW"
+          }
+        },
+        {
+          "name": "18:00 is closed",
+          "input": {
+            "hourUtc": 18,
+            "dayOfWeek": 3
+          },
+          "expect": {
+            "outcome": "DENY",
+            "defaultApplied": true
+          }
+        },
+        {
+          "name": "07:00 is closed",
+          "input": {
+            "hourUtc": 7,
+            "dayOfWeek": 3
+          },
+          "expect": {
+            "outcome": "DENY",
+            "defaultApplied": true
+          }
+        },
+        {
+          "name": "Saturday is closed",
+          "input": {
+            "hourUtc": 12,
+            "dayOfWeek": 6
+          },
+          "expect": {
+            "outcome": "DENY",
+            "defaultApplied": true
+          }
+        },
+        {
+          "name": "hour 25 is invalid input and fails closed",
+          "input": {
+            "hourUtc": 25,
+            "dayOfWeek": 2
+          },
+          "expect": {
+            "outcome": "DENY",
+            "onIndeterminateApplied": true
+          }
+        }
+      ]
+    },
+    {
+      "source": "draft",
+      "document": {
+        "id": "company-guardrail",
+        "description": "The company-wide base rules for agent tool calls. Project policies refer to it (see project-guardrail) so that these rules are written, reviewed and changed in one place.",
+        "owner": "platform-safety",
+        "scope": {
+          "kind": "agent-action"
+        },
+        "inputSchema": {
+          "type": "object",
+          "required": [
+            "tool"
+          ],
+          "properties": {
+            "tool": {
+              "type": "string"
+            },
+            "recipientDomain": {
+              "type": "string"
+            }
+          }
+        },
+        "language": "cel@1",
+        "outcomeType": {
+          "kind": "enum",
+          "values": [
+            "ALLOW",
+            "DENY"
+          ],
+          "closed": "DENY",
+          "open": "ALLOW"
+        },
+        "body": {
+          "kind": "ruleSet",
+          "combinator": "deny-overrides",
+          "rules": [
+            {
+              "id": "no-shell",
+              "when": "input.tool == \"shell\"",
+              "then": {
+                "outcome": "DENY",
+                "reason": "Company rule: no shell access"
+              }
+            },
+            {
+              "id": "no-external-email",
+              "when": "input.tool == \"send_email\" && input.recipientDomain != \"example.org\"",
+              "then": {
+                "outcome": "DENY",
+                "reason": "Company rule: no email to outside domains"
+              }
+            }
+          ]
+        },
+        "default": {
+          "outcome": "ALLOW"
+        },
+        "onIndeterminate": "fail-closed",
+        "mode": "enforce"
+      },
+      "tests": [
+        {
+          "name": "shell is denied",
+          "input": {
+            "tool": "shell"
+          },
+          "expect": {
+            "status": "FIRED",
+            "outcome": "DENY",
+            "rule": "no-shell"
+          }
+        },
+        {
+          "name": "external email is denied",
+          "input": {
+            "tool": "send_email",
+            "recipientDomain": "gmail.com"
+          },
+          "expect": {
+            "outcome": "DENY",
+            "rule": "no-external-email"
+          }
+        },
+        {
+          "name": "internal email is allowed",
+          "input": {
+            "tool": "send_email",
+            "recipientDomain": "example.org"
+          },
+          "expect": {
+            "outcome": "ALLOW",
+            "defaultApplied": true
+          }
+        },
+        {
+          "name": "any other tool is allowed",
+          "input": {
+            "tool": "search"
+          },
+          "expect": {
+            "outcome": "ALLOW",
+            "defaultApplied": true
+          }
+        },
+        {
+          "name": "email without a recipient domain cannot be judged and fails closed",
+          "input": {
+            "tool": "send_email"
+          },
+          "expect": {
+            "outcome": "DENY",
+            "onIndeterminateApplied": true
+          }
+        }
+      ]
+    },
+    {
+      "source": "draft",
+      "document": {
+        "id": "discount-tiers",
+        "description": "Decision table: the discount in percent by customer tier and order total. Hit policy first: rows are tried top to bottom and the first match decides, so the more specific rows come first.",
+        "owner": "pricing",
+        "scope": {
+          "kind": "pricing",
+          "product": "orders"
+        },
+        "inputSchema": {
+          "type": "object",
+          "required": [
+            "tier",
+            "orderTotal"
+          ],
+          "properties": {
+            "tier": {
+              "type": "string",
+              "enum": [
+                "bronze",
+                "silver",
+                "gold"
+              ]
+            },
+            "orderTotal": {
+              "type": "number",
+              "minimum": 0
+            }
+          }
+        },
+        "language": "cel@1",
+        "outcomeType": {
+          "kind": "value",
+          "schema": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          }
+        },
+        "body": {
+          "kind": "table",
+          "hitPolicy": "first",
+          "columns": [
+            {
+              "id": "tier",
+              "label": "Customer tier"
+            },
+            {
+              "id": "order-total",
+              "label": "Order total"
+            }
+          ],
+          "rows": [
+            {
+              "id": "gold-large",
+              "when": {
+                "tier": "input.tier == \"gold\"",
+                "order-total": "input.orderTotal >= 500.0"
+              },
+              "then": {
+                "outcome": 20,
+                "reason": "Gold, order of 500 or more"
+              }
+            },
+            {
+              "id": "gold",
+              "when": {
+                "tier": "input.tier == \"gold\""
+              },
+              "then": {
+                "outcome": 15,
+                "reason": "Gold"
+              }
+            },
+            {
+              "id": "silver-large",
+              "when": {
+                "tier": "input.tier == \"silver\"",
+                "order-total": "input.orderTotal >= 500.0"
+              },
+              "then": {
+                "outcome": 10,
+                "reason": "Silver, order of 500 or more"
+              }
+            },
+            {
+              "id": "silver",
+              "when": {
+                "tier": "input.tier == \"silver\""
+              },
+              "then": {
+                "outcome": 5,
+                "reason": "Silver"
+              }
+            },
+            {
+              "id": "any-large",
+              "when": {
+                "order-total": "input.orderTotal >= 1000.0"
+              },
+              "then": {
+                "outcome": 3,
+                "reason": "Order of 1000 or more"
+              }
+            }
+          ]
+        },
+        "default": {
+          "outcome": 0,
+          "reason": "No discount"
+        },
+        "onIndeterminate": "error",
+        "mode": "enforce"
+      },
+      "tests": [
+        {
+          "name": "gold with a large order gets the best discount",
+          "input": {
+            "tier": "gold",
+            "orderTotal": 800
+          },
+          "expect": {
+            "status": "FIRED",
+            "outcome": 20,
+            "rule": "gold-large"
+          }
+        },
+        {
+          "name": "gold with a small order gets 15",
+          "input": {
+            "tier": "gold",
+            "orderTotal": 40
+          },
+          "expect": {
+            "outcome": 15,
+            "rule": "gold"
+          }
+        },
+        {
+          "name": "silver with a large order gets 10",
+          "input": {
+            "tier": "silver",
+            "orderTotal": 500
+          },
+          "expect": {
+            "outcome": 10,
+            "rule": "silver-large"
+          }
+        },
+        {
+          "name": "silver with a small order gets 5",
+          "input": {
+            "tier": "silver",
+            "orderTotal": 499.99
+          },
+          "expect": {
+            "outcome": 5,
+            "rule": "silver"
+          }
+        },
+        {
+          "name": "bronze with a very large order gets 3",
+          "input": {
+            "tier": "bronze",
+            "orderTotal": 1000
+          },
+          "expect": {
+            "outcome": 3,
+            "rule": "any-large"
+          }
+        },
+        {
+          "name": "bronze with a small order gets no discount",
+          "input": {
+            "tier": "bronze",
+            "orderTotal": 20
+          },
+          "expect": {
+            "outcome": 0,
+            "defaultApplied": true
+          }
+        },
+        {
+          "name": "an unknown tier is invalid input",
+          "input": {
+            "tier": "platinum",
+            "orderTotal": 20
+          },
+          "expect": {
+            "status": "INDETERMINATE"
+          }
+        }
+      ]
+    },
+    {
+      "source": "draft",
+      "document": {
+        "id": "feature-rollout",
+        "description": "Feature flag by attributes, without percentages: a feature is on for staff, for beta testers, and for enterprise accounts in launch countries. Everyone else gets it off. Policies are deterministic, so a percentage rollout is done by the caller sending a bucket attribute.",
+        "owner": "product",
+        "scope": {
+          "kind": "feature-flag",
+          "feature": "new-checkout"
+        },
+        "inputSchema": {
+          "type": "object",
+          "required": [
+            "plan",
+            "country"
+          ],
+          "properties": {
+            "plan": {
+              "type": "string",
+              "enum": [
+                "free",
+                "pro",
+                "enterprise"
+              ]
+            },
+            "country": {
+              "type": "string"
+            },
+            "isStaff": {
+              "type": "boolean"
+            },
+            "betaTester": {
+              "type": "boolean"
+            }
+          }
+        },
+        "language": "cel@1",
+        "outcomeType": {
+          "kind": "enum",
+          "values": [
+            "ENABLED",
+            "DISABLED"
+          ],
+          "closed": "DISABLED",
+          "open": "ENABLED"
+        },
+        "body": {
+          "kind": "ruleSet",
+          "combinator": "first-match",
+          "rules": [
+            {
+              "id": "staff",
+              "when": "has(input.isStaff) && input.isStaff",
+              "then": {
+                "outcome": "ENABLED",
+                "reason": "Staff see every feature first"
+              }
+            },
+            {
+              "id": "beta-testers",
+              "when": "has(input.betaTester) && input.betaTester",
+              "then": {
+                "outcome": "ENABLED",
+                "reason": "The user joined the beta"
+              }
+            },
+            {
+              "id": "enterprise-in-launch-countries",
+              "when": "input.plan == \"enterprise\" && input.country in [\"DE\", \"NL\", \"SE\"]",
+              "then": {
+                "outcome": "ENABLED",
+                "reason": "Enterprise accounts in the launch countries"
+              }
+            }
+          ]
+        },
+        "default": {
+          "outcome": "DISABLED",
+          "reason": "Not rolled out to this user yet"
+        },
+        "onIndeterminate": "fail-closed",
+        "mode": "enforce"
+      },
+      "tests": [
+        {
+          "name": "staff get the feature",
+          "input": {
+            "plan": "free",
+            "country": "US",
+            "isStaff": true
+          },
+          "expect": {
+            "status": "FIRED",
+            "outcome": "ENABLED",
+            "rule": "staff"
+          }
+        },
+        {
+          "name": "beta testers get the feature",
+          "input": {
+            "plan": "pro",
+            "country": "US",
+            "betaTester": true
+          },
+          "expect": {
+            "outcome": "ENABLED",
+            "rule": "beta-testers"
+          }
+        },
+        {
+          "name": "enterprise in a launch country gets the feature",
+          "input": {
+            "plan": "enterprise",
+            "country": "NL"
+          },
+          "expect": {
+            "outcome": "ENABLED",
+            "rule": "enterprise-in-launch-countries"
+          }
+        },
+        {
+          "name": "enterprise elsewhere does not",
+          "input": {
+            "plan": "enterprise",
+            "country": "US"
+          },
+          "expect": {
+            "outcome": "DISABLED",
+            "defaultApplied": true
+          }
+        },
+        {
+          "name": "a user who is explicitly not staff and not in the beta does not",
+          "input": {
+            "plan": "free",
+            "country": "DE",
+            "isStaff": false,
+            "betaTester": false
+          },
+          "expect": {
+            "outcome": "DISABLED",
+            "defaultApplied": true
+          }
+        },
+        {
+          "name": "an unknown plan is invalid and the feature stays off",
+          "input": {
+            "plan": "trial",
+            "country": "DE",
+            "betaTester": true
+          },
+          "expect": {
+            "outcome": "DISABLED",
+            "onIndeterminateApplied": true
+          }
+        }
+      ]
+    },
+    {
+      "source": "draft",
+      "document": {
+        "id": "log-redaction",
+        "description": "Customer lookups by support agents. The decision is unchanged, but the e-mail address and the ticket text never reach the decision log: log.redact replaces them with [REDACTED] before a record leaves Verdict. Paths are JSON pointers below /input; * stands for every key or element.",
+        "owner": "support-platform",
+        "scope": {
+          "kind": "data-access",
+          "area": "support"
+        },
+        "inputSchema": {
+          "type": "object",
+          "required": [
+            "agentId",
+            "customer"
+          ],
+          "properties": {
+            "agentId": {
+              "type": "string"
+            },
+            "ticketText": {
+              "type": "string"
+            },
+            "customer": {
+              "type": "object",
+              "required": [
+                "id",
+                "email",
+                "region"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "email": {
+                  "type": "string"
+                },
+                "region": {
+                  "type": "string"
+                }
+              }
+            },
+            "supportRegions": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "language": "cel@1",
+        "outcomeType": {
+          "kind": "enum",
+          "values": [
+            "ALLOW",
+            "DENY"
+          ],
+          "closed": "DENY",
+          "open": "ALLOW"
+        },
+        "body": {
+          "kind": "rule",
+          "id": "agent-serves-region",
+          "when": "has(input.supportRegions) && input.customer.region in input.supportRegions",
+          "then": {
+            "outcome": "ALLOW",
+            "reason": "The support agent covers the customer's region"
+          }
+        },
+        "default": {
+          "outcome": "DENY",
+          "reason": "The customer is outside the agent's regions"
+        },
+        "onIndeterminate": "fail-closed",
+        "mode": "enforce",
+        "log": {
+          "redact": [
+            "/input/customer/email",
+            "/input/ticketText"
+          ]
+        }
+      },
+      "tests": [
+        {
+          "name": "an agent covering the region may look the customer up",
+          "input": {
+            "agentId": "a-17",
+            "ticketText": "My card ending 4242 was charged twice",
+            "customer": {
+              "id": "c-9",
+              "email": "dana@example.com",
+              "region": "EU"
+            },
+            "supportRegions": [
+              "EU",
+              "UK"
+            ]
+          },
+          "expect": {
+            "status": "FIRED",
+            "outcome": "ALLOW",
+            "rule": "agent-serves-region"
+          }
+        },
+        {
+          "name": "another region is denied",
+          "input": {
+            "agentId": "a-17",
+            "customer": {
+              "id": "c-9",
+              "email": "dana@example.com",
+              "region": "US"
+            },
+            "supportRegions": [
+              "EU",
+              "UK"
+            ]
+          },
+          "expect": {
+            "outcome": "DENY",
+            "defaultApplied": true
+          }
+        },
+        {
+          "name": "an agent without regions is denied",
+          "input": {
+            "agentId": "a-18",
+            "customer": {
+              "id": "c-9",
+              "email": "dana@example.com",
+              "region": "EU"
+            }
+          },
+          "expect": {
+            "outcome": "DENY",
+            "defaultApplied": true
+          }
+        },
+        {
+          "name": "a customer without an e-mail is invalid input and fails closed",
+          "input": {
+            "agentId": "a-17",
+            "customer": {
+              "id": "c-9",
+              "region": "EU"
+            },
+            "supportRegions": [
+              "EU"
+            ]
+          },
+          "expect": {
+            "outcome": "DENY",
+            "onIndeterminateApplied": true
+          }
+        }
+      ]
+    },
+    {
+      "source": "draft",
+      "document": {
+        "id": "pii-secret-guardrail",
+        "description": "Output guardrail for an AI agent: a cheap rule lets internal channels through, then a classifier scores the text for secrets and personal data. The thresholds live in the policy; the classifier named content-classifier must be configured in the runtime (evaluators file). In tests it is replaced by stand-in scores.",
+        "owner": "platform-safety",
+        "scope": {
+          "kind": "agent-output"
+        },
+        "inputSchema": {
+          "type": "object",
+          "required": [
+            "text",
+            "channel"
+          ],
+          "properties": {
+            "text": {
+              "type": "string"
+            },
+            "channel": {
+              "type": "string"
+            }
+          }
+        },
+        "language": "cel@1",
+        "outcomeType": {
+          "kind": "enum",
+          "values": [
+            "ALLOW",
+            "REVIEW",
+            "DENY"
+          ],
+          "closed": "DENY",
+          "open": "ALLOW"
+        },
+        "body": {
+          "kind": "ruleSet",
+          "combinator": "first-match",
+          "rules": [
+            {
+              "id": "internal-channel",
+              "when": "input.channel == \"internal\"",
+              "then": {
+                "outcome": "ALLOW",
+                "reason": "Internal channels are not screened"
+              }
+            },
+            {
+              "kind": "evaluator",
+              "id": "screen-output",
+              "evaluator": "content-classifier",
+              "type": "classifier",
+              "timeout": "500ms",
+              "classify": {
+                "text": "text",
+                "labels": [
+                  {
+                    "label": "secret",
+                    "atLeast": 0.7,
+                    "then": {
+                      "outcome": "DENY",
+                      "reason": "The text contains a secret such as a key or a password"
+                    }
+                  },
+                  {
+                    "label": "pii",
+                    "atLeast": 0.9,
+                    "then": {
+                      "outcome": "DENY",
+                      "reason": "The text contains personal data"
+                    }
+                  },
+                  {
+                    "label": "pii",
+                    "atLeast": 0.5,
+                    "then": {
+                      "outcome": "REVIEW",
+                      "reason": "The text may contain personal data",
+                      "obligations": [
+                        {
+                          "type": "notify",
+                          "team": "privacy"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "default": {
+          "outcome": "ALLOW"
+        },
+        "onIndeterminate": "fail-closed",
+        "mode": "enforce"
+      },
+      "tests": [
+        {
+          "name": "internal channel is not screened",
+          "input": {
+            "text": "key=abc123",
+            "channel": "internal"
+          },
+          "expect": {
+            "status": "FIRED",
+            "outcome": "ALLOW",
+            "rule": "internal-channel"
+          }
+        },
+        {
+          "name": "a secret is denied",
+          "input": {
+            "text": "the password is hunter2",
+            "channel": "customer"
+          },
+          "standIns": {
+            "screen-output": {
+              "scores": {
+                "secret": 0.95,
+                "pii": 0.1
+              }
+            }
+          },
+          "expect": {
+            "outcome": "DENY",
+            "reason": "The text contains a secret such as a key or a password"
+          }
+        },
+        {
+          "name": "clear personal data is denied",
+          "input": {
+            "text": "Her SSN is 123-45-6789",
+            "channel": "customer"
+          },
+          "standIns": {
+            "screen-output": {
+              "scores": {
+                "secret": 0.0,
+                "pii": 0.97
+              }
+            }
+          },
+          "expect": {
+            "outcome": "DENY",
+            "reason": "The text contains personal data"
+          }
+        },
+        {
+          "name": "possible personal data goes to review with a notification",
+          "input": {
+            "text": "Call Dana on her mobile",
+            "channel": "customer"
+          },
+          "standIns": {
+            "screen-output": {
+              "scores": {
+                "secret": 0.0,
+                "pii": 0.6
+              }
+            }
+          },
+          "expect": {
+            "outcome": "REVIEW",
+            "obligations": [
+              {
+                "type": "notify",
+                "team": "privacy"
+              }
+            ]
+          }
+        },
+        {
+          "name": "clean text is allowed",
+          "input": {
+            "text": "Your order ships tomorrow.",
+            "channel": "customer"
+          },
+          "standIns": {
+            "screen-output": {
+              "scores": {
+                "secret": 0.01,
+                "pii": 0.02
+              }
+            }
+          },
+          "expect": {
+            "outcome": "ALLOW",
+            "defaultApplied": true
+          }
+        },
+        {
+          "name": "empty text is not sent to the classifier and is allowed",
+          "input": {
+            "text": "",
+            "channel": "customer"
+          },
+          "expect": {
+            "outcome": "ALLOW",
+            "defaultApplied": true
+          }
+        },
+        {
+          "name": "a classifier that fails closes the policy",
+          "input": {
+            "text": "anything",
+            "channel": "customer"
+          },
+          "standIns": {
+            "screen-output": {
+              "error": "classifier unavailable"
+            }
+          },
+          "expect": {
+            "outcome": "DENY",
+            "onIndeterminateApplied": true
+          }
+        }
+      ]
+    },
+    {
+      "source": "draft",
+      "document": {
+        "id": "rate-limit",
+        "description": "Quota rule on counters the caller sends: how many requests the client made in the current minute and day, and the limits of its plan. Verdict keeps no counters; the caller (gateway, SDK) counts and the policy decides what the counts mean. Daily quota is checked before the per-minute burst limit.",
+        "owner": "api-platform",
+        "scope": {
+          "kind": "rate-limit",
+          "product": "public-api"
+        },
+        "inputSchema": {
+          "type": "object",
+          "required": [
+            "requestsLastMinute",
+            "requestsToday",
+            "plan"
+          ],
+          "properties": {
+            "requestsLastMinute": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "requestsToday": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "plan": {
+              "type": "string",
+              "enum": [
+                "free",
+                "pro"
+              ]
+            }
+          }
+        },
+        "language": "cel@1",
+        "outcomeType": {
+          "kind": "enum",
+          "values": [
+            "ALLOW",
+            "THROTTLE",
+            "DENY"
+          ],
+          "closed": "DENY",
+          "open": "ALLOW"
+        },
+        "body": {
+          "kind": "ruleSet",
+          "combinator": "first-match",
+          "rules": [
+            {
+              "id": "daily-quota-used",
+              "when": "input.requestsToday >= (input.plan == \"pro\" ? 100000 : 1000)",
+              "then": {
+                "outcome": "DENY",
+                "reason": "The daily quota is used up",
+                "obligations": [
+                  {
+                    "type": "retry-after",
+                    "seconds": 3600
+                  }
+                ]
+              }
+            },
+            {
+              "id": "burst-limit",
+              "when": "input.requestsLastMinute >= (input.plan == \"pro\" ? 600 : 60)",
+              "then": {
+                "outcome": "THROTTLE",
+                "reason": "Too many requests in the last minute",
+                "obligations": [
+                  {
+                    "type": "retry-after",
+                    "seconds": 60
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "default": {
+          "outcome": "ALLOW"
+        },
+        "onIndeterminate": "fail-open",
+        "mode": "enforce"
+      },
+      "tests": [
+        {
+          "name": "a quiet free client is allowed",
+          "input": {
+            "requestsLastMinute": 3,
+            "requestsToday": 40,
+            "plan": "free"
+          },
+          "expect": {
+            "status": "FIRED",
+            "outcome": "ALLOW",
+            "defaultApplied": true
+          }
+        },
+        {
+          "name": "a free client at 60 requests a minute is throttled",
+          "input": {
+            "requestsLastMinute": 60,
+            "requestsToday": 100,
+            "plan": "free"
+          },
+          "expect": {
+            "outcome": "THROTTLE",
+            "rule": "burst-limit",
+            "obligations": [
+              {
+                "type": "retry-after",
+                "seconds": 60
+              }
+            ]
+          }
+        },
+        {
+          "name": "the same rate is fine on the pro plan",
+          "input": {
+            "requestsLastMinute": 60,
+            "requestsToday": 100,
+            "plan": "pro"
+          },
+          "expect": {
+            "outcome": "ALLOW"
+          }
+        },
+        {
+          "name": "a used-up daily quota is denied before the burst limit is looked at",
+          "input": {
+            "requestsLastMinute": 100,
+            "requestsToday": 1000,
+            "plan": "free"
+          },
+          "expect": {
+            "outcome": "DENY",
+            "rule": "daily-quota-used"
+          }
+        },
+        {
+          "name": "one below the daily quota is still allowed",
+          "input": {
+            "requestsLastMinute": 1,
+            "requestsToday": 999,
+            "plan": "free"
+          },
+          "expect": {
+            "outcome": "ALLOW"
+          }
+        },
+        {
+          "name": "a negative counter is invalid input and fails open",
+          "input": {
+            "requestsLastMinute": -1,
+            "requestsToday": 0,
+            "plan": "free"
+          },
+          "expect": {
+            "outcome": "ALLOW",
+            "onIndeterminateApplied": true
+          }
+        }
+      ]
+    },
+    {
+      "source": "draft",
+      "document": {
+        "id": "rbac-document-access",
+        "description": "Role-based access: which actions each role may take on documents. Anything no role grants is denied.",
+        "owner": "platform-security",
+        "scope": {
+          "kind": "data-access"
+        },
+        "inputSchema": {
+          "type": "object",
+          "required": [
+            "action",
+            "roles"
+          ],
+          "properties": {
+            "action": {
+              "type": "string",
+              "enum": [
+                "read",
+                "write",
+                "delete"
+              ]
+            },
+            "roles": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "language": "cel@1",
+        "outcomeType": {
+          "kind": "enum",
+          "values": [
+            "ALLOW",
+            "DENY"
+          ],
+          "closed": "DENY",
+          "open": "ALLOW"
+        },
+        "body": {
+          "kind": "ruleSet",
+          "combinator": "first-match",
+          "rules": [
+            {
+              "id": "admin-can-do-anything",
+              "when": "\"admin\" in input.roles",
+              "then": {
+                "outcome": "ALLOW",
+                "reason": "Admins may do everything"
+              }
+            },
+            {
+              "id": "editor-can-read-and-write",
+              "when": "\"editor\" in input.roles && input.action in [\"read\", \"write\"]",
+              "then": {
+                "outcome": "ALLOW",
+                "reason": "Editors may read and write"
+              }
+            },
+            {
+              "id": "viewer-can-read",
+              "when": "\"viewer\" in input.roles && input.action == \"read\"",
+              "then": {
+                "outcome": "ALLOW",
+                "reason": "Viewers may read"
+              }
+            }
+          ]
+        },
+        "default": {
+          "outcome": "DENY",
+          "reason": "No role grants this action"
+        },
+        "onIndeterminate": "fail-closed",
+        "mode": "enforce"
+      },
+      "tests": [
+        {
+          "name": "admin may delete",
+          "input": {
+            "action": "delete",
+            "roles": [
+              "admin"
+            ]
+          },
+          "expect": {
+            "status": "FIRED",
+            "outcome": "ALLOW",
+            "rule": "admin-can-do-anything"
+          }
+        },
+        {
+          "name": "editor may write",
+          "input": {
+            "action": "write",
+            "roles": [
+              "editor"
+            ]
+          },
+          "expect": {
+            "status": "FIRED",
+            "outcome": "ALLOW",
+            "rule": "editor-can-read-and-write"
+          }
+        },
+        {
+          "name": "editor may not delete",
+          "input": {
+            "action": "delete",
+            "roles": [
+              "editor"
+            ]
+          },
+          "expect": {
+            "status": "FIRED",
+            "outcome": "DENY",
+            "defaultApplied": true
+          }
+        },
+        {
+          "name": "viewer may read but not write",
+          "input": {
+            "action": "write",
+            "roles": [
+              "viewer"
+            ]
+          },
+          "expect": {
+            "status": "FIRED",
+            "outcome": "DENY",
+            "reason": "No role grants this action"
+          }
+        },
+        {
+          "name": "a user without roles is denied",
+          "input": {
+            "action": "read",
+            "roles": []
+          },
+          "expect": {
+            "outcome": "DENY",
+            "defaultApplied": true
+          }
+        },
+        {
+          "name": "an unknown action is invalid input and fails closed",
+          "input": {
+            "action": "export",
+            "roles": [
+              "admin"
+            ]
+          },
+          "expect": {
+            "outcome": "DENY",
+            "onIndeterminateApplied": true,
+            "reason": "Input does not match the input schema"
+          }
+        }
+      ]
+    },
+    {
+      "source": "draft",
+      "document": {
+        "id": "shadow-stricter-email",
+        "description": "A candidate rule in shadow mode: it is evaluated and logged on every request but gives the caller no verdict (the answer is NOT_APPLICABLE). Watch the decision log to see how often it would deny before switching mode to enforce in a new version.",
+        "owner": "platform-safety",
+        "scope": {
+          "kind": "agent-action"
+        },
+        "inputSchema": {
+          "type": "object",
+          "required": [
+            "tool"
+          ],
+          "properties": {
+            "tool": {
+              "type": "string"
+            },
+            "recipientDomain": {
+              "type": "string"
+            },
+            "attachments": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "language": "cel@1",
+        "outcomeType": {
+          "kind": "enum",
+          "values": [
+            "ALLOW",
+            "DENY"
+          ],
+          "closed": "DENY",
+          "open": "ALLOW"
+        },
+        "body": {
+          "kind": "rule",
+          "id": "no-attachments-to-outside",
+          "when": "input.tool == \"send_email\" && input.recipientDomain != \"example.org\" && has(input.attachments) && input.attachments > 0",
+          "then": {
+            "outcome": "DENY",
+            "reason": "Candidate: no attachments to outside domains"
+          }
+        },
+        "default": {
+          "outcome": "ALLOW"
+        },
+        "onIndeterminate": "fail-open",
+        "mode": "shadow"
+      },
+      "tests": [
+        {
+          "name": "an attachment to an outside domain would be denied",
+          "input": {
+            "tool": "send_email",
+            "recipientDomain": "gmail.com",
+            "attachments": 2
+          },
+          "expect": {
+            "status": "FIRED",
+            "outcome": "DENY",
+            "rule": "no-attachments-to-outside"
+          }
+        },
+        {
+          "name": "an attachment to the own domain is fine",
+          "input": {
+            "tool": "send_email",
+            "recipientDomain": "example.org",
+            "attachments": 2
+          },
+          "expect": {
+            "outcome": "ALLOW",
+            "defaultApplied": true
+          }
+        },
+        {
+          "name": "email without attachments is fine",
+          "input": {
+            "tool": "send_email",
+            "recipientDomain": "gmail.com",
+            "attachments": 0
+          },
+          "expect": {
+            "outcome": "ALLOW",
+            "defaultApplied": true
+          }
+        },
+        {
+          "name": "email without the attachments field is fine",
+          "input": {
+            "tool": "send_email",
+            "recipientDomain": "gmail.com"
+          },
+          "expect": {
+            "outcome": "ALLOW",
+            "defaultApplied": true
+          }
+        },
+        {
+          "name": "a negative attachment count is invalid input and fails open",
+          "input": {
+            "tool": "send_email",
+            "recipientDomain": "gmail.com",
+            "attachments": -1
+          },
+          "expect": {
+            "outcome": "ALLOW",
+            "onIndeterminateApplied": true
+          }
+        }
+      ]
+    },
+    {
+      "source": "draft",
+      "document": {
+        "id": "shared-outcome-type",
+        "description": "A policy that names a shared outcome type, so every policy that uses the type answers with the same values. In Studio, register the type 'decision' first (Outcome types); the definition written next to the name here is what pm validate and pm test use, and it must equal the registered one or Studio warns OUTCOME_TYPE_REPLACED. Published versions carry the definition.",
+        "owner": "platform-safety",
+        "scope": {
+          "kind": "agent-action"
+        },
+        "inputSchema": {
+          "type": "object",
+          "required": [
+            "tool"
+          ],
+          "properties": {
+            "tool": {
+              "type": "string"
+            }
+          }
+        },
+        "language": "cel@1",
+        "outcomeType": {
+          "ref": "decision",
+          "kind": "enum",
+          "values": [
+            "ALLOW",
+            "DENY"
+          ],
+          "closed": "DENY",
+          "open": "ALLOW"
+        },
+        "body": {
+          "kind": "rule",
+          "id": "block-shell",
+          "when": "input.tool == \"shell\"",
+          "then": {
+            "outcome": "DENY",
+            "reason": "Shell access is not allowed"
+          }
+        },
+        "default": {
+          "outcome": "ALLOW"
+        },
+        "onIndeterminate": "escalate",
+        "mode": "enforce"
+      },
+      "tests": [
+        {
+          "name": "shell is denied",
+          "input": {
+            "tool": "shell"
+          },
+          "expect": {
+            "status": "FIRED",
+            "outcome": "DENY",
+            "rule": "block-shell"
+          }
+        },
+        {
+          "name": "other tools are allowed",
+          "input": {
+            "tool": "search"
+          },
+          "expect": {
+            "outcome": "ALLOW",
+            "defaultApplied": true
+          }
+        },
+        {
+          "name": "invalid input is escalated, not allowed",
+          "input": {
+            "tool": 7
+          },
+          "expect": {
+            "status": "ESCALATE",
+            "outcome": null
+          }
+        }
+      ]
+    },
+    {
+      "source": "draft",
+      "document": {
+        "id": "transfer-fee",
+        "description": "Pricing: the fee for a transfer is a number computed from the input (outcomeExpr), not a label. Premium customers pay nothing; others pay 0.1 percent of the amount with a minimum of 2.50.",
+        "owner": "payments",
+        "scope": {
+          "kind": "pricing",
+          "product": "transfers"
+        },
+        "inputSchema": {
+          "type": "object",
+          "required": [
+            "amount",
+            "tier"
+          ],
+          "properties": {
+            "amount": {
+              "type": "number",
+              "minimum": 0
+            },
+            "tier": {
+              "type": "string",
+              "enum": [
+                "standard",
+                "premium"
+              ]
+            }
+          }
+        },
+        "language": "cel@1",
+        "outcomeType": {
+          "kind": "value",
+          "schema": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "body": {
+          "kind": "ruleSet",
+          "combinator": "first-match",
+          "rules": [
+            {
+              "id": "premium-is-free",
+              "when": "input.tier == \"premium\"",
+              "then": {
+                "outcome": 0,
+                "reason": "Premium customers pay no fee"
+              }
+            },
+            {
+              "id": "percentage-above-minimum",
+              "when": "input.amount * 0.001 > 2.5",
+              "then": {
+                "outcomeExpr": "input.amount * 0.001",
+                "reason": "0.1 percent of the amount"
+              }
+            }
+          ]
+        },
+        "default": {
+          "outcome": 2.5,
+          "reason": "Minimum fee"
+        },
+        "onIndeterminate": "error",
+        "mode": "enforce"
+      },
+      "tests": [
+        {
+          "name": "premium pays nothing",
+          "input": {
+            "amount": 50000,
+            "tier": "premium"
+          },
+          "expect": {
+            "status": "FIRED",
+            "outcome": 0,
+            "rule": "premium-is-free"
+          }
+        },
+        {
+          "name": "a small transfer pays the minimum fee",
+          "input": {
+            "amount": 100,
+            "tier": "standard"
+          },
+          "expect": {
+            "outcome": 2.5,
+            "defaultApplied": true
+          }
+        },
+        {
+          "name": "a large transfer pays 0.1 percent",
+          "input": {
+            "amount": 10000,
+            "tier": "standard"
+          },
+          "expect": {
+            "outcome": 10,
+            "rule": "percentage-above-minimum"
+          }
+        },
+        {
+          "name": "at the break-even amount the minimum still applies",
+          "input": {
+            "amount": 2500,
+            "tier": "standard"
+          },
+          "expect": {
+            "outcome": 2.5,
+            "defaultApplied": true
+          }
+        },
+        {
+          "name": "a negative amount is invalid and has no fee",
+          "input": {
+            "amount": -1,
+            "tier": "standard"
+          },
+          "expect": {
+            "status": "INDETERMINATE",
+            "outcome": null
+          }
+        },
+        {
+          "name": "an unknown tier is invalid and has no fee",
+          "input": {
+            "amount": 100,
+            "tier": "gold"
+          },
+          "expect": {
+            "status": "INDETERMINATE"
+          }
+        }
+      ]
+    }
+  ]
+}

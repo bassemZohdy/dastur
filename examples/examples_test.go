@@ -3,6 +3,8 @@
 package examples
 
 import (
+	"encoding/json"
+	"reflect"
 	"os"
 	"path/filepath"
 	"sort"
@@ -128,8 +130,67 @@ func TestFolderIsComplete(t *testing.T) {
 			if !policies[strings.TrimSuffix(name, ".tests.json")+".json"] {
 				t.Errorf("%s has no policy file beside it", name)
 			}
+		} else if name == bundleFile {
+			continue
 		} else if !policies[name] {
-			t.Errorf("%s is neither a policy (*%s) nor a test file", name, policySuffix)
+			t.Errorf("%s is neither a policy (*%s), a test file nor the import bundle", name, policySuffix)
+		}
+	}
+}
+
+// bundleFile is every example in one export file, for Studio's Import and
+// `pm import`. project-guardrail is left out: it refers to
+// company-guardrail, which has to be published in the target first.
+const bundleFile = "all-examples.export.json"
+
+// The bundle holds the documents and test cases of the files, no more and no
+// less, so that it cannot drift from them.
+func TestBundleMatchesTheFiles(t *testing.T) {
+	raw, err := os.ReadFile(bundleFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var env struct {
+		Format   string `json:"format"`
+		Policies []struct {
+			Document map[string]any   `json:"document"`
+			Tests    []map[string]any `json:"tests"`
+		} `json:"policies"`
+	}
+	if err := json.Unmarshal(raw, &env); err != nil {
+		t.Fatal(err)
+	}
+	if env.Format != "policy-manager.export/v1" {
+		t.Errorf("format %q", env.Format)
+	}
+	inBundle := map[string]bool{}
+	for _, p := range env.Policies {
+		id, _ := p.Document["id"].(string)
+		inBundle[id] = true
+		file := id + policySuffix
+		var doc map[string]any
+		b, err := os.ReadFile(file)
+		if err != nil {
+			t.Errorf("%s: %v", id, err)
+			continue
+		}
+		json.Unmarshal(b, &doc)
+		if !reflect.DeepEqual(doc, p.Document) {
+			t.Errorf("%s: the document in %s differs from %s", id, bundleFile, file)
+		}
+		var tests struct {
+			Tests []map[string]any `json:"tests"`
+		}
+		b, _ = os.ReadFile(strings.TrimSuffix(file, ".json") + ".tests.json")
+		json.Unmarshal(b, &tests)
+		if !reflect.DeepEqual(tests.Tests, p.Tests) {
+			t.Errorf("%s: the test cases in %s differ from the tests file", id, bundleFile)
+		}
+	}
+	for _, f := range policyFiles(t) {
+		id := strings.TrimSuffix(f, policySuffix)
+		if !inBundle[id] && id != "project-guardrail" {
+			t.Errorf("%s is not in %s", f, bundleFile)
 		}
 	}
 }

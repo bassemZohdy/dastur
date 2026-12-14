@@ -2,7 +2,7 @@
 
 A generic, configurable policy platform. Authors build policies in a web control panel, the platform compiles them into immutable bundles, and a low-latency decision runtime applies them. The same model serves guardrails, authorization, business rules, routing and any other "input in, decision out" need.
 
-**Status: the Phase 1 MVP is built. Studio, its web UI and Verdict run, and one command starts them with three demo policies: see the [quickstart](deploy/README.md). The first benchmark baseline is in [bench/BASELINE.md](bench/BASELINE.md). Phase 2 is built: offline start, batch decide, more combinators, decision tables, saved test cases, version diff and rollback, the audit log, log redaction, signed bundles, JWT and mTLS for the decision interfaces, OIDC sign-in with roles for Studio, environments with promotion, custom profiles in the Registry, bundle notification over SSE, the fleet view, Unix socket listeners, static analysis warnings, the visual condition builder and decision table editor, a [security review](docs/security-review.md) with its fixes, and the [`pm` command line](cli/README.md) are built. Phases 3 to 5 are built as well: governance and lifecycle, pluggable evaluators, and the ecosystem around Studio and Verdict (a bundle mirror, client SDKs, GitOps, a Kubernetes operator and feedback analytics; see [docs/ecosystem.md](docs/ecosystem.md), which also lists what remains unverified). The [CI run on `main`](https://github.com/bassemZohdy/policy-manager/actions/runs/49101179642) passed all six jobs, including the Compose quickstart and Studio browser test.** The contracts are in [spec/](spec/README.md), the configuration reference in [docs/configuration.md](docs/configuration.md). See [TODO.md](TODO.md) for the task plan, [docs/adr](docs/adr/README.md) for decisions and [CHANGELOG.md](CHANGELOG.md) for changes.
+**Status: the Phase 1 MVP is built. Studio, its web UI and Verdict run, and one command starts them with three demo policies: see the [quickstart](deploy/README.md). The first benchmark baseline is in [bench/BASELINE.md](bench/BASELINE.md). Phase 2 is built: offline start, batch decide, more combinators, decision tables, saved test cases, version diff and rollback, the audit log, log redaction, signed bundles, JWT and mTLS for the decision interfaces, OIDC sign-in with roles for Studio, environments with promotion, custom profiles in the Registry, bundle notification over SSE, the fleet view, Unix socket listeners, static analysis warnings, the visual condition builder and decision table editor, a [security review](docs/security-review.md) with its fixes, and the [`pm` command line](cli/README.md) are built. Phases 3 to 5 are built as well: governance and lifecycle, pluggable evaluators, and the ecosystem around Studio and Verdict (a bundle mirror, client SDKs, GitOps, a Kubernetes operator and feedback analytics; see [docs/ecosystem.md](docs/ecosystem.md), which also lists what remains unverified). Since then: OpenTelemetry tracing ([docs/tracing.md](docs/tracing.md)), rule indexing, namespace limits on evaluators, review per environment, retiring policies, the decision id in answers, import and export ([docs/import-export.md](docs/import-export.md)), an overview page in Studio, and a folder of [ready-made examples](examples/README.md). The [CI run on `main`](https://github.com/bassemZohdy/policy-manager/actions/runs/49247882338) passed all nine jobs, including the operator as a pod in a kind cluster and the Studio browser tests.** The contracts are in [spec/](spec/README.md), the configuration reference in [docs/configuration.md](docs/configuration.md). See [TODO.md](TODO.md) for the task plan, [docs/adr](docs/adr/README.md) for decisions and [CHANGELOG.md](CHANGELOG.md) for changes.
 
 Tests: `bash .todo/check.sh` (backlog lint, Go tests, spec validation)
 
@@ -348,6 +348,7 @@ Each requirement has the phase in which it is planned. Phases are described in s
 | FR-6.13 | Every external dependency (input validator, bundle source, decision sink, Registry repository, evaluator) sits behind a port that has an in-memory or test implementation. | 1 |
 | FR-6.14 | A differential runner executes the same policies and inputs through two implementations and reports any difference in output or trace. | 1 |
 | FR-6.15 | A scripted test engine returns preset results for named conditions, so combinators, defaults and INDETERMINATE can be tested without a real language. | 1 |
+| FR-6.16 | Import and export. Policies with their saved test cases, and the shared outcome types they name, move between Studios and files as JSON (`policy-manager.export/v1`); the rules of a policy move as `policy-manager.rules/v1`. In Studio's API, the UI and `pm export`, `pm import` and `pm rules`. An import creates drafts, never versions, and is checked like an edit ([docs/import-export.md](docs/import-export.md)). Ready-made examples are in [examples/](examples/README.md). | 5 |
 
 ### 5.7 Configuration
 
@@ -576,16 +577,25 @@ Per D1 (ADR-008); created by TASK-002.1.
 /spec          policy JSON Schema, output contract, decision API, engine interface, conformance vectors
 /core          evaluation core shared by Studio and Verdict: engines, registry, bundles, decision service, conformance runner
 /verdict       decision runtime: HTTP and gRPC interfaces, bundle sync, metrics, decision log
-/studio-api    control-plane backend: management API, Registry, bundle endpoint; serves the built UI
+/studio-api    control-plane backend: management API, Registry, bundle endpoint, import and export; serves the built UI
 /studio-ui     web interface sources (built into studio-api/ui/dist)
+/studioclient  the client of Studio's API that the command line and the operator use
+/cli           the pm command line: validate, test, diff, publish, sync, export, import, rules
+/mirror        bundle mirror for regions (docs/mirror.md)
+/operator      Kubernetes operator for the Policy resource (docs/kubernetes.md)
+/evaluators    HTTP evaluator leaves: http, OPA and DMN protocols
+/embedded      the decision service as a Go library (docs/embedding.md)
+/sdk           client SDKs for Go, TypeScript, Java and Python, with their conformance harness
+/telemetry     OpenTelemetry tracing (docs/tracing.md)
+/examples      the most common policies in JSON, with test cases and one importable file (examples/README.md)
 /e2e           Studio and Verdict tested together
-/cli           the pm command line: validate, test, diff, publish
 /bench         benchmark harness and baseline results
 /config        configuration schema and loader, example files and built-in purpose profiles
-/deploy        Docker Compose quickstart and the demo policies; later Helm and manifests
-/docs/adr      decision records
-/docs          configuration reference (generated from the configuration schema)
+/deploy        Docker Compose quickstart, the demo policies, Kubernetes manifests and their CI test
+/docs          guides and the configuration reference (generated from the configuration schema); docs/adr holds the decision records
+VERSION        the product version, which the SDKs take
 ```
+
 
 ---
 

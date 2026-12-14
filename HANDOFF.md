@@ -19,19 +19,30 @@ history below records earlier milestones.
   migrations of TASK-021 and TASK-027, which ran against PostgreSQL 16 in
   Docker. The real kube-apiserver test (`TestAgainstKubernetes`) did not run
   locally; it passes in CI.
-- **Hand-edited generated code.** `protoc` was not installed, so
-  `spec/decisionpb` was edited by hand for TASK-019 (`decision_id`) and
-  TASK-029 (`used_outcome`), including the raw descriptor. Regenerate it with
-  `protoc` 29.3 when it is at hand and check that nothing changes in behaviour.
+- **Generated code.** `spec/decisionpb` was regenerated with `protoc` 29.3
+  (`protoc -I spec --go_out=. --go_opt=module=github.com/bassemZohdy/policy-manager
+  --go-grpc_out=. --go-grpc_opt=module=github.com/bassemZohdy/policy-manager
+  spec/decision-api.proto`); `protoc-gen-go` came from the repository's own
+  `google.golang.org/protobuf` v1.36.12 and `protoc-gen-go-grpc` is v1.5.1.
+  The result matched the earlier hand edits.
 - **Known gaps recorded in `docs/security-review.md`:** namespace limits are
   not rechecked when a referenced policy changes; a configuration change that
   switches review off is not in the audit log; the operator's role can patch
   Policy objects.
-- **Flaky tests.** `e2e.TestGradualRolloutAcrossRuntimes` fails now and then
-  in a full run on a loaded machine and passes alone; `mirror`
-  `TestKeepsOnlyWhatIsSigned` and `TestOperatorGoesThroughReview` did once.
-  None changed with the recent work. `spec/validate.sh` fails locally on
-  macOS system Ruby 2.6 for `single-rule-no-default.yaml`; CI passes it.
+- **Flaky tests.** `e2e.TestGradualRolloutAcrossRuntimes` used to fail under
+  load because it took the time of a round for movement; it now counts wrong
+  answers and passed 12 of 12 with the CPU saturated. `mirror`
+  `TestKeepsOnlyWhatIsSigned` and `TestOperatorGoesThroughReview` failed once
+  each under load. `spec/validate.sh` fails locally on macOS system Ruby 2.6
+  for `single-rule-no-default.yaml`; CI passes it.
+- **Import, export and examples** are new: [docs/import-export.md](docs/import-export.md)
+  and [examples/](examples/README.md). Import validates against the target
+  Studio, so a policy that refers to another needs that one published there
+  first (`project-guardrail` after `company-guardrail`).
+- **Running the demo natively** (no Docker): build `studio`, `verdict` and
+  `pmdemo`, start Studio with `PM_STUDIO_REGISTRY_STORE=memory` and a token
+  and Verdict against it with the same settings as `deploy/compose.yaml`,
+  then `pmdemo seed` and `pmdemo try`.
 
 ## Status
 

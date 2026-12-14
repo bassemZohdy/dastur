@@ -7,8 +7,12 @@ which Studio assigns) with its saved test cases beside it, in the format of
 [spec/test-cases.schema.json](../spec/test-cases.schema.json). Every example
 has at least three test cases, with edge cases such as invalid input.
 
+One file, [all-examples.export.json](all-examples.export.json), holds fourteen of
+them with their test cases in the export format of [Studio's Import](../docs/import-export.md).
+
 A Go test, [examples_test.go](examples_test.go), validates, compiles and runs
-all of them on every `go test ./...`, so they stay true.
+all of them on every `go test ./...`, and checks that the export file still
+matches the files, so they stay true.
 
 ## Index
 
@@ -52,12 +56,19 @@ looked up among the files of the same directory, which is why
 
 ### Studio
 
-Create a policy in Studio, open its **Raw JSON** tab and paste the contents of a
-`*.policy.json` file; Studio validates it and shows the findings. Add the test
-cases in the **Test** tab (the inputs and expectations of the `.tests.json`
-file), or publish the files with `pm`, which saves them with the draft.
-Publish `company-guardrail` before `project-guardrail`: a reference resolves
-to the version that is active in the same environment.
+**Import everything at once:** choose **Import** in Studio and pick
+[`all-examples.export.json`](all-examples.export.json): every example below
+with its test cases, as drafts (nothing is published). Studio checks the file
+first and shows what would be created. Then publish the ones you want.
+`project-guardrail` is not in the file because it refers to `company-guardrail`:
+publish that one first, then import `project-guardrail.policy.json` on its own
+(Import accepts a single policy file).
+
+**One at a time:** choose **Import** and pick a `*.policy.json` file. That
+creates the draft without the test cases; to bring them along, use the export
+file above, or add them in the **Test** tab, or use `pm publish`, which saves
+`NAME.policy.tests.json` with the policy. A reference to another policy
+resolves to the version that is active in the same environment.
 
 ### `pm`, the command line
 
