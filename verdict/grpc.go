@@ -200,7 +200,7 @@ func optional(s string) *string {
 }
 
 func toProto(out core.Output) (*pb.DecideResponse, error) {
-	resp := &pb.DecideResponse{Status: out.Status, Reason: optional(out.Reason)}
+	resp := &pb.DecideResponse{Status: out.Status, Reason: optional(out.Reason), DecisionId: out.DecisionID}
 	if out.Status == core.Fired {
 		v, err := structpb.NewValue(core.PlainJSON(out.Outcome))
 		if err != nil {

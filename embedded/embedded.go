@@ -103,6 +103,9 @@ func (d Decision) Advisory() (said, advisory bool) { return d.advice, d.advisory
 // Record is one evaluation for a decision log, with what the policy
 // redacts already removed (log.redact).
 type Record struct {
+	// ID is the id of the record, the one the caller receives in
+	// Decision.DecisionID for the answering record (ADR-040).
+	ID      string
 	Time    time.Time
 	Policy  string
 	Version int
@@ -126,6 +129,7 @@ type BundleInfo struct {
 // Manager holds a bundle and answers requests from it.
 type Manager struct {
 	svc      *service.Service
+	ids      *core.IDSource
 	engines  engine.Resolver
 	verifier *sign.Verifier
 	opts     Options
@@ -135,7 +139,7 @@ type Manager struct {
 // New returns a Manager without a bundle. Until Load succeeds every
 // request is answered with the error NO_BUNDLE.
 func New(opts Options) (*Manager, error) {
-	m := &Manager{svc: service.New(), engines: opts.Engines, opts: opts}
+	m := &Manager{svc: service.New(), ids: core.NewIDSource(), engines: opts.Engines, opts: opts}
 	if m.engines == nil {
 		reg, err := registry.Default()
 		if err != nil {
@@ -235,20 +239,23 @@ func (m *Manager) Decide(req Request) (Decision, error) {
 		return Decision{}, perr
 	}
 	out := Decision{Output: d.Output}
+	if !d.NoVerdict {
+		out.DecisionID = m.ids.Next()
+	}
 	out.binding, out.advice, out.advisory = service.Verdict(d)
 	if m.opts.Decisions != nil {
 		took, now := time.Since(start), time.Now()
-		record := func(o core.Output, p *core.Policy, shadow bool) {
+		record := func(id string, o core.Output, p *core.Policy, shadow bool) {
 			input, o := p.Redaction().Apply(req.Input, o)
-			m.opts.Decisions(Record{Time: now, Policy: o.Trace.Policy, Version: o.Trace.Version, Bundle: o.Trace.Bundle, Input: input, Output: o, Took: took, Shadow: shadow})
+			m.opts.Decisions(Record{ID: id, Time: now, Policy: o.Trace.Policy, Version: o.Trace.Version, Bundle: o.Trace.Bundle, Input: input, Output: o, Took: took, Shadow: shadow})
 		}
 		// The answer of a policy that is only in shadow mode is a
 		// placeholder: its shadow record is the decision.
 		if !d.NoVerdict {
-			record(d.Output, d.Policy, false)
+			record(out.DecisionID, d.Output, d.Policy, false)
 		}
 		for _, s := range d.Shadows {
-			record(s.Output, s.Policy, true)
+			record(m.ids.Next(), s.Output, s.Policy, true)
 		}
 	}
 	return out, nil

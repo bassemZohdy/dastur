@@ -422,7 +422,7 @@ func (r *Runtime) decide(iface, caller string, request func() (service.Request, 
 		r.requestError(iface, perr.Code)
 		return d.Output, perr
 	}
-	r.record(iface, caller, req.Input, d.Output, d.Policy, d.NoVerdict, d.Shadows, took, r.now())
+	d.Output.DecisionID = r.record(iface, caller, req.Input, d.Output, d.Policy, d.NoVerdict, d.Shadows, took, r.now())
 	return d.Output, nil
 }
 
@@ -437,7 +437,7 @@ func (r *Runtime) decideFull(iface, caller string, req service.Request) (service
 		r.requestError(iface, perr.Code)
 		return d, perr
 	}
-	r.record(iface, caller, req.Input, d.Output, d.Policy, d.NoVerdict, d.Shadows, took, r.now())
+	d.Output.DecisionID = r.record(iface, caller, req.Input, d.Output, d.Policy, d.NoVerdict, d.Shadows, took, r.now())
 	return d, nil
 }
 
@@ -446,10 +446,10 @@ func (r *Runtime) decideFull(iface, caller string, req service.Request) (service
 // what the caller received instead, and counted by whether the two agree
 // (ADR-023). The answer of a policy that is only in shadow mode is a
 // placeholder and is not logged: its shadow record is the decision.
-func (r *Runtime) record(iface, caller string, input map[string]any, out core.Output, policy *core.Policy, noVerdict bool, shadows []service.Evaluation, took time.Duration, now time.Time) {
+func (r *Runtime) record(iface, caller string, input map[string]any, out core.Output, policy *core.Policy, noVerdict bool, shadows []service.Evaluation, took time.Duration, now time.Time) (id string) {
 	r.metrics.inc("verdict_decisions_total", labels("interface", iface, "policy", out.Trace.Policy, "status", out.Status))
 	if !noVerdict {
-		r.dlog.log(iface, caller, input, out, policy.Redaction(), took, now)
+		id = r.dlog.log(iface, caller, input, out, policy.Redaction(), took, now)
 	}
 	for _, s := range shadows {
 		result, answered := "no-verdict", (*core.Output)(nil)
@@ -462,6 +462,7 @@ func (r *Runtime) record(iface, caller string, input map[string]any, out core.Ou
 		r.metrics.inc("verdict_shadow_decisions_total", labels("policy", s.Output.Trace.Policy, "result", result))
 		r.dlog.logShadow(iface, caller, input, s.Output, s.Policy.Redaction(), took, now, answered)
 	}
+	return id
 }
 
 // decideBatch is the path every batch takes. Each entry is counted and
@@ -480,13 +481,14 @@ func (r *Runtime) decideBatch(iface, caller string, parse func() ([]any, *servic
 	r.metrics.inc("verdict_batches_total", labels("interface", iface))
 	each := took / time.Duration(len(results))
 	now := r.now()
-	for _, br := range results {
+	for i := range results {
+		br := &results[i]
 		r.metrics.observe("verdict_decision_duration_seconds", labels("interface", iface), each.Seconds())
 		if br.Err != nil {
 			r.requestError(iface, br.Err.Code)
 			continue
 		}
-		r.record(iface, caller, br.Request.Input, br.Output, br.Policy, br.NoVerdict, br.Shadows, each, now)
+		br.Output.DecisionID = r.record(iface, caller, br.Request.Input, br.Output, br.Policy, br.NoVerdict, br.Shadows, each, now)
 	}
 	return results, nil
 }

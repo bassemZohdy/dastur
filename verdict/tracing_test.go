@@ -127,6 +127,8 @@ func TestTracingOffExportsNothingAndChangesNoDecision(t *testing.T) {
 	on := tracedVerdict(t, c, true)
 	_, answerOn := decideWithTrace(t, on)
 	stop(t, on)
+	delete(answerOff, "decisionId") // unique to each decision (ADR-040)
+	delete(answerOn, "decisionId")
 	if !reflect.DeepEqual(answerOff, answerOn) {
 		t.Errorf("tracing changed the decision:\noff: %v\non:  %v", answerOff, answerOn)
 	}

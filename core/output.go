@@ -73,6 +73,10 @@ type Output struct {
 	Reason      string           `json:"reason,omitempty"`
 	Obligations []map[string]any `json:"obligations"`
 	Trace       Trace            `json:"trace"`
+	// DecisionID is the id of the decision record of this answer
+	// (ADR-040). The evaluator leaves it empty; the decision service of a
+	// runtime that keeps a record sets it before the answer is returned.
+	DecisionID string `json:"decisionId,omitempty"`
 	// DecidedBy names the rules of the policy the outcome comes from: the
 	// one rule that decided, or every rule a sum or a collecting table put
 	// together. It is empty when no rule gave the outcome: the default or

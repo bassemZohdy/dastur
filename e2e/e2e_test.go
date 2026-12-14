@@ -251,6 +251,12 @@ func TestTheLoop(t *testing.T) {
 	in := map[string]any{"policy": "agent-tool-guardrail", "input": map[string]any{"tool": "transfer", "amount": 5000}}
 	_, a := call(t, "POST", decideURL, "", in)
 	_, b := call(t, "POST", "http://"+late.Addr(verdict.InterfaceHTTP)+"/v1/decide", "", in)
+	// Each decision has an id of its own (ADR-040).
+	if a["decisionId"] == b["decisionId"] {
+		t.Errorf("each decision has its own id: %v", a["decisionId"])
+	}
+	delete(a, "decisionId")
+	delete(b, "decisionId")
 	ja, _ := json.Marshal(a)
 	jb, _ := json.Marshal(b)
 	if string(ja) != string(jb) || a["outcome"] != "MODIFY" {

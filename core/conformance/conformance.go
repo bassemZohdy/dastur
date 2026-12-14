@@ -276,10 +276,11 @@ func RunPolicyVectors(target Target, language string) Report {
 	return rep
 }
 
-// StripInformational removes what the vectors do not fix: the bundle hash
-// and implementation-specific message text.
+// StripInformational removes what the vectors do not fix: the bundle hash,
+// the decision id (ADR-040) and implementation-specific message text.
 func StripInformational(out map[string]any) map[string]any {
 	out = deepCopy(out).(map[string]any)
+	delete(out, "decisionId")
 	if trace, ok := out["trace"].(map[string]any); ok {
 		delete(trace, "bundle")
 		if ind, ok := trace["indeterminate"].(map[string]any); ok {

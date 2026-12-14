@@ -1,11 +1,8 @@
 package verdict
 
 import (
-	"crypto/rand"
-	"encoding/hex"
 	"encoding/json"
 	"io"
-	"strconv"
 	"sync"
 	"time"
 
@@ -16,6 +13,7 @@ import (
 type Record struct {
 	// ID is unique to the record: a prefix drawn at start and a counter.
 	// A store uses it to take a record once, however often it is sent.
+	// The caller receives it with the answer (ADR-040).
 	ID        string         `json:"id"`
 	Time      string         `json:"time"`
 	Interface string         `json:"interface"`
@@ -65,20 +63,15 @@ type decisionLog struct {
 	done         chan struct{}
 	includeInput bool
 	dropped      func()
+	ids          *core.IDSource
 	once         sync.Once
 }
 
 func newDecisionLog(sink DecisionSink, includeInput bool, dropped func()) *decisionLog {
-	l := &decisionLog{sink: sink, ch: make(chan Record, 4096), done: make(chan struct{}), includeInput: includeInput, dropped: dropped}
-	var seed [8]byte
-	rand.Read(seed[:])
-	prefix := hex.EncodeToString(seed[:]) + "-"
+	l := &decisionLog{sink: sink, ch: make(chan Record, 4096), done: make(chan struct{}), includeInput: includeInput, dropped: dropped, ids: core.NewIDSource()}
 	go func() {
 		defer close(l.done)
-		n := uint64(0)
 		for r := range l.ch {
-			n++
-			r.ID = prefix + strconv.FormatUint(n, 10)
 			// Redaction (FR-5.3) happens here, off the decision path, and
 			// before the only call that hands a record to a sink.
 			r.Input, r.Output = r.redact.Apply(r.Input, r.Output)
@@ -89,8 +82,9 @@ func newDecisionLog(sink DecisionSink, includeInput bool, dropped func()) *decis
 	return l
 }
 
-func (l *decisionLog) log(iface, caller string, input map[string]any, out core.Output, redact *core.Redaction, took time.Duration, now time.Time) {
-	l.write(iface, caller, input, out, redact, took, now, false, nil)
+// log returns the id of the record, which the caller receives (ADR-040).
+func (l *decisionLog) log(iface, caller string, input map[string]any, out core.Output, redact *core.Redaction, took time.Duration, now time.Time) string {
+	return l.write(iface, caller, input, out, redact, took, now, false, nil)
 }
 
 // logShadow records what a shadow version said. answered is what the
@@ -114,8 +108,8 @@ func differs(a, b core.Output) bool {
 	return string(x) != string(y)
 }
 
-func (l *decisionLog) write(iface, caller string, input map[string]any, out core.Output, redact *core.Redaction, took time.Duration, now time.Time, shadow bool, answered *Answered) {
-	r := Record{
+func (l *decisionLog) write(iface, caller string, input map[string]any, out core.Output, redact *core.Redaction, took time.Duration, now time.Time, shadow bool, answered *Answered) string {
+	r := Record{ID: l.ids.Next(),
 		Time: now.UTC().Format(time.RFC3339Nano), Interface: iface, Caller: caller,
 		Policy: out.Trace.Policy, Version: out.Trace.Version, Bundle: out.Trace.Bundle,
 		Output: out, LatencyUs: took.Microseconds(), redact: redact, Shadow: shadow, Answered: answered, DecidedBy: out.DecidedBy,
@@ -128,6 +122,7 @@ func (l *decisionLog) write(iface, caller string, input map[string]any, out core
 	default:
 		l.dropped()
 	}
+	return r.ID
 }
 
 // close flushes what is buffered and stops the writer.

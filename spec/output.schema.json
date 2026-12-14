@@ -21,7 +21,12 @@
       "type": "array",
       "items": { "$ref": "#/$defs/obligation" }
     },
-    "trace": { "$ref": "#/$defs/trace" }
+    "trace": { "$ref": "#/$defs/trace" },
+    "decisionId": {
+      "description": "The id of the decision record of this answer (ADR-040), for a case system that records feedback on the decision later. Present when the runtime that answered keeps a record; absent from the answer of the evaluator alone and of a policy that is only in shadow mode. It is unique and is not part of what the vectors compare.",
+      "type": "string",
+      "minLength": 1
+    }
   },
   "allOf": [
     {

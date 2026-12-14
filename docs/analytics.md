@@ -60,7 +60,7 @@ The schemas are in [spec/studio-api.openapi.yaml](../spec/studio-api.openapi.yam
 ## Limits
 
 - **Older runtimes.** Which rule decided is written on the decision record by the runtime (`decidedBy`). A record without it is attributed when exactly one rule fired. When several fired, it is counted under `unattributed` and under no rule.
-- **An override is found by hand.** A caller does not receive the id of a decision, so the override is recorded by someone who finds the decision in Studio by its time, policy and input.
+- **The id of a decision.** Every decide answer carries `decisionId` (`decision_id` over gRPC, `Decision.DecisionID` in the Go library): the id of the decision record. A case system keeps it and records the override on `PUT /v1/decisions/{decisionId}/override`, or a person finds the decision in Studio. The record may not exist if the decision log dropped it (a full buffer) or its retention ended.
 - **An override goes with its decision.** When the retention removes a decision, its override is removed too. No totals are kept beyond the retention.
 - **A shadow record cannot be overridden.** No caller received it.
 - **The report is computed when asked.** It reads the records; with many decisions, narrow the period.
