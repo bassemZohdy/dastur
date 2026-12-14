@@ -32,6 +32,10 @@ type NamespaceConstraints struct {
 	DefaultOutcome       []any    `json:"defaultOutcome,omitempty"`
 	IndeterminateOutcome []any    `json:"indeterminateOutcome,omitempty"`
 	Modes                []string `json:"modes,omitempty"`
+	// AllowedEvaluators limits the evaluators the policy's leaves may name.
+	AllowedEvaluators []string `json:"allowedEvaluators,omitempty"`
+	// ForbidAgentEnforcement: an agent leaf only in shadow or advisory mode.
+	ForbidAgentEnforcement bool `json:"forbidAgentEnforcement,omitempty"`
 }
 
 // NamespaceSchema is the schema of the namespaces file.
@@ -144,6 +148,15 @@ func (s *Service) namespaceIssues(doc map[string]any, p *core.Policy) core.Issue
 	if mode, _ := doc["mode"].(string); len(c.Modes) > 0 && mode != "" && !slices.Contains(c.Modes, mode) {
 		out = append(out, fail("NAMESPACE_CONSTRAINT", "/mode", "namespace %s allows the modes %s, and this policy is in mode %s", name, strings.Join(c.Modes, ", "), mode))
 	}
+	mode, _ := doc["mode"].(string)
+	for _, l := range evaluatorLeaves(doc["body"], "/body") {
+		if len(c.AllowedEvaluators) > 0 && !slices.Contains(c.AllowedEvaluators, l.name) {
+			out = append(out, fail("NAMESPACE_CONSTRAINT", l.path+"/evaluator", "namespace %s allows the evaluators %s, and this policy names %s", name, strings.Join(c.AllowedEvaluators, ", "), l.name))
+		}
+		if c.ForbidAgentEnforcement && l.typ == "agent" && mode == core.ModeEnforce {
+			out = append(out, fail("NAMESPACE_CONSTRAINT", "/mode", "namespace %s forbids an agent leaf in mode enforce, and this policy enforces the agent leaf %s; use shadow or advisory", name, l.name))
+		}
+	}
 	if p == nil {
 		return out
 	}
@@ -159,6 +172,37 @@ func (s *Service) namespaceIssues(doc map[string]any, p *core.Policy) core.Issue
 			out = append(out, fail("NAMESPACE_CONSTRAINT", "/onIndeterminate", "namespace %s requires that a policy which cannot be evaluated answers %s, and this policy answers with no outcome (onIndeterminate: %s)", name, oneOf(c.IndeterminateOutcome), show(doc["onIndeterminate"])))
 		} else if !containsValue(c.IndeterminateOutcome, got) {
 			out = append(out, fail("NAMESPACE_CONSTRAINT", "/onIndeterminate", "namespace %s requires that a policy which cannot be evaluated answers %s, and this policy answers %s", name, oneOf(c.IndeterminateOutcome), show(got)))
+		}
+	}
+	return out
+}
+
+type docLeaf struct{ path, name, typ string }
+
+// evaluatorLeaves finds the evaluator leaves in the body of a document,
+// with their JSON pointers.
+func evaluatorLeaves(v any, path string) []docLeaf {
+	var out []docLeaf
+	switch n := v.(type) {
+	case map[string]any:
+		if n["kind"] == "evaluator" {
+			name, _ := n["evaluator"].(string)
+			typ, _ := n["type"].(string)
+			out = append(out, docLeaf{path, name, typ})
+		}
+		keys := make([]string, 0, len(n))
+		for k := range n {
+			if k != "params" {
+				keys = append(keys, k)
+			}
+		}
+		slices.Sort(keys)
+		for _, k := range keys {
+			out = append(out, evaluatorLeaves(n[k], path+"/"+k)...)
+		}
+	case []any:
+		for i, e := range n {
+			out = append(out, evaluatorLeaves(e, fmt.Sprintf("%s/%d", path, i))...)
 		}
 	}
 	return out

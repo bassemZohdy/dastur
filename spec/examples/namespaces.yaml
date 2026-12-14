@@ -11,3 +11,9 @@ namespaces:
     description: Fees and limits
     constraints:
       modes: [enforce, shadow]
+  - id: support
+    description: Agent-assisted replies
+    constraints:
+      # Only these evaluators may be named, and an agent never enforces.
+      allowedEvaluators: [classifier-v2, support-agent]
+      forbidAgentEnforcement: true

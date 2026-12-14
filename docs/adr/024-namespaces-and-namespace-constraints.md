@@ -35,6 +35,8 @@ Forces:
 - `defaultOutcome`: the policy must have a default, with one of the listed outcomes.
 - `indeterminateOutcome`: when the policy cannot be evaluated it must answer one of the listed outcomes. `fail-closed` and `fail-open` count as the outcome they stand for; `error` and `escalate` give no outcome and do not satisfy it.
 - `modes`: the modes a policy may be published in.
+- `allowedEvaluators`: the evaluators that leaves of the policy may name (ADR-030). A leaf naming another is an error at its `/evaluator` path.
+- `forbidAgentEnforcement`: a policy with an agent leaf may not be in mode enforce (ADR-033), even where a review would approve it.
 
 **A role can be limited to one namespace**, written `role@namespace` in the roles claim. It gives the role's permissions for the policies of that namespace only:
 

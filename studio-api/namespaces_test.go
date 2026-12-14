@@ -188,7 +188,7 @@ func TestNamespacesFileIsChecked(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if list, err := ParseNamespaces("namespaces.yaml", raw); err != nil || len(list) != 2 {
+	if list, err := ParseNamespaces("namespaces.yaml", raw); err != nil || len(list) != 3 {
 		t.Errorf("spec/examples/namespaces.yaml: %v %v", list, err)
 	}
 	// A file that cannot be read stops Studio at startup.
