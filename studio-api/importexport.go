@@ -1,0 +1,530 @@
+package studio
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"reflect"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/bassemZohdy/policy-manager/core"
+)
+
+// Import and export of policies (TASK-031). The file is an envelope that
+// carries the documents, their saved test cases and the shared outcome
+// types they name. Publishing history, the audit log and what runs in an
+// environment are not exported, and an import never publishes: it creates
+// drafts, which the usual validation, review and publish steps then take.
+
+// FormatExport is the value of "format" in an export file.
+const FormatExport = "policy-manager.export/v1"
+
+// ActionImport is the audit action of a draft that an import created or
+// replaced.
+const ActionImport = "policy.import"
+
+// What an import does with a policy that already exists.
+const (
+	OnExistingFail    = "fail"
+	OnExistingSkip    = "skip"
+	OnExistingReplace = "replace"
+)
+
+// The results of an import, per policy.
+const (
+	ImportCreated  = "created"
+	ImportReplaced = "replaced"
+	ImportSkipped  = "skipped"
+	ImportConflict = "conflict"
+	ImportInvalid  = "invalid"
+)
+
+// The results of an import, per shared outcome type.
+const (
+	TypeCreated   = "created"   // registered
+	TypeExists    = "exists"    // the Registry has this definition already
+	TypeDiffers   = "differs"   // the Registry has another definition, which stays
+	TypeForbidden = "forbidden" // missing, and the caller may not configure
+	TypeInvalid   = "invalid"
+)
+
+const maxImportPolicies = 500
+
+type (
+	// ExportEnvelope is an export file.
+	ExportEnvelope struct {
+		Format       string                `json:"format"`
+		ExportedAt   time.Time             `json:"exportedAt"`
+		Policies     []ExportedPolicy      `json:"policies"`
+		OutcomeTypes []ExportedOutcomeType `json:"outcomeTypes"`
+	}
+	// ExportedPolicy is one policy of an export: the draft if there is
+	// one, else the latest published version (Source says which).
+	ExportedPolicy struct {
+		Document json.RawMessage   `json:"document"`
+		Tests    []json.RawMessage `json:"tests"`
+		Source   string            `json:"source,omitempty"`
+	}
+	// ExportedOutcomeType is a shared outcome type that an exported
+	// policy names.
+	ExportedOutcomeType struct {
+		Name        string         `json:"name"`
+		Description string         `json:"description,omitempty"`
+		Definition  map[string]any `json:"definition"`
+	}
+
+	// ImportOptions: OnExisting is fail, skip or replace; DryRun reports
+	// what would happen and changes nothing.
+	ImportOptions struct {
+		OnExisting string
+		DryRun     bool
+	}
+	// ImportPermissions is what the caller may do. The service leaves the
+	// reading of roles to the transport.
+	ImportPermissions struct {
+		CanWrite     func(namespace string) bool
+		CanConfigure bool
+	}
+	// ImportReport is the answer to an import.
+	ImportReport struct {
+		DryRun bool `json:"dryRun"`
+		// Applied: the drafts and outcome types were stored. An import is
+		// all or nothing: one conflict or invalid policy stops it.
+		Applied      bool               `json:"applied"`
+		Policies     []ImportResult     `json:"policies"`
+		OutcomeTypes []ImportTypeResult `json:"outcomeTypes"`
+	}
+	ImportResult struct {
+		ID      string       `json:"id"`
+		Action  string       `json:"action"`
+		Message string       `json:"message,omitempty"`
+		Issues  []core.Issue `json:"issues,omitempty"`
+		Tests   int          `json:"tests"`
+	}
+	ImportTypeResult struct {
+		Name    string `json:"name"`
+		Action  string `json:"action"`
+		Message string `json:"message,omitempty"`
+	}
+)
+
+// outcomeTypeRef is the shared outcome type a document names, if any.
+func outcomeTypeRef(doc []byte) string {
+	var d struct {
+		OutcomeType map[string]any `json:"outcomeType"`
+	}
+	if json.Unmarshal(doc, &d) != nil {
+		return ""
+	}
+	name, _ := d.OutcomeType["ref"].(string)
+	return name
+}
+
+// Export returns the policies in an envelope: those of ids, or every
+// policy canRead allows when ids is empty. A policy that does not exist is
+// NOT_FOUND; one the caller may not read is FORBIDDEN.
+func (s *Service) Export(ctx context.Context, ids []string, canRead func(namespace string) bool) (*ExportEnvelope, *Error) {
+	out := &ExportEnvelope{Format: FormatExport, ExportedAt: s.now(), Policies: []ExportedPolicy{}, OutcomeTypes: []ExportedOutcomeType{}}
+	err := s.Store.View(ctx, func(tx Tx) error {
+		explicit := len(ids) > 0
+		if !explicit {
+			var err error
+			if ids, err = tx.PolicyIDs(); err != nil {
+				return err
+			}
+		}
+		types, err := s.outcomeTypes(tx)
+		if err != nil {
+			return err
+		}
+		seen, named := map[string]bool{}, map[string]bool{}
+		for _, id := range ids {
+			if seen[id] {
+				continue
+			}
+			seen[id] = true
+			p, err := exportedPolicy(tx, id)
+			if err != nil {
+				return err
+			}
+			if p == nil {
+				return errf(CodeNotFound, "policy '%s' does not exist", id)
+			}
+			if ns := namespaceOfDocument(p.Document); !canRead(ns) {
+				if explicit {
+					return forbiddenIn(PermRead, ns)
+				}
+				continue
+			}
+			out.Policies = append(out.Policies, *p)
+			if ref := outcomeTypeRef(p.Document); ref != "" {
+				named[ref] = true
+			}
+		}
+		for name := range named {
+			if o, ok := types[name]; ok {
+				out.OutcomeTypes = append(out.OutcomeTypes, ExportedOutcomeType{Name: name, Description: o.Description, Definition: o.definition()})
+			}
+		}
+		sort.Slice(out.OutcomeTypes, func(i, j int) bool { return out.OutcomeTypes[i].Name < out.OutcomeTypes[j].Name })
+		return nil
+	})
+	if err != nil {
+		return nil, internal(err)
+	}
+	return out, nil
+}
+
+// exportedPolicy reads a policy for export; nil when it does not exist.
+func exportedPolicy(tx Tx, id string) (*ExportedPolicy, error) {
+	draft, err := tx.Draft(id)
+	if err != nil {
+		return nil, err
+	}
+	var doc, tests json.RawMessage
+	var source string
+	if draft != nil {
+		doc, tests, source = draft.Document, draft.Tests, "draft"
+	} else {
+		latest, err := latestOf(tx, id)
+		if err != nil || latest == nil {
+			return nil, err
+		}
+		if doc, err = draftOf(latest.Document); err != nil {
+			return nil, err
+		}
+		tests, source = latest.Tests, fmt.Sprintf("version %d", latest.Version)
+	}
+	view, err := testsView(id, tests)
+	if err != nil {
+		return nil, err
+	}
+	return &ExportedPolicy{Document: doc, Tests: view.Tests, Source: source}, nil
+}
+
+// importEntry is one policy of an import file, as far as it could be read.
+type importEntry struct {
+	id       string
+	document json.RawMessage
+	tests    json.RawMessage // {"tests":[...]}; nil when the file gave none
+	problem  *core.Issue     // why the entry cannot be imported at all
+	nTests   int
+}
+
+type importTypeEntry struct {
+	name string
+	raw  json.RawMessage // OutcomeType JSON
+	err  string
+}
+
+// parseImport reads the three forms an import takes: an envelope, one
+// policy document, or an array of documents (or of envelope entries). A
+// file that is none of them is MALFORMED_REQUEST; a single entry that is
+// wrong is reported for that entry only.
+func (s *Service) parseImport(raw json.RawMessage) ([]importEntry, []importTypeEntry, *Error) {
+	raw = bytes.TrimSpace(raw)
+	if len(raw) == 0 {
+		return nil, nil, errf(CodeMalformed, "a JSON request body is required")
+	}
+	var items []json.RawMessage
+	var types []ExportedOutcomeType
+	switch raw[0] {
+	case '[':
+		if err := json.Unmarshal(raw, &items); err != nil {
+			return nil, nil, errf(CodeMalformed, "the import is not a JSON array")
+		}
+	case '{':
+		var probe map[string]json.RawMessage
+		if err := json.Unmarshal(raw, &probe); err != nil {
+			return nil, nil, errf(CodeMalformed, "the import is not a JSON object")
+		}
+		if _, ok := probe["format"]; ok {
+			var env struct {
+				Format       string                `json:"format"`
+				ExportedAt   json.RawMessage       `json:"exportedAt"`
+				Policies     []json.RawMessage     `json:"policies"`
+				OutcomeTypes []ExportedOutcomeType `json:"outcomeTypes"`
+			}
+			dec := json.NewDecoder(bytes.NewReader(raw))
+			dec.DisallowUnknownFields()
+			if err := dec.Decode(&env); err != nil {
+				return nil, nil, errf(CodeMalformed, "the export file does not match its format: %s", trimJSONError(err))
+			}
+			if env.Format != FormatExport {
+				return nil, nil, errf(CodeMalformed, "unsupported format %q: this Studio reads %q", env.Format, FormatExport)
+			}
+			if env.Policies == nil {
+				return nil, nil, errf(CodeMalformed, "the export file has no 'policies'")
+			}
+			items, types = env.Policies, env.OutcomeTypes
+		} else if _, ok := probe["id"]; ok {
+			items = []json.RawMessage{raw}
+		} else {
+			return nil, nil, errf(CodeMalformed, "the import is neither an export file ('format'), nor a policy document ('id'), nor an array of them")
+		}
+	default:
+		return nil, nil, errf(CodeMalformed, "the import must be a JSON object or array")
+	}
+	if len(items) > maxImportPolicies {
+		return nil, nil, errf(CodeTooLarge, "an import takes at most %d policies, this has %d", maxImportPolicies, len(items))
+	}
+	entries := make([]importEntry, 0, len(items))
+	seen := map[string]bool{}
+	for i, it := range items {
+		e := s.parseEntry(i, it)
+		if e.problem == nil && seen[e.id] {
+			e.problem = &core.Issue{Severity: "error", Code: "DUPLICATE_ID", Path: "/id", Message: fmt.Sprintf("the file holds the policy '%s' twice", e.id)}
+		}
+		seen[e.id] = true
+		entries = append(entries, e)
+	}
+	tys := make([]importTypeEntry, 0, len(types))
+	for _, t := range types {
+		def := map[string]any{"name": t.Name}
+		if t.Description != "" {
+			def["description"] = t.Description
+		}
+		for k, v := range t.Definition {
+			def[k] = v
+		}
+		tys = append(tys, importTypeEntry{name: t.Name, raw: mustJSONBytes(def)})
+	}
+	return entries, tys, nil
+}
+
+func trimJSONError(err error) string {
+	return firstLineOf(errors.New(err.Error()))
+}
+
+// parseEntry reads one element: a policy document, or {document, tests}.
+func (s *Service) parseEntry(i int, raw json.RawMessage) importEntry {
+	e := importEntry{id: fmt.Sprintf("#%d", i+1)}
+	bad := func(code, format string, a ...any) importEntry {
+		e.problem = &core.Issue{Severity: "error", Code: code, Path: "", Message: fmt.Sprintf(format, a...)}
+		return e
+	}
+	var probe map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &probe); err != nil {
+		return bad("MALFORMED", "entry %d is not a JSON object", i+1)
+	}
+	e.document = raw
+	if d, ok := probe["document"]; ok {
+		var entry struct {
+			Document json.RawMessage `json:"document"`
+			Tests    json.RawMessage `json:"tests"`
+			Source   json.RawMessage `json:"source"`
+		}
+		dec := json.NewDecoder(bytes.NewReader(raw))
+		dec.DisallowUnknownFields()
+		if err := dec.Decode(&entry); err != nil {
+			return bad("MALFORMED", "entry %d does not match the export format: %s", i+1, trimJSONError(err))
+		}
+		e.document = d
+		if entry.Tests != nil {
+			e.tests = mustJSONBytes(map[string]any{"tests": json.RawMessage(entry.Tests)})
+		}
+	}
+	doc, ee := s.decodeDocument(e.document)
+	if ee != nil {
+		code := "MALFORMED"
+		if ee.Code == CodeTooLarge {
+			code = "TOO_LARGE"
+		}
+		return bad(code, "entry %d: %s", i+1, ee.Message)
+	}
+	id, _ := doc["id"].(string)
+	if !validID(id) {
+		return bad("MALFORMED", "entry %d: document.id must be lower-case letters, digits and single hyphens, starting with a letter, at most %d characters", i+1, maxPolicyIDChars)
+	}
+	e.id = id
+	if e.tests != nil {
+		if s.MaxPolicyBytes > 0 && len(e.tests) > s.MaxPolicyBytes {
+			return bad("TOO_LARGE", "the test cases of '%s' are larger than %d bytes", id, s.MaxPolicyBytes)
+		}
+		cases, err := core.ParseTestCases("tests.json", e.tests)
+		if err != nil {
+			return bad("TESTS", "the test cases of '%s' are not valid: %s", id, strings.TrimPrefix(err.Error(), "tests.json: "))
+		}
+		e.nTests = len(cases)
+	}
+	return e
+}
+
+var errImportRollback = errors.New("the import is not applied")
+
+// Import creates or replaces drafts from an import file. It checks every
+// policy with the validation a draft is saved with and a publish demands,
+// and stores nothing unless all of them pass (or are skipped); with
+// DryRun it stores nothing at all. It never publishes.
+func (s *Service) Import(ctx context.Context, raw json.RawMessage, opt ImportOptions, perm ImportPermissions) (*ImportReport, *Error) {
+	if opt.OnExisting == "" {
+		opt.OnExisting = OnExistingFail
+	}
+	if opt.OnExisting != OnExistingFail && opt.OnExisting != OnExistingSkip && opt.OnExisting != OnExistingReplace {
+		return nil, errf(CodeMalformed, "onExisting is fail, skip or replace")
+	}
+	entries, types, e := s.parseImport(raw)
+	if e != nil {
+		return nil, e
+	}
+	rep := &ImportReport{DryRun: opt.DryRun, Policies: []ImportResult{}, OutcomeTypes: []ImportTypeResult{}}
+	problems := false
+	err := s.Store.Update(ctx, func(tx Tx) error {
+		rep.Policies, rep.OutcomeTypes, problems = nil, nil, false
+		// The shared outcome types go first, so that the policies that
+		// name them are validated against them.
+		stored, err := tx.OutcomeTypes()
+		if err != nil {
+			return err
+		}
+		for _, t := range types {
+			r := ImportTypeResult{Name: t.name}
+			o, e := s.parseOutcomeType(t.name, t.raw)
+			switch cur, exists := s.storedOutcomeType(stored, t.name); {
+			case e != nil:
+				r.Action, r.Message = TypeInvalid, e.Message
+			case exists && reflect.DeepEqual(roundTrip(cur.definition()), roundTrip(o.definition())):
+				r.Action = TypeExists
+			case exists:
+				r.Action, r.Message = TypeDiffers, "this Studio has another definition under this name; it stays as it is"
+			case !perm.CanConfigure:
+				r.Action, r.Message = TypeForbidden, "the type is not registered here and registering one needs the permission 'configure' without a namespace limit"
+			default:
+				if err := tx.PutOutcomeType(t.name, mustJSONBytes(o)); err != nil {
+					return err
+				}
+				if err := s.audit(ctx, tx, ActionOutcomeTypeSave, "", map[string]any{"outcomeType": t.name, "replaced": false, "definition": o.definition(), "imported": true}); err != nil {
+					return err
+				}
+				r.Action = TypeCreated
+			}
+			if r.Action == TypeInvalid || r.Action == TypeForbidden {
+				problems = true
+			}
+			rep.OutcomeTypes = append(rep.OutcomeTypes, r)
+		}
+		for _, en := range entries {
+			r, err := s.importEntry(ctx, tx, en, opt, perm)
+			if err != nil {
+				return err
+			}
+			if r.Action == ImportConflict || r.Action == ImportInvalid {
+				problems = true
+			}
+			rep.Policies = append(rep.Policies, r)
+		}
+		if problems || opt.DryRun {
+			return errImportRollback
+		}
+		return nil
+	})
+	if err != nil && !errors.Is(err, errImportRollback) {
+		return nil, internal(err)
+	}
+	rep.Applied = err == nil
+	if rep.Policies == nil {
+		rep.Policies = []ImportResult{}
+	}
+	if rep.OutcomeTypes == nil {
+		rep.OutcomeTypes = []ImportTypeResult{}
+	}
+	return rep, nil
+}
+
+func (s *Service) storedOutcomeType(stored map[string]json.RawMessage, name string) (OutcomeType, bool) {
+	var o OutcomeType
+	raw, ok := stored[name]
+	if !ok || json.Unmarshal(raw, &o) != nil {
+		return o, false
+	}
+	return o, true
+}
+
+// roundTrip normalizes a value to what JSON decoding makes of it.
+func roundTrip(v any) any {
+	var out any
+	_ = json.Unmarshal(mustJSONBytes(v), &out)
+	return out
+}
+
+// importEntry judges one policy and, when it passes, stores its draft.
+func (s *Service) importEntry(ctx context.Context, tx Tx, en importEntry, opt ImportOptions, perm ImportPermissions) (ImportResult, error) {
+	r := ImportResult{ID: en.id, Tests: en.nTests}
+	fail := func(action, code, path, format string, a ...any) (ImportResult, error) {
+		r.Action = action
+		r.Issues = []core.Issue{{Severity: "error", Code: code, Path: path, Message: fmt.Sprintf(format, a...)}}
+		r.Message = r.Issues[0].Message
+		return r, nil
+	}
+	if en.problem != nil {
+		r.Action, r.Issues, r.Message = ImportInvalid, []core.Issue{*en.problem}, en.problem.Message
+		return r, nil
+	}
+	doc, _ := s.decodeDocument(en.document)
+	ns := namespaceOfDocument(en.document)
+	if !perm.CanWrite(ns) {
+		return fail(ImportInvalid, "FORBIDDEN", "/namespace", "%s", forbiddenIn(PermWrite, ns).Message)
+	}
+	cur, err := tx.Draft(en.id)
+	if err != nil {
+		return r, err
+	}
+	latest, err := latestOf(tx, en.id)
+	if err != nil {
+		return r, err
+	}
+	exists := cur != nil || latest != nil
+	if exists {
+		switch opt.OnExisting {
+		case OnExistingFail:
+			return fail(ImportConflict, "CONFLICT", "", "policy '%s' already exists; import with onExisting=skip or replace to go on", en.id)
+		case OnExistingSkip:
+			r.Action, r.Message = ImportSkipped, "the policy already exists"
+			return r, nil
+		}
+		fixed, _, err := policyNamespace(tx, en.id)
+		if err != nil {
+			return r, err
+		}
+		if fixed != ns {
+			return fail(ImportInvalid, "NAMESPACE_CHANGE", "/namespace", "the namespace of a policy is set when it is created: '%s' is %s here, the file says %s", en.id, quotedOrNone(fixed), quotedOrNone(ns))
+		}
+		if !perm.CanWrite(fixed) {
+			return fail(ImportInvalid, "FORBIDDEN", "/namespace", "%s", forbiddenIn(PermWrite, fixed).Message)
+		}
+	}
+	_, v := s.compileTx(tx, doc)
+	r.Issues = v.Issues
+	if !v.Valid {
+		r.Action, r.Message = ImportInvalid, fmt.Sprintf("the document has errors: %s", invalid(v, "it").Message)
+		return r, nil
+	}
+	d := Draft{PolicyID: en.id, Revision: 1, Document: en.document, Tests: en.tests, Valid: true, UpdatedAt: s.now()}
+	switch {
+	case cur != nil:
+		d.Revision, d.BasedOnVersion = cur.Revision+1, cur.BasedOnVersion
+		if d.Tests == nil {
+			d.Tests = cur.Tests
+		}
+	case latest != nil:
+		d.BasedOnVersion = latest.Version
+		if d.Tests == nil {
+			d.Tests = latest.Tests
+		}
+	}
+	if err := tx.PutDraft(d); err != nil {
+		return r, err
+	}
+	r.Action = ImportCreated
+	if exists {
+		r.Action = ImportReplaced
+		if err := s.outdateReviews(ctx, tx, en.id, 0, "the draft was replaced by an import after the request"); err != nil {
+			return r, err
+		}
+	}
+	return r, s.audit(ctx, tx, ActionImport, en.id, map[string]any{"result": r.Action, "revision": d.Revision, "valid": true, "testCases": en.nTests})
+}

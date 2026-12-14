@@ -1,0 +1,210 @@
+package cli_test
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/bassemZohdy/policy-manager/cli"
+	"github.com/bassemZohdy/policy-manager/config"
+	studio "github.com/bassemZohdy/policy-manager/studio-api"
+)
+
+func newStudio(t *testing.T) map[string]string {
+	t.Helper()
+	cfg, err := config.Load(config.Studio, config.Source{Env: []string{"PM_STUDIO_REGISTRY_STORE=memory", "PM_STUDIO_AUTH_TOKEN=" + token, "PM_STUDIO_INTERFACES_LISTEN=127.0.0.1:0"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rt, err := studio.New(context.Background(), cfg, studio.Options{Log: io.Discard})
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(rt.Handler())
+	t.Cleanup(srv.Close)
+	return map[string]string{cli.EnvStudioURL: srv.URL, cli.EnvStudioToken: token}
+}
+
+func readJSON(t *testing.T, file string) map[string]any {
+	t.Helper()
+	raw, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m map[string]any
+	if err := json.Unmarshal(raw, &m); err != nil {
+		t.Fatalf("%s: %v", file, err)
+	}
+	return m
+}
+
+func TestExportAndImport(t *testing.T) {
+	from, to := newStudio(t), newStudio(t)
+	dir := t.TempDir()
+	policy := write(t, dir, "window.yaml", example(t, "valid/single-rule-no-default.yaml"))
+	write(t, dir, "window.tests.yaml", tests)
+	if code, out, errOut := run(t, from, "publish", policy); code != cli.ExitOK {
+		t.Fatalf("publish: %d %s %s", code, out, errOut)
+	}
+
+	file := filepath.Join(dir, "all.json")
+	if code, out, errOut := run(t, from, "export", "-o", file); code != cli.ExitOK || !strings.Contains(out, "Exported 1 policies") {
+		t.Fatalf("export: %d %s %s", code, out, errOut)
+	}
+	env := readJSON(t, file)
+	if env["format"] != "policy-manager.export/v1" || len(env["policies"].([]any)) != 1 {
+		t.Fatalf("envelope: %v", env)
+	}
+	if code, out, _ := run(t, from, "export", "maintenance-window"); code != cli.ExitOK || !strings.Contains(out, `"format": "policy-manager.export/v1"`) {
+		t.Errorf("export to standard output: %d %s", code, out)
+	}
+	if code, _, errOut := run(t, from, "export", "no-such-policy"); code != cli.ExitError || !strings.Contains(errOut, "NOT_FOUND") {
+		t.Errorf("export of a missing policy: %d %s", code, errOut)
+	}
+
+	// Dry run, then the import itself, then the conflict.
+	if code, out, errOut := run(t, to, "import", "--dry-run", file); code != cli.ExitOK || !strings.Contains(out, "maintenance-window: created, 3 test case(s)") || !strings.Contains(out, "Dry run") {
+		t.Fatalf("dry run: %d %s %s", code, out, errOut)
+	}
+	if code, out, _ := run(t, to, "export"); code != cli.ExitOK || strings.Contains(out, "maintenance-window") {
+		t.Fatalf("a dry run stored something: %d %s", code, out)
+	}
+	if code, out, errOut := run(t, to, "import", file); code != cli.ExitOK || !strings.Contains(out, "Imported 1 draft(s)") {
+		t.Fatalf("import: %d %s %s", code, out, errOut)
+	}
+	copyFile := filepath.Join(dir, "copy.json")
+	run(t, to, "export", "-o", copyFile)
+	a, b := readJSON(t, file)["policies"].([]any)[0].(map[string]any), readJSON(t, copyFile)["policies"].([]any)[0].(map[string]any)
+	if a["source"] != "version 1" || b["source"] != "draft" {
+		t.Errorf("sources: %v %v", a["source"], b["source"])
+	}
+	ja, _ := json.Marshal(a["document"])
+	jb, _ := json.Marshal(b["document"])
+	ta, _ := json.Marshal(a["tests"])
+	tb, _ := json.Marshal(b["tests"])
+	if string(ja) != string(jb) || string(ta) != string(tb) {
+		t.Errorf("the round trip changed the policy:\n%s\n%s", ja, jb)
+	}
+	if code, out, _ := run(t, to, "import", file); code != cli.ExitFailed || !strings.Contains(out, "maintenance-window: conflict") || !strings.Contains(out, "Nothing was imported") {
+		t.Errorf("conflict: %d %s", code, out)
+	}
+	if code, out, _ := run(t, to, "import", "--on-existing", "skip", file); code != cli.ExitOK || !strings.Contains(out, "maintenance-window: skipped") {
+		t.Errorf("skip: %d %s", code, out)
+	}
+	if code, out, _ := run(t, to, "import", "--on-existing=replace", "--json", file); code != cli.ExitOK || !strings.Contains(out, `"action": "replaced"`) {
+		t.Errorf("replace: %d %s", code, out)
+	}
+	// An invalid policy is reported and fails.
+	bad := write(t, dir, "bad.json", `{"id": "broken", "body": {}}`)
+	if code, out, _ := run(t, to, "import", bad); code != cli.ExitFailed || !strings.Contains(out, "broken: invalid") {
+		t.Errorf("invalid: %d %s", code, out)
+	}
+	// Usage.
+	if code, _, errOut := run(t, to, "import", "--on-existing", "nonsense", file); code != cli.ExitError || !strings.Contains(errOut, "--on-existing") {
+		t.Errorf("bad flag: %d %s", code, errOut)
+	}
+	if code, _, _ := run(t, to, "import"); code != cli.ExitError {
+		t.Errorf("no file: %d", code)
+	}
+	if code, _, _ := run(t, to, "import", filepath.Join(dir, "missing.json")); code != cli.ExitError {
+		t.Errorf("missing file: %d", code)
+	}
+	// A YAML policy file is a bare document.
+	if code, out, errOut := run(t, newStudio(t), "import", policy); code != cli.ExitOK || !strings.Contains(out, "maintenance-window: created") {
+		t.Errorf("yaml: %d %s %s", code, out, errOut)
+	}
+}
+
+func TestRulesExportAndImport(t *testing.T) {
+	env := newStudio(t)
+	dir := t.TempDir()
+	policy := write(t, dir, "window.yaml", example(t, "valid/single-rule-no-default.yaml"))
+	// A rule set of two rules.
+	rs := write(t, dir, "rs.yaml", `id: gate
+scope: { kind: deployment }
+inputSchema:
+  type: object
+  required: [hourUtc]
+  properties:
+    hourUtc: { type: integer }
+language: cel@1
+outcomeType: { kind: enum, values: [HOLD] }
+body:
+  kind: ruleSet
+  combinator: first-match
+  rules:
+    - { id: night, when: input.hourUtc >= 22, then: { outcome: HOLD } }
+    - { id: early, when: input.hourUtc < 5, then: { outcome: HOLD } }
+default: none
+onIndeterminate: { outcome: HOLD, reason: "Cannot tell" }
+mode: enforce
+`)
+	if code, out, errOut := run(t, env, "publish", rs); code != cli.ExitOK {
+		t.Fatalf("publish: %d %s %s", code, out, errOut)
+	}
+	_ = policy
+
+	file := filepath.Join(dir, "rules.json")
+	// A published policy with no draft exports its latest version's rules.
+	if code, out, errOut := run(t, env, "rules", "export", "-o", file, "gate"); code != cli.ExitOK || !strings.Contains(out, "Exported 2 rules") {
+		t.Fatalf("rules export: %d %s %s", code, out, errOut)
+	}
+	rf := readJSON(t, file)
+	if rf["format"] != "policy-manager.rules/v1" || rf["combinator"] != "first-match" || len(rf["rules"].([]any)) != 2 {
+		t.Fatalf("rules file: %v", rf)
+	}
+	if code, _, errOut := run(t, env, "rules", "export", "nothing"); code != cli.ExitError || !strings.Contains(errOut, "NOT_FOUND") {
+		t.Errorf("missing policy: %d %s", code, errOut)
+	}
+
+	// Adding them to the same policy renames the ids and starts a draft.
+	code, out, errOut := run(t, env, "rules", "import", "gate", file)
+	if code != cli.ExitOK || !strings.Contains(out, "2 rules added to the draft of gate (revision 1)") || !strings.Contains(out, "rule night was renamed night-2") || !strings.Contains(out, "rule early was renamed early-2") {
+		t.Fatalf("rules import: %d %s %s", code, out, errOut)
+	}
+	out2 := filepath.Join(dir, "after.json")
+	run(t, env, "rules", "export", "-o", out2, "gate")
+	ids := []string{}
+	for _, r := range readJSON(t, out2)["rules"].([]any) {
+		ids = append(ids, r.(map[string]any)["id"].(string))
+	}
+	if strings.Join(ids, ",") != "night,early,night-2,early-2" {
+		t.Errorf("ids after adding: %v", ids)
+	}
+	// Replacing takes the rules of the file, no renaming, and a second revision.
+	if code, out, _ := run(t, env, "rules", "import", "--replace", "gate", file); code != cli.ExitOK || !strings.Contains(out, "replaced in the draft of gate (revision 2)") || strings.Contains(out, "renamed") {
+		t.Errorf("replace: %d %s", code, out)
+	}
+	run(t, env, "rules", "export", "-o", out2, "gate")
+	if n := len(readJSON(t, out2)["rules"].([]any)); n != 2 {
+		t.Errorf("after replace: %d rules", n)
+	}
+	// Mistakes.
+	for name, content := range map[string]string{
+		"format":  `{"format":"other","rules":[{"id":"a"}]}`,
+		"empty":   `{"format":"policy-manager.rules/v1","rules":[]}`,
+		"no id":   `{"format":"policy-manager.rules/v1","rules":[{"when":"true"}]}`,
+		"unknown": `{"format":"policy-manager.rules/v1","rules":[{"id":"a"}],"extra":1}`,
+		"text":    `nonsense`,
+	} {
+		if code, _, errOut := run(t, env, "rules", "import", "gate", write(t, dir, "bad-"+strings.ReplaceAll(name, " ", "-")+".json", content)); code != cli.ExitError || errOut == "" {
+			t.Errorf("%s: %d %s", name, code, errOut)
+		}
+	}
+	// A rule that does not validate is saved into the draft and reported.
+	broken := write(t, dir, "broken.json", `{"format":"policy-manager.rules/v1","rules":[{"id":"oops","when":"input.nothing >","then":{"outcome":"HOLD"}}]}`)
+	if code, out, _ := run(t, env, "rules", "import", "gate", broken); code != cli.ExitOK || !strings.Contains(out, "draft error:") {
+		t.Errorf("an invalid rule: %d %s", code, out)
+	}
+	if code, _, _ := run(t, env, "rules"); code != cli.ExitError {
+		t.Errorf("no subcommand: %d", code)
+	}
+	if code, _, _ := run(t, env, "rules", "frobnicate"); code != cli.ExitError {
+		t.Errorf("unknown subcommand: %d", code)
+	}
+}

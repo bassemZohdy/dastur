@@ -83,6 +83,7 @@ To check files without any Studio, use `pm validate` and `pm test`.
 - **It is not a transaction.** Policies are published one after another. If Studio refuses the third, the first two are published; the run reports it and exits 1, and the next run picks up where this one stopped.
 - **It does not merge.** A draft that somebody saved in Studio's editor for a policy of the directory is replaced, and the run says so. Keep one source of truth per policy: the repository, or the editor.
 - **Shared outcome types and profiles** are not synchronised. A policy that names a shared outcome type must carry the definition, as for `pm validate`.
+- **It is not an export or import.** To move policies between Studios, or to take a copy of what a Studio holds, use `pm export` and `pm import` (drafts, no publishing): see [import-export.md](import-export.md).
 
 ## Retiring and review
 
