@@ -70,10 +70,15 @@ Analytics need decision records, so a region behind a mirror must leave the mirr
 - Operator: against a stand-in for the API server, and against a real `kube-apiserver` 1.37 with etcd when `PM_TEST_KUBE_APISERVER` and `PM_TEST_ETCD` name the binaries.
 - Analytics: with the memory store and PostgreSQL, and in the browser test of the UI against a real Verdict that ships its records.
 
-## What was not verified
+The [CI run on `main`](https://github.com/bassemZohdy/policy-manager/actions/runs/49101179642)
+passed all six jobs. The `quickstart` job built and started the Compose
+stack, ran the demo requests, and verified that Studio and Verdict ran as
+non-root users. The `kubernetes` job tested the operator against a real
+Kubernetes API server and etcd.
 
-- **No container image was built or run.** There was no Docker daemon where this was developed. The Dockerfiles of the mirror and the operator are checked for form only, and the Compose quickstart was not started.
-- **The CI workflow has not been seen running.** It was written and extended alongside the code, including the `kubernetes` job.
+## What remains unverified
+
+- **The mirror and operator images still need build and startup checks** (TASK-013).
 - **The operator has never run as a pod**, and only Kubernetes 1.37 was tested.
 - **The mirror has not run across regions**, behind a load balancer, or with a long outage of Studio.
 - **No SDK is published to a package registry.** Names such as the Java package `io.github.bassemzohdy.policymanager` and the CRD group `policymanager.bassemzohdy.github.io` are to be renamed under bassem.dev (TASK-020).
