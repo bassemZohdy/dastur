@@ -79,7 +79,14 @@ and the answer is a score from 0 to 1 for each label:
 
 An answer without `scores`, or without a score for a label that was asked
 about, is a failure. The thresholds are in the policy, so the classifier
-does not decide and returns no outcome. A model server with another API
+does not decide and returns no outcome.
+
+The text honours the policy's redaction paths (`log.redact`, ADR-032): a
+value under one of them reaches no classifier. When the text to classify is
+itself under a redaction path, or inside an object that is, it is not sent
+and the leaf is `INDETERMINATE` with the cause `INVALID_INPUT`, not
+`NOT_APPLICABLE`; a guardrail does not pass for want of a text it may not
+see. A model server with another API
 needs a small service in front of it that speaks this.
 
 ## Protocol `opa`: Open Policy Agent

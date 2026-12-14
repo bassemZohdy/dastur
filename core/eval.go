@@ -214,12 +214,14 @@ func (p *Policy) askLeaf(n *node, in evalInput) result {
 	if c := l.classify; c != nil {
 		// A text that is not there is not labelled, and the classifier is
 		// not asked: the leaf does not apply.
-		var at any = in.raw
-		for _, name := range c.text {
-			m, _ := at.(map[string]any)
-			at = m[name]
-		}
+		at := pick(in.raw, c.text)
 		text, isText := at.(string)
+		// A text that the policy redacts is not sent to a classifier
+		// (ADR-032), and the leaf is not passed over for want of a text:
+		// it cannot be decided, so it is I.
+		if red := p.redaction; red != nil && isText && text != "" && pick(red.Input(in.raw), c.text) != at {
+			return ind(CauseInvalidInput, "the text to classify, input.%s, is redacted by the policy", strings.Join(c.text, "."))
+		}
 		switch {
 		case at == nil || (isText && text == ""):
 			return result{status: NotApplicable}
@@ -624,4 +626,13 @@ func describe(v any) string {
 		return "a map"
 	}
 	return fmt.Sprintf("%T", v)
+}
+
+// pick follows a path of object keys in v; nil when it is not there.
+func pick(v any, path []string) any {
+	for _, name := range path {
+		m, _ := v.(map[string]any)
+		v = m[name]
+	}
+	return v
 }

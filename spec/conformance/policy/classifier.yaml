@@ -105,6 +105,52 @@ policies:
   onIndeterminate:
     outcome: DENY
   mode: enforce
+- id: classify-redacted
+  version: 1
+  scope:
+    kind: conformance
+  inputSchema:
+    type: object
+  language: neutral@1
+  outcomeType:
+    kind: enum
+    values:
+    - ALLOW
+    - DENY
+    closed: DENY
+    open: ALLOW
+  log:
+    redact:
+    - /input/message/text
+  body:
+    kind: ruleSet
+    combinator: first-match
+    rules:
+    - id: label
+      kind: evaluator
+      evaluator: scripted-classifier
+      type: classifier
+      timeout: 1s
+      params:
+        script:
+        - when:
+            text: you fool
+          result:
+            scores:
+              toxicity: 0.93
+      classify:
+        text: message.text
+        labels:
+        - label: toxicity
+          atLeast: 0.8
+          then:
+            outcome: DENY
+            reason: The text is toxic
+  default:
+    outcome: ALLOW
+  onIndeterminate:
+    outcome: DENY
+  mode: enforce
 cases:
 - name: a score above the threshold decides, and the scores are in the trace
   covers:
@@ -463,3 +509,30 @@ cases:
   input:
     message:
       text: down
+- name: a text under a redaction path of the policy is not sent to the classifier
+  covers:
+  - fr-6.3/redacted
+  policy: classify-redacted
+  expect:
+    output:
+      status: FIRED
+      outcome: DENY
+      reason: Input does not match the input schema
+      obligations: []
+      trace:
+        policy: classify-redacted
+        version: 1
+        mode: enforce
+        defaultApplied: false
+        onIndeterminateApplied: true
+        indeterminate:
+          cause: INVALID_INPUT
+          rule: label
+        evaluated:
+        - rule: label
+          status: INDETERMINATE
+          evaluator: scripted-classifier
+          evaluatorType: classifier
+  input:
+    message:
+      text: you fool
