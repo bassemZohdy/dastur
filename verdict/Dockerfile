@@ -21,8 +21,11 @@ USER 65532:65532
 # callers need and keep 9090 for probes and scraping. Because the decision
 # interface then listens beyond loopback, startup requires an authentication
 # mode (PM_VERDICT_INTERFACES_HTTP_AUTH_MODE=apiKey with a key) or the explicit
-# acknowledgment option (FR-8.6).
+# acknowledgment option (FR-8.6). The operations interface has no
+# authentication, so on 0.0.0.0:9090 it needs its own acknowledgment (ADR-041):
+# publish 9090 only to a network that may reach probes and metrics.
 ENV PM_VERDICT_INTERFACES_HTTP_LISTEN=0.0.0.0:8080 \
-    PM_VERDICT_INTERFACES_MANAGEMENT_LISTEN=0.0.0.0:9090
+    PM_VERDICT_INTERFACES_MANAGEMENT_LISTEN=0.0.0.0:9090 \
+    PM_VERDICT_INTERFACES_MANAGEMENT_ALLOW_UNAUTHENTICATED_NON_LOOPBACK=true
 EXPOSE 8080 9000 9090
 ENTRYPOINT ["/verdict"]

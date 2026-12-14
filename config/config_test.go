@@ -120,6 +120,7 @@ func TestInvalidExamples(t *testing.T) {
 		"mtls-without-tls":                 {Verdict, "mtls needs TLS on this listener"},
 		"studio-oidc-without-audience":     {Studio, "studio.auth.oidc.audience is required when the authentication mode is oidc"},
 		"unauthenticated-non-loopback":     {Verdict, "needs an explicit acknowledgment"},
+		"management-non-loopback":          {Verdict, "verdict.interfaces.management.allowUnauthenticatedNonLoopback: true"},
 		"api-key-missing":                  {Verdict, "needs a key of at least 16 characters"},
 		"tls-without-certificate":          {Verdict, "required when TLS is enabled"},
 		"studio-postgres-without-url":      {Studio, "studio.registry.databaseUrl is required when studio.registry.store is postgres"},
@@ -221,7 +222,7 @@ func TestOtherComponentAndEmptySectionsAreAccepted(t *testing.T) {
 		t.Errorf("an empty section must leave defaults: %s", c.String("log.level"))
 	}
 	var managementWarned bool
-	c, err = Load(Verdict, Source{Env: []string{"PM_VERDICT_SYNC_URL=http://s/b", "PM_VERDICT_INTERFACES_MANAGEMENT_LISTEN=0.0.0.0:9090"}})
+	c, err = Load(Verdict, Source{Env: []string{"PM_VERDICT_SYNC_URL=http://s/b", "PM_VERDICT_INTERFACES_MANAGEMENT_LISTEN=0.0.0.0:9090", "PM_VERDICT_INTERFACES_MANAGEMENT_ALLOW_UNAUTHENTICATED_NON_LOOPBACK=true"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -375,5 +376,34 @@ func TestDefaultPollingMeetsThePropagationTarget(t *testing.T) {
 	}
 	if worst := cfg.Duration("sync.interval") + cfg.Duration("sync.timeout"); worst <= 0 || worst > 30*time.Second {
 		t.Errorf("default sync.interval + sync.timeout = %s, NFR-4 allows 30s", worst)
+	}
+}
+
+// The operations interface has no authentication, so a non-loopback
+// address (or a Unix socket every local user can open) needs the
+// acknowledgment (ADR-041); a disabled interface and loopback do not.
+func TestManagementNonLoopbackNeedsAcknowledgment(t *testing.T) {
+	base := []string{"PM_VERDICT_SYNC_URL=http://s/b"}
+	ack := "PM_VERDICT_INTERFACES_MANAGEMENT_ALLOW_UNAUTHENTICATED_NON_LOOPBACK=true"
+	for _, tc := range []struct {
+		name string
+		env  []string
+		ok   bool
+	}{
+		{"loopback", nil, true},
+		{"non-loopback", []string{"PM_VERDICT_INTERFACES_MANAGEMENT_LISTEN=0.0.0.0:9090"}, false},
+		{"non-loopback acknowledged", []string{"PM_VERDICT_INTERFACES_MANAGEMENT_LISTEN=0.0.0.0:9090", ack}, true},
+		{"non-loopback disabled", []string{"PM_VERDICT_INTERFACES_MANAGEMENT_LISTEN=0.0.0.0:9090", "PM_VERDICT_INTERFACES_MANAGEMENT_ENABLED=false"}, true},
+		{"open socket", []string{"PM_VERDICT_INTERFACES_MANAGEMENT_LISTEN=unix:/tmp/m.sock", "PM_VERDICT_INTERFACES_SOCKET_MODE=0666"}, false},
+		{"open socket acknowledged", []string{"PM_VERDICT_INTERFACES_MANAGEMENT_LISTEN=unix:/tmp/m.sock", "PM_VERDICT_INTERFACES_SOCKET_MODE=0666", ack}, true},
+		{"private socket", []string{"PM_VERDICT_INTERFACES_MANAGEMENT_LISTEN=unix:/tmp/m.sock", "PM_VERDICT_INTERFACES_SOCKET_MODE=0660"}, true},
+	} {
+		_, err := Load(Verdict, Source{Env: append(append([]string{}, base...), tc.env...)})
+		if tc.ok && err != nil {
+			t.Errorf("%s: %v", tc.name, err)
+		}
+		if !tc.ok && (err == nil || !strings.Contains(err.Error(), "verdict.interfaces.management.allowUnauthenticatedNonLoopback: true")) {
+			t.Errorf("%s: want the acknowledgment error, got %v", tc.name, err)
+		}
 	}
 }

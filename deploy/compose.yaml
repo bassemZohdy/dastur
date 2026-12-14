@@ -73,6 +73,9 @@ services:
       PM_VERDICT_SYNC_INTERVAL: ${PM_DEMO_SYNC_INTERVAL:-2s}
       # Send every decision record to Studio as well as to stdout.
       PM_VERDICT_DECISION_LOG_SHIP_ENABLED: "true"
+      # Probes and metrics have no authentication; the port is published to
+      # PM_DEV_BIND_ADDRESS (loopback by default). ADR-041.
+      PM_VERDICT_INTERFACES_MANAGEMENT_ALLOW_UNAUTHENTICATED_NON_LOOPBACK: "true"
       PM_VERDICT_INTERFACES_HTTP_AUTH_MODE: apiKey
       PM_VERDICT_INTERFACES_HTTP_AUTH_API_KEY: ${PM_DEMO_VERDICT_API_KEY:-dev-only-verdict-api-key}
     ports:

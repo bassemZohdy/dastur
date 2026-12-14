@@ -804,6 +804,15 @@ func (c *Config) crossChecks() []string {
 				problems = append(problems, fmt.Sprintf("verdict.%s: authentication mode none on a Unix socket that every local user can open (verdict.interfaces.socketMode %s); use a mode that ends in 0, choose an authentication mode, or acknowledge with verdict.%s.auth.allowUnauthenticatedNonLoopback: true", p, c.String("interfaces.socketMode"), p))
 			}
 		}
+		// The operations interface has no authentication (ADR-041).
+		if m := "interfaces.management"; c.Bool(m+".enabled") && !c.Bool(m+".allowUnauthenticatedNonLoopback") {
+			switch listen := c.String(m + ".listen"); {
+			case !isLoopback(listen):
+				problems = append(problems, fmt.Sprintf("verdict.%s.listen: the operations interface has no authentication and %s is not a loopback address; listen on 127.0.0.1, restrict the port at the network level and acknowledge with verdict.%s.allowUnauthenticatedNonLoopback: true", m, listen, m))
+			case c.openSocket(m + ".listen"):
+				problems = append(problems, fmt.Sprintf("verdict.%s.listen: the operations interface has no authentication and its Unix socket can be opened by every local user (verdict.interfaces.socketMode %s); use a mode that ends in 0, or acknowledge with verdict.%s.allowUnauthenticatedNonLoopback: true", m, c.String("interfaces.socketMode"), m))
+			}
+		}
 		url, file := c.String("sync.url"), c.String("sync.bundleFile")
 		if url == "" && file == "" {
 			o := c.options[Verdict+".sync.url"]
