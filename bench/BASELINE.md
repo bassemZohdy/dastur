@@ -164,3 +164,53 @@ Verdict in one process, 10 s per case, policies whose conditions are all of
 one shape, the decision log writing to a sink that discards, no TLS and no
 authentication. A run on dedicated reference hardware with a separate load
 generator is still to be done before the figures are used for sizing.
+
+## Cheaper speed fixes before rule indexing (TASK-026, 2026-12-14)
+
+Two of the candidates listed above were tried.
+
+**1. Skip runtime cost accounting when the worst case is under the limit.**
+`Compile` now asks cel-go for the static worst-case cost (`Env.EstimateCost`,
+with no size estimates for `input`). If the maximum is under `CostLimit`, the
+program is built without `cel.CostLimit`, so cel-go does not observe each node.
+An expression whose cost depends on an input size (comprehensions over
+`input.*`, string functions on input strings) has an unbounded estimate and
+keeps the runtime accounting, so `COST_LIMIT` still fires. Tests:
+`core/engine/celgo/celgo_cost_test.go`. The conformance vectors pass unchanged.
+
+**2. Per-rule growth past 100 rules: partly explained, not fully isolated.**
+`BenchmarkRulesScan` (celgo package) evaluates N distinct compiled conditions
+in turn with no trace, no allocation in the caller and no core code. After fix
+1 it measured 121 ns/rule at 10 rules, 140 at 100, 206 at 1,000 and 956 at
+10,000. The per-rule cost rises with the number of distinct programs even when
+nothing else grows, so the growth is in walking many separate compiled
+programs (working set larger than the CPU caches, plus garbage collector scan
+work), not in the trace, the combinators or serialization. It was not tested
+with hardware counters, so cache misses are the best-supported cause, not a
+proven one. The fix would be fewer or shared programs (rule indexing), not a
+cheaper expression.
+
+### Before and after, in-process, one core
+
+Run with `-duration 3s -warmup 1s -rules 10,100,300,1000`, same machine, the
+"before" binary built from the commit before this change and the "after" from
+this one, run one after the other. **Caveat:** an Apple M5 laptop, 10 cores,
+24 GB, macOS, shared with other work (load average about 7.5), go1.26.4,
+darwin/arm64. This is not the machine of the 2026-12-11 baseline above, so only
+the before and after pair is comparable, and one run each is not a precise
+measurement. The interface and load tables of those runs were too noisy to use
+(p99.9 of 100 ms or more even at 10 rules) and are not recorded.
+
+| Rules | Decide p50 before | Decide p50 after | p99 before | p99 after | Decisions/s before | Decisions/s after | µs per rule after |
+|---|---|---|---|---|---|---|---|
+| 10 | 5.5 µs | 2.7 µs | 36 µs | 23 µs | 96,126 | 121,356 | 0.27 |
+| 100 | 48 µs | 18 µs | 232 µs | 127 µs | 14,064 | 23,527 | 0.18 |
+| 300 | 164 µs | 54 µs | 809 µs | 344 µs | 3,398 | 9,040 | 0.18 |
+| 1,000 | 785 µs | 221 µs | 5.74 ms | 1.16 ms | 644 | 2,660 | 0.22 |
+
+The 1,000-rule policy still misses 0.2 ms at p50 and 1 ms at p99, as expected
+(the scripted engine takes 43 to 49 µs here for the trace alone), but the
+per-rule figure is now about 0.2 µs against the 3 µs target, and a policy of
+1,000 rules with a simple condition shape is within about 1 ms at p99 on this
+machine. The conditions in this benchmark are all of one simple shape; real
+policies with comprehensions keep cost accounting and will see less gain.
