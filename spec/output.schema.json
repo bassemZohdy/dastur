@@ -136,6 +136,10 @@
           "description": "True when the node was INDETERMINATE and onChildIndeterminate: skip treated it as NOT_APPLICABLE.",
           "const": true
         },
+        "usedOutcome": {
+          "description": "On an INDETERMINATE node that onChildIndeterminate: { outcome } treated as FIRED: the outcome that was used in its place (ADR-041).",
+          "not": { "type": "null" }
+        },
         "error": { "description": "Informational detail for an INDETERMINATE node, not covered by conformance.", "type": "string" },
         "policy": { "description": "On a reference to another policy (FR-1.10): the id of the policy that was evaluated in its place.", "type": "string" },
         "version": { "description": "On a reference: the version of that policy.", "type": "integer", "minimum": 0 },

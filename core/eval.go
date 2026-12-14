@@ -387,13 +387,12 @@ func (p *Policy) eval(n *node, in evalInput, trace *[]TraceNode, root bool) resu
 		var fired []result
 		for _, c := range n.children {
 			res := p.eval(c, in, trace, false)
+			res = childIndeterminate(n, c, res, trace)
 			switch res.status {
 			case Fired:
 				fired = append(fired, res)
 			case Indeterminate:
-				if n.skip {
-					(*trace)[len(*trace)-1].Skipped = true
-				} else if firstInd == nil {
+				if firstInd == nil {
 					r := res
 					firstInd = &r
 				}
@@ -424,10 +423,7 @@ func (p *Policy) eval(n *node, in evalInput, trace *[]TraceNode, root bool) resu
 func (p *Policy) firstMatch(n *node, order []*node, in evalInput, trace *[]TraceNode) result {
 	for _, c := range order {
 		res := p.eval(c, in, trace, false)
-		if res.status == Indeterminate && n.skip {
-			(*trace)[len(*trace)-1].Skipped = true
-			continue
-		}
+		res = childIndeterminate(n, c, res, trace)
 		if res.status != NotApplicable {
 			return res
 		}
@@ -443,6 +439,7 @@ func (p *Policy) overrides(n *node, winner string, rank map[string]int, in evalI
 	bestRank := 0
 	for _, c := range n.children {
 		res := p.eval(c, in, trace, false)
+		res = childIndeterminate(n, c, res, trace)
 		switch res.status {
 		case Fired:
 			if res.outcome == winner {
@@ -453,9 +450,7 @@ func (p *Policy) overrides(n *node, winner string, rank map[string]int, in evalI
 				best, bestRank = &keep, r
 			}
 		case Indeterminate:
-			if n.skip {
-				(*trace)[len(*trace)-1].Skipped = true
-			} else if firstInd == nil {
+			if firstInd == nil {
 				r := res
 				firstInd = &r
 			}
@@ -468,6 +463,26 @@ func (p *Policy) overrides(n *node, winner string, rank map[string]int, in evalI
 		return *best
 	}
 	return result{status: NotApplicable}
+}
+
+// childIndeterminate applies onChildIndeterminate (ADR-011, ADR-041) to the
+// result of child c, whose trace node is the last one appended: skip makes an
+// INDETERMINATE child NOT_APPLICABLE, an outcome makes it FIRED with that
+// outcome, and either way the trace keeps the child INDETERMINATE and marks
+// how it was treated. Anything else is returned as it came.
+func childIndeterminate(n, c *node, res result, trace *[]TraceNode) result {
+	if res.status != Indeterminate {
+		return res
+	}
+	switch {
+	case n.skip:
+		(*trace)[len(*trace)-1].Skipped = true
+		return result{status: NotApplicable}
+	case n.hasChildOutcome:
+		(*trace)[len(*trace)-1].UsedOutcome = n.childOutcome
+		return result{status: Fired, outcome: n.childOutcome, by: []string{c.id}}
+	}
+	return res
 }
 
 func asFloat(v any) float64 {

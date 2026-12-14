@@ -175,3 +175,6 @@ cases:
 - file: agent-approval-without-agent.yaml
   layer: semantic
   reason: agentEnforcement is only on a policy with an agent leaf in mode enforce
+- file: child-indeterminate-outcome-not-in-enum.yaml
+  layer: semantic
+  reason: the outcome used for a child that cannot decide is of the policy outcome type (ADR-041)

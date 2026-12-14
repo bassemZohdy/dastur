@@ -89,7 +89,8 @@ has to be expressible on every interface.
 tag has no case: every row of the ADR-011 tables
 (`adr-011/deny-overrides/1` to `4`, `adr-011/first-match/1` to `3`,
 `adr-011/root/default`, `adr-011/root/on-indeterminate`, and `adr-011/skip`
-for `onChildIndeterminate: skip`), the default
+for `onChildIndeterminate: skip`, and `adr-011/child-outcome/<combinator>`
+for `onChildIndeterminate: { outcome }`), the default
 postures (`default/allow`, `default/deny`, `default/none`) and the boundary
 cases (`boundary/missing-field`, `boundary/wrong-type`,
 `boundary/expression-error`); `escalate` (`fr-4.8/...`), references

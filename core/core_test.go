@@ -47,7 +47,7 @@ func TestInvalidExamplesAreRejected(t *testing.T) {
 		"duplicate-rule-ids": "DUPLICATE_RULE_ID", "sum-needs-number": "COMBINATOR_NEEDS_NUMBER", "table-unknown-column": "UNKNOWN_COLUMN", "table-collect-needs-array": "COLLECT_NEEDS_ARRAY", "table-priority-not-used": "PRIORITY_NOT_USED", "priority-not-used": "PRIORITY_NOT_USED", "outcome-not-in-enum": "INVALID_OUTCOME", "default-outcome-not-in-enum": "INVALID_OUTCOME",
 		"on-indeterminate-outcome-not-in-enum": "INVALID_OUTCOME", "closed-not-in-values": "INVALID_OUTCOME_TYPE", "closed-equals-open": "INVALID_OUTCOME_TYPE",
 		"nested-rule-set": "NESTING_NOT_SUPPORTED", "outcome-type-not-found": "OUTCOME_TYPE_NOT_FOUND", "reference-to-itself": "REFERENCE_CYCLE",
-		"agent-leaf-enforcing": "AGENT_MODE", "agent-before-rule": "AGENT_ORDER", "agent-in-deny-overrides": "AGENT_ORDER", "agent-approval-without-agent": "AGENT_APPROVAL", "classify-on-engine": "CLASSIFY_TYPE", "classify-outcome-not-in-enum": "INVALID_OUTCOME", "evaluator-timeout-too-long": "EVALUATOR_TIMEOUT",
+		"agent-leaf-enforcing": "AGENT_MODE", "agent-before-rule": "AGENT_ORDER", "agent-in-deny-overrides": "AGENT_ORDER", "agent-approval-without-agent": "AGENT_APPROVAL", "classify-on-engine": "CLASSIFY_TYPE", "classify-outcome-not-in-enum": "INVALID_OUTCOME", "child-indeterminate-outcome-not-in-enum": "INVALID_OUTCOME", "evaluator-timeout-too-long": "EVALUATOR_TIMEOUT",
 		"unsupported-language": "UNSUPPORTED_LANGUAGE", "condition-syntax-error": "EXPRESSION", "condition-not-boolean": "EXPRESSION",
 		"condition-unknown-variable": "EXPRESSION", "input-schema-invalid": "INVALID_INPUT_SCHEMA", "input-schema-external-ref": "INVALID_INPUT_SCHEMA", "value-outcome-not-conforming": "INVALID_OUTCOME",
 	}
@@ -225,6 +225,54 @@ func TestOutputsMatchTheOutputSchema(t *testing.T) {
 		if err := schema.Validate(v); err != nil {
 			t.Errorf("output for %s violates the contract: %v\n%s", in, err, b)
 		}
+	}
+}
+
+func TestChildIndeterminateOutcomeWarnsAndMustConform(t *testing.T) {
+	doc := func(onChild string) string {
+		return `
+id: child-outcome
+scope: {kind: agent-action}
+inputSchema: {type: object}
+language: cel@1
+outcomeType: {kind: value, schema: {type: integer, minimum: 0, maximum: 10}}
+body:
+  kind: ruleSet
+  combinator: max
+  onChildIndeterminate: ` + onChild + `
+  rules:
+    - {id: r1, when: "input.x == 1", then: {outcome: 3}}
+default: none
+onIndeterminate: error
+mode: enforce
+`
+	}
+	compile := func(onChild string) (*core.Policy, core.Issues) {
+		d, err := core.ParseDocument("x.yaml", []byte(doc(onChild)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return core.Compile(d, cel, core.Options{})
+	}
+	p, issues := compile("{outcome: 10}")
+	if p == nil || len(issues) != 1 || issues[0].Severity != "warning" || issues[0].Code != "OUTCOME_CHILD_INDETERMINATE" || issues[0].Path != "/body/onChildIndeterminate" {
+		t.Errorf("an outcome must compile with one warning OUTCOME_CHILD_INDETERMINATE, got %+v", issues)
+	}
+	for _, bad := range []string{"{outcome: 11}", "{outcome: high}"} {
+		p, issues := compile(bad)
+		found := false
+		for _, i := range issues {
+			found = found || (i.Code == "INVALID_OUTCOME" && i.Path == "/body/onChildIndeterminate/outcome" && i.Severity == "error")
+		}
+		if p != nil || !found {
+			t.Errorf("%s must be INVALID_OUTCOME, got %+v", bad, issues)
+		}
+	}
+	if p, issues := compile("propagate"); p == nil || len(issues) != 0 {
+		t.Errorf("propagate must compile without issues, got %+v", issues)
+	}
+	if p, issues := compile("{}"); p != nil || !issues.HasErrors() {
+		t.Errorf("an empty object must be rejected, got %+v", issues)
 	}
 }
 

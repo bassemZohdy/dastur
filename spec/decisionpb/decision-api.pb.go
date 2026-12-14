@@ -307,7 +307,10 @@ type TraceNode struct {
 	EvaluatorType *string `protobuf:"bytes,11,opt,name=evaluator_type,json=evaluatorType,proto3,oneof" json:"evaluator_type,omitempty"`
 	// Set on a classifier leaf that decides by thresholds: the score of each
 	// label the policy asks about.
-	Scores        map[string]float64 `protobuf:"bytes,12,rep,name=scores,proto3" json:"scores,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"fixed64,2,opt,name=value"`
+	Scores map[string]float64 `protobuf:"bytes,12,rep,name=scores,proto3" json:"scores,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"fixed64,2,opt,name=value"`
+	// Set on an indeterminate node that onChildIndeterminate: { outcome }
+	// counted as fired: the outcome that was used, as JSON text.
+	UsedOutcome   string `protobuf:"bytes,13,opt,name=used_outcome,json=usedOutcome,proto3" json:"used_outcome,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -424,6 +427,13 @@ func (x *TraceNode) GetScores() map[string]float64 {
 		return x.Scores
 	}
 	return nil
+}
+
+func (x *TraceNode) GetUsedOutcome() string {
+	if x != nil {
+		return x.UsedOutcome
+	}
+	return ""
 }
 
 type Indeterminate struct {
@@ -738,7 +748,7 @@ const file_decision_api_proto_rawDesc = "" +
 	"\x0fdefault_applied\x18\x05 \x01(\bR\x0edefaultApplied\x128\n" +
 	"\x18on_indeterminate_applied\x18\x06 \x01(\bR\x16onIndeterminateApplied\x12B\n" +
 	"\tevaluated\x18\a \x03(\v2$.policymanager.decision.v1.TraceNodeR\tevaluated\x12N\n" +
-	"\rindeterminate\x18\b \x01(\v2(.policymanager.decision.v1.IndeterminateR\rindeterminate\"\xe5\x04\n" +
+	"\rindeterminate\x18\b \x01(\v2(.policymanager.decision.v1.IndeterminateR\rindeterminate\"\x88\x05\n" +
 	"\tTraceNode\x12\x12\n" +
 	"\x04rule\x18\x01 \x01(\tR\x04rule\x12\x16\n" +
 	"\x06status\x18\x02 \x01(\tR\x06status\x12\x18\n" +
@@ -752,7 +762,8 @@ const file_decision_api_proto_rawDesc = "" +
 	"\tevaluator\x18\n" +
 	" \x01(\tH\x03R\tevaluator\x88\x01\x01\x12*\n" +
 	"\x0eevaluator_type\x18\v \x01(\tH\x04R\revaluatorType\x88\x01\x01\x12H\n" +
-	"\x06scores\x18\f \x03(\v20.policymanager.decision.v1.TraceNode.ScoresEntryR\x06scores\x1a9\n" +
+	"\x06scores\x18\f \x03(\v20.policymanager.decision.v1.TraceNode.ScoresEntryR\x06scores\x12!\n" +
+	"\fused_outcome\x18\r \x01(\tR\vusedOutcome\x1a9\n" +
 	"\vScoresEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\x01R\x05value:\x028\x01B\b\n" +
