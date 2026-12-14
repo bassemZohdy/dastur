@@ -166,10 +166,10 @@ func (s *Service) namespaceIssues(doc map[string]any, p *core.Policy) core.Issue
 	// they are judged too, to any depth. Where the references could not be
 	// resolved the leaves cannot be seen, so a constrained namespace
 	// refuses the reference (fail closed).
-	if len(c.AllowedEvaluators) > 0 || c.ForbidAgentEnforcement {
+	if len(c.AllowedEvaluators) > 0 || c.ForbidAgentEnforcement || len(c.IndeterminateOutcome) > 0 {
 		if p == nil {
 			if hasPolicyRef(doc["body"]) {
-				out = append(out, fail("NAMESPACE_CONSTRAINT", "/body", "namespace %s limits evaluators, and this policy refers to another policy that could not be resolved, so its evaluators cannot be checked", name))
+				out = append(out, fail("NAMESPACE_CONSTRAINT", "/body", "namespace %s limits what a policy may do, and this policy refers to another policy that could not be resolved, so what it holds cannot be checked", name))
 			}
 		} else {
 			seen := map[*core.Policy]bool{}
@@ -182,6 +182,13 @@ func (s *Service) namespaceIssues(doc map[string]any, p *core.Policy) core.Issue
 					seen[ref] = true
 					for _, l := range evaluatorLeaves(ref.Doc["body"], "/body") {
 						judge(l, "/body", " (in the referenced policy "+ref.ID+")")
+					}
+					// What a referenced policy answers for a child that
+					// cannot decide is part of the answer of this one.
+					for _, o := range childIndeterminateOutcomes(ref.Doc["body"], "/body") {
+						if len(c.IndeterminateOutcome) > 0 && !containsValue(c.IndeterminateOutcome, o.value) {
+							out = append(out, fail("NAMESPACE_CONSTRAINT", "/body", "namespace %s requires that what cannot be evaluated answers %s, and the referenced policy %s answers %s for a child that cannot decide", name, oneOf(c.IndeterminateOutcome), ref.ID, show(o.value)))
+						}
 					}
 					walk(ref.References())
 				}

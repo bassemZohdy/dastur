@@ -141,3 +141,31 @@ namespaces:
 		}
 	})
 }
+
+// The same through a policy that is referenced.
+func TestNamespaceIndeterminateOutcomeFollowsReferences(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "namespaces.yaml")
+	if err := os.WriteFile(file, []byte(`
+namespaces:
+  - id: failclosed
+    constraints:
+      indeterminateOutcome: [DENY]
+`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	eachStore(t, func(t *testing.T, store Store) {
+		_, c := newStudio(t, store, "PM_STUDIO_NAMESPACES_FILE="+file)
+		holder := agentPolicy(t, "advisory")
+		holder["id"] = "holder"
+		holder["body"].(map[string]any)["onChildIndeterminate"] = map[string]any{"outcome": "ALLOW"}
+		mustPublish(t, c, holder)
+		d := agentPolicy(t, "advisory")
+		d["id"] = "referrer"
+		d["namespace"] = "failclosed"
+		d["onIndeterminate"] = map[string]any{"outcome": "DENY"}
+		d["body"] = map[string]any{"kind": "ruleSet", "combinator": "first-match", "rules": []any{refTo("r", "holder")}}
+		if got := fmt.Sprint(issuesOf(t, c, d)); !strings.Contains(got, "NAMESPACE_CONSTRAINT") {
+			t.Errorf("a referenced policy that answers ALLOW for a child that cannot decide: %s", got)
+		}
+	})
+}
