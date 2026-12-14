@@ -775,6 +775,58 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+  /v1/policies/{id}/retire:
+    parameters:
+      - $ref: '#/components/parameters/PolicyId'
+    post:
+      tags: [versions]
+      operationId: retirePolicy
+      x-permission: publish
+      summary: Take a policy out of every environment
+      description: |
+        The policy leaves the bundle of every environment it is active in
+        at once (a bundle is built for each, and a gradual rollout in
+        progress there is withdrawn). Its versions, its draft and its audit
+        entries stay, and the policy is still listed, with `retired: true`.
+        It cannot be promoted while it is retired; publishing it again, or
+        `unretirePolicy` followed by a promotion, brings it back. Retiring a
+        retired policy changes and records nothing. The audit log gets one
+        `policy.retire` entry. `pm sync --prune` and the deletion of a
+        Kubernetes `Policy` object use this operation.
+
+        A policy that other active policies still refer to cannot be
+        retired (`CONFLICT`): the bundles would not run.
+      responses:
+        '200':
+          description: The policy, now retired.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PolicySummary' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /v1/policies/{id}/unretire:
+    parameters:
+      - $ref: '#/components/parameters/PolicyId'
+    post:
+      tags: [versions]
+      operationId: unretirePolicy
+      x-permission: publish
+      summary: Lift the retirement of a policy
+      description: |
+        Clears `retired`. The policy is in no environment until a version is
+        published or promoted again. Does nothing to a policy that is not
+        retired. The audit log gets one `policy.unretire` entry.
+      responses:
+        '200':
+          description: The policy.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PolicySummary' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /v1/policies/{id}/versions:
     parameters:
       - $ref: '#/components/parameters/PolicyId'
@@ -1004,6 +1056,7 @@ paths:
 
         Actions: `policy.create`, `draft.save`, `draft.discard`,
         `policy.publish`, `policy.promote`, `policy.rollback`,
+        `policy.retire`, `policy.unretire`,
         `tests.replace`, `profile.save`, `profile.delete`,
         `outcome-type.save`, `outcome-type.delete`, the `review.*`
         actions, `rollout.start`, `rollout.raise`, `rollout.complete`,
@@ -2117,7 +2170,7 @@ components:
         seq: { type: integer, minimum: 1, description: Ascending, in the order the changes were made. }
         time: { type: string, format: date-time }
         actor: { type: string }
-        action: { enum: [policy.create, draft.save, draft.discard, policy.publish, policy.promote, policy.rollback, tests.replace, profile.save, profile.delete, environment.initialize] }
+        action: { enum: [policy.create, draft.save, draft.discard, policy.publish, policy.promote, policy.rollback, policy.retire, policy.unretire, tests.replace, profile.save, profile.delete, environment.initialize] }
         policy: { type: string }
         details: { type: object, description: 'What changed: the revision, the version, the bundle, the number of test cases.' }
     Diff:
@@ -2192,6 +2245,7 @@ components:
         scopeKind: { type: string }
         latestVersion: { type: integer, minimum: 1, description: Absent until the first publish. }
         hasDraft: { type: boolean }
+        retired: { type: boolean, description: Present and true while the policy is retired (retirePolicy). It is in no bundle then. }
         draftValid: { type: boolean, description: Present when there is a draft. }
         updatedAt: { type: string, format: date-time }
         deployed:

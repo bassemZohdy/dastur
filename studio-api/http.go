@@ -757,6 +757,22 @@ func Handler(s *Service, o HandlerOptions) http.Handler {
 		d, e := s.Rollback(r.Context(), id, *in.Version, in.Revision)
 		return 200, d, e
 	})
+	api("POST /v1/policies/{id}/retire", PermPublish, func(_ http.ResponseWriter, r *http.Request) (int, any, *Error) {
+		id, e := pathID(r)
+		if e != nil {
+			return 0, nil, e
+		}
+		p, e := s.Retire(r.Context(), id)
+		return 200, p, e
+	})
+	api("POST /v1/policies/{id}/unretire", PermPublish, func(_ http.ResponseWriter, r *http.Request) (int, any, *Error) {
+		id, e := pathID(r)
+		if e != nil {
+			return 0, nil, e
+		}
+		p, e := s.Unretire(r.Context(), id)
+		return 200, p, e
+	})
 	api("GET /v1/audit", PermAudit, func(_ http.ResponseWriter, r *http.Request) (int, any, *Error) {
 		q := r.URL.Query()
 		id := q.Get("policy")

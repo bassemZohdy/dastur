@@ -258,6 +258,11 @@ func (s *Service) promoteTx(ctx context.Context, tx Tx, id string, version int, 
 		}
 		return nil, errf(CodeNotFound, "policy '%s' has no version %d", id, version)
 	}
+	if retired, err := tx.Retired(id); err != nil {
+		return nil, err
+	} else if retired {
+		return nil, errf(CodeConflict, "policy '%s' is retired; publish it again to bring it back", id)
+	}
 	if at > 0 {
 		before, err := tx.Deployed(envs[at-1], id, version)
 		if err != nil {

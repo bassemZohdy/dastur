@@ -26,7 +26,7 @@ $ pm sync --dry-run policies/
 policies/fees/transfer-fee.yaml: transfer-fee differs from Studio (version 3)
   ~ /body/rules/large/when: "input.amount > 10000" -> "input.amount > 5000"
 policies/window.yaml: maintenance-window is unchanged at version 1
-legacy-limits is in Studio and not in policies/: left alone
+legacy-limits is in Studio and not in policies/: left alone (--prune retires it)
 
 2 policies, 1 to bring into Studio; nothing was changed (--dry-run)
 ```
@@ -77,7 +77,7 @@ To check files without any Studio, use `pm validate` and `pm test`.
 
 ## What it does not do
 
-- **It retires nothing.** A policy that is in Studio and not in the directory is reported and left alone. Studio has no operation to retire a policy, and one directory must not decide about policies it does not hold.
+- **It retires nothing unless you pass `--prune`.** A policy that is in Studio and not in the directory is reported and left alone, because one directory must not decide about policies it does not hold. With `--prune` it is retired after the publishes: it leaves the bundle of every environment at once, and its versions, draft and audit entries stay (ADR-038). A policy that another active policy still refers to is refused and reported; the run exits 1. `--dry-run --prune` says what would be retired. A retired policy that comes back to the directory is published again, as a new version. Retire in a pipeline only from the one directory that holds every policy you want live.
 - **It publishes to the first environment only**, like every publish. Promotion to the next environment is a separate step (`pm promote`, or the UI), with its own review where required.
 - **It does not watch the repository.** It runs when the pipeline runs it. For a controller that keeps a cluster's objects in step with Studio, see the Kubernetes operator.
 - **It is not a transaction.** Policies are published one after another. If Studio refuses the third, the first two are published; the run reports it and exits 1, and the next run picks up where this one stopped.

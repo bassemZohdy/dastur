@@ -163,6 +163,9 @@ type State struct {
 	// there is none. It is looked up only when the stored draft is the
 	// document.
 	Review int64
+	// Retired: Studio retired the policy (ADR-038); it is in no bundle
+	// until a publish brings it back.
+	Retired bool
 	// TestsDiffer: test cases were given and Studio's are not the same.
 	TestsDiffer bool
 }
@@ -173,7 +176,7 @@ func (s *State) ReplacesDraft() bool { return s.Revision > 0 && len(s.Changes) >
 
 // UpToDate: Studio has published exactly this, and the tests are the same.
 func (s *State) UpToDate() bool {
-	return s.Exists && s.Revision == 0 && len(s.Changes) == 0 && !s.TestsDiffer
+	return s.Exists && !s.Retired && s.Revision == 0 && len(s.Changes) == 0 && !s.TestsDiffer
 }
 
 // Waiting: this document is in Studio and waits for a reviewer.
@@ -210,6 +213,13 @@ func (c *Client) compare(doc map[string]any, tests json.RawMessage) (*State, *dr
 		return nil, nil, err
 	}
 	st.Exists, st.Version, st.Revision = true, draft.BasedOnVersion, draft.Revision
+	var summary struct {
+		Retired bool `json:"retired"`
+	}
+	if _, err := c.Call(http.MethodGet, policyPath(id), nil, &summary); err != nil {
+		return nil, nil, err
+	}
+	st.Retired = summary.Retired
 	current, err := core.ParseDocument("document.json", draft.Document)
 	if err != nil {
 		return nil, nil, fmt.Errorf("the document Studio has for %s: %w", id, err)
@@ -349,6 +359,15 @@ func (c *Client) Apply(doc map[string]any, tests json.RawMessage, note string) (
 		if err := putTests(); err != nil {
 			return nil, err
 		}
+	case st.Revision == 0 && st.Retired:
+		// The document is the latest version, and the policy was retired:
+		// publishing it again brings it back.
+		if _, err := c.Call(http.MethodPut, base+"/draft", map[string]any{"document": doc, "revision": 0}, draft); err != nil {
+			return nil, err
+		}
+		if err := putTests(); err != nil {
+			return nil, err
+		}
 	case st.Revision == 0:
 		// The document is the latest version already.
 		res.Action = Unchanged
@@ -391,4 +410,11 @@ func (c *Client) Apply(doc map[string]any, tests json.RawMessage, note string) (
 	}
 	res.Action, res.Version, res.Bundle = Published, out.Version, out.Bundle
 	return res, nil
+}
+
+// Retire takes a policy out of every environment (ADR-038). Its versions,
+// draft and audit entries stay. Retiring a retired policy does nothing.
+func (c *Client) Retire(id string) error {
+	_, err := c.Call(http.MethodPost, policyPath(id)+"/retire", nil, nil)
+	return err
 }

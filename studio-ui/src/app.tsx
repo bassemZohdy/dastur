@@ -113,6 +113,7 @@ function PolicyList(props: { go: (to: string) => void; selected?: string; refres
               <span class="policy-id">{p.id}</span>
               <span class="policy-meta">
                 {p.namespace && <span class="chip namespace" title={`Namespace ${p.namespace}`}>{p.namespace}</span>}
+                {p.retired && <span class="chip muted" title="Retired: it is in no environment's bundle; its history stays">retired</span>}
                 {p.latestVersion ? <span class="chip">v{p.latestVersion}</span> : <span class="chip muted">not published</span>}
                 {[...new Set((p.deployed ?? []).map(d => d.mode).filter(m => m !== 'enforce'))].map(m => <span key={m} class="chip mode" title={m === 'shadow' ? 'A version in shadow mode is active: it is logged and gives no verdict' : 'The active version is advisory: its answer is not binding'}>{m}</span>)}
                 {p.hasDraft && <span class={p.draftValid ? 'chip draft' : 'chip invalid'}>{p.draftValid ? 'draft' : 'draft has errors'}</span>}
@@ -564,6 +565,7 @@ function History({ id, refresh, draftRevision, restored, reviewed, environments 
   const [deployed, setDeployed] = useState<Record<string, number>>({});
   const [answering, setAnswering] = useState<Record<string, number>>({});
   const [promoted, setPromoted] = useState(0);
+  const [retired, setRetired] = useState(false);
   const [notice, setNotice] = useState('');
   const [open, setOpen] = useState<Version | null>(null);
   const [changes, setChanges] = useState<{ title: string; list: Change[] } | null>(null);
@@ -573,6 +575,7 @@ function History({ id, refresh, draftRevision, restored, reviewed, environments 
     setOpen(null); setChanges(null);
     api.listVersions(id).then(setVersions).catch(e => setError(message(e)));
     api.getPolicy(id).then(p => {
+      setRetired(!!p.retired);
       setDeployed(Object.fromEntries((p.deployed ?? []).map(d => [d.environment, d.version])));
       setAnswering(Object.fromEntries((p.deployed ?? []).filter(d => d.answering).map(d => [d.environment, d.answering as number])));
     }).catch(e => setError(message(e)));
@@ -595,6 +598,15 @@ function History({ id, refresh, draftRevision, restored, reviewed, environments 
       setNotice(`Version ${v} is active in ${to}.${await staged(to)}`);
     }).catch(e => setError(message(e)));
   };
+  const retire = () => {
+    if (!confirm(`Retire ${id}? It leaves the bundle of every environment at once, so runtimes stop evaluating it at their next poll. Its versions and activity stay, and publishing it again brings it back.`)) return;
+    setError(''); setNotice('');
+    api.retire(id).then(() => { setPromoted(n => n + 1); setNotice(`${id} is retired.`); }).catch(e => setError(message(e)));
+  };
+  const unretire = () => {
+    setError(''); setNotice('');
+    api.unretire(id).then(() => { setPromoted(n => n + 1); setNotice(`${id} is no longer retired. It is in no environment until a version is published or promoted.`); }).catch(e => setError(message(e)));
+  };
   const inMode = (m: unknown) => (m === 'shadow' || m === 'advisory' ? ` in ${m} mode` : '');
   // Where a shadow version is active, the version that still answers.
   const place = (v: number, n: string) => (answering[n] && deployed[n] === v ? `${n} (logged only, v${answering[n]} answers)` : n);
@@ -607,6 +619,8 @@ function History({ id, refresh, draftRevision, restored, reviewed, environments 
       case 'draft.discard': return `Discarded draft revision ${d.revision}`;
       case 'policy.publish': return `Published version ${d.version}${inMode(d.mode)}${d.rolloutShare ? `, for ${d.rolloutShare} percent of the runtimes at first` : ''}`;
       case 'policy.promote': return `Made version ${d.version} active in ${d.environment}${inMode(d.mode)}${d.rolloutShare ? `, for ${d.rolloutShare} percent of its runtimes at first` : ''}`;
+      case 'policy.retire': return 'Retired the policy: removed from every environment';
+      case 'policy.unretire': return 'Lifted the retirement';
       case 'policy.rollback': return `Restored version ${d.fromVersion} as the draft`;
       case 'review.request': return `Asked for review ${d.review}: ${d.kind === 'promote' ? `promote version ${d.version} to ${d.environment}` : `publish draft revision ${d.revision}`}`;
       case 'review.approve': return `Approved review ${d.review}, asked for by ${d.requestedBy}`;
@@ -636,6 +650,10 @@ function History({ id, refresh, draftRevision, restored, reviewed, environments 
       <p class="section-note">A published version never changes. Publishing a draft adds the next one{names.length > 1 ? ` and makes it active in ${names[0]}. The other environments (${names.slice(1).join(', ')}) keep their version until one is promoted to them, in that order` : ''}.</p>
       {error && <p class="field-error" role="alert">{error}</p>}
       {notice && <p class="notice" role="status">{notice}</p>}
+      {retired && <p class="notice" role="note">This policy is retired: it is in no environment. Publishing a new version brings it back.</p>}
+      {can('publish') && versions && versions.length > 0 && (retired
+        ? <p><button type="button" class="quiet" onClick={unretire}>Lift the retirement</button></p>
+        : <p><button type="button" class="quiet" onClick={retire}>Retire this policy</button></p>)}
       {versions && versions.length === 0 && <p class="empty">Not published yet.</p>}
       {versions && versions.length > 0 && (
         <table class="trace">
@@ -653,7 +671,7 @@ function History({ id, refresh, draftRevision, restored, reviewed, environments 
                   onClick={() => (open?.version === v.version ? setOpen(null) : api.getVersion(id, v.version).then(setOpen).catch(e => setError(message(e))))}>
                   {open?.version === v.version ? 'Hide' : 'View'}</button>
                   {(draftRevision !== undefined || v.version !== latest) && <button type="button" class="quiet" onClick={() => compare(v.version)} aria-label={`Compare version ${v.version} with the current policy`}>Compare</button>}
-                  {can('publish') && nextFor(v.version).map(to => <button key={to} type="button" class="quiet" onClick={() => promote(v.version, to)} aria-label={`Promote version ${v.version} to ${to}`}>Promote to {to}</button>)}
+                  {can('publish') && !retired && nextFor(v.version).map(to => <button key={to} type="button" class="quiet" onClick={() => promote(v.version, to)} aria-label={`Promote version ${v.version} to ${to}`}>Promote to {to}</button>)}
                   {v.version !== latest && can('write') && <button type="button" class="quiet" onClick={() => restore(v.version)} aria-label={`Restore version ${v.version} as the draft`}>Restore as draft</button>}</td>
               </tr>
             ))}

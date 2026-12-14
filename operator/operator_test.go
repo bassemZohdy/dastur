@@ -318,16 +318,53 @@ func TestOperator(t *testing.T) {
 		t.Errorf("the operator did not list again after 410 Gone")
 	}
 
-	// A deleted object leaves the policy in Studio, and frees its id for the other object.
+	// A deleted object whose policy another object defines retires nothing,
+	// and frees its id for the other object.
 	w.api.delete("policies", "window")
 	st = w.eventually("the other object to take over the policy", "other", "window-copy", func(st operator.Status) bool { return st.Phase == operator.PhasePublished })
 	if st.Version != 6 {
 		t.Errorf("the object that took over published its own document: %+v", st)
 	}
+	w.eventuallyGone("policies", "window")
+	if w.get("/v1/policies/maintenance-window")["retired"] == true {
+		t.Error("the policy is still defined by another object and must not be retired")
+	}
+
+	// Deleting the object that defines a policy retires it (ADR-039): the
+	// object waits for that while Studio is away, and then goes.
+	w.down.Store(true)
 	w.api.delete("policies", "fees")
-	time.Sleep(200 * time.Millisecond)
-	if v := w.get("/v1/policies/fee-window")["latestVersion"]; v != float64(3) {
-		t.Errorf("deleting the object must leave the policy in Studio: version %v", v)
+	w.eventually("the deleted object to say that it waits for Studio", "policies", "fees", func(st operator.Status) bool {
+		return st.Phase == operator.PhaseError && strings.Contains(st.Message, "retired in Studio")
+	})
+	if !w.api.exists("policies", "fees") {
+		t.Fatal("an object must stay while its policy is not retired")
+	}
+	w.down.Store(false)
+	w.eventuallyGone("policies", "fees")
+	fees := w.get("/v1/policies/fee-window")
+	if fees["retired"] != true || fees["deployed"] != nil || fees["latestVersion"] != float64(3) {
+		t.Errorf("deleting the object must retire the policy and keep its history: %v", fees)
+	}
+	retired := false
+	for _, e := range audit() {
+		entry := e.(map[string]any)
+		retired = retired || (entry["action"] == "policy.retire" && entry["policy"] == "fee-window")
+	}
+	if !retired {
+		t.Error("the retirement is in Studio's audit log")
+	}
+}
+
+// eventuallyGone waits for an object to leave the cluster.
+func (w *world) eventuallyGone(namespace, name string) {
+	w.t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	for w.api.exists(namespace, name) {
+		if time.Now().After(deadline) {
+			w.t.Fatalf("%s/%s was not released: %+v", namespace, name, w.api.status(namespace, name))
+		}
+		time.Sleep(10 * time.Millisecond)
 	}
 }
 

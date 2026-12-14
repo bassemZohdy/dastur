@@ -40,6 +40,7 @@ type Metadata struct {
 	Generation        int64      `json:"generation"`
 	CreationTimestamp time.Time  `json:"creationTimestamp"`
 	DeletionTimestamp *time.Time `json:"deletionTimestamp"`
+	Finalizers        []string   `json:"finalizers"`
 }
 
 // Spec is what a Policy object asks for.
@@ -314,5 +315,41 @@ func (k *kube) patchStatus(ctx context.Context, namespace, name string, st Statu
 		return apiError(resp)
 	}
 	io.Copy(io.Discard, io.LimitReader(resp.Body, 16<<20))
+	return nil
+}
+
+// setFinalizers replaces the finalizers of one object. The patch carries
+// the resource version, so that finalizers somebody else wrote in the
+// meantime are not lost: the API server answers 409 and the caller tries
+// again with a fresh object.
+func (k *kube) setFinalizers(ctx context.Context, p *Policy, finalizers []string) error {
+	if finalizers == nil {
+		finalizers = []string{}
+	}
+	body, err := json.Marshal(map[string]any{"metadata": map[string]any{"resourceVersion": p.Metadata.ResourceVersion, "finalizers": finalizers}})
+	if err != nil {
+		return err
+	}
+	path := "/apis/" + Group + "/" + Version + "/namespaces/" + url.PathEscape(p.Metadata.Namespace) + "/" + Resource + "/" + url.PathEscape(p.Metadata.Name)
+	req, err := k.request(ctx, http.MethodPatch, path, "application/merge-patch+json", body)
+	if err != nil {
+		return err
+	}
+	resp, err := k.client.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusNotFound {
+		return nil // the object is gone already
+	}
+	if resp.StatusCode/100 != 2 {
+		return apiError(resp)
+	}
+	var updated Policy
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 16<<20)).Decode(&updated); err == nil {
+		p.Metadata.ResourceVersion = updated.Metadata.ResourceVersion
+	}
+	p.Metadata.Finalizers = finalizers
 	return nil
 }

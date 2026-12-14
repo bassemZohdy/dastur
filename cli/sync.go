@@ -91,6 +91,7 @@ func (a *app) sync(args []string) error {
 	fl := a.flags("sync")
 	dryRun := fl.Bool("dry-run", false, "show what would change and change nothing")
 	note := fl.String("note", "", "the `comment` for the audit log and the reviewer (default: the Git commit of DIRECTORY)")
+	prune := fl.Bool("prune", false, "retire the policies Studio has and DIRECTORY does not (they leave every bundle; their history stays)")
 	asJSON := fl.Bool("json", false, "print the result as JSON")
 	studioURL := fl.String("studio", "", "the Studio `URL` (default: "+EnvStudioURL+")")
 	if err := fl.Parse(args); err != nil {
@@ -211,7 +212,8 @@ func (a *app) sync(args []string) error {
 		Note     string   `json:"note,omitempty"`
 		Policies []entry  `json:"policies"`
 		NotHere  []string `json:"notInDirectory"`
-	}{DryRun: *dryRun, Policies: []entry{}, NotHere: []string{}}
+		Retired  []string `json:"retired"`
+	}{DryRun: *dryRun, Policies: []entry{}, NotHere: []string{}, Retired: []string{}}
 	if invalid > 0 {
 		for _, s := range all {
 			e := entry{File: s.c.file, ID: s.id, Action: "checked"}
@@ -234,18 +236,19 @@ func (a *app) sync(args []string) error {
 		}
 	}
 	// Policies Studio has and the directory does not. They are reported
-	// and left alone: Studio has no way to retire a policy, and a sync of
-	// one directory must not decide about the others.
+	// and left alone, unless --prune asks for them to be retired: a sync
+	// of one directory must not decide about the others by default.
 	var listed struct {
 		Policies []struct {
-			ID string `json:"id"`
+			ID      string `json:"id"`
+			Retired bool   `json:"retired"`
 		} `json:"policies"`
 	}
 	if _, err := studio.Call(http.MethodGet, "/v1/policies", nil, &listed); err != nil {
 		return err
 	}
 	for _, p := range listed.Policies {
-		if _, here := docs[p.ID]; !here {
+		if _, here := docs[p.ID]; !here && !p.Retired {
 			report.NotHere = append(report.NotHere, p.ID)
 		}
 	}
@@ -325,8 +328,55 @@ func (a *app) sync(args []string) error {
 		}
 		report.Policies = append(report.Policies, e)
 	}
+	// 5. With --prune, retire what the directory no longer has, after the
+	// publishes so that a policy that stopped referring to one is live
+	// first. One that another policy still refers to is refused; the
+	// others are tried again until nothing more can be retired.
+	retiredCount := 0
+	if *prune {
+		left := report.NotHere
+		report.NotHere = []string{}
+		for progress := true; progress && len(left) > 0; {
+			progress = false
+			var next []string
+			for _, id := range left {
+				if *dryRun {
+					say("%s is in Studio and not in %s: would be retired\n", id, dir)
+					report.Retired = append(report.Retired, id)
+					progress = true
+					continue
+				}
+				err := studio.Retire(id)
+				if _, refused := studioclient.Refused(err); refused {
+					next = append(next, id)
+					continue
+				} else if err != nil {
+					if *asJSON {
+						a.printJSON(report)
+					}
+					return err
+				}
+				say("%s is in Studio and not in %s: retired\n", id, dir)
+				report.Retired = append(report.Retired, id)
+				progress = true
+			}
+			left = next
+		}
+		for _, id := range left {
+			err := studio.Retire(id)
+			se, _ := studioclient.Refused(err)
+			if se != nil {
+				say("%s is not in %s and cannot be retired: %s\n", id, dir, se.Message)
+			}
+			report.NotHere = append(report.NotHere, id)
+			invalid++
+		}
+		retiredCount = len(report.Retired)
+	}
 	for _, id := range report.NotHere {
-		say("%s is in Studio and not in %s: left alone\n", id, dir)
+		if !*prune {
+			say("%s is in Studio and not in %s: left alone (--prune retires it)\n", id, dir)
+		}
 	}
 	if *asJSON {
 		a.printJSON(report)
@@ -335,12 +385,12 @@ func (a *app) sync(args []string) error {
 	case invalid > 0:
 		say("\nStudio refused %d of %d policies\n", invalid, len(all))
 		return errFailed
-	case pending == 0:
+	case pending == 0 && retiredCount == 0:
 		say("\n%d policies, nothing to do\n", len(all))
 	case *dryRun:
-		say("\n%d policies, %d to bring into Studio; nothing was changed (--dry-run)\n", len(all), pending)
+		say("\n%d policies, %d to bring into Studio, %d to retire; nothing was changed (--dry-run)\n", len(all), pending, retiredCount)
 	default:
-		say("\n%d policies, %d brought into Studio\n", len(all), pending)
+		say("\n%d policies, %d brought into Studio, %d retired\n", len(all), pending, retiredCount)
 	}
 	return nil
 }
