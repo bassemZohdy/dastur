@@ -24,6 +24,7 @@ type Draft struct {
 	Revision       int
 	BasedOnVersion int // 0 when the policy was never published
 	Document       json.RawMessage
+	Tests          json.RawMessage // the draft's test cases (ADR-041); nil when there are none
 	Valid          bool
 	UpdatedAt      time.Time
 }
@@ -33,6 +34,7 @@ type Version struct {
 	PolicyID    string
 	Version     int
 	Document    json.RawMessage // carries the assigned version
+	Tests       json.RawMessage // the test cases it was published with, frozen (ADR-041); nil when none
 	PublishedAt time.Time
 	BundleHash  string
 }
@@ -190,8 +192,6 @@ type Tx interface {
 	LatestVersions() ([]Version, error) // the latest version of every policy, sorted by id
 	AddVersion(v Version) error
 	PutBundle(b Bundle) error
-	Tests(id string) (json.RawMessage, error) // the saved test cases of a policy; nil when there are none
-	PutTests(id string, doc json.RawMessage) error
 	AddAudit(e AuditEntry) error
 	// Audit returns entries newest first: of one policy, or of all when
 	// policyID is empty; only those with seq below before when it is
@@ -455,18 +455,17 @@ type memData struct {
 	deployed []Deployment         // ascending
 	profiles map[string]json.RawMessage
 	types    map[string]json.RawMessage // shared outcome types
-	tests    map[string]json.RawMessage
-	audit    []AuditEntry // ascending
-	reviews  []Review     // ascending; the id is the position plus one
+	audit    []AuditEntry               // ascending
+	reviews  []Review                   // ascending; the id is the position plus one
 }
 
 // NewMemoryStore returns an empty in-memory Registry.
 func NewMemoryStore() *MemoryStore {
-	return &MemoryStore{data: memData{drafts: map[string]Draft{}, versions: map[string][]Version{}, tests: map[string]json.RawMessage{}, bundles: map[string]*Bundle{}, built: map[string]*Bundle{}, rollouts: map[string]Rollout{}, profiles: map[string]json.RawMessage{}, types: map[string]json.RawMessage{}}}
+	return &MemoryStore{data: memData{drafts: map[string]Draft{}, versions: map[string][]Version{}, bundles: map[string]*Bundle{}, built: map[string]*Bundle{}, rollouts: map[string]Rollout{}, profiles: map[string]json.RawMessage{}, types: map[string]json.RawMessage{}}}
 }
 
 func (d memData) clone() memData {
-	c := memData{drafts: make(map[string]Draft, len(d.drafts)), versions: make(map[string][]Version, len(d.versions)), tests: make(map[string]json.RawMessage, len(d.tests)),
+	c := memData{drafts: make(map[string]Draft, len(d.drafts)), versions: make(map[string][]Version, len(d.versions)),
 		bundles: make(map[string]*Bundle, len(d.bundles)), profiles: make(map[string]json.RawMessage, len(d.profiles))}
 	for k, v := range d.bundles {
 		c.bundles[k] = v
@@ -484,9 +483,6 @@ func (d memData) clone() memData {
 	c.types = maps.Clone(d.types)
 	c.deployed = append([]Deployment(nil), d.deployed...)
 	c.reviews = append([]Review(nil), d.reviews...)
-	for k, v := range d.tests {
-		c.tests[k] = v
-	}
 	c.audit = append([]AuditEntry(nil), d.audit...)
 	for k, v := range d.drafts {
 		c.drafts[k] = v
@@ -649,16 +645,6 @@ func (t *memTx) LastDeployment(environment string) (*Deployment, error) {
 		}
 	}
 	return nil, nil
-}
-
-func (t *memTx) Tests(id string) (json.RawMessage, error) { return t.d.tests[id], nil }
-
-func (t *memTx) PutTests(id string, doc json.RawMessage) error {
-	if t.readOnly {
-		return errReadOnly
-	}
-	t.d.tests[id] = doc
-	return nil
 }
 
 func (t *memTx) AddAudit(e AuditEntry) error {

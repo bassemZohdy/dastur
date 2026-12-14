@@ -278,7 +278,7 @@ Each requirement has the phase in which it is planned. Phases are described in s
 | FR-2.4 | Test console: run sample inputs against a draft and show the output and trace. | 1 |
 | FR-2.5 | Publish creates an immutable version and a bundle. Version history is visible. | 1 |
 | FR-2.6 | Minimal local authentication, clearly marked as non-production. | 1 |
-| FR-2.7 | Saved test cases with expected outputs, all run before publish. A draft that fails one is not published. | 2 |
+| FR-2.7 | Saved test cases with expected outputs, all run before publish. They belong to a version (ADR-041): the draft's own cases run, a published version keeps its cases, and a rollback brings back the older version's. A draft that fails one is not published. | 2 |
 | FR-2.8 | Version diff and rollback. A rollback is a new version with the content of an earlier one, published through the same checks. | 2 |
 | FR-2.9 | Visual rule builder and decision table editor. Conditions that compare a field with a value are built from controls; anything else stays an expression. | 2 |
 | FR-2.10 | Static analysis warnings: gaps, overlaps, unreachable rules, conflicts (codes and limits in [spec/policy.md](spec/policy.md)). | 2 |

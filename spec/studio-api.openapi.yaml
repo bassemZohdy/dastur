@@ -386,10 +386,11 @@ paths:
       description: |
         Validates the draft with the same Core that Verdict runs. A draft with
         any error is refused with `INVALID_POLICY` and nothing changes. Then
-        the saved test cases of the policy run against the draft; if one
+        the draft's own test cases run against the draft; if one
         fails, the publish is refused with `TESTS_FAILED` and nothing
         changes. On
-        success the next version number is assigned, the bundle is rebuilt
+        success the next version number is assigned, the test cases are
+        frozen with the version (`getVersionTests`), the bundle is rebuilt
         from the latest version of every policy, and the draft is removed.
       requestBody:
         required: false
@@ -441,10 +442,14 @@ paths:
       tags: [authoring]
       operationId: getTests
       x-permission: read
-      summary: The saved test cases of a policy
+      summary: The test cases of a policy
+      description: |
+        Test cases belong to a version (ADR-041). This returns the draft's
+        test cases, or those of the latest version when there is no draft.
+        A new draft starts with the test cases of the version it came from.
       responses:
         '200':
-          description: The test cases. The list is empty when none are saved.
+          description: The test cases. The list is empty when there are none.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Tests' }
@@ -461,11 +466,15 @@ paths:
       tags: [authoring]
       operationId: putTests
       x-permission: write
-      summary: Replace the saved test cases of a policy
+      summary: Replace the test cases of the draft
       description: |
-        The cases are stored beside the policy and never travel in a bundle.
-        They are checked for shape only. Whether they pass is answered by
-        `runTests`, and enforced by `publishDraft`.
+        The cases are stored in Studio with the draft and never travel in a
+        bundle. Publishing freezes them with the new version; the test cases
+        of a published version cannot change, so a policy with no draft
+        answers 409 and the change is made in a draft. A rollback replaces the
+        draft's cases with those of the older version (ADR-041). They are
+        checked for shape only. Whether they pass is answered by `runTests`,
+        and enforced by `publishDraft` for the draft's own cases.
       requestBody:
         required: true
         content:
@@ -493,7 +502,30 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
         '413': { $ref: '#/components/responses/RequestTooLarge' }
+  /v1/policies/{id}/versions/{version}/tests:
+    parameters:
+      - $ref: '#/components/parameters/PolicyId'
+      - name: version
+        in: path
+        required: true
+        schema: { type: integer, minimum: 1 }
+    get:
+      tags: [versions]
+      operationId: getVersionTests
+      x-permission: read
+      summary: The test cases a version was published with
+      description: They were frozen when the version was published and never change. Versions published before test cases belonged to versions have none, except the latest of each policy, which got what was saved for the policy.
+      responses:
+        '200':
+          description: The test cases. The list is empty when the version has none.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Tests' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /v1/policies/{id}/tests/run:
     parameters:
       - $ref: '#/components/parameters/PolicyId'
@@ -502,7 +534,7 @@ paths:
       operationId: runTests
       x-permission: read
       summary: Run the saved test cases against the draft
-      description: Runs against the draft, or the latest version when there is no draft. Nothing is stored. A failing case is a 200 with `passed` false.
+      description: Runs the draft's test cases against the draft, or the latest version's against the latest version when there is no draft. Nothing is stored. A failing case is a 200 with `passed` false.
       responses:
         '200':
           description: The report.
@@ -747,9 +779,9 @@ paths:
       summary: Make an earlier version the draft
       description: |
         Versions are immutable, so going back is a new version with the old
-        content. This operation replaces the draft with the document of the
-        given version; publishing it runs the same validation and the same
-        saved test cases as any publish. `revision` follows the rule of
+        content. This operation replaces the draft with the document and the
+        test cases of the given version; publishing it runs the same
+        validation and the draft's test cases as any publish. `revision` follows the rule of
         `saveDraft`, so a draft in progress is never overwritten silently.
       requestBody:
         required: true

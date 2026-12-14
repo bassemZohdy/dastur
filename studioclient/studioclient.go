@@ -292,11 +292,10 @@ func sameTests(saved, given json.RawMessage) (bool, error) {
 
 // What Apply did.
 const (
-	Unchanged    = "unchanged"     // Studio has published exactly this
-	TestsUpdated = "tests-updated" // only the saved test cases were replaced
-	Published    = "published"     // a new version is active in the first environment
-	InReview     = "in-review"     // Studio stored a request to publish and waits for a reviewer
-	Waiting      = "waiting"       // an earlier request to publish exactly this still waits
+	Unchanged = "unchanged" // Studio has published exactly this
+	Published = "published" // a new version is active in the first environment
+	InReview  = "in-review" // Studio stored a request to publish and waits for a reviewer
+	Waiting   = "waiting"   // an earlier request to publish exactly this still waits
 )
 
 // Result is what Apply did with one document.
@@ -313,6 +312,10 @@ type Result struct {
 // test cases when they differ, and asks Studio to publish with note as the
 // comment. tests is the test-cases document as JSON, or nil to leave
 // Studio's alone.
+//
+// Test cases belong to a version (ADR-041), so a change of the test cases
+// alone is a new version: Apply saves a draft with the same document and
+// the new cases, and publishes it.
 //
 // Studio decides what publishing means. Where a review is required the
 // result is InReview and nothing is live yet. An error that Refused
@@ -349,13 +352,19 @@ func (c *Client) Apply(doc map[string]any, tests json.RawMessage, note string) (
 		if err := putTests(); err != nil {
 			return nil, err
 		}
-	case st.Revision == 0:
-		// The document is the latest version already.
+	case st.Revision == 0 && !st.TestsDiffer:
+		// The document and its test cases are the latest version already.
 		res.Action = Unchanged
-		if st.TestsDiffer {
-			res.Action = TestsUpdated
+		return res, nil
+	case st.Revision == 0:
+		// The document is the latest version already and the test cases
+		// are not: they change in a draft, and publishing it freezes them.
+		if _, err := c.Call(http.MethodPut, base+"/draft", map[string]any{"document": doc, "revision": 0}, draft); err != nil {
+			return nil, err
 		}
-		return res, putTests()
+		if err := putTests(); err != nil {
+			return nil, err
+		}
 	case st.Review != 0:
 		res.Action = Waiting
 		return res, putTests()

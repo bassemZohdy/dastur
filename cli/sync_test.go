@@ -163,14 +163,18 @@ func TestSync(t *testing.T) {
 		}
 	}
 
-	// Only the test cases changed: they are replaced, and no version is made.
+	// Only the test cases changed: the cases belong to a version (ADR-041),
+	// so they are published as a new one.
 	write(t, dir, "window.tests.yaml", strings.Replace(tests, "hourUtc: 12", "hourUtc: 13", 1))
 	code, out, _ = run(t, env, "sync", dir)
-	if code != cli.ExitOK || !strings.Contains(out, "its test cases differ") || !strings.Contains(out, "test cases replaced") {
+	if code != cli.ExitOK || !strings.Contains(out, "its test cases differ") || !strings.Contains(out, "published as version 3") {
 		t.Fatalf("test cases only: %d %s", code, out)
 	}
-	if v := get("/v1/policies/maintenance-window")["latestVersion"]; v != float64(2) {
-		t.Errorf("new test cases are not a new version: %v", v)
+	if v := get("/v1/policies/maintenance-window")["latestVersion"]; v != float64(3) {
+		t.Errorf("new test cases are a new version: %v", v)
+	}
+	if saved := get("/v1/policies/maintenance-window/versions/2/tests")["tests"].([]any); len(saved) != 3 {
+		t.Errorf("version 2 keeps the cases it was published with: %d", len(saved))
 	}
 	if code, out, _ = run(t, env, "sync", dir); code != cli.ExitOK || !strings.Contains(out, "nothing to do") {
 		t.Fatalf("after the test cases: %d %s", code, out)

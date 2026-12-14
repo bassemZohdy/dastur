@@ -488,9 +488,15 @@ func (s *Service) SaveDraft(ctx context.Context, id string, raw json.RawMessage,
 		}
 		d = Draft{PolicyID: id, Revision: current + 1, Document: raw, Valid: v.Valid, UpdatedAt: s.now()}
 		if cur != nil {
-			d.BasedOnVersion = cur.BasedOnVersion
+			d.BasedOnVersion, d.Tests = cur.BasedOnVersion, cur.Tests
 		} else {
-			d.BasedOnVersion = latest.Version
+			// A new draft starts with the test cases of its version (ADR-041).
+			d.BasedOnVersion, d.Tests = latest.Version, latest.Tests
+		}
+		rb, rolledBack := ctx.Value(rollbackKey{}).(rollback)
+		if rolledBack {
+			// A rollback brings back the older version's cases too.
+			d.Tests = rb.tests
 		}
 		if err := tx.PutDraft(d); err != nil {
 			return err
@@ -499,8 +505,8 @@ func (s *Service) SaveDraft(ctx context.Context, id string, raw json.RawMessage,
 			return err
 		}
 		action, details := ActionSave, map[string]any{"revision": d.Revision, "valid": d.Valid}
-		if from, ok := ctx.Value(rollbackKey{}).(int); ok {
-			action, details["fromVersion"] = ActionRollback, from
+		if rolledBack {
+			action, details["fromVersion"] = ActionRollback, rb.version
 		}
 		return s.audit(ctx, tx, action, id, details)
 	})
@@ -650,7 +656,7 @@ func (s *Service) publishChecked(ctx context.Context, tx Tx, id string, revision
 	}
 	// Saved test cases are a gate: a draft that fails one is not
 	// published (FR-2.7).
-	cases, err := s.savedTests(tx, id)
+	cases, err := parseSavedTests(draft.Tests)
 	if err != nil {
 		return nil, err
 	}
@@ -678,7 +684,7 @@ func (s *Service) publishChecked(ctx context.Context, tx Tx, id string, revision
 		return nil, err
 	}
 	now := s.now()
-	if err := tx.AddVersion(Version{PolicyID: id, Version: next, Document: raw, PublishedAt: now, BundleHash: hash}); err != nil {
+	if err := tx.AddVersion(Version{PolicyID: id, Version: next, Document: raw, Tests: draft.Tests, PublishedAt: now, BundleHash: hash}); err != nil {
 		return nil, err
 	}
 	if err := tx.AddDeployment(Deployment{Environment: env, PolicyID: id, Version: next, At: now}); err != nil {
@@ -729,16 +735,27 @@ func testsFailed(rep core.TestReport) *Error {
 		Details: map[string]any{"report": rep}}
 }
 
-func (s *Service) savedTests(tx Tx, id string) ([]core.TestCase, error) {
-	raw, err := tx.Tests(id)
-	if err != nil || raw == nil {
+func parseSavedTests(raw json.RawMessage) ([]core.TestCase, error) {
+	if raw == nil {
+		return nil, nil
+	}
+	return core.ParseTestCases("tests.json", raw)
+}
+
+// currentTests is the test cases a policy has now: the draft's, or the
+// latest version's when there is no draft (ADR-041).
+func currentTests(tx Tx, id string) (json.RawMessage, error) {
+	if d, err := tx.Draft(id); err != nil || d != nil {
+		if d != nil {
+			return d.Tests, nil
+		}
 		return nil, err
 	}
-	cases, err := core.ParseTestCases("tests.json", raw)
-	if err != nil {
-		return nil, fmt.Errorf("stored test cases of %s: %w", id, err)
+	latest, err := latestOf(tx, id)
+	if latest == nil || err != nil {
+		return nil, err
 	}
-	return cases, nil
+	return latest.Tests, nil
 }
 
 // TestsView is the saved test cases of a policy.
@@ -764,14 +781,15 @@ func testsView(id string, raw json.RawMessage) (*TestsView, error) {
 	return out, nil
 }
 
-// GetTests returns the saved test cases of a policy (FR-2.7).
+// GetTests returns the test cases of a policy (FR-2.7): the draft's, or
+// the latest version's when there is no draft (ADR-041).
 func (s *Service) GetTests(ctx context.Context, id string) (*TestsView, *Error) {
 	var out *TestsView
 	err := s.Store.View(ctx, func(tx Tx) error {
 		if _, err := s.summary(tx, id); err != nil {
 			return err
 		}
-		raw, err := tx.Tests(id)
+		raw, err := currentTests(tx, id)
 		if err != nil {
 			return err
 		}
@@ -784,7 +802,28 @@ func (s *Service) GetTests(ctx context.Context, id string) (*TestsView, *Error) 
 	return out, nil
 }
 
-// PutTests replaces the saved test cases of a policy. The cases are
+// GetVersionTests returns the test cases a version was published with.
+func (s *Service) GetVersionTests(ctx context.Context, id string, version int) (*TestsView, *Error) {
+	var out *TestsView
+	err := s.Store.View(ctx, func(tx Tx) error {
+		v, err := tx.Version(id, version)
+		if err != nil {
+			return err
+		}
+		if v == nil {
+			return errf(CodeNotFound, "policy '%s' has no version %d", id, version)
+		}
+		out, err = testsView(id, v.Tests)
+		return err
+	})
+	if err != nil {
+		return nil, internal(err)
+	}
+	return out, nil
+}
+
+// PutTests replaces the test cases of the draft. Those of a published
+// version are frozen, so a policy with no draft refuses (ADR-041). The cases are
 // checked for shape only: whether they pass is the question of RunTests and
 // of publish.
 func (s *Service) PutTests(ctx context.Context, id string, raw json.RawMessage) (*TestsView, *Error) {
@@ -799,10 +838,17 @@ func (s *Service) PutTests(ctx context.Context, id string, raw json.RawMessage) 
 		if _, err := s.summary(tx, id); err != nil {
 			return err
 		}
-		if err := tx.PutTests(id, raw); err != nil {
+		draft, err := tx.Draft(id)
+		if err != nil {
 			return err
 		}
-		var err error
+		if draft == nil {
+			return errf(CodeConflict, "policy '%s' has no draft: the test cases of a published version are frozen, save a draft to change them", id)
+		}
+		draft.Tests = raw
+		if err := tx.PutDraft(*draft); err != nil {
+			return err
+		}
 		if out, err = testsView(id, raw); err != nil {
 			return err
 		}
@@ -831,7 +877,11 @@ func (s *Service) RunTests(ctx context.Context, id string) (*core.TestReport, *E
 	}
 	var cases []core.TestCase
 	if err := s.Store.View(ctx, func(tx Tx) (err error) {
-		cases, err = s.savedTests(tx, id)
+		raw, err := currentTests(tx, id)
+		if err != nil {
+			return err
+		}
+		cases, err = parseSavedTests(raw)
 		return err
 	}); err != nil {
 		return nil, internal(err)
@@ -908,11 +958,11 @@ func (s *Service) Diff(ctx context.Context, id, from, to string) (*DiffView, *Er
 
 // Rollback makes an earlier version the draft (FR-2.8). Versions are
 // immutable, so going back is a new version with the old content:
-// publishing this draft runs the same validation and the same saved test
-// cases as any other publish. revision is the revision of the current
+// publishing this draft runs the same validation and the same test cases
+// as any other publish. The draft gets the test cases of that version. revision is the revision of the current
 // draft, as for SaveDraft, so a draft in progress is never lost silently.
 func (s *Service) Rollback(ctx context.Context, id string, version int, revision *int) (*DraftView, *Error) {
-	var raw json.RawMessage
+	var raw, tests json.RawMessage
 	err := s.Store.View(ctx, func(tx Tx) error {
 		if _, err := s.summary(tx, id); err != nil {
 			return err
@@ -924,16 +974,24 @@ func (s *Service) Rollback(ctx context.Context, id string, version int, revision
 		if v == nil {
 			return errf(CodeNotFound, "policy '%s' has no version %d", id, version)
 		}
+		tests = v.Tests
 		raw, err = draftOf(v.Document)
 		return err
 	})
 	if err != nil {
 		return nil, internal(err)
 	}
-	return s.SaveDraft(context.WithValue(ctx, rollbackKey{}, version), id, raw, revision)
+	return s.SaveDraft(context.WithValue(ctx, rollbackKey{}, rollback{version, tests}), id, raw, revision)
 }
 
 type rollbackKey struct{}
+
+// rollback is the version a draft is made from, and the test cases it
+// brings back.
+type rollback struct {
+	version int
+	tests   json.RawMessage
+}
 
 // ListVersions returns the history of a policy, newest first.
 func (s *Service) ListVersions(ctx context.Context, id string) ([]VersionSummary, *Error) {

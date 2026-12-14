@@ -158,6 +158,18 @@ var migrations = []string{
 		document      text NOT NULL
 	);
 	CREATE INDEX pm_overrides_policy ON pm_overrides (policy_id, decision_time DESC, decision_id DESC);`,
+	// Saved test cases belong to a version (ADR-041): the draft has its
+	// own, and a published version keeps the ones it was published with.
+	// What was saved for a policy so far goes to its draft and its latest
+	// version; older versions never had cases of their own.
+	`ALTER TABLE pm_drafts ADD COLUMN tests text;
+	ALTER TABLE pm_versions ADD COLUMN tests text;
+	UPDATE pm_drafts d SET tests = t.document FROM pm_tests t WHERE t.policy_id = d.policy_id;
+	ALTER TABLE pm_versions DISABLE TRIGGER pm_versions_no_change;
+	UPDATE pm_versions v SET tests = t.document FROM pm_tests t
+		WHERE t.policy_id = v.policy_id AND v.version = (SELECT MAX(version) FROM pm_versions m WHERE m.policy_id = v.policy_id);
+	ALTER TABLE pm_versions ENABLE TRIGGER pm_versions_no_change;
+	DROP TABLE pm_tests;`,
 }
 
 // advisoryLock serializes migrations and updates across Studio instances.
@@ -529,8 +541,9 @@ func (t *pgTx) PolicyIDs() ([]string, error) {
 func (t *pgTx) Draft(id string) (*Draft, error) {
 	d := Draft{PolicyID: id}
 	var doc string
-	err := t.tx.QueryRowContext(t.ctx, `SELECT revision, based_on_version, document, valid, updated_at FROM pm_drafts WHERE policy_id = $1`, id).
-		Scan(&d.Revision, &d.BasedOnVersion, &doc, &d.Valid, &d.UpdatedAt)
+	var tests sql.NullString
+	err := t.tx.QueryRowContext(t.ctx, `SELECT revision, based_on_version, document, tests, valid, updated_at FROM pm_drafts WHERE policy_id = $1`, id).
+		Scan(&d.Revision, &d.BasedOnVersion, &doc, &tests, &d.Valid, &d.UpdatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -538,13 +551,14 @@ func (t *pgTx) Draft(id string) (*Draft, error) {
 		return nil, err
 	}
 	d.Document, d.UpdatedAt = []byte(doc), d.UpdatedAt.UTC()
+	d.Tests = rawOrNil(tests)
 	return &d, nil
 }
 
 func (t *pgTx) PutDraft(d Draft) error {
-	_, err := t.tx.ExecContext(t.ctx, `INSERT INTO pm_drafts (policy_id, revision, based_on_version, document, valid, updated_at) VALUES ($1, $2, $3, $4, $5, $6)
-		ON CONFLICT (policy_id) DO UPDATE SET revision = EXCLUDED.revision, based_on_version = EXCLUDED.based_on_version, document = EXCLUDED.document, valid = EXCLUDED.valid, updated_at = EXCLUDED.updated_at`,
-		d.PolicyID, d.Revision, d.BasedOnVersion, string(d.Document), d.Valid, d.UpdatedAt)
+	_, err := t.tx.ExecContext(t.ctx, `INSERT INTO pm_drafts (policy_id, revision, based_on_version, document, tests, valid, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $7)
+		ON CONFLICT (policy_id) DO UPDATE SET revision = EXCLUDED.revision, based_on_version = EXCLUDED.based_on_version, document = EXCLUDED.document, tests = EXCLUDED.tests, valid = EXCLUDED.valid, updated_at = EXCLUDED.updated_at`,
+		d.PolicyID, d.Revision, d.BasedOnVersion, string(d.Document), nullString(d.Tests), d.Valid, d.UpdatedAt)
 	return err
 }
 
@@ -563,16 +577,17 @@ func (t *pgTx) scanVersions(query string, args ...any) ([]Version, error) {
 	for rows.Next() {
 		var v Version
 		var doc string
-		if err := rows.Scan(&v.PolicyID, &v.Version, &doc, &v.PublishedAt, &v.BundleHash); err != nil {
+		var tests sql.NullString
+		if err := rows.Scan(&v.PolicyID, &v.Version, &doc, &v.PublishedAt, &v.BundleHash, &tests); err != nil {
 			return nil, err
 		}
-		v.Document, v.PublishedAt = []byte(doc), v.PublishedAt.UTC()
+		v.Document, v.PublishedAt, v.Tests = []byte(doc), v.PublishedAt.UTC(), rawOrNil(tests)
 		out = append(out, v)
 	}
 	return out, rows.Err()
 }
 
-const versionColumns = `policy_id, version, document, published_at, bundle_hash`
+const versionColumns = `policy_id, version, document, published_at, bundle_hash, tests`
 
 func (t *pgTx) Versions(id string) ([]Version, error) {
 	return t.scanVersions(`SELECT `+versionColumns+` FROM pm_versions WHERE policy_id = $1 ORDER BY version DESC`, id)
@@ -598,8 +613,8 @@ func (t *pgTx) AddVersion(v Version) error {
 	if v.Version <= max {
 		return ErrImmutable
 	}
-	_, err := t.tx.ExecContext(t.ctx, `INSERT INTO pm_versions (`+versionColumns+`) VALUES ($1, $2, $3, $4, $5)`,
-		v.PolicyID, v.Version, string(v.Document), v.PublishedAt, v.BundleHash)
+	_, err := t.tx.ExecContext(t.ctx, `INSERT INTO pm_versions (`+versionColumns+`) VALUES ($1, $2, $3, $4, $5, $6)`,
+		v.PolicyID, v.Version, string(v.Document), v.PublishedAt, v.BundleHash, nullString(v.Tests))
 	return err
 }
 
@@ -608,22 +623,15 @@ func (t *pgTx) PutBundle(b Bundle) error {
 	return err
 }
 
-func (t *pgTx) Tests(id string) (json.RawMessage, error) {
-	var doc string
-	err := t.tx.QueryRowContext(t.ctx, `SELECT document FROM pm_tests WHERE policy_id = $1`, id).Scan(&doc)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	return json.RawMessage(doc), nil
+func nullString(raw json.RawMessage) sql.NullString {
+	return sql.NullString{String: string(raw), Valid: raw != nil}
 }
 
-func (t *pgTx) PutTests(id string, doc json.RawMessage) error {
-	_, err := t.tx.ExecContext(t.ctx, `INSERT INTO pm_tests (policy_id, document, updated_at) VALUES ($1, $2, now())
-		ON CONFLICT (policy_id) DO UPDATE SET document = EXCLUDED.document, updated_at = EXCLUDED.updated_at`, id, string(doc))
-	return err
+func rawOrNil(s sql.NullString) json.RawMessage {
+	if !s.Valid {
+		return nil
+	}
+	return json.RawMessage(s.String)
 }
 
 func (t *pgTx) AddAudit(e AuditEntry) error {

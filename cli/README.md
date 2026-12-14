@@ -78,13 +78,16 @@ The token has no flag, so it does not show in process lists.
 
 1. The file is validated and its test cases run locally. On a failure
    nothing is sent.
-2. The draft is created or replaced in Studio, and the test cases are saved
-   beside the policy.
-3. Studio publishes: it validates again and runs the saved test cases again,
-   and refuses the publish if either fails.
+2. The draft is created or replaced in Studio, with the test cases: they
+   belong to the draft and are frozen with the version it becomes
+   (ADR-041).
+3. Studio publishes: it validates again and runs the draft's test cases
+   again, and refuses the publish if either fails.
 
-Publishing a file that is already the latest version changes nothing and
-exits 0, so the command is safe to run on every build of the main branch.
+Publishing a file that is already the latest version, with the same test
+cases, changes nothing and exits 0. If only the test cases differ, the
+result is a new version, because the test cases of a published version are
+frozen. It is safe to run on every build of the main branch.
 
 Where Studio requires a review (FR-2.15), publishing stores a request and
 the command says so: the policy is not live until a reviewer approves, and

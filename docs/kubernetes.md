@@ -13,7 +13,7 @@ spec:
     id: maintenance-window
     scope: { kind: deployment }
     # ...
-  tests:               # optional: the test cases saved with the policy
+  tests:               # optional: the test cases of the version it publishes
     - name: night is frozen
       input: { hourUtc: 23 }
       expect: { status: FIRED, outcome: HOLD }
