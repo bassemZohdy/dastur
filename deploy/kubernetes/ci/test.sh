@@ -45,7 +45,7 @@ kind create cluster --name "$CLUSTER" --wait 120s
 kind load docker-image --name "$CLUSTER" "$STUDIO_IMAGE" "$OPERATOR_IMAGE"
 
 $K apply -f deploy/kubernetes/crd.yaml
-$K wait --for=condition=Established crd/policies.policymanager.bassemzohdy.github.io --timeout="$TIMEOUT"
+$K wait --for=condition=Established crd/policies.policymanager.bassem.dev --timeout="$TIMEOUT"
 $K create namespace "$NS"
 $K -n "$NS" create secret generic policy-studio --from-literal=token="$TOKEN"
 $K apply -f deploy/kubernetes/ci/studio.yaml
