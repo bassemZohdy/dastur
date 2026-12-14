@@ -3,46 +3,36 @@
 ## Resume here
 
 Use GitHub `main` and the acceptance criteria in [TODO.md](TODO.md). The
-history below records earlier milestones. The current backlog has 14 open
-tasks.
+history below records earlier milestones.
 
-- **TASK-012 is complete.** The project docs record the passing GitHub CI run
-  and distinguish the verified Compose demo from the remaining container and
-  Kubernetes checks.
-- **TASK-018 is complete.** Verdict requires trusted bundle signatures by
-  default for both HTTP sync and startup from a local file. The unsigned
-  Compose demo opts in with `PM_VERDICT_SYNC_ALLOW_UNSIGNED=true`. Configured
-  trusted keys always require verification. ADR-018 is Accepted.
-- **TASK-013 is complete.** Both container smoke jobs in
-  [GitHub Actions run 30](https://github.com/bassemZohdy/policy-manager/actions/runs/49234176588)
-  built the images, verified their non-root UIDs, and saw the documented
-  missing-upstream errors. The full CI run passed. This clears the backlog
-  dependency for TASK-017, which still needs to run the operator as a pod.
-- **TASK-014 is complete** on branch `todo/TASK-014-opentelemetry-tracing`
-  (not yet merged or run in GitHub CI). `telemetry/` exports spans over
-  OTLP/HTTP; Verdict traces decide over HTTP and gRPC, Studio traces every
-  route and the work of a publish. See [docs/tracing.md](docs/tracing.md).
-  Tested against a collector stand-in only. The OpenTelemetry modules moved
-  `golang.org/x/*` and `genproto` forward in `go.mod`. TASK-016 is next in the
-  backlog.
-- **TASK-020 needs the owner's namespace choice.** Commit `78a8ff5`
-  introduced the proposed `bassem.dev` names in ADR-037, ADR-039, and the
-  backlog. The Java package still uses `io.github.bassemzohdy.policymanager`,
-  and the Kubernetes group still uses `policymanager.bassemzohdy.github.io`.
-  Confirm the namespace before renaming either. Aligning SDK versions with
-  the product is a separate part of TASK-020.
-- **TASK-015 depends on TASK-026** and also requires a real policy that needs
-  rule indexing. Keep that condition when choosing the next task.
-
-The full `bash .todo/check.sh` passed for TASK-012 and TASK-018 and again
-in GitHub Actions run 30. A local run on the TASK-013 branch hit an intermittent assertion in
-`e2e.TestGradualRolloutAcrossRuntimes` about runtimes moving after they
-settled; it failed once more in a full run on the TASK-014 branch and passed
-every time alone, so it is timing-sensitive under load and not caused by
-either task. TASK-013 changes workflow YAML and docs only. For the local test
-environment, a temporary Go build cache bypassed a sandbox write restriction,
-and PyYAML supplied the parser for a fixture rejected by the system Ruby
-parser. Neither accommodation changes the repository.
+- **All backlog tasks except TASK-015's "real policy" condition are built**
+  (TASK-014 to TASK-029, see `CHANGELOG.md`). TASK-015 (rule indexing) is
+  built and verified against the conformance vectors and random inputs, but
+  no real policy has needed it yet; the index applies only to rule sets of
+  8 or more `input.field == constant` rules.
+- **TASK-017** (the operator as a pod in a kind cluster) has a CI job,
+  `kubernetes-pod`, and a script, `deploy/kubernetes/ci/test.sh`. It ran
+  locally end to end with stand-in images because the Dockerfile builds
+  failed in the local sandbox (403 from the `gcr.io` base image); whether the
+  real images build in that job is seen in CI.
+- **Verified here only on a developer laptop** (not on a shared Linux
+  runner): the benchmark figures of TASK-026 and TASK-015, and the PostgreSQL
+  migrations of TASK-021 and TASK-027, which ran against PostgreSQL 16 in
+  Docker. The real kube-apiserver test (`TestAgainstKubernetes`) did not run
+  locally.
+- **Hand-edited generated code.** `protoc` was not installed, so
+  `spec/decisionpb` was edited by hand for TASK-019 (`decision_id`) and
+  TASK-029 (`used_outcome`), including the raw descriptor. Regenerate it with
+  `protoc` 29.3 when it is at hand and check that nothing changes in behaviour.
+- **Known gaps recorded in `docs/security-review.md`:** namespace limits are
+  not rechecked when a referenced policy changes; a configuration change that
+  switches review off is not in the audit log; the operator's role can patch
+  Policy objects.
+- **Flaky tests.** `e2e.TestGradualRolloutAcrossRuntimes` fails now and then
+  in a full run on a loaded machine and passes alone; `mirror`
+  `TestKeepsOnlyWhatIsSigned` and `TestOperatorGoesThroughReview` did once.
+  None changed with the recent work. `spec/validate.sh` fails locally on
+  macOS system Ruby 2.6 for `single-rule-no-default.yaml`; CI passes it.
 
 ## Status
 

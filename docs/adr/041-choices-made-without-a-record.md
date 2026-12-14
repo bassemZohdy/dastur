@@ -1,6 +1,6 @@
 # ADR-041: Choices made without a record
 
-- Status: Proposed (decided by the owner on 2026-12-13, with the three changes in points 3, 4 and 5; accepted when TASK-027 to TASK-029 land)
+- Status: Accepted (decided by the owner on 2026-12-13, with the three changes in points 3, 4 and 5; accepted when TASK-027 to TASK-029 landed)
 - Date: 2026-12-13
 - Decision ID: D37
 - Related: ADR-010, ADR-011 (amended by point 5), ADR-012, ADR-016, FEAT-005.2, FEAT-005.3, FEAT-005.4, FEAT-005.5, TASK-003, `spec/policy.md`, `HANDOFF.md`
