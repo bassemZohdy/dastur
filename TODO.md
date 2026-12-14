@@ -2,8 +2,6 @@
 
 ## 🌳 Task Tree
 
-- [ ] **TASK-012** · P1 · low · Bring the "not verified" lists up to date with the first CI run on main
-  - Done when: HANDOFF.md, docs/ecosystem.md and the README status no longer say that CI and the Compose quickstart were never run, and still list what remains unverified; `bash .todo/check.sh`
 - [ ] **TASK-013** · P2 · low · CI builds and starts the mirror and operator images
   - Done when: a CI job builds the images of the mirror and the operator from their Dockerfiles, starts each container far enough to answer its health endpoint or fail on its missing upstream with the documented message, and checks that each runs as a non-root user; `bash .todo/check.sh`
 - [ ] **TASK-014** · P2 · mid · OpenTelemetry tracing for Verdict and Studio (NFR-9)

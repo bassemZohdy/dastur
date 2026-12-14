@@ -6,10 +6,11 @@ Snapshot: 2026-12-11.
 
 - **Phases 0 to 5 are complete** and recorded in `CHANGELOG.md`
   (TASK-001 to TASK-003, TASK-009, FEAT-004 to FEAT-008).
-  `TODO.md` is empty: the roadmap of the README is built. On 2026-12-13
-  the owner settled ADR-017 to ADR-040 (see "For the owner to decide"), and
-  `docs/ecosystem.md` lists what was never verified (container images,
-  the CI workflow, the operator as a pod, the mirror across regions).
+  `TODO.md` tracks the remaining work. On 2026-12-13 the owner settled
+  ADR-017 to ADR-040 (see "For the owner to decide"). All six jobs passed in
+  the [CI run on `main`](https://github.com/bassemZohdy/policy-manager/actions/runs/49101179642),
+  including the Compose quickstart, the Studio browser test, and the
+  operator test against a Kubernetes API server and etcd.
 - What exists: the evaluation core and bundles (`core/`), Verdict with HTTP
   and gRPC (`verdict/`), Studio with its Registry and API (`studio-api/`), the
   web UI (`studio-ui/`, built into the Studio binary), the Compose quickstart
@@ -103,14 +104,11 @@ Snapshot: 2026-12-11.
 
 ## Not verified
 
-- **Container images and the Compose quickstart have never been built or
-  run.** The development container has no Docker daemon. The same topology
-  was run from the built binaries against PostgreSQL, and `docker compose
-  config` accepts the file. The `quickstart` CI job builds the images and runs
-  the demo; look at its first run.
-- **No CI run has been seen for this branch.** The workflow triggers on pull
-  requests and on `main`; nothing has been opened. The `ui` job installs
-  Playwright in CI and has not run yet either.
+- The mirror and operator container images still need a build and startup
+  check (TASK-013). The operator still needs a test running as a pod
+  (TASK-017), and the mirror has yet to be tested across regions.
+- [Ecosystem verification](docs/ecosystem.md#what-remains-unverified) also
+  tracks package publication, analytics at scale, and other limits.
 - The benchmark ran on a shared 4-core cloud VM with the load generator in the
   same process. It is a baseline to compare against, not a sizing figure.
 
