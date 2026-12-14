@@ -17,3 +17,4 @@ verdict:
     management:
       enabled: true
       listen: "0.0.0.0:9090"
+      allowUnauthenticatedNonLoopback: true   # no authentication here: restrict the port at the network level (ADR-041)

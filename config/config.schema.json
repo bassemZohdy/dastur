@@ -412,7 +412,7 @@
               ]
             },
             "management": {
-              "description": "Operations interface on its own listener - /healthz, /readyz, /metrics (FR-8.7). It serves no policy content and no decisions and has no authentication in Phase 1; on a non-loopback address the effective-configuration log warns, and access is to be restricted at the network level.",
+              "description": "Operations interface on its own listener - /healthz, /readyz, /metrics (FR-8.7). It serves no policy content and no decisions and has no authentication in Phase 1. On a non-loopback address Verdict refuses to start unless allowUnauthenticatedNonLoopback is true (ADR-041), and access is to be restricted at the network level.",
               "type": "object",
               "additionalProperties": false,
               "properties": {
@@ -425,6 +425,11 @@
                   "description": "Listen address as host:port, or unix:/path for a Unix domain socket (FR-8.12).",
                   "$ref": "#/$defs/listen",
                   "default": "127.0.0.1:9090"
+                },
+                "allowUnauthenticatedNonLoopback": {
+                  "description": "Acknowledges serving the operations interface, which has no authentication, on a non-loopback address or on a Unix socket every local user can open (ADR-041). Without it Verdict refuses to start in that case. The effective-configuration log warns about it.",
+                  "type": "boolean",
+                  "default": false
                 }
               }
             },

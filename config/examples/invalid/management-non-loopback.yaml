@@ -1,0 +1,5 @@
+# INVALID: the operations interface has no authentication, so a non-loopback address needs the acknowledgment (ADR-041)
+verdict:
+  sync: { url: "http://studio-api:8081/v1/bundles/latest" }
+  interfaces:
+    management: { listen: "0.0.0.0:9090" }
