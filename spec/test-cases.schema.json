@@ -6,6 +6,24 @@
   "type": "object",
   "additionalProperties": false,
   "required": ["tests"],
+  "$defs": {
+    "standIns": {
+      "description": "What each evaluator leaf answers, by the id of the leaf, so that a policy with leaves is testable without its evaluators (ADR-030). An answer is a result (status FIRED with outcome, reason and obligations, or NOT_APPLICABLE; scores for a classifier leaf) or an error text, which makes the leaf INDETERMINATE.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "status": { "enum": ["FIRED", "NOT_APPLICABLE"] },
+          "outcome": {},
+          "reason": { "type": "string" },
+          "obligations": { "type": "array", "items": { "type": "object" } },
+          "scores": { "type": "object", "additionalProperties": { "type": "number", "minimum": 0, "maximum": 1 } },
+          "error": { "type": "string" }
+        }
+      }
+    }
+  },
   "properties": {
     "tests": {
       "type": "array",
@@ -17,6 +35,7 @@
         "properties": {
           "name": { "type": "string", "minLength": 1, "maxLength": 200 },
           "input": { "description": "The input of the decide request.", "type": "object" },
+          "standIns": { "$ref": "#/$defs/standIns" },
           "expect": {
             "description": "The parts of the output that must match. A part that is left out is not checked.",
             "type": "object",

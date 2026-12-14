@@ -56,7 +56,7 @@ Forces:
 
 ## Open points
 
-- Studio test runs and saved test cases of a policy with leaves need a way to state what each leaf answers; today the leaf is not available there.
+- ~~Studio test runs and saved test cases of a policy with leaves need a way to state what each leaf answers; today the leaf is not available there.~~ Settled by TASK-016, see below.
 - Replay of a decision with a leaf asks the evaluator again. Recording a leaf's answer in the decision record, so that replay can use it, is not built.
 - Whether a namespace can limit which evaluators its policies may name (ADR-024).
 - The 30s upper bound for `timeout` is a guess for agents; a decision endpoint has its own, usually shorter, request timeout.
@@ -66,6 +66,25 @@ Forces:
 The record was accepted on 2026-12-13. Its open points were settled as follows.
 
 - Stand-in answers for leaves in Studio test runs, saved test cases and replay: TASK-016.
+
+### Stand-in answers (TASK-016)
+
+A test run (`POST /v1/test-run`), a saved test case (`standIns` of a case in
+`spec/test-cases.schema.json`) and a replay (`POST /v1/policies/{id}/replay`)
+can carry `standIns`: a map from the id of an evaluator leaf to the answer it
+gives, written as a result of the scripted evaluator (`status` FIRED with
+`outcome`, `reason` and `obligations`, or NOT_APPLICABLE; `scores` for a
+classifier leaf; or `error` for a leaf that fails). Core answers such a leaf
+from a `core/evaluator` Scripted evaluator carried in the context
+(`evaluator.WithStandIns`), instead of the leaf's evaluator and without
+touching its circuit breaker. The timeout still applies, the outcome is still
+checked against the outcome type, and the trace names the leaf's evaluator as
+usual. A leaf without a stand-in is asked as before, and is
+`EVALUATOR_UNAVAILABLE` where Studio has no evaluators. A stand-in for a node
+that is not a leaf of the policy is an error (a failed case, or a 400), not
+ignored. In a replay one answer is used for every replayed decision. Verdict
+never reads stand-ins: they exist only in Studio, in saved test cases (which
+never travel in a bundle) and in Core's context.
 - Recording a leaf's answer in the decision record for replay: not now.
 - A namespace may limit which evaluators its policies name (TASK-023).
 - The 30s upper bound for `timeout` stays.
