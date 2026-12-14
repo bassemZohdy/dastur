@@ -1,0 +1,157 @@
+# Import and export of policies and rules
+
+Policies move between Studios, and between a Studio and a file, as plain
+JSON. Studio's API, the `pm` command line and the Studio UI do the same
+thing; this page is the guide.
+
+An import never publishes. It creates **drafts**, and everything that
+guards a draft applies to them: the validation, the namespaces, the saved
+test cases that run before a publish, and the review. Treat the file as
+untrusted input: what it holds is checked as if somebody had typed it in
+the editor.
+
+## The export file
+
+```json
+{
+  "format": "policy-manager.export/v1",
+  "exportedAt": "2026-12-14T09:00:00Z",
+  "policies": [
+    { "source": "draft", "document": { "id": "transfer-fee", "...": "..." }, "tests": [ { "name": "...", "input": {}, "expect": {} } ] }
+  ],
+  "outcomeTypes": [
+    { "name": "decision", "description": "Allow or deny", "definition": { "kind": "enum", "values": ["ALLOW", "DENY"], "closed": "DENY", "open": "ALLOW" } }
+  ]
+}
+```
+
+- **Which document is exported.** Per policy: the **draft** if there is
+  one, else the **latest published version** (without the `version` that a
+  publish adds). `source` says which: `draft` or `version N`. It is
+  informational and ignored on import. To export a published version when a
+  draft exists, discard or publish the draft first, or read the version with
+  `GET /v1/policies/{id}/versions/{n}`.
+- **Test cases** are the saved ones of that same state (the draft's, or the
+  version's).
+- **Shared outcome types** are the ones that the exported documents name with
+  `outcomeType.ref`, so that another Studio can register them.
+- **Not exported:** the publishing history, the audit log, reviews,
+  deployments and anything about runtimes.
+
+The schema is `ExportEnvelope` in
+[spec/studio-api.openapi.yaml](../spec/studio-api.openapi.yaml).
+
+## Studio API
+
+| Operation | What it does | Permission |
+|---|---|---|
+| `GET /v1/policies/{id}/export` | One policy, sent as the attachment `<id>.policy.json`. | `read` |
+| `GET /v1/export?id=a&id=b` | The policies named; with no `id`, every policy the caller may read. Attachment `policies.export.json`. | `read` |
+| `POST /v1/import` | Import a file as drafts. | `write` |
+
+A caller limited to a namespace (`role@namespace`) exports and imports only
+that namespace: an export with no `id` leaves the others out, and naming a
+policy outside it is `FORBIDDEN`.
+
+### Import
+
+The body is an export file, **or** one policy document (an object with `id`),
+**or** a JSON array of documents. Query:
+
+- `onExisting=fail|skip|replace`, default `fail`. A policy that already
+  exists is a *conflict* (`fail`), is left as it is (`skip`), or has its
+  draft replaced with the file's document and test cases (`replace`). With
+  no draft, `replace` starts one from the latest version, so published
+  versions never change. A policy's namespace cannot change: a file that
+  moves one is reported as invalid.
+- `dryRun=true`: report what would happen and store nothing.
+
+The import is **all or nothing**. Every policy is judged first, in one
+transaction: the shared outcome types of the file are registered, each
+document is validated exactly as a draft is saved and as publish demands
+(including namespace constraints: a namespace this Studio does not know is
+invalid), and the caller's `write` permission for the policy's namespace is
+checked. If any policy conflicts or is invalid, nothing is stored. The
+answer is always `200` with a report:
+
+```json
+{
+  "dryRun": false,
+  "applied": true,
+  "policies": [ { "id": "transfer-fee", "action": "created", "tests": 3 } ],
+  "outcomeTypes": [ { "name": "decision", "action": "created" } ]
+}
+```
+
+Per policy, `action` is `created`, `replaced`, `skipped`, `conflict` or
+`invalid`; `invalid` carries the validation `issues` (a missing `write`
+permission is an issue with the code `FORBIDDEN`). When `applied` is false,
+the actions say what would have happened.
+
+Outcome types: one that is missing here is registered, which needs the
+permission `configure` without a namespace limit (`created`; otherwise
+`forbidden`, and the import fails). One that exists stays as it is
+(`exists`, or `differs` when its definition is another).
+
+Each created or replaced draft is written to the audit log as
+`policy.import`; each registered outcome type as `outcome-type.save`. The
+usual limits apply: a request is at most `studio.interfaces.maxRequestBytes`
+(1 MiB by default, so a large export is imported in parts), a policy at most
+`studio.limits.maxPolicyBytes`, and a file holds at most 500 policies.
+
+**What an import cannot do.** A policy that refers to another policy
+(`kind: policy`) validates against what is active here, so the policy it
+refers to must be published in the target Studio first; import and publish
+the referenced policy, then the one that refers to it. A draft that does not
+validate in the source Studio cannot be imported: finish it there or fix it
+in the file.
+
+## The command line
+
+```
+pm export [-o FILE] [ID...]
+pm import [--on-existing fail|skip|replace] [--dry-run] [--json] FILE
+```
+
+`pm export` writes the file (to standard output without `-o`); with no ID, it
+exports every policy the token may read. `pm import` prints the report,
+one line per policy, and exits **1** when a policy conflicts or is invalid
+(nothing is imported then), **2** when the command could not run. A YAML
+file with one policy document is accepted too. See
+[cli/README.md](../cli/README.md).
+
+## Studio UI
+
+- **Export** on the policy page downloads `<id>.policy.json`.
+- **Import** beside *New policy* opens the Import page: choose a file or
+  paste JSON, choose what to do with policies that exist, *Check the import*
+  to see the report (nothing is stored), then *Import*. The button stays off
+  until a check without a conflict or an error.
+
+## Rules
+
+The rules of a policy's top level rule set can be exported and imported
+alone, to reuse a set of rules in another policy. A rule of a nested rule
+set travels inside its rule set.
+
+```json
+{
+  "format": "policy-manager.rules/v1",
+  "combinator": "first-match",
+  "rules": [ { "id": "night", "when": "input.hourUtc >= 22", "then": { "outcome": "HOLD" } } ]
+}
+```
+
+An import adds the rules **at the end** or **replaces** the rules (the file's
+`combinator`, when it has one, then becomes the set's; adding ignores it). An
+imported rule whose id the policy already has, or an earlier rule of the file
+has, gets a numeric suffix (`night` becomes `night-2`), and the person
+importing is told which. The rules are then validated like any change.
+
+- **UI, Edit tab:** the card *Export and import rules* above the form
+  (visible when the body is a rule set). Import changes the document in the
+  editor; nothing is stored until *Save draft*.
+- **CLI:** `pm rules export [-o FILE] POLICY` and
+  `pm rules import [--replace] POLICY FILE` work on the draft: they save a
+  new revision of it, starting a draft from the latest version when there
+  is none. Errors in the saved draft are listed; nothing is published.

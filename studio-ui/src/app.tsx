@@ -8,6 +8,7 @@ import { IssueList, JsonField, SelectField, TextField } from './fields';
 import { PolicyForm } from './form';
 import { OutcomeTypes } from './outcometypes';
 import { Overview } from './overview';
+import { ExportButton, ImportPolicies, RulesTransfer } from './transfer';
 
 // ---- routing: /, /new, /policies/:id ---------------------------------
 
@@ -91,7 +92,12 @@ function PolicyList(props: { go: (to: string) => void; selected?: string; refres
   return (
     <nav class="sidebar" aria-label="Policies">
       <div class="sidebar-head">
-        {canAnywhere('write') && <button type="button" class="primary" onClick={() => props.go('/new')}>New policy</button>}
+        {canAnywhere('write') && (
+          <div class="row">
+            <button type="button" class="primary" onClick={() => props.go('/new')}>New policy</button>
+            <button type="button" onClick={() => props.go('/import')} title="Bring policies from an export file as drafts">Import</button>
+          </div>
+        )}
         <label class="visually-hidden" for="search">Search policies</label>
         <input id="search" type="search" placeholder="Search policies" value={q} onInput={e => setQ((e.target as HTMLInputElement).value)} />
         {namespaces.length > 0 && (
@@ -770,6 +776,8 @@ function Editor(props: { id: string; go: (to: string) => void; changed: () => vo
     return () => removeEventListener('beforeunload', on);
   }, [dirty]);
 
+  // A document that comes from outside (imported rules) replaces the one being edited.
+  const replaceDoc = useCallback((next: Doc, note: string) => { setDoc(next); setDirty(true); setNotice(note); }, []);
   const update = useCallback((change: (d: Doc) => void) => {
     setDoc(prev => { const next = structuredClone(prev); change(next); return next; });
     setDirty(true); setNotice('');
@@ -829,6 +837,7 @@ function Editor(props: { id: string; go: (to: string) => void; changed: () => vo
           <p class="state">{state}{dirty ? ' · unsaved changes' : ''}{draft.updatedAt ? ` · saved ${when(draft.updatedAt)}` : ''}</p>
         </div>
         <div class="row">
+          <ExportButton id={id} disabled={!!busy} />
           {can('write') && <button type="button" onClick={() => act('save', async () => { await save(); setNotice('Draft saved.'); })} disabled={!dirty || !!busy}>{busy === 'save' ? 'Saving…' : 'Save draft'}</button>}
           {can('publish') && <button type="button" class="primary" onClick={publish} disabled={!!busy || errors > 0 || (!stored && !dirty) || (dirty && !can('write'))}
             title={errors > 0 ? 'Fix the errors first' : (!stored && !dirty ? 'There are no changes to publish' : (dirty && !can('write') ? 'Your role publishes what is saved. Undo your changes first.' : ''))}>{busy === 'publish' ? 'Publishing…' : (dirty && can('write') ? 'Save and publish' : 'Publish')}</button>}
@@ -861,6 +870,7 @@ function Editor(props: { id: string; go: (to: string) => void; changed: () => vo
             {issues.filter(i => !/^\/(inputSchema|outcomeType|body|default|onIndeterminate)(\/|$)/.test(i.path)).length > 0 && (
               <section class="card"><h3>To fix</h3><IssueList issues={issues.filter(i => !/^\/(inputSchema|outcomeType|body|default|onIndeterminate)(\/|$)/.test(i.path))} /></section>
             )}
+            <RulesTransfer id={id} doc={doc} apply={replaceDoc} />
             <PolicyForm doc={doc} update={update} issues={issues} />
           </>
         )}
@@ -1499,6 +1509,7 @@ function App() {
         <div class="layout">
           <PolicyList go={go} selected={selected} refresh={refresh} />
           {path === '/new' && canAnywhere('write') ? <NewPolicy go={go} created={changed} />
+            : path === '/import' && canAnywhere('write') ? <ImportPolicies go={go} imported={changed} />
             : selected ? <Editor key={`${selected}:${attempts}`} id={selected} go={go} changed={changed} environments={environments} />
             : (
               <Overview go={go} />

@@ -934,6 +934,133 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /v1/policies/{id}/export:
+    parameters:
+      - $ref: '#/components/parameters/PolicyId'
+    get:
+      tags: [policies]
+      operationId: exportPolicy
+      x-permission: read
+      summary: Export one policy
+      description: |
+        The policy as an export file (`policy-manager.export/v1`), sent as an
+        attachment named `<id>.policy.json`. See `exportPolicies`.
+      responses:
+        '200':
+          description: The export file.
+          headers:
+            Content-Disposition:
+              description: '`attachment; filename=<id>.policy.json`.'
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ExportEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /v1/export:
+    get:
+      tags: [policies]
+      operationId: exportPolicies
+      x-permission: read
+      summary: Export policies
+      description: |
+        An export file of the policies named by `id`, or, with no `id`, of
+        every policy the caller may read. It holds each policy's document and
+        saved test cases, and the shared outcome types the documents name, so
+        that another Studio can register them. **Per policy, the draft is
+        exported if there is one, else the latest published version** (without
+        the `version` a publish adds); `source` says which: `draft` or
+        `version N`. Publishing history, the audit log and what is active in
+        an environment are not exported. The file is sent as an attachment,
+        `<id>.policy.json` for one policy and `policies.export.json` for more.
+      parameters:
+        - name: id
+          in: query
+          description: A policy to export. Repeat for several.
+          schema: { type: array, items: { type: string }, maxItems: 500 }
+          style: form
+          explode: true
+      responses:
+        '200':
+          description: The export file.
+          headers:
+            Content-Disposition:
+              description: '`attachment; filename=...`.'
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ExportEnvelope' }
+              examples:
+                one:
+                  value:
+                    format: policy-manager.export/v1
+                    exportedAt: '2026-12-14T09:00:00Z'
+                    policies:
+                      - source: draft
+                        document: { id: transfer-fee, scope: { kind: pricing } }
+                        tests: []
+                    outcomeTypes: []
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /v1/import:
+    post:
+      tags: [policies]
+      operationId: importPolicies
+      x-permission: write
+      summary: Import policies as drafts
+      description: |
+        Takes an export file, one policy document, or an array of documents,
+        and creates a **draft** for each, with its saved test cases. It never
+        publishes: publishing, review and the gates of a publish apply to the
+        drafts as to any other. Every policy is validated as a draft is, with
+        the namespaces and shared outcome types of this Studio (a namespace
+        that Studio does not know is reported); the caller needs `write` for
+        the namespace of each policy. **The import is all or nothing**: if one
+        policy conflicts or is invalid, none is stored, and the report says
+        for each why. The answer is `200` with the report in both cases;
+        `applied` says whether anything was stored. `dryRun=true` stores
+        nothing and returns the same report.
+
+        Shared outcome types in the file are registered when this Studio has
+        none of that name, which needs `configure` without a namespace limit;
+        one that exists stays as it is (`differs` says its definition is
+        another). A policy that refers to another policy needs that policy
+        published here first, as any draft does. The size limits of a request
+        and of a policy document apply, and a file holds at most 500 policies.
+      parameters:
+        - name: onExisting
+          in: query
+          description: What to do with a policy that already exists. `fail` (the default) reports a conflict, `skip` leaves it as it is, `replace` replaces its draft (or starts one from its latest version) and its test cases. A policy's namespace never changes.
+          schema: { enum: [fail, skip, replace], default: fail }
+        - name: dryRun
+          in: query
+          description: Report what would happen and store nothing.
+          schema: { type: boolean, default: false }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ImportInput' }
+      responses:
+        '200':
+          description: The report.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportReport' }
+              examples:
+                conflict:
+                  value:
+                    dryRun: false
+                    applied: false
+                    policies:
+                      - { id: transfer-fee, action: conflict, message: "policy 'transfer-fee' already exists; import with onExisting=skip or replace to go on", tests: 0, issues: [{ severity: error, code: CONFLICT, path: '', message: "policy 'transfer-fee' already exists; import with onExisting=skip or replace to go on" }] }
+                    outcomeTypes: []
+        '400': { $ref: '#/components/responses/MalformedRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '413': { $ref: '#/components/responses/RequestTooLarge' }
   /v1/reviews:
     get:
       tags: [reviews]
@@ -2268,7 +2395,7 @@ components:
         seq: { type: integer, minimum: 1, description: Ascending, in the order the changes were made. }
         time: { type: string, format: date-time }
         actor: { type: string }
-        action: { enum: [policy.create, draft.save, draft.discard, policy.publish, policy.promote, policy.rollback, policy.retire, policy.unretire, tests.replace, profile.save, profile.delete, environment.initialize] }
+        action: { enum: [policy.create, policy.import, draft.save, outcome-type.save, outcome-type.delete, draft.discard, policy.publish, policy.promote, policy.rollback, policy.retire, policy.unretire, tests.replace, profile.save, profile.delete, environment.initialize] }
         policy: { type: string }
         details: { type: object, description: 'What changed: the revision, the version, the bundle, the number of test cases.' }
     Diff:
@@ -2686,6 +2813,72 @@ components:
         bundle: { type: string, pattern: '^sha256:[0-9a-f]{64}$' }
         mode: { enum: [enforce, shadow, advisory] }
         document: { $ref: 'policy.schema.json' }
+    ExportEnvelope:
+      type: object
+      additionalProperties: false
+      required: [format, exportedAt, policies, outcomeTypes]
+      description: An export file. Policies and shared outcome types only; no history, audit or runtime state.
+      properties:
+        format: { const: policy-manager.export/v1 }
+        exportedAt: { type: string, format: date-time }
+        policies:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [document, tests]
+            properties:
+              document: { $ref: '#/components/schemas/Document' }
+              tests: { $ref: 'test-cases.schema.json#/properties/tests' }
+              source: { type: string, pattern: '^(draft|version [1-9][0-9]*)$', description: 'What the document is: the `draft`, or `version N`, the latest published version. Ignored on import.' }
+        outcomeTypes:
+          type: array
+          description: The shared outcome types that the policies name with `outcomeType.ref`.
+          items:
+            type: object
+            additionalProperties: false
+            required: [name, definition]
+            properties:
+              name: { type: string, pattern: '^[a-z][a-z0-9]*(-[a-z0-9]+)*$', maxLength: 63 }
+              description: { type: string, maxLength: 2000 }
+              definition: { type: object, description: 'The definition as a policy document writes it: `kind`, and `values`, `closed`, `open` or `schema`.' }
+    ImportInput:
+      description: An export file, one policy document, or an array of policy documents (or of `{document, tests}` entries of an export file).
+      anyOf:
+        - { $ref: '#/components/schemas/ExportEnvelope' }
+        - { $ref: '#/components/schemas/Document' }
+        - type: array
+          maxItems: 500
+          items: { type: object }
+    ImportReport:
+      type: object
+      additionalProperties: false
+      required: [dryRun, applied, policies, outcomeTypes]
+      properties:
+        dryRun: { type: boolean }
+        applied: { type: boolean, description: 'True when the drafts and outcome types were stored. False for a dry run and when any policy conflicts or is invalid; then nothing was stored.' }
+        policies:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, action, tests]
+            properties:
+              id: { type: string, description: 'The id of the policy; `#N` for the Nth entry of the file when it has none.' }
+              action: { enum: [created, replaced, skipped, conflict, invalid], description: 'What was done, or with a dry run or a refused import, what would be.' }
+              message: { type: string }
+              issues: { type: array, items: { $ref: '#/components/schemas/Issue' } }
+              tests: { type: integer, minimum: 0, description: The number of test cases in the file for this policy. }
+        outcomeTypes:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [name, action]
+            properties:
+              name: { type: string }
+              action: { enum: [created, exists, differs, forbidden, invalid] }
+              message: { type: string }
     OutcomeType:
       type: object
       additionalProperties: false

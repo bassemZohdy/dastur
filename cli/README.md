@@ -18,6 +18,10 @@ go build -o pm ./cli/cmd/pm
 | `pm publish [--tests FILE] [--note TEXT] [--studio URL] POLICY` | Validates and tests locally, then saves the draft and the test cases in Studio and publishes. | yes |
 | `pm sync [--dry-run] [--prune] [--note TEXT] [--json] [--studio URL] DIRECTORY` | Brings every policy file under DIRECTORY into Studio: validates and tests them all, shows what differs, publishes what differs; with `--prune` retires the policies DIRECTORY no longer has. See [docs/gitops.md](../docs/gitops.md). | yes |
 | `pm promote --policy ID --version N --to ENVIRONMENT [--studio URL]` | Makes a published version active in an environment (ADR-020). `publish` already makes a new version active in the first environment. | yes |
+| `pm export [-o FILE] [--studio URL] [ID...]` | Writes the policies of Studio (every policy the token may read without IDs), with their test cases and the shared outcome types they name, as an export file. See [docs/import-export.md](../docs/import-export.md). | yes |
+| `pm import [--on-existing fail\|skip\|replace] [--dry-run] [--json] [--studio URL] FILE` | Imports an export file, a policy document (JSON or YAML) or an array of them as **drafts**; never publishes. All or nothing: prints the report per policy and exits 1 if a policy conflicts or is invalid. | yes |
+| `pm rules export [-o FILE] [--studio URL] POLICY` | Writes the rules of the policy's top level rule set (`policy-manager.rules/v1`), from its draft or latest version. | yes |
+| `pm rules import [--replace] [--studio URL] POLICY FILE` | Adds the rules of the file to the end of the policy's draft, or replaces its rules; a clashing rule id gets a numeric suffix. Starts a draft from the latest version when there is none; lists errors of the saved draft; never publishes. | yes |
 | `pm keygen --out FILE` | Makes an Ed25519 key pair for signing bundles (ADR-018). The private key is written to FILE, readable only by its owner; the public key is printed. | no |
 | `pm version` | Prints the version of the command line. | no |
 

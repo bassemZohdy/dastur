@@ -82,6 +82,10 @@ export interface ReplayReport {
   oldest?: string; newest?: string; transitions: { from: string; to: string; count: number }[];
   changes: { decision: string; time: string; environment: string; input: Record<string, unknown>; recorded: ReplayAnswer; replayed: ReplayAnswer }[];
 }
+export interface ImportResult { id: string; action: 'created' | 'replaced' | 'skipped' | 'conflict' | 'invalid'; message?: string; issues?: Issue[]; tests: number }
+export interface ImportTypeResult { name: string; action: 'created' | 'exists' | 'differs' | 'forbidden' | 'invalid'; message?: string }
+export interface ImportReport { dryRun: boolean; applied: boolean; policies: ImportResult[]; outcomeTypes: ImportTypeResult[] }
+export type OnExisting = 'fail' | 'skip' | 'replace';
 export interface Rollout {
   share: number; bundle: string; stableBundle: string; startedAt: string; startedBy: string; runtimesInShare: number; runtimesOutside: number;
 }
@@ -146,6 +150,26 @@ async function call<T>(method: string, path: string, body?: unknown, signingIn =
   return data as T;
 }
 
+// download fetches a file of the API (an export) with the user's token.
+async function download(path: string): Promise<{ text: string; filename: string }> {
+  const headers: Record<string, string> = {};
+  const token = sessionStorage.getItem(TOKEN_KEY);
+  if (token) headers['Authorization'] = `Bearer ${token}`;
+  let resp: Response;
+  try { resp = await fetch(path, { headers }); } catch {
+    throw new ApiError(0, 'NETWORK', 'Studio could not be reached. Check that it is running, then try again.');
+  }
+  const text = await resp.text();
+  if (!resp.ok) {
+    let e: any;
+    try { e = JSON.parse(text)?.error; } catch { /* not an error body */ }
+    if (resp.status === 401) onUnauthenticated();
+    throw new ApiError(resp.status, e?.code ?? 'INTERNAL', e?.message ?? `Studio answered ${resp.status}`, e?.details);
+  }
+  const name = /filename="?([^";]+)"?/.exec(resp.headers.get('Content-Disposition') ?? '')?.[1];
+  return { text, filename: name ?? 'export.json' };
+}
+
 export const api = {
   getAuth: () => call<AuthInfo>('GET', '/v1/auth', undefined, true),
   redeem: (code: string, codeVerifier: string, redirectUri: string, nonce: string) => call<Session>('POST', '/v1/auth/token', { code, codeVerifier, redirectUri, nonce }, true),
@@ -161,6 +185,11 @@ export const api = {
   putOutcomeType: (name: string, definition: Doc) => call<SharedOutcomeType>('PUT', `/v1/outcome-types/${name}`, definition),
   outcomeTypeUsage: (name: string) => call<{ outcomeType: string; policies: OutcomeTypeUse[] }>('GET', `/v1/outcome-types/${name}/usage`).then(r => r.policies),
   listNamespaces: () => call<{ namespaces: Namespace[] }>('GET', '/v1/namespaces').then(r => r.namespaces),
+  // The export file of one policy: its draft, or else its latest version, with its test cases.
+  exportPolicy: (id: string) => download(`/v1/policies/${id}/export`),
+  // body is an export file, a policy document or an array of documents.
+  importPolicies: (body: unknown, onExisting: OnExisting, dryRun: boolean) =>
+    call<ImportReport>('POST', `/v1/import?onExisting=${onExisting}${dryRun ? '&dryRun=true' : ''}`, body),
   getPolicy: (id: string) => call<PolicySummary>('GET', `/v1/policies/${id}`),
   createPolicy: (document: Doc) => call<Draft>('POST', '/v1/policies', { document }),
   getDraft: (id: string) => call<Draft>('GET', `/v1/policies/${id}/draft`),

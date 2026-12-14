@@ -258,3 +258,8 @@ a.stat:hover { border-color: var(--accent); }
 .pill.warn { background: var(--warn-bg); color: var(--warn); }
 .next ol { margin: 0; padding-left: 1.25rem; display: grid; gap: .35rem; }
 .latest + .section-note { margin-top: .75rem; }
+
+/* Import and export */
+.choice { display: block; margin: .25rem 0; }
+.choice .hint { margin-left: .25rem; }
+ul.plain { list-style: none; margin: .5rem 0; padding: 0; display: grid; gap: .6rem; }

@@ -47,6 +47,10 @@ Usage:
   pm publish  [--tests FILE] [--note TEXT] [--studio URL] POLICY
   pm sync     [--dry-run] [--prune] [--note TEXT] [--json] [--studio URL] DIRECTORY
   pm promote  --policy ID --version N --to ENVIRONMENT [--studio URL]
+  pm export   [-o FILE] [--studio URL] [ID...]
+  pm import   [--on-existing fail|skip|replace] [--dry-run] [--json] [--studio URL] FILE
+  pm rules export [-o FILE] [--studio URL] POLICY
+  pm rules import [--replace] [--studio URL] POLICY FILE
   pm keygen   --out FILE
   pm version
 
@@ -64,6 +68,11 @@ publish makes the new version active in Studio's first environment, or asks
 for a review where Studio requires one. promote
 makes a published version active in another one; Studio refuses a version
 that was never active in the environment before it.
+
+export writes the policies of Studio (with their test cases and the shared outcome
+types they name) to a file, or to standard output; import brings such a file
+into another Studio as drafts. Nothing is published. rules export and rules
+import move the rules of one policy between files and drafts.
 
 keygen makes a key pair for signing bundles: the private key is written to
 FILE for Studio, and the public key is printed for Verdict.
@@ -104,7 +113,7 @@ func Run(args []string, stdout, stderr io.Writer, env func(string) string) int {
 	}
 	a := &app{out: stdout, err: stderr, env: env, http: &http.Client{Timeout: 30 * time.Second}}
 	commands := map[string]func([]string) error{
-		"validate": a.validate, "test": a.test, "diff": a.diff, "publish": a.publish, "sync": a.sync, "promote": a.promote, "keygen": a.keygen,
+		"validate": a.validate, "test": a.test, "diff": a.diff, "publish": a.publish, "sync": a.sync, "promote": a.promote, "export": a.export, "import": a.importCmd, "rules": a.rules, "keygen": a.keygen,
 		"version": func([]string) error { fmt.Fprintln(stdout, "pm", Version); return nil },
 	}
 	cmd, ok := commands[args[0]]

@@ -947,6 +947,58 @@ func Handler(s *Service, o HandlerOptions) http.Handler {
 		}
 		return 204, nil, s.DeleteOutcomeType(r.Context(), name)
 	})
+	// Export and import of policies (TASK-031). An export is what the
+	// caller may read; an import creates drafts and never publishes.
+	exported := func(w http.ResponseWriter, r *http.Request, ids []string, filename string) (int, any, *Error) {
+		caller := identityOf(r.Context())
+		env, e := s.Export(r.Context(), ids, func(ns string) bool { return caller.CanIn(PermRead, ns) })
+		if e != nil {
+			return 0, nil, e
+		}
+		w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": filename}))
+		return 200, env, nil
+	}
+	api("GET /v1/policies/{id}/export", PermRead, func(w http.ResponseWriter, r *http.Request) (int, any, *Error) {
+		id, e := pathID(r)
+		if e != nil {
+			return 0, nil, e
+		}
+		return exported(w, r, []string{id}, id+".policy.json")
+	})
+	api("GET /v1/export", PermRead, func(w http.ResponseWriter, r *http.Request) (int, any, *Error) {
+		ids := r.URL.Query()["id"]
+		for _, id := range ids {
+			if !validID(id) {
+				return 0, nil, errf(CodeNotFound, "policy '%s' does not exist", id)
+			}
+		}
+		name := "policies.export.json"
+		if len(ids) == 1 {
+			name = ids[0] + ".policy.json"
+		}
+		return exported(w, r, ids, name)
+	})
+	api("POST /v1/import", PermWrite, func(w http.ResponseWriter, r *http.Request) (int, any, *Error) {
+		var in json.RawMessage
+		if e := decodeBody(w, r, o.MaxRequestBytes, false, &in); e != nil {
+			return 0, nil, e
+		}
+		q := r.URL.Query()
+		opt := ImportOptions{OnExisting: q.Get("onExisting")}
+		if v := q.Get("dryRun"); v != "" {
+			dry, err := strconv.ParseBool(v)
+			if err != nil {
+				return 0, nil, errf(CodeMalformed, "dryRun is true or false")
+			}
+			opt.DryRun = dry
+		}
+		caller := identityOf(r.Context())
+		rep, e := s.Import(r.Context(), in, opt, ImportPermissions{
+			CanWrite:     func(ns string) bool { return caller.CanIn(PermWrite, ns) },
+			CanConfigure: caller.CanEverywhere(PermConfigure),
+		})
+		return 200, rep, e
+	})
 	api("GET /v1/namespaces", PermRead, func(_ http.ResponseWriter, r *http.Request) (int, any, *Error) {
 		list, e := s.ListNamespaces(r.Context())
 		return 200, map[string]any{"namespaces": list}, e
