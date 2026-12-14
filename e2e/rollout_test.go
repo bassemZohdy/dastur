@@ -59,41 +59,52 @@ func TestGradualRolloutAcrossRuntimes(t *testing.T) {
 	// polling (NFR-4); these runtimes poll every 100 ms, so 5 s holds for
 	// all of them.
 	const target = 5 * time.Second
-	// settle waits until every runtime below the share decides with one
-	// version and the others with another, and says how long it took.
+	// wrong says which runtime decides with the wrong version, or "" when
+	// every runtime below the share decides with one version and the
+	// others with another.
+	wrong := func(share, inShare, outside int) string {
+		for _, r := range fleet {
+			want := outside
+			if r.bucket < share {
+				want = inShare
+			}
+			if got := version(r.rt); got != want {
+				return fmt.Sprintf("%s (bucket %d) decides with version %d, want %d", r.id, r.bucket, got, want)
+			}
+		}
+		return ""
+	}
+	// settle waits until every runtime is on its side, and says how long it
+	// took.
 	settle := func(what string, share, inShare, outside int) time.Duration {
 		t.Helper()
 		began := time.Now()
 		for {
-			wrong := ""
-			for _, r := range fleet {
-				want := outside
-				if r.bucket < share {
-					want = inShare
-				}
-				if got := version(r.rt); got != want {
-					wrong = fmt.Sprintf("%s (bucket %d) decides with version %d, want %d", r.id, r.bucket, got, want)
-					break
-				}
-			}
-			if wrong == "" {
+			bad := wrong(share, inShare, outside)
+			if bad == "" {
 				took := time.Since(began)
 				t.Logf("%s: after %s", what, took.Round(time.Millisecond))
 				return took
 			}
 			if time.Since(began) > target {
-				t.Fatalf("%s: not there after %s: %s", what, target, wrong)
+				t.Fatalf("%s: not there after %s: %s", what, target, bad)
 			}
 			time.Sleep(10 * time.Millisecond)
 		}
 	}
 	// holds checks that the picture stays as it is: nobody outside the
-	// share picks the new bundle up a little later.
+	// share picks the new bundle up a little later. It counts wrong
+	// answers over several rounds and does not time them: how long a round
+	// takes depends on the load of the machine, not on the runtimes.
 	holds := func(what string, share, inShare, outside int) {
 		t.Helper()
 		time.Sleep(500 * time.Millisecond) // five polls
-		if took := settle(what+" (still)", share, inShare, outside); took > 100*time.Millisecond {
-			t.Errorf("%s: the runtimes moved after they had settled", what)
+		for round := 0; round < 3; round++ {
+			if bad := wrong(share, inShare, outside); bad != "" {
+				t.Errorf("%s: the runtimes moved after they had settled: %s", what, bad)
+				return
+			}
+			time.Sleep(100 * time.Millisecond)
 		}
 	}
 	rollout := func() map[string]any {
