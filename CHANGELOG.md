@@ -45,6 +45,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **TASK-013** (ci): Build the mirror and operator Dockerfiles, verify their configured non-root users, and check each image's documented missing-upstream error. Validated: `bash .todo/check.sh` and both container smoke jobs in [GitHub Actions run 30](https://github.com/bassemZohdy/policy-manager/actions/runs/49234176588). Docs: updated HANDOFF.md, docs/ecosystem.md, docs/kubernetes.md, docs/mirror.md.
 - **TASK-018** (fix): Verdict requires a trusted bundle signature by default for endpoint sync and local bundle files. The local Compose quickstart explicitly allows unsigned bundles, and trusted keys always require verification. Ref: docs/adr/018-bundle-signing.md. Validated: `bash .todo/check.sh`. Docs: updated HANDOFF.md, README.md, deploy/README.md, docs/adr/018-bundle-signing.md, docs/adr/README.md, docs/configuration.md, docs/security-review.md.
 - **TASK-012** (docs): Record the passing CI run on main, including the Compose quickstart and browser test, and document the remaining verification gaps. Validated: `bash .todo/check.sh`. Docs: updated HANDOFF.md, README.md, docs/ecosystem.md.
 - Owner's decisions on ADR-041 (2026-12-13)

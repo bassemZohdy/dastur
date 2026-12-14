@@ -3,7 +3,7 @@
 ## Resume here
 
 Use GitHub `main` and the acceptance criteria in [TODO.md](TODO.md). The
-history below records earlier milestones. The current backlog has 16 open
+history below records earlier milestones. The current backlog has 15 open
 tasks.
 
 - **TASK-012 is complete.** The project docs record the passing GitHub CI run
@@ -13,15 +13,12 @@ tasks.
   default for both HTTP sync and startup from a local file. The unsigned
   Compose demo opts in with `PM_VERDICT_SYNC_ALLOW_UNSIGNED=true`. Configured
   trusted keys always require verification. ADR-018 is Accepted.
-- **TASK-013 is implemented and awaiting CI evidence.** The `component-images`
-  matrix in [CI](.github/workflows/ci.yml) builds both images, checks their
-  configured UIDs, and runs them without upstreams to verify the documented
-  errors. The workflow and its shell checks were exercised with fixtures,
-  and the native binaries returned the expected errors. Local Docker builds
-  were blocked by HTTP 403 while downloading `gcr.io/distroless/static-debian12`
-  layers on both ARM64 and AMD64. Check the `mirror container smoke test`
-  and `operator container smoke test` jobs on the pushed commit before
-  archiving TASK-013 or starting TASK-017. TASK-014 can proceed independently.
+- **TASK-013 is complete.** Both container smoke jobs in
+  [GitHub Actions run 30](https://github.com/bassemZohdy/policy-manager/actions/runs/49234176588)
+  built the images, verified their non-root UIDs, and saw the documented
+  missing-upstream errors. The full CI run passed. This clears the backlog
+  dependency for TASK-017, which still needs to run the operator as a pod.
+  TASK-014 is next in the backlog.
 - **TASK-020 needs the owner's namespace choice.** Commit `78a8ff5`
   introduced the proposed `bassem.dev` names in ADR-037, ADR-039, and the
   backlog. The Java package still uses `io.github.bassemzohdy.policymanager`,
@@ -31,8 +28,8 @@ tasks.
 - **TASK-015 depends on TASK-026** and also requires a real policy that needs
   rule indexing. Keep that condition when choosing the next task.
 
-The full `bash .todo/check.sh` passed for TASK-012 and TASK-018. A later
-run on the TASK-013 branch hit an intermittent assertion in
+The full `bash .todo/check.sh` passed for TASK-012 and TASK-018 and again
+in GitHub Actions run 30. A local run on the TASK-013 branch hit an intermittent assertion in
 `e2e.TestGradualRolloutAcrossRuntimes` about runtimes moving after they
 settled. TASK-013 changes workflow YAML and docs only. For the local test
 environment, a temporary Go build cache bypassed a sandbox write restriction,
@@ -140,9 +137,8 @@ parser. Neither accommodation changes the repository.
 
 ## Not verified
 
-- The mirror and operator container images still need a build and startup
-  check (TASK-013). The operator still needs a test running as a pod
-  (TASK-017), and the mirror has yet to be tested across regions.
+- The operator still needs a test running as a pod (TASK-017), and the
+  mirror has yet to be tested across regions.
 - [Ecosystem verification](docs/ecosystem.md#what-remains-unverified) also
   tracks package publication, analytics at scale, and other limits.
 - The benchmark ran on a shared 4-core cloud VM with the load generator in the
