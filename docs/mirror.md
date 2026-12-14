@@ -118,8 +118,9 @@ ship straight to Studio or not at all.
   The fleet view shows a runtime that is behind, as long as its reports
   get through.
 
-Without `trustedKeys` on the runtimes none of this holds: they accept
-what the mirror sends. `upstream.trustedKeys` on the mirror is a second
+Verdict needs `sync.trustedKeys` to verify mirrored bundles. Only an explicit
+`sync.allowUnsigned` opt-in accepts bundles without checking signatures when
+no keys are configured. `upstream.trustedKeys` on the mirror is a second
 check, not a replacement: with it the mirror keeps and serves only signed
 bundles, so a broken upstream cannot fill its cache.
 
@@ -136,6 +137,8 @@ bundles, so a broken upstream cannot fill its cache.
 
 ## Operations
 
+- The CI image smoke test starts the container without an upstream. It must
+  exit with `mirror.upstream.url is required: the mirror has nothing to serve without an upstream`.
 - `GET /healthz`: the process runs.
 - `GET /readyz`: 200 when the mirror has a bundle for every environment,
   503 otherwise. The body says for each environment which bundle is the
