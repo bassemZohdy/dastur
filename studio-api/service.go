@@ -12,10 +12,14 @@ import (
 	"strings"
 	"time"
 
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+
 	"github.com/bassemZohdy/policy-manager/config"
 	"github.com/bassemZohdy/policy-manager/core"
 	"github.com/bassemZohdy/policy-manager/core/engine"
 	"github.com/bassemZohdy/policy-manager/core/evaluator"
+	"github.com/bassemZohdy/policy-manager/telemetry"
 )
 
 // Error codes of spec/error-model.yaml used by Studio.
@@ -551,6 +555,24 @@ func (s *Service) Publish(ctx context.Context, id string, revision *int) (*Versi
 // check and writes nothing: the answer then says which version the draft
 // would become. extra is added to the audit entry.
 func (s *Service) publishTx(ctx context.Context, tx Tx, id string, revision *int, dryRun bool, extra map[string]any) (*VersionSummary, error) {
+	if dryRun {
+		return s.publishChecked(ctx, tx, id, revision, dryRun, extra)
+	}
+	// A publish is a span of its own under the request that asked for it
+	// (NFR-9): by approval, by review or directly, it passes through here.
+	ctx, span := telemetry.Child(ctx, "studio.publish", attribute.String("studio.policy", id))
+	defer span.End()
+	out, err := s.publishChecked(ctx, tx, id, revision, dryRun, extra)
+	switch {
+	case err != nil:
+		span.SetStatus(codes.Error, "refused")
+	case out != nil:
+		span.SetAttributes(attribute.Int("studio.version", out.Version))
+	}
+	return out, err
+}
+
+func (s *Service) publishChecked(ctx context.Context, tx Tx, id string, revision *int, dryRun bool, extra map[string]any) (*VersionSummary, error) {
 	draft, err := tx.Draft(id)
 	if err != nil {
 		return nil, err

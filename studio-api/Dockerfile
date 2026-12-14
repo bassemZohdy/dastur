@@ -11,6 +11,7 @@ COPY config ./config
 COPY core ./core
 COPY evaluators ./evaluators
 COPY spec ./spec
+COPY telemetry ./telemetry
 COPY studio-api ./studio-api
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/studio ./studio-api/cmd/studio
 

@@ -2,8 +2,6 @@
 
 ## 🌳 Task Tree
 
-- [ ] **TASK-014** · P2 · mid · OpenTelemetry tracing for Verdict and Studio (NFR-9)
-  - Done when: with tracing switched on by configuration, a decision and a publish each produce a span that carries the incoming trace context, exported over OTLP to a collector stand-in in a test; with it off nothing is exported and no decision changes; `bash .todo/check.sh`
 - [ ] **TASK-016** · P2 · mid · Stand-in answers for evaluator leaves in Studio test runs, saved test cases and replay (ADR-030 open point)
   - Done when: a test run, a saved test case and a replay of a policy with an evaluator leaf can name the answer the leaf gives, so that such a policy is testable in Studio without the evaluator; `bash .todo/check.sh`
 - [ ] **TASK-017** · P2 · mid · The operator runs as a pod in a CI cluster

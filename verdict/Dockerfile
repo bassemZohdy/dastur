@@ -10,6 +10,7 @@ COPY config ./config
 COPY core ./core
 COPY evaluators ./evaluators
 COPY spec ./spec
+COPY telemetry ./telemetry
 COPY verdict ./verdict
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/verdict ./verdict/cmd/verdict
 

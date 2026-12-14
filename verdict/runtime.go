@@ -30,6 +30,7 @@ import (
 	"github.com/bassemZohdy/policy-manager/core/service"
 	"github.com/bassemZohdy/policy-manager/core/sign"
 	"github.com/bassemZohdy/policy-manager/evaluators"
+	"github.com/bassemZohdy/policy-manager/telemetry"
 )
 
 // Interface names, as they appear in metrics and decision records (FR-8.9).
@@ -59,6 +60,7 @@ type Runtime struct {
 	engines     engine.Resolver
 	source      BundleSource
 	log         *slog.Logger
+	tracer      *telemetry.Provider // spans of requests; does nothing unless tracing.enabled
 	metrics     *metrics
 	dlog        *decisionLog
 	shipper     *shipper // nil unless decisionLog.ship.enabled
@@ -132,6 +134,14 @@ func New(cfg *config.Config, opts Options) (*Runtime, error) {
 		r.log = slog.New(slog.NewJSONHandler(w, ho))
 	}
 	r.log = r.log.With("component", "verdict")
+	tracer, err := telemetry.New(telemetry.Options{
+		Enabled: cfg.Bool("tracing.enabled"), Endpoint: cfg.String("tracing.endpoint"),
+		Timeout: cfg.Duration("tracing.timeout"), Service: "policy-manager-verdict",
+	})
+	if err != nil {
+		return nil, fmt.Errorf("tracing: %w", err)
+	}
+	r.tracer = tracer
 
 	r.engines = opts.Engines
 	if r.engines == nil {
@@ -292,7 +302,7 @@ func (r *Runtime) Start(ctx context.Context) (err error) {
 		// A connection is never held open for nothing: a request has to
 		// arrive, be answered and be followed by another within bounds.
 		budget := r.cfg.Duration("interfaces.http.requestTimeout")
-		srv := &http.Server{Handler: r.decideHandler(auth), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 5*time.Second + budget, WriteTimeout: 10*time.Second + budget, IdleTimeout: idleTimeout, ErrorLog: slog.NewLogLogger(r.log.Handler(), slog.LevelDebug)}
+		srv := &http.Server{Handler: r.tracer.HTTP(r.decideHandler(auth), spanName), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 5*time.Second + budget, WriteTimeout: 10*time.Second + budget, IdleTimeout: idleTimeout, ErrorLog: slog.NewLogLogger(r.log.Handler(), slog.LevelDebug)}
 		r.httpSrvs = append(r.httpSrvs, srv)
 		start = append(start, pending{InterfaceHTTP, func() error { return srv.Serve(l) }})
 	}
@@ -385,6 +395,11 @@ func (r *Runtime) Shutdown(ctx context.Context) error {
 	r.dlog.close()
 	if r.shipper != nil {
 		r.shipper.close()
+	}
+	// Last, so the spans of the requests that were still being answered
+	// are sent too.
+	if err := r.tracer.Shutdown(ctx); err != nil {
+		errs = append(errs, "tracing: "+err.Error())
 	}
 	if len(errs) > 0 {
 		return errors.New(strings.Join(errs, "; "))

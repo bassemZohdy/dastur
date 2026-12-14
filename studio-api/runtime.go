@@ -11,6 +11,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/bassemZohdy/policy-manager/config"
@@ -20,6 +21,7 @@ import (
 	"github.com/bassemZohdy/policy-manager/core/registry"
 	"github.com/bassemZohdy/policy-manager/core/sign"
 	"github.com/bassemZohdy/policy-manager/evaluators"
+	"github.com/bassemZohdy/policy-manager/telemetry"
 )
 
 // Options are the ports of Studio (ADR-015). Zero values select the real
@@ -43,6 +45,7 @@ type Runtime struct {
 	cfg        *config.Config
 	svc        *Service
 	log        *slog.Logger
+	tracer     *telemetry.Provider // spans of requests; does nothing unless tracing.enabled
 	handler    http.Handler
 	srv        *http.Server
 	push       *Notifier
@@ -89,6 +92,14 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Runtime, error
 		h = slog.NewTextHandler(w, &slog.HandlerOptions{Level: cfg.LogLevel()})
 	}
 	r := &Runtime{cfg: cfg, log: slog.New(h).With("component", "studio"), serveErr: make(chan error, 1)}
+	tracer, err := telemetry.New(telemetry.Options{
+		Enabled: cfg.Bool("tracing.enabled"), Endpoint: cfg.String("tracing.endpoint"),
+		Timeout: cfg.Duration("tracing.timeout"), Service: "policy-manager-studio",
+	})
+	if err != nil {
+		return nil, fmt.Errorf("tracing: %w", err)
+	}
+	r.tracer = tracer
 
 	engines := opts.Engines
 	if engines == nil {
@@ -199,6 +210,7 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Runtime, error
 		API: cfg.Bool("interfaces.api.enabled"), UI: cfg.Bool("interfaces.ui.enabled"), Bundles: cfg.Bool("interfaces.bundles.enabled"),
 		Token: token, OIDC: oidc, BundleKey: cfg.String("interfaces.bundles.apiKey"), MaxRequestBytes: cfg.Int("interfaces.maxRequestBytes"), UIFiles: ui,
 	})
+	r.handler = r.tracer.HTTP(r.handler, spanName(r.handler))
 	return r, nil
 }
 
@@ -295,7 +307,33 @@ func (r *Runtime) Shutdown(ctx context.Context) error {
 			err = cerr
 		}
 	}
+	// Last, so the spans of the requests that were still being answered
+	// are sent too.
+	if terr := r.tracer.Shutdown(ctx); terr != nil && err == nil {
+		err = fmt.Errorf("tracing: %w", terr)
+	}
 	return err
+}
+
+// spanName names the span of a request by the route the router matches,
+// for example "POST /v1/policies/{id}/publish", which keeps the names few
+// (the path itself would name every policy). Handler returns the router;
+// anything else, or a request that matches nothing, shares one name.
+func spanName(h http.Handler) func(*http.Request) string {
+	mux, _ := h.(*http.ServeMux)
+	return func(req *http.Request) string {
+		if mux == nil {
+			return req.Method + " unmatched"
+		}
+		_, pattern := mux.Handler(req)
+		switch {
+		case pattern == "":
+			return req.Method + " unmatched"
+		case strings.HasPrefix(pattern, "/"):
+			return req.Method + " " + pattern // the catch-all route: the interface and its files
+		}
+		return pattern
+	}
 }
 
 // localTCP reports a listen address that is a loopback TCP address.

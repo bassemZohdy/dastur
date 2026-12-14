@@ -3,7 +3,7 @@
 ## Resume here
 
 Use GitHub `main` and the acceptance criteria in [TODO.md](TODO.md). The
-history below records earlier milestones. The current backlog has 15 open
+history below records earlier milestones. The current backlog has 14 open
 tasks.
 
 - **TASK-012 is complete.** The project docs record the passing GitHub CI run
@@ -18,7 +18,13 @@ tasks.
   built the images, verified their non-root UIDs, and saw the documented
   missing-upstream errors. The full CI run passed. This clears the backlog
   dependency for TASK-017, which still needs to run the operator as a pod.
-  TASK-014 is next in the backlog.
+- **TASK-014 is complete** on branch `todo/TASK-014-opentelemetry-tracing`
+  (not yet merged or run in GitHub CI). `telemetry/` exports spans over
+  OTLP/HTTP; Verdict traces decide over HTTP and gRPC, Studio traces every
+  route and the work of a publish. See [docs/tracing.md](docs/tracing.md).
+  Tested against a collector stand-in only. The OpenTelemetry modules moved
+  `golang.org/x/*` and `genproto` forward in `go.mod`. TASK-016 is next in the
+  backlog.
 - **TASK-020 needs the owner's namespace choice.** Commit `78a8ff5`
   introduced the proposed `bassem.dev` names in ADR-037, ADR-039, and the
   backlog. The Java package still uses `io.github.bassemzohdy.policymanager`,
@@ -31,7 +37,9 @@ tasks.
 The full `bash .todo/check.sh` passed for TASK-012 and TASK-018 and again
 in GitHub Actions run 30. A local run on the TASK-013 branch hit an intermittent assertion in
 `e2e.TestGradualRolloutAcrossRuntimes` about runtimes moving after they
-settled. TASK-013 changes workflow YAML and docs only. For the local test
+settled; it failed once more in a full run on the TASK-014 branch and passed
+every time alone, so it is timing-sensitive under load and not caused by
+either task. TASK-013 changes workflow YAML and docs only. For the local test
 environment, a temporary Go build cache bypassed a sandbox write restriction,
 and PyYAML supplied the parser for a fixture rejected by the system Ruby
 parser. Neither accommodation changes the repository.

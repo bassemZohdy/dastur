@@ -112,6 +112,9 @@ Durations are a number and a unit: `ms`, `s`, `m` or `h`. Listen addresses are `
 | `verdict.sync.timeout` | `PM_VERDICT_SYNC_TIMEOUT` | duration | `5s` | no | Timeout of one poll. |
 | `verdict.sync.trustedKeys` | `PM_VERDICT_SYNC_TRUSTED_KEYS` | string | empty | no | Public keys whose bundle signatures Verdict accepts (FR-3.3, ADR-018), separated by commas or white space, each as ed25519:<base64 of the 32-byte key>. When the list is not empty, a bundle from the endpoint or bundleFile is accepted only with a valid signature by one of these keys. With an empty list, bundles are refused unless allowUnsigned is true. List two keys while rotating. |
 | `verdict.sync.url` | `PM_VERDICT_SYNC_URL` | string | empty | no | URL of the bundle endpoint, for example http://studio-api:8081/v1/bundles/latest. Required unless bundleFile is set; empty means Verdict never contacts a bundle endpoint and serves only the bundle file. |
+| `verdict.tracing.enabled` | `PM_VERDICT_TRACING_ENABLED` | boolean | `false` | no | Export spans. With false no exporter is created and no span is recorded. |
+| `verdict.tracing.endpoint` | `PM_VERDICT_TRACING_ENDPOINT` | string | `http://localhost:4318` | no | OTLP/HTTP endpoint of the collector, for example http://otel-collector:4318. The path /v1/traces is added when none is given. An http address is sent without TLS, so use https across a network you do not trust. |
+| `verdict.tracing.timeout` | `PM_VERDICT_TRACING_TIMEOUT` | duration | `5s` | no | How long one export may take before it is dropped. A slow collector never slows a request: spans leave in a batch off the request path. |
 
 ## Studio
 
@@ -162,6 +165,9 @@ Durations are a number and a unit: `ms`, `s`, `m` or `h`. Listen addresses are `
 | `studio.registry.store` | `PM_STUDIO_REGISTRY_STORE` | `postgres`, `memory` | `postgres` | no | Adapter of the Registry repository. memory keeps nothing across restarts and is for tests and demos. |
 | `studio.review.required` | `PM_STUDIO_REVIEW_REQUIRED` | boolean | `false` | no | Every publish and every promotion waits for the approval of a second person with the review permission (FR-2.15, ADR-025): the request is stored, and approving it performs the change. The one who asked, and for a publish whoever wrote the draft, cannot approve. Needs auth.mode oidc, so that people can be told apart. A namespace can require review for itself in the namespaces file. |
 | `studio.signing.privateKey` | `PM_STUDIO_SIGNING_PRIVATE_KEY` | string | empty | yes | Ed25519 private key in PKCS#8 PEM. When set, the bundle endpoint signs every bundle it serves and sends the signature in the X-Bundle-Signature header. Normally given as a file through PM_STUDIO_SIGNING_PRIVATE_KEY_FILE. Empty serves unsigned bundles. The startup log shows the matching public key, which is what verdict.sync.trustedKeys takes. |
+| `studio.tracing.enabled` | `PM_STUDIO_TRACING_ENABLED` | boolean | `false` | no | Export spans. With false no exporter is created and no span is recorded. |
+| `studio.tracing.endpoint` | `PM_STUDIO_TRACING_ENDPOINT` | string | `http://localhost:4318` | no | OTLP/HTTP endpoint of the collector, for example http://otel-collector:4318. The path /v1/traces is added when none is given. An http address is sent without TLS, so use https across a network you do not trust. |
+| `studio.tracing.timeout` | `PM_STUDIO_TRACING_TIMEOUT` | duration | `5s` | no | How long one export may take before it is dropped. A slow collector never slows a request: spans leave in a batch off the request path. |
 
 ## Mirror
 

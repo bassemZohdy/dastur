@@ -1,6 +1,7 @@
 package verdict
 
 import (
+	"context"
 	"crypto/subtle"
 	"crypto/x509"
 	"encoding/json"
@@ -9,9 +10,12 @@ import (
 	"net/http"
 	"strings"
 
+	"go.opentelemetry.io/otel/attribute"
+
 	"github.com/bassemZohdy/policy-manager/core"
 	"github.com/bassemZohdy/policy-manager/core/service"
 	"github.com/bassemZohdy/policy-manager/spec"
+	"github.com/bassemZohdy/policy-manager/telemetry"
 )
 
 // Error codes the adapters add to those of the service (spec/error-model.yaml).
@@ -262,9 +266,30 @@ func (r *Runtime) decideHandler(auth *authenticator) http.Handler {
 		case res.err != nil:
 			writeError(w, res.err)
 		default:
+			annotateDecision(req.Context(), res.out)
 			writeJSON(w, http.StatusOK, res.out)
 		}
 	})
+}
+
+// annotateDecision names the policy and the status on the span of the
+// request. The input and the outcome stay out of it: a trace is read by
+// people who may not read the decision log.
+func annotateDecision(ctx context.Context, out core.Output) {
+	telemetry.Annotate(ctx,
+		attribute.String("verdict.policy", out.Trace.Policy),
+		attribute.String("verdict.status", string(out.Status)))
+}
+
+// spanName names the span of an HTTP request by its route. A path that is
+// not a route of this interface shares one name, so that callers cannot
+// make the names of spans unbounded.
+func spanName(req *http.Request) string {
+	switch req.URL.Path {
+	case "/v1/decide", "/v1/decide/batch", guardrailCheck, authzenEvaluation, authzenEvaluations:
+		return req.Method + " " + req.URL.Path
+	}
+	return req.Method + " unmatched"
 }
 
 // managementHandler is the operations interface: liveness, readiness and

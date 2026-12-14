@@ -14,6 +14,9 @@
         "log": {
           "$ref": "#/$defs/log"
         },
+        "tracing": {
+          "$ref": "#/$defs/tracing"
+        },
         "sync": {
           "description": "Where Verdict pulls bundles from (FR-3.2).",
           "type": "object",
@@ -471,6 +474,9 @@
       "properties": {
         "log": {
           "$ref": "#/$defs/log"
+        },
+        "tracing": {
+          "$ref": "#/$defs/tracing"
         },
         "signing": {
           "description": "Bundle signing (FR-3.3, ADR-018).",
@@ -1411,6 +1417,29 @@
               }
             }
           }
+        }
+      }
+    },
+    "tracing": {
+      "description": "OpenTelemetry tracing (NFR-9). Off by default: nothing is exported and the decision path is untouched. When on, each request that reaches a decision or a publish becomes a span that continues the W3C trace context the caller sent (traceparent and tracestate headers, or gRPC metadata) and is exported over OTLP/HTTP. Spans carry the route, status and policy, never the input of a decision. Changes only at a restart.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "description": "Export spans. With false no exporter is created and no span is recorded.",
+          "type": "boolean",
+          "default": false
+        },
+        "endpoint": {
+          "description": "OTLP/HTTP endpoint of the collector, for example http://otel-collector:4318. The path /v1/traces is added when none is given. An http address is sent without TLS, so use https across a network you do not trust.",
+          "type": "string",
+          "pattern": "^https?://[^\\s]+$",
+          "default": "http://localhost:4318"
+        },
+        "timeout": {
+          "description": "How long one export may take before it is dropped. A slow collector never slows a request: spans leave in a batch off the request path.",
+          "$ref": "#/$defs/duration",
+          "default": "5s"
         }
       }
     }
