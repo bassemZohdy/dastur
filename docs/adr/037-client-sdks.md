@@ -1,6 +1,6 @@
 # ADR-037: Client SDKs are thin HTTP clients, held to one rule by a shared harness
 
-- Status: Proposed (written 2026-12-11 under FEAT-008.2; decided by the owner on 2026-12-13, accepted when TASK-020 lands)
+- Status: Accepted (written 2026-12-11 under FEAT-008.2; decided by the owner on 2026-12-13; accepted when TASK-020 landed)
 - Date: 2026-12-11
 - Decision ID: D33
 - Related: ADR-003, ADR-012, ADR-016, ADR-018, ADR-035, FR-4.1, FR-6.6, NFR-1
@@ -44,14 +44,14 @@ Forces:
 
 ## Open points for the owner
 
-- Whether and where to publish (Go module path as is; PyPI, npm and Maven Central names are not reserved). The Java package and Maven group `io.github.bassemzohdy` follow the repository's address and are easy to change before a first release, and hard after.
-- Whether the SDKs should be versioned with the product or by themselves.
+- Whether and where to publish (Go module path as is; PyPI, npm and Maven Central names are not reserved). The Java package and Maven group were `io.github.bassemzohdy` (the repository's address), easy to change before a first release and hard after; the owner chose names under his own domain (see the decisions below).
+- Whether the SDKs should be versioned with the product or by themselves (settled below).
 - Whether an asyncio client for Python is wanted.
 
 ## Owner's decisions (2026-12-13)
 
-The owner settled the open points on 2026-12-13. The record stays Proposed until TASK-020 builds what changed, because an accepted record does not describe code that does not exist.
+The owner settled the open points on 2026-12-13. The record was accepted when TASK-020 built what changed.
 
-- Names follow the owner's domain, not the repository's address: the Java package and Maven group become `dev.bassem.policymanager`. TASK-020 renames them, and the record is accepted when it lands. Nothing is published before that.
-- The SDKs are versioned with the product.
+- Names follow the owner's domain, not the repository's address: the Java package and Maven group are `dev.bassem.policymanager`, renamed by TASK-020. Nothing is published.
+- The SDKs are versioned with the product: the `VERSION` file at the repository root holds the version, and `sdk/versions.sh` (run by `sdk/check.sh`) fails when the Python, TypeScript or Java SDK declares another one. To bump, edit `VERSION` and the declarations together (`package.json`, `pyproject.toml`, `policy_manager/__init__.py`, `pom.xml`). The Go SDK has no declaration, because a Go module is versioned by its tags.
 - An asyncio client for Python: not now.

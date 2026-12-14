@@ -1,4 +1,4 @@
-package io.github.bassemzohdy.policymanager;
+package dev.bassem.policymanager;
 
 import com.sun.net.httpserver.HttpServer;
 import java.math.BigDecimal;

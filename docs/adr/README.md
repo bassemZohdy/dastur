@@ -59,9 +59,9 @@ Accepting a record means changing its status and date in the same commit that ca
 | [034](034-ext-authz-and-guardrail-adapters.md) | Envoy ext_authz and a guardrail webhook as adapters, and advice never blocks through an adapter | Accepted (2026-12-13) | D30 | FEAT-007.5 |
 | [035](035-in-process-library.md) | The in-process library is the decision service with Verdict's bundle checks | Accepted (2026-12-13) | D31 | FEAT-007.6 |
 | [036](036-bundle-mirror.md) | A bundle mirror passes requests through and serves what it kept when the upstream is away | Accepted (2026-12-13) | D32 | FEAT-008.1 |
-| [037](037-client-sdks.md) | Client SDKs are thin HTTP clients, held to one rule by a shared harness | Proposed (decided 2026-12-13; accepted when TASK-020 lands) | D33 | FEAT-008.2 |
+| [037](037-client-sdks.md) | Client SDKs are thin HTTP clients, held to one rule by a shared harness | Accepted | D33 | FEAT-008.2 |
 | [038](038-gitops-sync.md) | Git is synchronised into Studio by a command the pipeline runs | Accepted (2026-12-13) | D34 | FEAT-008.4 |
-| [039](039-kubernetes-operator.md) | A Kubernetes operator that is a client of Studio | Proposed (decided 2026-12-13; accepted when TASK-020 lands) | D35 | FEAT-008.5 |
+| [039](039-kubernetes-operator.md) | A Kubernetes operator that is a client of Studio | Accepted | D35 | FEAT-008.5 |
 | [040](040-feedback-analytics.md) | Feedback analytics are a report from the stored decisions, and an override is a note on one | Accepted (2026-12-13) | D36 | FEAT-008.6 |
 | [041](041-choices-made-without-a-record.md) | Choices made without a record | Accepted (decided 2026-12-13, built by TASK-027 to TASK-029) | D37 | |
 

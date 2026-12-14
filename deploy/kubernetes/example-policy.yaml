@@ -1,6 +1,6 @@
 # A policy as a cluster object.  kubectl apply -f deploy/kubernetes/example-policy.yaml
 # Then:  kubectl -n policies get policies
-apiVersion: policymanager.bassemzohdy.github.io/v1alpha1
+apiVersion: policymanager.bassem.dev/v1alpha1
 kind: Policy
 metadata:
   name: maintenance-window

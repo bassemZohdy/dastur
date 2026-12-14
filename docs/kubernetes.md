@@ -3,7 +3,7 @@
 A policy can be kept in a cluster as a `Policy` object. The operator brings every such object into Studio and writes to the object what became of it (FR-6.8, [ADR-039](adr/039-kubernetes-operator.md)).
 
 ```yaml
-apiVersion: policymanager.bassemzohdy.github.io/v1alpha1
+apiVersion: policymanager.bassem.dev/v1alpha1
 kind: Policy
 metadata:
   name: maintenance-window
@@ -94,7 +94,8 @@ kubectl -n policies wait --for=condition=Ready policy/maintenance-window --timeo
 - **The policy id is `spec.document.id`**, not the name of the object. The Kubernetes namespace means nothing to Studio; Studio's namespace is `spec.document.namespace`.
 - **One policy has one object.** When two objects name the same policy id, the older one owns it and the other is `Refused`, so that two objects never take turns publishing. When the owner is deleted, the other takes over.
 - **The cluster is the source.** At every pass (`operator.resync`, 5 minutes by default) the operator compares each object with Studio. A change made in Studio's editor to a policy that an object defines is replaced by the object's document, as a new version.
-- **Deleting an object retires its policy.** Every object the operator manages carries the finalizer `policymanager.bassemzohdy.github.io/retire-policy`, so a deletion waits until the operator has asked Studio to retire the policy: it leaves every bundle, and its versions, draft and audit entries stay. If another object still defines the same policy id, nothing is retired and that object takes over. While Studio cannot be asked, or refuses (for example because another policy still refers to this one), the object stays in `Terminating` with the reason in its status and the operator tries again; to give up, remove the finalizer by hand. The operator needs `patch` on `policies` to add and remove the finalizer; RBAC cannot restrict that to metadata. A policy that was retired comes back when an object defines it again (a publish brings it back).
+- **Deleting an object retires its policy.** Every object the operator manages carries the finalizer `policymanager.bassem.dev/retire-policy`, so a deletion waits until the operator has asked Studio to retire the policy: it leaves every bundle, and its versions, draft and audit entries stay. If another object still defines the same policy id, nothing is retired and that object takes over. While Studio cannot be asked, or refuses (for example because another policy still refers to this one), the object stays in `Terminating` with the reason in its status and the operator tries again; to give up, remove the finalizer by hand. The operator needs `patch` on `policies` to add and remove the finalizer; RBAC cannot restrict that to metadata. A policy that was retired comes back when an object defines it again (a publish brings it back).
+- **The group was renamed, and nothing migrates.** The group is `policymanager.bassem.dev`; it was `policymanager.bassemzohdy.github.io` before the project had a release. A `Policy` object of the old group is not read by the operator and its finalizer is not removed: delete it (and the old CRD) and apply it again under the new group.
 - **The first environment only.** Like every publish, the operator's makes the version active in Studio's first environment. Promotion is done in Studio or with `pm promote`.
 - A policy that refers to another policy is refused until the other is published; the next pass tries again, so the order in which objects are created does not matter in the end.
 

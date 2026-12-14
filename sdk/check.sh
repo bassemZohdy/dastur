@@ -20,6 +20,7 @@ have() {
   return 1
 }
 
+bash versions.sh
 if have go go; then
   (cd go && test -z "$(gofmt -l .)" && go vet ./... && go test ./...)
 fi
@@ -45,6 +46,6 @@ if have typescript node; then
   )
 fi
 if have java javac; then
-  (cd java && bash build.sh && java -cp build/classes:build/test-classes io.github.bassemzohdy.policymanager.ClientTest)
+  (cd java && bash build.sh && java -cp build/classes:build/test-classes dev.bassem.policymanager.ClientTest)
 fi
 echo "sdk checks passed"

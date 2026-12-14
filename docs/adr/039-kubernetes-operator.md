@@ -1,6 +1,6 @@
 # ADR-039: A Kubernetes operator that is a client of Studio
 
-- Status: Proposed (written 2026-12-11 under FEAT-008.5; decided by the owner on 2026-12-13, accepted when TASK-020 lands)
+- Status: Accepted (written 2026-12-11 under FEAT-008.5; decided by the owner on 2026-12-13; accepted when TASK-020 landed)
 - Date: 2026-12-11
 - Decision ID: D35
 - Related: ADR-002, ADR-007, ADR-020, ADR-025, ADR-038, FR-2.15, FR-6.7, FR-6.8
@@ -26,7 +26,7 @@ Forces:
 
 ## Decision
 
-- A namespaced custom resource `Policy` (`policymanager.bassemzohdy.github.io/v1alpha1`) carries a policy document and optionally its test cases. Its schema checks that there is a document with a well-formed id, and preserves the rest: Studio validates policies, the cluster stores them.
+- A namespaced custom resource `Policy` (`policymanager.bassem.dev/v1alpha1`) carries a policy document and optionally its test cases. Its schema checks that there is a document with a well-formed id, and preserves the rest: Studio validates policies, the cluster stores them.
 - The operator is a fourth configured component (`operator`, ADR-007). It lists and watches Policy objects in one namespace or in all, and for each calls `studioclient.Apply`, the same code as `pm sync`. It holds no state.
 - The result is written to the status subresource: a phase (`Published`, `InReview`, `Refused`, `Error`), the version, the review, a message, and a `Ready` condition. The status is patched only when it changes.
 - The policy id is the document's id. One policy has one object: the oldest object that names an id owns it, the others are refused.
@@ -57,9 +57,9 @@ Tested against an API server stand-in in the ordinary test run, and against a re
 
 ## Owner's decisions (2026-12-13)
 
-The owner settled the open points on 2026-12-13. The record stays Proposed until TASK-020 builds what changed, because an accepted record does not describe code that does not exist.
+The owner settled the open points on 2026-12-13. The record was accepted when TASK-020 built what changed.
 
-- The API group becomes `policymanager.bassem.dev`, before any object exists. TASK-020 renames it, and the record is accepted when it lands.
+- The API group is `policymanager.bassem.dev`, renamed by TASK-020 before any release. An object that carries the old group is not migrated.
 - An admission webhook: not now.
 - Deleting an object retires the policy in Studio once Studio can retire one (TASK-021).
 - client-go, leader election and events: not now.
