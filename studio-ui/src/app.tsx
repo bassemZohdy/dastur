@@ -7,6 +7,7 @@ import type { AuthInfo, Session, TraceNode, DecisionFilter, DecisionSummary, Ana
 import { IssueList, JsonField, SelectField, TextField } from './fields';
 import { PolicyForm } from './form';
 import { OutcomeTypes } from './outcometypes';
+import { Overview } from './overview';
 
 // ---- routing: /, /new, /policies/:id ---------------------------------
 
@@ -1480,6 +1481,7 @@ function App() {
       <header class="topbar">
         <a href="/" class="brand" onClick={e => { e.preventDefault(); go('/'); }}>Policy Manager <span>Studio</span></a>
         <div class="row">
+          {canAnywhere('read') && <a href="/" class={path === '/' || path === '/new' || path.startsWith('/policies/') ? 'toplink current' : 'toplink'} aria-current={path === '/' || path.startsWith('/policies/') ? 'page' : undefined} onClick={e => { e.preventDefault(); go('/'); }}>Policies</a>}
           {canAnywhere('read') && <a href="/reviews" class={path === '/reviews' ? 'toplink current' : 'toplink'} aria-current={path === '/reviews' ? 'page' : undefined} onClick={e => { e.preventDefault(); go('/reviews'); }}>Reviews</a>}
           {canAnywhere('audit') && <a href="/decisions" class={path === '/decisions' ? 'toplink current' : 'toplink'} aria-current={path === '/decisions' ? 'page' : undefined} onClick={e => { e.preventDefault(); go('/decisions'); }}>Decisions</a>}
           {canAnywhere('read') && <a href="/outcome-types" class={path === '/outcome-types' ? 'toplink current' : 'toplink'} aria-current={path === '/outcome-types' ? 'page' : undefined} onClick={e => { e.preventDefault(); go('/outcome-types'); }}>Outcome types</a>}
@@ -1499,11 +1501,7 @@ function App() {
           {path === '/new' && canAnywhere('write') ? <NewPolicy go={go} created={changed} />
             : selected ? <Editor key={`${selected}:${attempts}`} id={selected} go={go} changed={changed} environments={environments} />
             : (
-              <main class="content welcome">
-                <h1>Policies</h1>
-                <p>Choose a policy on the left{canAnywhere('write') ? ', or create one' : ''}. A policy is edited as a draft, tested here, and published as an immutable version that the decision runtime picks up at its next poll.</p>
-                {canAnywhere('write') && <button type="button" class="primary" onClick={() => go('/new')}>New policy</button>}
-              </main>
+              <Overview go={go} />
             )}
         </div>
       )}

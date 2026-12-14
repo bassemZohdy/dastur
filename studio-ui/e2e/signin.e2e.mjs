@@ -157,7 +157,7 @@ try {
   await signInAs('sam');
   await page.getByText('sam · publisher').waitFor();
   assert.equal(await page.getByRole('button', { name: 'New policy' }).count(), 0, 'a publisher has no new-policy button');
-  await page.getByRole('link', { name: /email-guardrail/ }).click();
+  await page.getByRole('navigation', { name: 'Policies' }).getByRole('link', { name: /email-guardrail/ }).click();
   await page.getByRole('heading', { name: 'email-guardrail', level: 1 }).waitFor();
   await page.getByText('Your role publishes drafts and cannot change them.').waitFor();
   assert.equal(await page.getByRole('button', { name: 'Save draft' }).count(), 0, 'a publisher has no save button');
@@ -187,7 +187,7 @@ try {
   await signOut();
   await signInAs('rae');
   await page.getByText('rae · reviewer').waitFor();
-  await page.getByRole('link', { name: /email-guardrail/ }).click();
+  await page.getByRole('navigation', { name: 'Policies' }).getByRole('link', { name: /email-guardrail/ }).click();
   await page.getByRole('tab', { name: 'History' }).click();
   await page.getByRole('heading', { name: 'Activity' }).waitFor();
   const row = what => page.getByRole('row').filter({ hasText: what });
@@ -212,7 +212,7 @@ try {
   await signInAs('sec');
   await page.getByText('sec · author@security, publisher@security').waitFor();
   await page.getByText('No policies yet').waitFor();
-  assert.equal(await page.getByRole('link', { name: /email-guardrail/ }).count(), 0, 'a policy outside the namespace is not listed');
+  assert.equal(await page.getByRole('navigation', { name: 'Policies' }).getByRole('link', { name: /email-guardrail/ }).count(), 0, 'a policy outside the namespace is not listed');
   await page.getByRole('button', { name: 'New policy' }).first().click();
   await page.getByRole('radio', { name: /Guardrail/ }).check();
   await page.getByLabel('Policy id').fill('sec-guardrail');
@@ -229,7 +229,7 @@ try {
   await page.getByRole('status').filter({ hasText: /^Valid/ }).waitFor();
   await page.getByRole('button', { name: 'Save and publish' }).click();
   await page.getByText(/Published version 1\./).waitFor();
-  await page.getByRole('link', { name: /sec-guardrail/ }).getByText('security').waitFor();
+  await page.getByRole('navigation', { name: 'Policies' }).getByRole('link', { name: /sec-guardrail/ }).getByText('security').waitFor();
   const outside = await page.evaluate(async () => (await fetch('/v1/policies/email-guardrail', { headers: { Authorization: `Bearer ${sessionStorage.getItem('pm.studio.token')}` } })).status);
   assert.equal(outside, 403, 'the API keeps a namespace role inside its namespace');
 
@@ -260,7 +260,7 @@ try {
   await page.getByRole('button', { name: 'Approve review 1' }).click();
   await page.getByText('Nothing is waiting for review.').waitFor();
   await page.getByRole('link', { name: /Policy Manager/ }).click();
-  await page.getByRole('link', { name: /price-guardrail/ }).click();
+  await page.getByRole('navigation', { name: 'Policies' }).getByRole('link', { name: /price-guardrail/ }).click();
   await page.getByRole('tab', { name: 'History' }).click();
   await page.getByRole('row').filter({ hasText: 'Publish draft revision 1 (version 1)' }).getByText('Approved by rex').waitFor();
   await page.getByRole('row', { name: /^v1/ }).waitFor();

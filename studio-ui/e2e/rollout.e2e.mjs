@@ -128,7 +128,7 @@ try {
 
   // The policy shows version 1 as the active one again.
   await page.getByRole('link', { name: /Policy Manager/ }).click();
-  await page.getByRole('link', { name: /email-guardrail/ }).click();
+  await page.getByRole('navigation', { name: 'Policies' }).getByRole('link', { name: /email-guardrail/ }).click();
   await page.getByRole('tab', { name: 'History' }).click();
   const active = await page.evaluate(async () => (await (await fetch('/v1/policies/email-guardrail', { headers: { Authorization: `Bearer ${sessionStorage.getItem('pm.studio.token')}` } })).json()).deployed);
   assert.deepEqual(active.map(d => d.version), [1], 'version 1 is active again');

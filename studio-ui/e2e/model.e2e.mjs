@@ -68,7 +68,7 @@ try {
   await page.goto(base);
   await page.getByLabel('Access token').fill(token);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await page.getByRole('link', { name: /shell-block/ }).waitFor();
+  await page.getByRole('navigation', { name: 'Policies' }).getByRole('link', { name: /shell-block/ }).waitFor();
 
   await page.getByRole('button', { name: 'New policy' }).first().click();
   await page.getByRole('radio', { name: /Guardrail/ }).check();
@@ -129,7 +129,7 @@ try {
 
   // A policy that would ask itself in a circle is refused where it is written.
   await page.getByRole('link', { name: /Policy Manager/ }).click();
-  await page.getByRole('link', { name: /shell-block/ }).click();
+  await page.getByRole('navigation', { name: 'Policies' }).getByRole('link', { name: /shell-block/ }).click();
   await page.getByRole('heading', { name: 'shell-block', level: 1 }).waitFor();
 
   // A rule can ask an evaluator outside the policy (FR-1.11). Studio has

@@ -273,7 +273,7 @@ try {
   await page.getByRole('tab', { name: 'History' }).click();
   await page.getByRole('row', { name: /^v3/ }).getByText('logged only, v2 answers').waitFor();
   await page.getByRole('row', { name: /^v2/ }).getByText('answers callers').waitFor();
-  await page.getByRole('link', { name: /tool-access/ }).getByText('shadow').waitFor();
+  await page.getByRole('navigation', { name: 'Policies' }).getByRole('link', { name: /tool-access/ }).getByText('shadow').waitFor();
   await page.getByText('Published version 3 in shadow mode').waitFor();
   await shot('10-shadow-version');
   const summary = await (await fetch(`${base}/v1/policies/tool-access`, { headers: { Authorization: `Bearer ${token}` } })).json();
@@ -371,7 +371,7 @@ try {
   // What if (FR-5.5): the recorded decisions of tool-access replayed
   // against its shadow version, which denies the search the runtime allowed.
   await page.getByRole('link', { name: /Policy Manager/ }).click();
-  await page.getByRole('link', { name: /tool-access/ }).click();
+  await page.getByRole('navigation', { name: 'Policies' }).getByRole('link', { name: /tool-access/ }).click();
   await page.getByRole('tab', { name: 'Test' }).click();
   await page.getByLabel('Replay against').selectOption({ label: 'Version 3 (shadow)' });
   await page.getByRole('button', { name: 'Replay recorded decisions' }).click();
@@ -410,8 +410,12 @@ try {
 
   // Back to the policies.
   await page.getByRole('link', { name: /Policy Manager/ }).click();
-  await page.getByRole('link', { name: /email-guardrail/ }).waitFor();
-  await page.getByRole('link', { name: /tool-access/ }).waitFor();
+  // The home page says what the system is doing: counts, answers by policy, latest decisions.
+  await page.getByRole('heading', { name: 'Overview', level: 1 }).waitFor();
+  await page.getByRole('heading', { name: 'Answers by policy' }).waitFor();
+  await page.getByRole('heading', { name: 'Latest decisions' }).waitFor();
+  await page.getByRole('navigation', { name: 'Policies' }).getByRole('link', { name: /email-guardrail/ }).waitFor();
+  await page.getByRole('navigation', { name: 'Policies' }).getByRole('link', { name: /tool-access/ }).waitFor();
 
   assert.deepEqual(problems, [], 'the page logged errors');
   console.log('UI e2e passed: a policy was created, tested, published, guarded by a saved test case, compared and restored using only the UI, a rule and a decision table were built without writing an expression and their warnings shown before publish, a version was published in shadow mode next to the one that answers, the fleet view showed the runtimes, and the decisions of a runtime were found by policy, outcome and time with the trace of one replayed against a shadow version, and an override was recorded and shown in the analytics of the policy');
