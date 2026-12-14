@@ -2,33 +2,87 @@
   "tests": [
     {
       "name": "the company rule applies through the reference",
-      "input": { "tool": "shell" },
-      "expect": { "status": "FIRED", "outcome": "DENY", "reason": "Company rule: no shell access" }
+      "input": {
+        "tool": "shell"
+      },
+      "expect": {
+        "status": "FIRED",
+        "outcome": "DENY",
+        "reason": "Company rule: no shell access"
+      }
     },
     {
       "name": "the company rule on email applies too",
-      "input": { "tool": "send_email", "recipientDomain": "gmail.com" },
-      "expect": { "outcome": "DENY", "reason": "Company rule: no email to outside domains" }
+      "input": {
+        "tool": "send_email",
+        "recipientDomain": "gmail.com"
+      },
+      "expect": {
+        "outcome": "DENY",
+        "reason": "Company rule: no email to outside domains"
+      }
     },
     {
       "name": "the project rule denies a write outside the workspace",
-      "input": { "tool": "write_file", "path": "/etc/passwd" },
-      "expect": { "outcome": "DENY", "rule": "no-writes-outside-workspace" }
+      "input": {
+        "tool": "write_file",
+        "path": "/etc/passwd"
+      },
+      "expect": {
+        "outcome": "DENY",
+        "rule": "no-writes-outside-workspace"
+      }
+    },
+    {
+      "name": "a path that climbs out of the workspace is denied",
+      "input": {
+        "tool": "write_file",
+        "path": "/workspace/../etc/passwd"
+      },
+      "expect": {
+        "outcome": "DENY",
+        "rule": "no-writes-outside-workspace"
+      }
+    },
+    {
+      "name": "a doubled slash is denied",
+      "input": {
+        "tool": "write_file",
+        "path": "/workspace//notes.md"
+      },
+      "expect": {
+        "outcome": "DENY",
+        "rule": "no-writes-outside-workspace"
+      }
     },
     {
       "name": "a write inside the workspace is allowed",
-      "input": { "tool": "write_file", "path": "/workspace/notes.md" },
-      "expect": { "outcome": "ALLOW", "defaultApplied": true }
+      "input": {
+        "tool": "write_file",
+        "path": "/workspace/notes.md"
+      },
+      "expect": {
+        "outcome": "ALLOW",
+        "defaultApplied": true
+      }
     },
     {
       "name": "a tool that neither policy mentions is allowed",
-      "input": { "tool": "search" },
-      "expect": { "outcome": "ALLOW", "defaultApplied": true }
+      "input": {
+        "tool": "search"
+      },
+      "expect": {
+        "outcome": "ALLOW",
+        "defaultApplied": true
+      }
     },
     {
       "name": "a missing tool is invalid input and fails closed",
       "input": {},
-      "expect": { "outcome": "DENY", "onIndeterminateApplied": true }
+      "expect": {
+        "outcome": "DENY",
+        "onIndeterminateApplied": true
+      }
     }
   ]
 }

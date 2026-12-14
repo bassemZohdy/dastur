@@ -1,6 +1,6 @@
 {
   "id": "project-guardrail",
-  "description": "A project policy that builds on company-guardrail: it asks that policy first (use: rules, so only what its rules decide counts) and adds a rule of its own. Publish company-guardrail to the same environment before this one; the reference resolves to whichever version of it is active.",
+  "description": "A project policy that builds on company-guardrail: it asks that policy first (use: rules, so only what its rules decide counts) and adds a rule of its own. The path rule is a text check: it refuses .. segments and doubled slashes, but it cannot see symbolic links, so callers should send a canonical path (realpath) and enforce the same limit where the file is written. Publish company-guardrail to the same environment before this one; the reference resolves to whichever version of it is active.",
   "owner": "project-atlas",
   "scope": { "kind": "agent-action", "project": "atlas" },
   "inputSchema": {
@@ -21,8 +21,8 @@
       { "kind": "policy", "id": "company-rules", "policy": "company-guardrail", "use": "rules" },
       {
         "id": "no-writes-outside-workspace",
-        "when": "input.tool == \"write_file\" && !input.path.startsWith(\"/workspace/\")",
-        "then": { "outcome": "DENY", "reason": "Project rule: files are written under /workspace only" }
+        "when": "input.tool == \"write_file\" && (!input.path.startsWith(\"/workspace/\") || input.path.contains(\"/../\") || input.path.endsWith(\"/..\") || input.path.contains(\"//\"))",
+        "then": { "outcome": "DENY", "reason": "Project rule: files are written under /workspace only, with no .. segments" }
       }
     ]
   },
