@@ -63,6 +63,9 @@ type Options struct {
 	// MaxRules rejects a policy with more rules. 0 means no limit. The
 	// rules of the policies it refers to count too.
 	MaxRules int
+	// NoRuleIndex turns rule indexing off: every rule is evaluated. The
+	// decisions and traces are the same; tests use it to compare.
+	NoRuleIndex bool
 	// OutcomeTypes are the shared outcome types by name (FR-1.9). A draft
 	// that names one gets its definition from here. A published version
 	// carries the definition it was published with, and needs none.
@@ -111,6 +114,7 @@ type Policy struct {
 	Doc map[string]any
 
 	eng         engine.Engine
+	index       *ruleIndex // nil: every rule is evaluated
 	inputSchema *jsonschema.Schema
 	inputTypes  *typeNode
 	outcome     outcomeType
@@ -241,6 +245,8 @@ type node struct {
 	outcomeExpr engine.Compiled
 	reason      string
 	obligations []map[string]any
+	indexed     bool // the rule index can rule this rule out (index.go)
+	pos         int  // position among the children of its rule set
 }
 
 // Rules is the number of leaf rules.
@@ -744,6 +750,9 @@ func Compile(doc map[string]any, engines engine.Resolver, opts Options) (*Policy
 		return n
 	}
 	p.root = build("/body", doc["body"].(map[string]any), 0)
+	if !opts.NoRuleIndex && p.root.set {
+		p.index = buildIndex(p.root, eng)
+	}
 	// An agent never enforces on the word of the author alone (FR-6.4,
 	// ADR-033): a policy with an agent leaf enforces only when it carries
 	// the record of a review that approved exactly that.
