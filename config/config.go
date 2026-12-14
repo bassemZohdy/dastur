@@ -883,6 +883,17 @@ func (c *Config) crossChecks() []string {
 		if c.Bool("review.required") && c.String("auth.mode") != "oidc" {
 			problems = append(problems, "studio.review.required needs studio.auth.mode oidc: a review is the approval of a second person, and with a shared token or without authentication Studio cannot tell people apart")
 		}
+		if revEnvs := c.String("review.environments"); revEnvs != "" {
+			if c.String("auth.mode") != "oidc" {
+				problems = append(problems, "studio.review.environments needs studio.auth.mode oidc: a review is the approval of a second person, and with a shared token or without authentication Studio cannot tell people apart")
+			}
+			known := strings.Split(c.String("environments"), ",")
+			for _, name := range strings.Split(revEnvs, ",") {
+				if !slices.Contains(known, name) {
+					problems = append(problems, fmt.Sprintf("studio.review.environments: '%s' is not an environment of this Studio; the environments are: %s (studio.environments)", name, strings.Join(known, ", ")))
+				}
+			}
+		}
 		if c.Bool("decisions.enabled") {
 			if !c.Bool("interfaces.bundles.enabled") {
 				problems = append(problems, "studio.decisions.enabled needs studio.interfaces.bundles.enabled: runtimes send decision records with the key of the bundle endpoint")

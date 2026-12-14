@@ -256,3 +256,66 @@ func TestReviewConfiguration(t *testing.T) {
 		t.Errorf("a reviewer of pricing: %d %v", s, m)
 	}
 }
+
+// ADR-025, owner's decision: review can be required for chosen
+// environments only. A publish goes to the first environment, a promotion
+// to the one it names.
+func TestReviewOnlyInChosenEnvironments(t *testing.T) {
+	iss := authntest.New(oidcAudience)
+	t.Cleanup(iss.Close)
+	_, c := newStudio(t, NewMemoryStore(), "PM_STUDIO_AUTH_MODE=oidc", "PM_STUDIO_AUTH_OIDC_ISSUER="+iss.URL, "PM_STUDIO_AUTH_OIDC_AUDIENCE="+oidcAudience,
+		"PM_STUDIO_ENVIRONMENTS=dev,staging,prod", "PM_STUDIO_REVIEW_ENVIRONMENTS=prod")
+	c.token = ""
+	admin := c.as(iss, "ada", "admin")
+	reviewer := c.as(iss, "rae", "reviewer")
+	doc := example(t, "guardrail-agent-tool.yaml")
+	delete(doc, "version")
+	id := doc["id"].(string)
+	if s, m, _, _ := admin.do("POST", "/v1/policies", map[string]any{"document": doc}); s != 201 {
+		t.Fatalf("create: %d %v", s, m)
+	}
+	// Into dev and staging: no review.
+	if s, m, _, _ := admin.do("POST", "/v1/policies/"+id+"/publish", nil); s != 201 {
+		t.Fatalf("publish into dev must not wait: %d %v", s, m)
+	}
+	if s, m, _, _ := admin.do("POST", "/v1/policies/"+id+"/promote", map[string]any{"version": 1, "environment": "staging"}); s != 200 {
+		t.Fatalf("promotion into staging must not wait: %d %v", s, m)
+	}
+	// Into prod: a request, and the approval carries it out.
+	s, m, _, _ := admin.do("POST", "/v1/policies/"+id+"/promote", map[string]any{"version": 1, "environment": "prod"})
+	if s != 202 || m["status"] != "pending" || m["environment"] != "prod" {
+		t.Fatalf("promotion into prod must wait: %d %v", s, m)
+	}
+	if s, m, _, _ := reviewer.do("POST", "/v1/reviews/"+fmt.Sprint(m["id"])+"/approve", nil); s != 200 {
+		t.Fatalf("approve: %d %v", s, m)
+	}
+}
+
+// With review for the first environment, a publish waits.
+func TestReviewForTheFirstEnvironment(t *testing.T) {
+	iss := authntest.New(oidcAudience)
+	t.Cleanup(iss.Close)
+	_, c := newStudio(t, NewMemoryStore(), "PM_STUDIO_AUTH_MODE=oidc", "PM_STUDIO_AUTH_OIDC_ISSUER="+iss.URL, "PM_STUDIO_AUTH_OIDC_AUDIENCE="+oidcAudience,
+		"PM_STUDIO_ENVIRONMENTS=dev,prod", "PM_STUDIO_REVIEW_ENVIRONMENTS=dev")
+	c.token = ""
+	admin := c.as(iss, "ada", "admin")
+	doc := example(t, "guardrail-agent-tool.yaml")
+	delete(doc, "version")
+	id := doc["id"].(string)
+	admin.do("POST", "/v1/policies", map[string]any{"document": doc})
+	if s, m, _, _ := admin.do("POST", "/v1/policies/"+id+"/publish", nil); s != 202 {
+		t.Fatalf("publish into a reviewed first environment must wait: %d %v", s, m)
+	}
+}
+
+func TestReviewEnvironmentsConfiguration(t *testing.T) {
+	if _, err := newStudioErr(t, "PM_STUDIO_REVIEW_ENVIRONMENTS=prod"); err == nil || !strings.Contains(err.Error(), "studio.review.environments") {
+		t.Errorf("review environments with a shared token: %v", err)
+	}
+	iss := authntest.New(oidcAudience)
+	t.Cleanup(iss.Close)
+	oidc := []string{"PM_STUDIO_AUTH_MODE=oidc", "PM_STUDIO_AUTH_OIDC_ISSUER=" + iss.URL, "PM_STUDIO_AUTH_OIDC_AUDIENCE=" + oidcAudience}
+	if _, err := newStudioErr(t, append(oidc, "PM_STUDIO_ENVIRONMENTS=dev,prod", "PM_STUDIO_REVIEW_ENVIRONMENTS=prd")...); err == nil || !strings.Contains(err.Error(), "'prd' is not an environment") {
+		t.Errorf("an unknown environment: %v", err)
+	}
+}
