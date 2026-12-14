@@ -9,9 +9,9 @@ cd sdk/java && mvn -B package     # target/policy-manager-0.1.0.jar
 ```
 
 ```java
-import io.github.bassemzohdy.policymanager.Client;
-import io.github.bassemzohdy.policymanager.Decision;
-import io.github.bassemzohdy.policymanager.PolicyManagerException;
+import dev.bassem.policymanager.Client;
+import dev.bassem.policymanager.Decision;
+import dev.bassem.policymanager.PolicyManagerException;
 
 Client pm = Client.builder("https://verdict.internal:8181")
         .apiKey(System.getenv("VERDICT_API_KEY"))

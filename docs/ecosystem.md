@@ -10,7 +10,7 @@ Phase 5 added five parts around Studio and Verdict. None of them decides anythin
 | Kubernetes operator | A `Policy` object in a cluster is published, and its status says what became of it. | [kubernetes.md](kubernetes.md) | [ADR-039](adr/039-kubernetes-operator.md) |
 | Feedback analytics | Studio reports what the rules did, where shadow versions disagreed, and what people overrode. | [analytics.md](analytics.md) | [ADR-040](adr/040-feedback-analytics.md) |
 
-All five decision records are Proposed: they describe what was built and wait for the owner's acceptance.
+All five decision records are Accepted.
 
 ## The picture
 
@@ -82,7 +82,7 @@ confirm the documented errors when no upstream is configured.
 
 - **The operator has never run as a pod**, and only Kubernetes 1.37 was tested.
 - **The mirror has not run across regions**, behind a load balancer, or with a long outage of Studio.
-- **No SDK is published to a package registry.** Names such as the Java package `io.github.bassemzohdy.policymanager` and the CRD group `policymanager.bassemzohdy.github.io` are to be renamed under bassem.dev (TASK-020).
+- **No SDK is published to a package registry.** The Java package and Maven group are `dev.bassem.policymanager`, the CRD group is `policymanager.bassem.dev`, and the SDKs take the version in the `VERSION` file.
 - **Analytics were not run on a large store.** A report reads up to 50,000 records when asked; its cost on PostgreSQL with months of decisions was not measured.
 - **Records of older runtimes** do not name the rule that decided; the report attributes them only when one rule fired.
 
@@ -92,5 +92,5 @@ Each decision record ends with the owner's decisions on its open points. The one
 
 - Studio gets an operation to retire a policy, which `pm sync --prune` and deleting a `Policy` object drive (TASK-021).
 - A decision carries an id that the caller receives, so that a system outside Studio can record an override (TASK-019).
-- The Java package and Maven group become `dev.bassem.policymanager` and the CRD group `policymanager.bassem.dev`, and the SDKs are versioned with the product (TASK-020). Nothing is published before that.
+- The Java package and Maven group are `dev.bassem.policymanager` and the CRD group is `policymanager.bassem.dev`, and the SDKs take the version in the `VERSION` file (TASK-020). Nothing is published.
 - Leader election for more than one operator replica: not now.

@@ -1,4 +1,4 @@
-package io.github.bassemzohdy.policymanager;
+package dev.bassem.policymanager;
 
 import java.util.ArrayList;
 import java.util.Collections;

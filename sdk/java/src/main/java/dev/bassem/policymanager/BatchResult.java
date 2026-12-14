@@ -1,4 +1,4 @@
-package io.github.bassemzohdy.policymanager;
+package dev.bassem.policymanager;
 
 /** One entry of a batch: a decision, or the error a single request would have thrown. Never both. */
 public final class BatchResult {

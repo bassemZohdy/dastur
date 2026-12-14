@@ -53,6 +53,10 @@ Each SDK has a driver: a small program that the harness starts, and that uses th
 3. Add the SDK to the `sdks` list in `harness_test.go`, with the command that starts the driver and the program that must be installed for it.
 4. Add its own tests to `check.sh`, and its name to `PM_SDK_REQUIRE` in the CI workflow.
 
+## Versions
+
+The SDKs take the product's version, the one line of the `VERSION` file at the repository root. `bash sdk/versions.sh` (part of `sdk/check.sh`) fails when the TypeScript `package.json`, the Python `pyproject.toml` and `__version__`, or the Java `pom.xml` declare another one; the Go SDK is versioned by its tags. To bump: edit `VERSION` and those declarations, then run the check.
+
 ## What is not here
 
 - No retries, no caching of decisions, no circuit breaker. A decision may depend on data that changed.

@@ -20,13 +20,13 @@ metadata:
   name: policy-operator
   namespace: policies
 rules:
-  - apiGroups: [policymanager.bassemzohdy.github.io]
+  - apiGroups: [policymanager.bassem.dev]
     resources: [policies]
     # patch: the operator adds and removes its finalizer, which is how a
     # deleted object waits for its policy to be retired in Studio. RBAC
     # cannot limit a patch to metadata.
     verbs: [get, list, watch, patch]
-  - apiGroups: [policymanager.bassemzohdy.github.io]
+  - apiGroups: [policymanager.bassem.dev]
     resources: [policies/status]
     verbs: [get, patch, update]
 ---

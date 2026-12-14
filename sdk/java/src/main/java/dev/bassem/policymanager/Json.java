@@ -1,4 +1,4 @@
-package io.github.bassemzohdy.policymanager;
+package dev.bassem.policymanager;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
