@@ -110,10 +110,13 @@ type DecideResponse struct {
 	// FIRED, NOT_APPLICABLE, INDETERMINATE or ESCALATE.
 	Status string `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
 	// Present only when status is FIRED.
-	Outcome       *structpb.Value    `protobuf:"bytes,2,opt,name=outcome,proto3" json:"outcome,omitempty"`
-	Reason        *string            `protobuf:"bytes,3,opt,name=reason,proto3,oneof" json:"reason,omitempty"`
-	Obligations   []*structpb.Struct `protobuf:"bytes,4,rep,name=obligations,proto3" json:"obligations,omitempty"`
-	Trace         *Trace             `protobuf:"bytes,5,opt,name=trace,proto3" json:"trace,omitempty"`
+	Outcome     *structpb.Value    `protobuf:"bytes,2,opt,name=outcome,proto3" json:"outcome,omitempty"`
+	Reason      *string            `protobuf:"bytes,3,opt,name=reason,proto3,oneof" json:"reason,omitempty"`
+	Obligations []*structpb.Struct `protobuf:"bytes,4,rep,name=obligations,proto3" json:"obligations,omitempty"`
+	Trace       *Trace             `protobuf:"bytes,5,opt,name=trace,proto3" json:"trace,omitempty"`
+	// The id of the decision record the decision log holds for this
+	// answer (ADR-040). Empty for the placeholder answer of a policy that is only in shadow mode.
+	DecisionId    string `protobuf:"bytes,6,opt,name=decision_id,json=decisionId,proto3" json:"decision_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -146,6 +149,13 @@ func (x *DecideResponse) ProtoReflect() protoreflect.Message {
 // Deprecated: Use DecideResponse.ProtoReflect.Descriptor instead.
 func (*DecideResponse) Descriptor() ([]byte, []int) {
 	return file_decision_api_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *DecideResponse) GetDecisionId() string {
+	if x != nil {
+		return x.DecisionId
+	}
+	return ""
 }
 
 func (x *DecideResponse) GetStatus() string {
@@ -722,13 +732,15 @@ const file_decision_api_proto_rawDesc = "" +
 	"\aversion\x18\x02 \x01(\x03H\x00R\aversion\x88\x01\x01\x12-\n" +
 	"\x05input\x18\x03 \x01(\v2\x17.google.protobuf.StructR\x05inputB\n" +
 	"\n" +
-	"\b_version\"\xf5\x01\n" +
+	"\b_version\"\x96\x02\n" +
 	"\x0eDecideResponse\x12\x16\n" +
 	"\x06status\x18\x01 \x01(\tR\x06status\x120\n" +
 	"\aoutcome\x18\x02 \x01(\v2\x16.google.protobuf.ValueR\aoutcome\x12\x1b\n" +
 	"\x06reason\x18\x03 \x01(\tH\x00R\x06reason\x88\x01\x01\x129\n" +
 	"\vobligations\x18\x04 \x03(\v2\x17.google.protobuf.StructR\vobligations\x126\n" +
-	"\x05trace\x18\x05 \x01(\v2 .policymanager.decision.v1.TraceR\x05traceB\t\n" +
+	"\x05trace\x18\x05 \x01(\v2 .policymanager.decision.v1.TraceR\x05trace\x12\x1f\n" +
+	"\vdecision_id\x18\x06 \x01(\tR\n" +
+	"decisionIdB\t\n" +
 	"\a_reason\"\xdc\x02\n" +
 	"\x05Trace\x12\x16\n" +
 	"\x06policy\x18\x01 \x01(\tR\x06policy\x12\x18\n" +

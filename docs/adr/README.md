@@ -62,7 +62,7 @@ Accepting a record means changing its status and date in the same commit that ca
 | [037](037-client-sdks.md) | Client SDKs are thin HTTP clients, held to one rule by a shared harness | Proposed (decided 2026-12-13; accepted when TASK-020 lands) | D33 | FEAT-008.2 |
 | [038](038-gitops-sync.md) | Git is synchronised into Studio by a command the pipeline runs | Accepted (2026-12-13) | D34 | FEAT-008.4 |
 | [039](039-kubernetes-operator.md) | A Kubernetes operator that is a client of Studio | Proposed (decided 2026-12-13; accepted when TASK-020 lands) | D35 | FEAT-008.5 |
-| [040](040-feedback-analytics.md) | Feedback analytics are a report from the stored decisions, and an override is a note on one | Proposed (decided 2026-12-13; accepted when TASK-019 lands) | D36 | FEAT-008.6 |
+| [040](040-feedback-analytics.md) | Feedback analytics are a report from the stored decisions, and an override is a note on one | Accepted (2026-12-13) | D36 | FEAT-008.6 |
 | [041](041-choices-made-without-a-record.md) | Choices made without a record | Proposed (decided 2026-12-13, accepted when TASK-027 to TASK-029 land) | D37 | |
 
 D8 (authoring layer per purpose) has no record yet; it matters later and is revisited when its phase starts. D9 (outcome-type registry) is settled with D24 in ADR-028.

@@ -84,7 +84,9 @@ Verdict does these; the library does not.
   the goroutine that asked for the decision, so hand the record to a queue
   if writing is slow. Shadow and advisory modes are only useful with it:
   the caller of a shadow policy gets no verdict, and what it would have
-  said is in the record.
+  said is in the record. `Decision.DecisionID` is the `Record.ID` of the
+  record of the answer, so the program can keep it with its own case and
+  record feedback on that decision later (ADR-040).
 - **Metrics and health.** `Bundle()` says whether there is a bundle and
   which; count decisions in the hook.
 - **Authentication.** Whoever can make the program call `Decide` can ask

@@ -31,6 +31,7 @@ import (
 	"github.com/bassemZohdy/policy-manager/core/sign"
 	"github.com/bassemZohdy/policy-manager/spec"
 	pb "github.com/bassemZohdy/policy-manager/spec/decisionpb"
+	"google.golang.org/protobuf/types/known/structpb"
 )
 
 const testKey = "0123456789abcdef0123456789abcdef"
@@ -632,6 +633,47 @@ func TestDecisionLog(t *testing.T) {
 	}
 }
 
+// ADR-040: a decide answer carries the id of its decision record, over
+// HTTP, gRPC and in a batch.
+func TestDecisionIDIsReturnedToTheCaller(t *testing.T) {
+	rt, src, sink := start(t, "PM_VERDICT_INTERFACES_GRPC_ENABLED=true", "PM_VERDICT_INTERFACES_HTTP_ENDPOINTS_BATCH=true")
+	src.Set(buildBundle(t, examplePolicy(t, "guardrail-agent-tool.yaml", 3)))
+	rt.SyncOnce(context.Background())
+	h := &httpTarget{t: t, rt: rt, src: src}
+	g := &grpcTarget{httpTarget: *h, client: dial(t, rt)}
+	in := map[string]any{"tool": "send_email", "recipientDomain": "external.com"}
+	req := map[string]any{"policy": "agent-tool-guardrail", "input": in}
+	_, viaHTTP, _ := h.post("/v1/decide", req)
+	_, viaBatch, _ := h.post("/v1/decide/batch", map[string]any{"requests": []any{req}})
+	pbIn, _ := structpb.NewStruct(in)
+	resp, err := g.client.Decide(g.ctx(), &pb.DecideRequest{Policy: "agent-tool-guardrail", Input: pbIn})
+	if err != nil {
+		t.Fatal(err)
+	}
+	batchOut := viaBatch["results"].([]any)[0].(map[string]any)["output"].(map[string]any)
+	got := map[string]string{
+		"http":  viaHTTP["decisionId"].(string),
+		"batch": batchOut["decisionId"].(string),
+		"grpc":  resp.GetDecisionId(),
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	rt.Shutdown(ctx)
+	ifaces := map[string]string{}
+	for _, r := range sink.Records() {
+		ifaces[r.ID] = r.Interface
+	}
+	for k, id := range got {
+		want := k
+		if k == "batch" {
+			want = "http"
+		}
+		if id == "" || ifaces[id] != want {
+			t.Errorf("%s: id %q is not that of a %s record: %v", k, id, want, ifaces)
+		}
+	}
+}
+
 // FEAT-004.8, exit criterion 7: operational settings never change a
 // decision. Two instances with different settings give identical outputs
 // for every vector.
@@ -948,6 +990,11 @@ func TestBatchDecide(t *testing.T) {
 		var batched any = r["output"]
 		if r["error"] != nil {
 			batched = map[string]any{"error": r["error"]}
+		}
+		// Each decision has an id of its own (ADR-040).
+		delete(single, "decisionId")
+		if m, ok := batched.(map[string]any); ok {
+			delete(m, "decisionId")
 		}
 		a, _ := json.Marshal(single)
 		b, _ := json.Marshal(batched)

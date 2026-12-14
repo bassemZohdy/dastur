@@ -269,6 +269,11 @@ func TestDecisionsHook(t *testing.T) {
 	if len(got) != 2 || got[0].Shadow || got[0].Version != 1 || !got[1].Shadow || got[1].Version != 2 || got[0].Output.Outcome != "ALLOW" || got[0].Time.IsZero() {
 		t.Fatalf("one record for the answer and one for the shadow version: %+v", got)
 	}
+	d0, _ := pm.Decide(embedded.Request{Policy: "access", Input: input})
+	if d0.DecisionID == "" || len(got) != 4 || got[2].ID != d0.DecisionID || got[3].ID == "" || got[3].ID == got[2].ID {
+		t.Errorf("the decision carries the id of its record (ADR-040): %q %+v", d0.DecisionID, got)
+	}
+	got = got[:2]
 	for _, r := range got {
 		if r.Input["card"] == "4111111111111111" || r.Input["role"] != "admin" {
 			t.Errorf("the record must be redacted: %v", r.Input)

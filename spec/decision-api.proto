@@ -56,6 +56,9 @@ message DecideResponse {
   optional string reason = 3;
   repeated google.protobuf.Struct obligations = 4;
   Trace trace = 5;
+  // The id of the decision record the decision log holds for this answer
+  // (ADR-040). Empty for the placeholder answer of a policy that is only in shadow mode.
+  string decision_id = 6;
 }
 
 message Trace {

@@ -1,6 +1,6 @@
 # ADR-040: Feedback analytics are a report from the stored decisions, and an override is a note on one
 
-- Status: Proposed (written 2026-12-11 under FEAT-008.6; decided by the owner on 2026-12-13, accepted when TASK-019 lands)
+- Status: Accepted (written 2026-12-11 under FEAT-008.6; decided by the owner on 2026-12-13; the decision id built by TASK-019)
 - Date: 2026-12-11
 - Decision ID: D36
 - Related: ADR-004, ADR-011, ADR-019, ADR-023, ADR-024, ADR-026, FR-2.16, FR-5.4, FR-5.5, FR-5.6
@@ -41,7 +41,7 @@ For overrides: a field on the decision record (records are written once and neve
 - Analytics cover what Studio stores: they need the decision store and reach back as far as its retention. There is no aggregate kept beyond it.
 - A report is computed when asked, by reading records. With PostgreSQL that is a scan of the policy's records in the period, bounded by the limit. No counters are maintained.
 - "Never decided" is about the decisions of the period. A rule that guards a rare case is listed until the case comes up; the report says so and decides nothing.
-- A decision is identified by the id of its record. Callers do not get that id today, so an override is recorded by someone who finds the decision in Studio, by its time, policy and input.
+- A decision is identified by the id of its record. The caller receives that id with the answer (`decisionId`), so a case system can record an override without a person looking the decision up. The id exists before the record is written, so a record the log dropped (full buffer) leaves an id that no stored decision has.
 - `decidedBy` is one more field of the decision record, which has no published schema.
 
 ## Open points for the owner
@@ -53,9 +53,9 @@ For overrides: a field on the decision record (records are written once and neve
 
 ## Owner's decisions (2026-12-13)
 
-The owner settled the open points on 2026-12-13. The record stays Proposed until TASK-019 builds what changed, because an accepted record does not describe code that does not exist.
+The owner settled the open points on 2026-12-13. The record was Proposed until TASK-019 built what changed, because an accepted record does not describe code that does not exist.
 
-- A decision carries an id the caller receives. TASK-019 builds it, and the record is accepted when it lands.
+- A decision carries an id the caller receives. TASK-019 built it: `decisionId` in the output (`output.schema.json`, an optional field the vectors do not compare), `decision_id` in the gRPC `DecideResponse`, and `Decision.DecisionID` in package embedded. It is the id of the decision record. A policy that is only in shadow mode has no answering record and no id. The id is not part of the evaluator's output; the runtime sets it.
 - Recording an override keeps the `audit` permission.
 - Aggregates do not outlive the retention of the records.
 - `decidedBy` stays on the decision record and out of the trace, so the output contract does not change.
