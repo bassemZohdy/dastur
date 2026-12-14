@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/bassemZohdy/policy-manager/core"
+	"github.com/bassemZohdy/policy-manager/core/evaluator"
 )
 
 // ---- what-if: replay stored inputs (FR-5.5) --------------------------------
@@ -28,6 +29,10 @@ type ReplayRequest struct {
 	Environment string          // only decisions made there; empty is all
 	From, To    time.Time       // only decisions in this time; zero is open
 	Limit       int             // the newest decisions, at most this many
+	// StandIns say what each evaluator leaf, by id, answers for every
+	// replayed decision: the recorded answer of a leaf is not kept
+	// (ADR-030), so a leaf is asked nothing and answers this.
+	StandIns map[string]any
 }
 
 // ReplayTarget says what was evaluated.
@@ -180,6 +185,11 @@ func (s *Service) Replay(ctx context.Context, id string, req ReplayRequest) (*Re
 		return nil, invalid(v, what)
 	}
 
+	standIns, e := checkStandIns(p, req.StandIns)
+	if e != nil {
+		return nil, e
+	}
+	evalCtx := evaluator.WithStandIns(ctx, standIns)
 	limit := req.Limit
 	if limit <= 0 {
 		limit = DefaultReplayLimit
@@ -214,7 +224,7 @@ func (s *Service) Replay(ctx context.Context, id string, req ReplayRequest) (*Re
 		}
 		report.Oldest = &at
 		report.Replayed++
-		out := p.Evaluate(rec.Input)
+		out := p.EvaluateContext(evalCtx, rec.Input)
 		replayed, _ := json.Marshal(out.Outcome)
 		if out.Outcome == nil {
 			replayed = nil

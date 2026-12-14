@@ -3,7 +3,7 @@ import type { ComponentChildren } from 'preact';
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { ApiError, api, can, canAnywhere, isReview, canEverywhere, canIn, clearToken, hasToken, setCurrentNamespace, setPermissions, setToken, setUnauthenticatedHandler } from './api';
 import { finishSignIn, returning, startSignIn } from './auth';
-import type { AuthInfo, Session, TraceNode, DecisionFilter, DecisionSummary, Analytics, Override, ReplayAnswer, ReplayReport, StoredDecision, Environment, Namespace, Review, Runtime, AuditEntry, Change, Doc, Draft, Issue, Output, PolicySummary, Profile, TestCase, TestReport, Validation, Version, VersionSummary } from './api';
+import type { AuthInfo, Session, TraceNode, DecisionFilter, DecisionSummary, Analytics, Override, ReplayAnswer, ReplayReport, StoredDecision, Environment, Namespace, Review, Runtime, AuditEntry, Change, Doc, Draft, Issue, Output, PolicySummary, StandIns, Profile, TestCase, TestReport, Validation, Version, VersionSummary } from './api';
 import { IssueList, JsonField, SelectField, TextField } from './fields';
 import { PolicyForm } from './form';
 import { OutcomeTypes } from './outcometypes';
@@ -282,7 +282,13 @@ function OutputView({ output }: { output: Output }) {
   );
 }
 
+const hasLeaf = (doc: Doc) => JSON.stringify(doc.body ?? null).includes('"kind":"evaluator"');
+const standInsOf = (v: unknown): StandIns | undefined => (typeof v === 'object' && v !== null && !Array.isArray(v) && Object.keys(v).length > 0 ? v as StandIns : undefined);
+const STAND_IN_HINT = 'Studio does not ask the evaluators. Name what each evaluator leaf answers, by the id of the leaf, for example {"risk-check": {"status": "FIRED", "outcome": "DENY", "reason": "Too risky"}}. Use {"status": "NOT_APPLICABLE"} for a leaf that does not apply, or {"error": "text"} for one that fails. A leaf with no answer here is unavailable.';
+
 function TestConsole({ id, doc }: { id: string; doc: Doc }) {
+  const [standIns, setStandIns] = useState<unknown>({});
+  const [ranStandIns, setRanStandIns] = useState<StandIns | undefined>(undefined);
   const [ranInput, setRanInput] = useState<Record<string, unknown> | null>(null);
   const [saved, setSaved] = useState(0);
   const [input, setInput] = useState<unknown>(() => sampleInput(doc.inputSchema));
@@ -294,8 +300,10 @@ function TestConsole({ id, doc }: { id: string; doc: Doc }) {
     setBusy(true); setError(''); setIssues([]);
     try {
       if (typeof input !== 'object' || input === null || Array.isArray(input)) throw new Error('The input must be a JSON object.');
-      setOutput(await api.testRun(doc, input as Record<string, unknown>));
+      const answers = hasLeaf(doc) ? standInsOf(standIns) : undefined;
+      setOutput(await api.testRun(doc, input as Record<string, unknown>, answers));
       setRanInput(input as Record<string, unknown>);
+      setRanStandIns(answers);
     } catch (e) {
       setOutput(null);
       if (e instanceof ApiError && e.code === 'INVALID_POLICY') { setError('Fix the errors in the policy before testing it.'); setIssues(e.details?.issues ?? []); } else setError(message(e));
@@ -306,6 +314,7 @@ function TestConsole({ id, doc }: { id: string; doc: Doc }) {
       <h3>Try the policy</h3>
       <p class="section-note">Runs the policy as it is in the editor, saved or not, with the engine the runtime uses. Nothing is stored.</p>
       <JsonField label="Input" wide value={input} onChange={setInput} rows={8} />
+      {hasLeaf(doc) && <JsonField label="Stand-in answers for evaluator leaves" wide value={standIns} onChange={setStandIns} rows={5} hint={STAND_IN_HINT} />}
       <div class="row">
         <button type="button" class="primary" onClick={run} disabled={busy}>{busy ? 'Running…' : 'Run'}</button>
         <button type="button" class="quiet" onClick={() => setInput(sampleInput(doc.inputSchema))}>Reset to an empty sample</button>
@@ -313,7 +322,7 @@ function TestConsole({ id, doc }: { id: string; doc: Doc }) {
       {error && <p class="field-error" role="alert">{error}</p>}
       <IssueList issues={issues} />
       {output && <OutputView output={output} />}
-      {output && ranInput && can('write') && <SaveCase id={id} input={ranInput} output={output} done={() => setSaved(n => n + 1)} />}
+      {output && ranInput && can('write') && <SaveCase id={id} input={ranInput} standIns={ranStandIns} output={output} done={() => setSaved(n => n + 1)} />}
       <SavedTests id={id} refresh={saved} />
     </section>
   );
@@ -331,6 +340,7 @@ function WhatIf({ id, doc }: { id: string; doc: Doc }) {
   const [error, setError] = useState('');
   const [issues, setIssues] = useState<Issue[]>([]);
   const [busy, setBusy] = useState(false);
+  const [standIns, setStandIns] = useState<unknown>({});
   useEffect(() => {
     api.listDecisions({ policy: id, limit: 1 }).then(r => setEnabled(r.enabled)).catch(() => setEnabled(false));
     api.listVersions(id).then(setVersions).catch(() => setVersions([]));
@@ -339,7 +349,7 @@ function WhatIf({ id, doc }: { id: string; doc: Doc }) {
   const run = async () => {
     setBusy(true); setError(''); setIssues([]); setReport(null);
     try {
-      setReport(await api.replay(id, target === 'editor' ? { document: doc } : { version: Number(target) }));
+      setReport(await api.replay(id, target === 'editor' ? { document: doc } : { version: Number(target) }, hasLeaf(doc) ? standInsOf(standIns) : undefined));
       setAgainst(target === 'editor' ? 'what is in the editor' : `version ${target}`);
     } catch (e) {
       if (e instanceof ApiError && e.code === 'INVALID_POLICY') { setError('Fix the errors in the policy before replaying decisions against it.'); setIssues(e.details?.issues ?? []); } else setError(message(e));
@@ -368,6 +378,7 @@ function WhatIf({ id, doc }: { id: string; doc: Doc }) {
         </div>
         <button type="button" onClick={run} disabled={busy}>{busy ? 'Replaying…' : 'Replay recorded decisions'}</button>
       </div>
+      {hasLeaf(doc) && <JsonField label="Stand-in answers for evaluator leaves" wide value={standIns} onChange={setStandIns} rows={5} hint={`${STAND_IN_HINT} The answer is used for every replayed decision.`} />}
       {error && <p class="field-error" role="alert">{error}</p>}
       <IssueList issues={issues} />
       {report && (
@@ -418,7 +429,7 @@ function WhatIf({ id, doc }: { id: string; doc: Doc }) {
 
 // SaveCase keeps the run that was just made as a saved test case: this
 // input must keep giving this status and outcome.
-function SaveCase(props: { id: string; input: Record<string, unknown>; output: Output; done: () => void }) {
+function SaveCase(props: { id: string; input: Record<string, unknown>; standIns?: StandIns; output: Output; done: () => void }) {
   const [name, setName] = useState('');
   const [error, setError] = useState('');
   const save = async () => {
@@ -428,7 +439,7 @@ function SaveCase(props: { id: string; input: Record<string, unknown>; output: O
       if (tests.some(t => t.name === name.trim())) throw new Error(`There is already a test case named ${name.trim()}.`);
       const expect: Record<string, unknown> = { status: props.output.status };
       if (props.output.outcome !== undefined) expect.outcome = props.output.outcome;
-      await api.putTests(props.id, [...tests, { name: name.trim(), input: props.input, expect }]);
+      await api.putTests(props.id, [...tests, { name: name.trim(), input: props.input, expect, ...(props.standIns ? { standIns: props.standIns } : {}) }]);
       setName(''); props.done();
     } catch (e) { setError(message(e)); }
   };

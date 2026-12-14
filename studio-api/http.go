@@ -686,11 +686,12 @@ func Handler(s *Service, o HandlerOptions) http.Handler {
 			From        *time.Time      `json:"from"`
 			To          *time.Time      `json:"to"`
 			Limit       *int            `json:"limit"`
+			StandIns    map[string]any  `json:"standIns"`
 		}
 		if e := decodeBody(w, r, o.MaxRequestBytes, false, &in); e != nil {
 			return 0, nil, e
 		}
-		req := ReplayRequest{Draft: in.Draft, Environment: in.Environment}
+		req := ReplayRequest{Draft: in.Draft, Environment: in.Environment, StandIns: in.StandIns}
 		targets := 0
 		if in.Version != nil {
 			if *in.Version < 1 {
@@ -818,6 +819,7 @@ func Handler(s *Service, o HandlerOptions) http.Handler {
 		var in struct {
 			Document json.RawMessage `json:"document"`
 			Input    *map[string]any `json:"input"`
+			StandIns map[string]any  `json:"standIns"`
 		}
 		if e := decodeBody(w, r, o.MaxRequestBytes, false, &in); e != nil {
 			return 0, nil, e
@@ -828,7 +830,7 @@ func Handler(s *Service, o HandlerOptions) http.Handler {
 		if in.Input == nil {
 			return 0, nil, errf(CodeMalformed, "missing property 'input', or it is not an object")
 		}
-		out, e := s.TestRun(r.Context(), in.Document, *in.Input)
+		out, e := s.TestRun(r.Context(), in.Document, *in.Input, in.StandIns)
 		return 200, map[string]any{"output": out}, e
 	})
 	api("GET /v1/profiles", PermRead, func(_ http.ResponseWriter, r *http.Request) (int, any, *Error) {

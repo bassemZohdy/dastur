@@ -115,3 +115,36 @@ func number(v any) (int64, bool) {
 	}
 	return 0, false
 }
+
+// StandIns are answers for evaluator leaves, by the id of the leaf: what a
+// test run, a saved test case or a replay says the leaf gives, so that a
+// policy can be tried without its evaluator (ADR-030). An answer has the
+// fields of a Scripted result (status, outcome, reason, obligations,
+// scores), or `error` for a leaf that fails.
+type StandIns map[string]map[string]any
+
+type standInsKey struct{}
+
+// WithStandIns returns a context that Core answers the named leaves from,
+// without asking their evaluators or their circuit breakers.
+func WithStandIns(ctx context.Context, s StandIns) context.Context {
+	if len(s) == 0 {
+		return ctx
+	}
+	return context.WithValue(ctx, standInsKey{}, s)
+}
+
+// StandInFor is the stand-in answer for a leaf in ctx, as a Scripted
+// evaluator and the params that make it give the answer.
+func StandInFor(ctx context.Context, node string) (Evaluator, map[string]any, bool) {
+	s, _ := ctx.Value(standInsKey{}).(StandIns)
+	a, ok := s[node]
+	if !ok {
+		return nil, nil, false
+	}
+	entry := map[string]any{"result": map[string]any(a)}
+	if msg, has := a["error"]; has {
+		entry = map[string]any{"error": fmt.Sprint(msg)}
+	}
+	return Scripted{Name: "stand-in"}, map[string]any{"script": []any{entry}}, true
+}

@@ -306,3 +306,82 @@ func TestAgentLeafRules(t *testing.T) {
 		}
 	}
 }
+
+// A stand-in answers a leaf in place of its evaluator, so a policy with a
+// leaf is testable where the evaluator is not (ADR-030, TASK-016).
+func TestStandInAnswersALeaf(t *testing.T) {
+	p, issues := compileLeaf(t, engineLeaf, "enforce", nil)
+	if p == nil {
+		t.Fatal(issues)
+	}
+	if out := p.Evaluate(map[string]any{}); cause(out) != "EVALUATOR_UNAVAILABLE" {
+		t.Fatalf("no stand-in: %+v", out)
+	}
+	ctx := evaluator.WithStandIns(context.Background(), evaluator.StandIns{
+		"risk-check": {"status": "FIRED", "outcome": "DENY", "reason": "Stand-in says no"},
+	})
+	out := p.EvaluateContext(ctx, map[string]any{})
+	if out.Outcome != "DENY" || out.Reason != "Stand-in says no" || out.Trace.Evaluated[0].Evaluator != "risk-engine" {
+		t.Errorf("fired: %+v", out)
+	}
+	ctx = evaluator.WithStandIns(context.Background(), evaluator.StandIns{"risk-check": {"status": "NOT_APPLICABLE"}})
+	if out := p.EvaluateContext(ctx, map[string]any{}); out.Outcome != "ALLOW" || !out.Trace.DefaultApplied {
+		t.Errorf("not applicable: %+v", out)
+	}
+	ctx = evaluator.WithStandIns(context.Background(), evaluator.StandIns{"risk-check": {"error": "down"}})
+	if out := p.EvaluateContext(ctx, map[string]any{}); cause(out) != "EVALUATOR_ERROR" {
+		t.Errorf("error: %+v", out)
+	}
+	ctx = evaluator.WithStandIns(context.Background(), evaluator.StandIns{"risk-check": {"status": "FIRED", "outcome": "MAYBE"}})
+	if out := p.EvaluateContext(ctx, map[string]any{}); cause(out) != "INVALID_OUTCOME" {
+		t.Errorf("an outcome that does not fit is still checked: %+v", out)
+	}
+}
+
+func TestStandInDoesNotTouchTheRealEvaluatorOrItsBreaker(t *testing.T) {
+	f := &fake{typ: evaluator.TypeEngine}
+	f.set(broken)
+	p, _ := compileLeaf(t, engineLeaf, "enforce", evaluator.NewRegistry(f))
+	ctx := evaluator.WithStandIns(context.Background(), evaluator.StandIns{"risk-check": {"error": "x"}})
+	for i := 0; i < 5; i++ {
+		p.EvaluateContext(ctx, map[string]any{})
+	}
+	if f.calls.Load() != 0 {
+		t.Errorf("the evaluator was called %d times", f.calls.Load())
+	}
+	if out := p.Evaluate(map[string]any{}); cause(out) != "EVALUATOR_ERROR" {
+		t.Errorf("the circuit must still be closed: %+v", out)
+	}
+}
+
+func TestTestCaseWithStandIns(t *testing.T) {
+	p, _ := compileLeaf(t, engineLeaf, "enforce", nil)
+	cases, err := core.ParseTestCases("t.yaml", []byte(`
+tests:
+  - name: leaf denies
+    input: {}
+    standIns: {risk-check: {status: FIRED, outcome: DENY, reason: no}}
+    expect: {outcome: DENY}
+  - name: leaf does not apply
+    input: {}
+    standIns: {risk-check: {status: NOT_APPLICABLE}}
+    expect: {outcome: ALLOW}
+  - name: unknown leaf
+    input: {}
+    standIns: {nope: {status: NOT_APPLICABLE}}
+    expect: {outcome: ALLOW}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	rep := p.RunTests(cases)
+	if !rep.Results[0].Passed || !rep.Results[1].Passed {
+		t.Errorf("%+v", rep.Results)
+	}
+	if rep.Results[2].Passed || !strings.Contains(rep.Summary(), "nope") {
+		t.Errorf("a stand-in for a node that is no leaf fails the case: %s", rep.Summary())
+	}
+	if _, err := core.ParseTestCases("t.yaml", []byte(`tests: [{name: a, input: {}, standIns: {x: {status: MAYBE}}, expect: {status: FIRED}}]`)); err == nil {
+		t.Error("a bad stand-in status is refused")
+	}
+}

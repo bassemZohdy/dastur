@@ -230,15 +230,19 @@ func (p *Policy) askLeaf(n *node, in evalInput) result {
 		}
 		req.Input, req.Text, req.Labels = nil, text, c.labels
 	}
-	if l.ev == nil {
-		return ind(CauseEvaluatorUnavailable, "evaluator %s is not available here", l.name)
-	}
-	if !l.allow(time.Now()) {
-		return ind(CauseEvaluatorUnavailable, "evaluator %s failed %d times in a row and is not asked again for %s", l.name, l.failures, l.cooldown)
-	}
 	parent := in.ctx
 	if parent == nil {
 		parent = context.Background()
+	}
+	ev, standIn := l.ev, false
+	if e, params, ok := evaluator.StandInFor(parent, n.id); ok {
+		ev, req.Params, standIn = e, params, true
+	}
+	if ev == nil {
+		return ind(CauseEvaluatorUnavailable, "evaluator %s is not available here", l.name)
+	}
+	if !standIn && !l.allow(time.Now()) {
+		return ind(CauseEvaluatorUnavailable, "evaluator %s failed %d times in a row and is not asked again for %s", l.name, l.failures, l.cooldown)
 	}
 	ctx, cancel := context.WithTimeout(parent, l.timeout)
 	defer cancel()
@@ -255,7 +259,7 @@ func (p *Policy) askLeaf(n *node, in evalInput) result {
 				done <- answer{err: fmt.Errorf("the evaluator panicked: %v", r)}
 			}
 		}()
-		res, err := l.ev.Evaluate(ctx, req)
+		res, err := ev.Evaluate(ctx, req)
 		done <- answer{res, err}
 	}()
 	var a answer
@@ -268,13 +272,17 @@ func (p *Policy) askLeaf(n *node, in evalInput) result {
 		a.err = l.classify.checkScores(a.res.Scores)
 	}
 	if a.err != nil {
-		l.record(false, time.Now())
+		if !standIn {
+			l.record(false, time.Now())
+		}
 		if errors.Is(a.err, context.DeadlineExceeded) || ctx.Err() == context.DeadlineExceeded {
 			return ind(CauseEvaluatorTimeout, "evaluator %s did not answer within %s", l.name, l.timeout)
 		}
 		return ind(CauseEvaluatorError, "evaluator %s: %v", l.name, a.err)
 	}
-	l.record(true, time.Now())
+	if !standIn {
+		l.record(true, time.Now())
+	}
 	if c := l.classify; c != nil {
 		// Only the labels the policy asks about are kept: what else a
 		// classifier returns is not part of the decision.

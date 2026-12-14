@@ -27,7 +27,8 @@ export interface Output {
   };
 }
 
-export interface TestCase { name: string; input: Record<string, unknown>; expect: Record<string, unknown> }
+export type StandIns = Record<string, Record<string, unknown>>;
+export interface TestCase { name: string; input: Record<string, unknown>; expect: Record<string, unknown>; standIns?: StandIns }
 export interface TestReport { passed: boolean; total: number; failed: number; results: { name: string; passed: boolean; failures?: string[]; output: Output }[] }
 export interface Change { path: string; op: 'added' | 'removed' | 'changed' | 'moved'; from?: unknown; to?: unknown }
 
@@ -169,7 +170,7 @@ export const api = {
   listVersions: (id: string) => call<{ versions: VersionSummary[] }>('GET', `/v1/policies/${id}/versions`).then(r => r.versions),
   getVersion: (id: string, version: number) => call<Version>('GET', `/v1/policies/${id}/versions/${version}`),
   validate: (document: Doc) => call<Validation>('POST', '/v1/validate', { document }),
-  testRun: (document: Doc, input: Record<string, unknown>) => call<{ output: Output }>('POST', '/v1/test-run', { document, input }).then(r => r.output),
+  testRun: (document: Doc, input: Record<string, unknown>, standIns?: StandIns) => call<{ output: Output }>('POST', '/v1/test-run', { document, input, ...(standIns ? { standIns } : {}) }).then(r => r.output),
   getTests: (id: string) => call<{ tests: TestCase[] }>('GET', `/v1/policies/${id}/tests`).then(r => r.tests),
   putTests: (id: string, tests: TestCase[]) => call<{ tests: TestCase[] }>('PUT', `/v1/policies/${id}/tests`, { tests }).then(r => r.tests),
   runTests: (id: string) => call<TestReport>('POST', `/v1/policies/${id}/tests/run`),
@@ -204,7 +205,7 @@ export const api = {
     if (f.from) params.set('from', f.from);
     return call<Analytics>('GET', `/v1/policies/${id}/analytics?${params}`);
   },
-  replay: (id: string, target: { version: number } | { document: Doc }) => call<ReplayReport>('POST', `/v1/policies/${id}/replay`, target),
+  replay: (id: string, target: { version: number } | { document: Doc }, standIns?: StandIns) => call<ReplayReport>('POST', `/v1/policies/${id}/replay`, standIns ? { ...target, standIns } : target),
   listRuntimes: () => call<{ runtimes: Runtime[] }>('GET', '/v1/runtimes').then(r => r.runtimes),
   listProfiles: () => call<{ profiles: Profile[] }>('GET', '/v1/profiles').then(r => r.profiles),
 };

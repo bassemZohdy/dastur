@@ -2,11 +2,13 @@ package core
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"sort"
 	"strings"
 
+	"github.com/bassemZohdy/policy-manager/core/evaluator"
 	"github.com/bassemZohdy/policy-manager/spec"
 )
 
@@ -17,6 +19,9 @@ type TestCase struct {
 	Name   string
 	Input  map[string]any
 	Expect map[string]any
+	// StandIns say what each evaluator leaf, by its id, answers in this
+	// case, so the case does not need the evaluator (ADR-030).
+	StandIns evaluator.StandIns
 }
 
 // TestResult is the result of one test case.
@@ -58,6 +63,12 @@ func ParseTestCases(name string, raw []byte) ([]TestCase, error) {
 			return nil, fmt.Errorf("%s: two test cases are named %q", name, c.Name)
 		}
 		seen[c.Name] = true
+		if si, ok := m["standIns"].(map[string]any); ok {
+			c.StandIns = evaluator.StandIns{}
+			for node, a := range si {
+				c.StandIns[node] = a.(map[string]any)
+			}
+		}
 		cases = append(cases, c)
 	}
 	return cases, nil
@@ -68,8 +79,11 @@ func ParseTestCases(name string, raw []byte) ([]TestCase, error) {
 func (p *Policy) RunTests(cases []TestCase) TestReport {
 	rep := TestReport{Passed: true, Total: len(cases), Results: []TestResult{}}
 	for _, c := range cases {
-		out := p.Evaluate(c.Input)
+		out := p.EvaluateContext(evaluator.WithStandIns(context.Background(), c.StandIns), c.Input)
 		res := TestResult{Name: c.Name, Output: out}
+		if err := p.CheckStandIns(c.StandIns); err != nil {
+			res.Failures = append(res.Failures, "standIns: "+err.Error())
+		}
 		keys := make([]string, 0, len(c.Expect))
 		for k := range c.Expect {
 			keys = append(keys, k)
@@ -192,4 +206,43 @@ func plainEqual(a, b any) bool {
 		return true
 	}
 	return a == b
+}
+
+// CheckStandIns reports a stand-in answer for a node that is not an
+// evaluator leaf of the policy, which would otherwise be ignored silently.
+func (p *Policy) CheckStandIns(s evaluator.StandIns) error {
+	known := map[string]bool{}
+	for _, l := range p.leaves {
+		known[l.Node] = true
+	}
+	var bad []string
+	for node := range s {
+		if !known[node] {
+			bad = append(bad, node)
+		}
+	}
+	sort.Strings(bad)
+	if len(bad) > 0 {
+		return fmt.Errorf("%s is not an evaluator leaf of this policy", strings.Join(bad, ", "))
+	}
+	return nil
+}
+
+// ParseStandIns checks stand-in answers given outside a test-cases
+// document, in a test run or a replay, against the same schema.
+func ParseStandIns(v map[string]any) (evaluator.StandIns, error) {
+	if len(v) == 0 {
+		return nil, nil
+	}
+	cases, err := ParseTestCases("standIns.json", mustJSON(map[string]any{"tests": []any{map[string]any{
+		"name": "standIns", "input": map[string]any{}, "standIns": v, "expect": map[string]any{"status": Fired}}}}))
+	if err != nil {
+		return nil, fmt.Errorf("standIns: %s", strings.TrimPrefix(err.Error(), "standIns.json: "))
+	}
+	return cases[0].StandIns, nil
+}
+
+func mustJSON(v any) []byte {
+	raw, _ := json.Marshal(v)
+	return raw
 }

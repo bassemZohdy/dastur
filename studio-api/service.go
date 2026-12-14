@@ -260,7 +260,10 @@ func invalid(v Validation, what string) *Error {
 
 // TestRun evaluates a document, saved or not, against a sample input
 // (FR-2.5). Nothing is stored.
-func (s *Service) TestRun(ctx context.Context, raw json.RawMessage, input map[string]any) (core.Output, *Error) {
+//
+// standIns say what each evaluator leaf, by id, answers in this run, so a
+// policy with leaves can be tried without its evaluators (ADR-030).
+func (s *Service) TestRun(ctx context.Context, raw json.RawMessage, input map[string]any, standIns map[string]any) (core.Output, *Error) {
 	doc, e := s.decodeDocument(raw)
 	if e != nil {
 		return core.Output{}, e
@@ -269,7 +272,24 @@ func (s *Service) TestRun(ctx context.Context, raw json.RawMessage, input map[st
 	if !v.Valid {
 		return core.Output{}, invalid(v, "the document")
 	}
-	return p.Evaluate(input), nil
+	answers, e := checkStandIns(p, standIns)
+	if e != nil {
+		return core.Output{}, e
+	}
+	return p.EvaluateContext(evaluator.WithStandIns(ctx, answers), input), nil
+}
+
+// checkStandIns validates the stand-in answers of a request against the
+// schema and the leaves of the policy.
+func checkStandIns(p *core.Policy, raw map[string]any) (evaluator.StandIns, *Error) {
+	answers, err := core.ParseStandIns(raw)
+	if err == nil {
+		err = p.CheckStandIns(answers)
+	}
+	if err != nil {
+		return nil, errf(CodeMalformed, "%v", err)
+	}
+	return answers, nil
 }
 
 func stringField(doc map[string]any, key string) string {
