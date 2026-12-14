@@ -117,6 +117,9 @@ type Service struct {
 	// ReviewRequired: every publish and promotion waits for the approval
 	// of a second person (FR-2.15). A namespace can require it for itself.
 	ReviewRequired bool
+	// ReviewEnvironments limits review to changes that reach these
+	// environments (ADR-025); empty means every environment.
+	ReviewEnvironments []string
 	// PeopleKnown: Studio can tell people apart (auth.mode oidc), so the
 	// approval of a second person means something.
 	PeopleKnown    bool

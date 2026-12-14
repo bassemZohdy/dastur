@@ -147,12 +147,18 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Runtime, error
 	if err != nil {
 		return nil, fmt.Errorf("namespaces.file: %w", err)
 	}
+	var reviewEnvs []string
+	if v := cfg.String("review.environments"); v != "" {
+		if reviewEnvs, err = ParseEnvironments(v); err != nil {
+			return nil, fmt.Errorf("review.environments: %w", err)
+		}
+	}
 	shares, err := ParseRolloutShares(cfg.String("distribution.rollout.initialShare"), environments)
 	if err != nil {
 		return nil, fmt.Errorf("distribution.rollout.initialShare: %w", err)
 	}
 	r.svc = &Service{
-		Store: store, Engines: engines, Evaluators: leafEvaluators, Profiles: profiles, Environments: environments, Namespaces: namespaces, ReviewRequired: cfg.Bool("review.required"),
+		Store: store, Engines: engines, Evaluators: leafEvaluators, Profiles: profiles, Environments: environments, Namespaces: namespaces, ReviewRequired: cfg.Bool("review.required"), ReviewEnvironments: reviewEnvs,
 		RolloutShares:    shares,
 		DecisionsEnabled: cfg.Bool("decisions.enabled"), DecisionRetention: cfg.Duration("decisions.retention"),
 		MaxPolicyBytes: int(cfg.Int("limits.maxPolicyBytes")), MaxRules: int(cfg.Int("limits.maxRulesPerPolicy")), Now: opts.Now,

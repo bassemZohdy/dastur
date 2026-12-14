@@ -1,0 +1,10 @@
+# Invalid: review can be required only for environments that studio.environments lists (ADR-025).
+studio:
+  registry:
+    store: memory
+  auth:
+    mode: token
+    token: "0123456789abcdef0123"
+  environments: dev,prod
+  review:
+    environments: prd

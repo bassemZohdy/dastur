@@ -40,9 +40,13 @@ type ReviewOutcome struct {
 	Promotion *PromotionView  `json:"promotion,omitempty"`
 }
 
-// reviewRequired says whether changes to the policies of a namespace wait
-// for a review.
-func (s *Service) reviewRequired(namespace string) bool {
+// reviewRequired says whether a change to the policies of a namespace that
+// reaches an environment waits for a review. studio.review.environments,
+// when set, limits review to those environments and asks for it there.
+func (s *Service) reviewRequired(namespace, environment string) bool {
+	if len(s.ReviewEnvironments) > 0 {
+		return slices.Contains(s.ReviewEnvironments, environment)
+	}
 	if s.ReviewRequired {
 		return true
 	}
@@ -55,7 +59,7 @@ func (s *Service) reviewRequired(namespace string) bool {
 // ReviewRequiredAnywhere reports whether any policy can need a review, for
 // the check at startup that people can be told apart.
 func (s *Service) ReviewRequiredAnywhere() bool {
-	return s.ReviewRequired || slices.ContainsFunc(s.Namespaces, func(n Namespace) bool { return n.Review == "required" })
+	return s.ReviewRequired || len(s.ReviewEnvironments) > 0 || slices.ContainsFunc(s.Namespaces, func(n Namespace) bool { return n.Review == "required" })
 }
 
 // authorsSince lists who wrote the draft: everyone who created, saved or
@@ -111,7 +115,7 @@ func (s *Service) RequestPublish(ctx context.Context, id string, revision *int, 
 		if err != nil {
 			return err
 		}
-		if !s.reviewRequired(ns) {
+		if !s.reviewRequired(ns, s.firstEnvironment()) {
 			// What the publisher wrote goes to the audit log also when
 			// nobody has to review it (a GitOps sync writes its commit).
 			var extra map[string]any
@@ -179,7 +183,7 @@ func (s *Service) RequestPromote(ctx context.Context, id string, version int, en
 		if err != nil {
 			return err
 		}
-		if !s.reviewRequired(ns) {
+		if !s.reviewRequired(ns, environment) {
 			out.Promotion, err = s.promoteTx(ctx, tx, id, version, environment, false, nil)
 			return err
 		}

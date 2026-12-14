@@ -36,6 +36,7 @@ Recorded without a change:
 - **The session token is kept in the browser's session storage**, and Studio has no server-side sign-out: a token is valid until it expires. The content security policy forbids inline and foreign scripts.
 - **mTLS accepts every certificate of the configured authority.** There is no list of allowed subjects; use an authority that issues only to callers.
 - **A promotion needs only the `publish` permission**, for every environment. Per-environment roles are part of Phase 3 (review workflow).
+- **Review can be switched off, or narrowed to chosen environments, in configuration** (`studio.review.required`, `studio.review.environments`, ADR-025). There is no emergency bypass, and Studio's audit log does not record a configuration change, so it will not show when review stopped applying. Keep the configuration in version control and watch its history.
 - **`/readyz` shows the last sync error without authentication**, which can name the bundle address. The operations interface listens on loopback by default, and Verdict warns when it does not.
 - **No `Strict-Transport-Security` header** when Studio serves TLS itself. Deployments that terminate TLS at a proxy set it there.
 
