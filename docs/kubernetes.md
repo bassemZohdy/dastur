@@ -29,6 +29,9 @@ maintenance-window   maintenance-window   Published   3         2d
 
 A client of two APIs. It lists and watches `Policy` objects, asks Studio to publish what each says through the same calls a person's publish makes, and patches the status of the object. It evaluates nothing, signs nothing, holds no state, and serves nothing but `/healthz` and `/readyz`.
 
+The CI image smoke test starts the container without a Studio URL. It must
+exit with `operator.studio.url is required: the operator has nowhere to bring policies to`.
+
 Decisions do not pass through it and do not depend on it. Verdict gets its bundles from Studio as always. If the operator is down, objects are not brought into Studio until it is back; nothing that is already published changes.
 
 ## Install

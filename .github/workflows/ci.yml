@@ -71,6 +71,41 @@ jobs:
       - name: Leaves answered by OPA
         run: PM_TEST_OPA="$RUNNER_TEMP/bin/opa" go test -count=1 -v -run TestAgainstOPA ./evaluators/
 
+  component-images:
+    name: ${{ matrix.component }} container smoke test
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - component: mirror
+            missing_upstream: 'mirror.upstream.url is required: the mirror has nothing to serve without an upstream'
+          - component: operator
+            missing_upstream: 'operator.studio.url is required: the operator has nowhere to bring policies to'
+    env:
+      COMPONENT: ${{ matrix.component }}
+      IMAGE: policy-manager/${{ matrix.component }}:ci
+      MISSING_UPSTREAM: ${{ matrix.missing_upstream }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Build the image
+        run: docker build --file "$COMPONENT/Dockerfile" --tag "$IMAGE" .
+      - name: Verify the configured user is non-root
+        run: |
+          user=$(docker image inspect --format '{{.Config.User}}' "$IMAGE")
+          if [[ ! "$user" =~ ^[1-9][0-9]*(:[0-9]+)?$ ]]; then
+            echo "Expected a non-root numeric UID for $IMAGE, got '$user'" >&2
+            exit 1
+          fi
+      - name: Run the image without an upstream
+        run: |
+          status=0
+          output=$(timeout --kill-after=5s 30s docker run --rm --network none "$IMAGE" 2>&1) || status=$?
+          printf '%s\n' "$output"
+          if [[ "$status" -ne 1 || "$output" != *"$MISSING_UPSTREAM"* ]]; then
+            echo "Expected exit 1 with the missing upstream error, got exit $status" >&2
+            exit 1
+          fi
+
   # The operator and the manifests of deploy/kubernetes against Kubernetes
   # itself: a real kube-apiserver with etcd, and nothing else of a cluster.
   # The test is skipped where the binaries are not named, so it runs here.

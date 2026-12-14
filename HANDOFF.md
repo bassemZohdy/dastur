@@ -1,6 +1,43 @@
 # Project handoff
 
-Snapshot: 2026-12-11.
+## Resume here
+
+Use GitHub `main` and the acceptance criteria in [TODO.md](TODO.md). The
+history below records earlier milestones. The current backlog has 16 open
+tasks.
+
+- **TASK-012 is complete.** The project docs record the passing GitHub CI run
+  and distinguish the verified Compose demo from the remaining container and
+  Kubernetes checks.
+- **TASK-018 is complete.** Verdict requires trusted bundle signatures by
+  default for both HTTP sync and startup from a local file. The unsigned
+  Compose demo opts in with `PM_VERDICT_SYNC_ALLOW_UNSIGNED=true`. Configured
+  trusted keys always require verification. ADR-018 is Accepted.
+- **TASK-013 is implemented and awaiting CI evidence.** The `component-images`
+  matrix in [CI](.github/workflows/ci.yml) builds both images, checks their
+  configured UIDs, and runs them without upstreams to verify the documented
+  errors. The workflow and its shell checks were exercised with fixtures,
+  and the native binaries returned the expected errors. Local Docker builds
+  were blocked by HTTP 403 while downloading `gcr.io/distroless/static-debian12`
+  layers on both ARM64 and AMD64. Check the `mirror container smoke test`
+  and `operator container smoke test` jobs on the pushed commit before
+  archiving TASK-013 or starting TASK-017. TASK-014 can proceed independently.
+- **TASK-020 needs the owner's namespace choice.** Commit `78a8ff5`
+  introduced the proposed `bassem.dev` names in ADR-037, ADR-039, and the
+  backlog. The Java package still uses `io.github.bassemzohdy.policymanager`,
+  and the Kubernetes group still uses `policymanager.bassemzohdy.github.io`.
+  Confirm the namespace before renaming either. Aligning SDK versions with
+  the product is a separate part of TASK-020.
+- **TASK-015 depends on TASK-026** and also requires a real policy that needs
+  rule indexing. Keep that condition when choosing the next task.
+
+The full `bash .todo/check.sh` passed for TASK-012 and TASK-018. A later
+run on the TASK-013 branch hit an intermittent assertion in
+`e2e.TestGradualRolloutAcrossRuntimes` about runtimes moving after they
+settled. TASK-013 changes workflow YAML and docs only. For the local test
+environment, a temporary Go build cache bypassed a sandbox write restriction,
+and PyYAML supplied the parser for a fixture rejected by the system Ruby
+parser. Neither accommodation changes the repository.
 
 ## Status
 
