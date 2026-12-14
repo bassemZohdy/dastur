@@ -83,3 +83,7 @@ To check files without any Studio, use `pm validate` and `pm test`.
 - **It is not a transaction.** Policies are published one after another. If Studio refuses the third, the first two are published; the run reports it and exits 1, and the next run picks up where this one stopped.
 - **It does not merge.** A draft that somebody saved in Studio's editor for a policy of the directory is replaced, and the run says so. Keep one source of truth per policy: the repository, or the editor.
 - **Shared outcome types and profiles** are not synchronised. A policy that names a shared outcome type must carry the definition, as for `pm validate`.
+
+## Retiring and review
+
+Where a change to an environment needs a review (`studio.review.*`, ADR-025), retiring a policy does too: `pm sync --prune` and the operator's deletion handling get a pending review of kind `retire` instead of a retirement, report it as waiting, and the policy leaves the bundles when a second person approves. Retiring is also refused while a gradual rollout is in progress in an environment the policy is active in, because it is not staged and would finish the rollout for the other policies.

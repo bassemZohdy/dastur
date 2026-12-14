@@ -770,12 +770,25 @@ func Handler(s *Service, o HandlerOptions) http.Handler {
 		d, e := s.Rollback(r.Context(), id, *in.Version, in.Revision)
 		return 200, d, e
 	})
-	api("POST /v1/policies/{id}/retire", PermPublish, func(_ http.ResponseWriter, r *http.Request) (int, any, *Error) {
+	api("POST /v1/policies/{id}/retire", PermPublish, func(w http.ResponseWriter, r *http.Request) (int, any, *Error) {
 		id, e := pathID(r)
 		if e != nil {
 			return 0, nil, e
 		}
-		p, e := s.Retire(r.Context(), id)
+		var in struct {
+			Comment string `json:"comment"`
+		}
+		if e := decodeBody(w, r, o.MaxRequestBytes, true, &in); e != nil {
+			return 0, nil, e
+		}
+		out, e := s.RequestRetire(r.Context(), id, in.Comment)
+		if e != nil {
+			return 0, nil, e
+		}
+		if out.Review != nil {
+			return 202, out.Review, nil // it waits for a review
+		}
+		p, e := s.GetPolicy(r.Context(), id)
 		return 200, p, e
 	})
 	api("POST /v1/policies/{id}/unretire", PermPublish, func(_ http.ResponseWriter, r *http.Request) (int, any, *Error) {

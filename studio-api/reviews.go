@@ -13,6 +13,7 @@ import (
 const (
 	ReviewPublish = "publish"
 	ReviewPromote = "promote"
+	ReviewRetire  = "retire"
 
 	ReviewPending   = "pending"
 	ReviewApproved  = "approved"
@@ -258,6 +259,7 @@ func (s *Service) ApproveReview(ctx context.Context, id int64, reason string) (*
 		return nil, e
 	}
 	out := &ReviewOutcome{}
+	var retired map[string]string
 	err := s.Store.Update(ctx, func(tx Tx) error {
 		r, err := pending(tx, id)
 		if err != nil {
@@ -278,6 +280,10 @@ func (s *Service) ApproveReview(ctx context.Context, id int64, reason string) (*
 				return err
 			}
 			r.Version = out.Version.Version
+		case ReviewRetire:
+			if retired, err = s.retireTx(ctx, tx, r.PolicyID, extra); err != nil {
+				return err
+			}
 		default:
 			if out.Promotion, err = s.promoteTx(ctx, tx, r.PolicyID, r.Version, r.Environment, false, extra); err != nil {
 				return err
@@ -300,6 +306,7 @@ func (s *Service) ApproveReview(ctx context.Context, id int64, reason string) (*
 	if out.Promotion != nil {
 		s.announce(out.Promotion.Environment, out.Promotion.Bundle)
 	}
+	s.announceAll(retired)
 	return out, nil
 }
 
@@ -366,9 +373,11 @@ func reviewDetails(r *Review) map[string]any {
 	if r.Version != 0 {
 		d["version"] = r.Version
 	}
-	if r.Kind == ReviewPublish {
+	switch r.Kind {
+	case ReviewPublish:
 		d["revision"] = r.Revision
-	} else {
+	case ReviewRetire:
+	default:
 		d["environment"] = r.Environment
 	}
 	if r.Reason != "" {

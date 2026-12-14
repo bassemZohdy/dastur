@@ -2628,7 +2628,7 @@ components:
       required: [id, kind, policy, status, requestedBy, requestedAt]
       properties:
         id: { type: integer, minimum: 1 }
-        kind: { enum: [publish, promote] }
+        kind: { enum: [publish, promote, retire] }
         policy: { type: string }
         namespace: { type: string }
         revision: { type: integer, minimum: 1, description: 'publish: the draft revision asked to be published.' }

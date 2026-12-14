@@ -424,6 +424,13 @@ func (c *Client) Apply(doc map[string]any, tests json.RawMessage, note string) (
 // Retire takes a policy out of every environment (ADR-038). Its versions,
 // draft and audit entries stay. Retiring a retired policy does nothing.
 func (c *Client) Retire(id string) error {
-	_, err := c.Call(http.MethodPost, policyPath(id)+"/retire", nil, nil)
+	var review struct {
+		ID int64 `json:"id"`
+	}
+	status, err := c.Call(http.MethodPost, policyPath(id)+"/retire", nil, &review)
+	if err == nil && status == http.StatusAccepted {
+		// Where review is required, retiring waits for a second person.
+		return fmt.Errorf("retiring %s waits for review %d: it takes effect when another person approves it", id, review.ID)
+	}
 	return err
 }
