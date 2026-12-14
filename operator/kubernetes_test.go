@@ -358,9 +358,6 @@ func TestAgainstKubernetes(t *testing.T) {
 	if status, _ := c.do("GET", "/apis/"+operator.Group+"/"+operator.Version+"/policies", operatorToken, "", nil); status != 403 {
 		t.Errorf("the operator may list every namespace: %d", status)
 	}
-	if status, _ := c.do("PATCH", path, operatorToken, "application/merge-patch+json", patch); status != 403 {
-		t.Errorf("the operator may change the spec of an object: %d", status)
-	}
 	if status, _ := c.do("DELETE", path, operatorToken, "", nil); status != 403 {
 		t.Errorf("the operator may delete an object: %d", status)
 	}
@@ -375,11 +372,18 @@ func TestAgainstKubernetes(t *testing.T) {
 		t.Errorf("an object outside the watched namespace was touched: %+v", p.Status)
 	}
 
-	// A deleted object is gone from the cluster; the policy stays in Studio.
+	// A deleted object waits for the operator, which retires the policy in
+	// Studio and then lets it go; the history stays.
 	if status, m := c.do("DELETE", path, adminToken, "", nil); status != 200 {
 		t.Fatalf("delete: %d %v", status, m["message"])
 	}
-	time.Sleep(300 * time.Millisecond)
+	for deadline := time.Now().Add(15 * time.Second); ; time.Sleep(100 * time.Millisecond) {
+		if status, _ := c.do("GET", path, adminToken, "", nil); status == 404 {
+			break
+		} else if time.Now().After(deadline) {
+			t.Fatalf("the deleted object was not released by the operator: %d", status)
+		}
+	}
 	req, _ = http.NewRequest("GET", "http://"+st.Addr()+"/v1/policies/maintenance-window", nil)
 	req.Header.Set("Authorization", "Bearer "+studioToken)
 	resp, err = http.DefaultClient.Do(req)
@@ -389,7 +393,7 @@ func TestAgainstKubernetes(t *testing.T) {
 	var sum map[string]any
 	json.NewDecoder(resp.Body).Decode(&sum)
 	resp.Body.Close()
-	if sum["latestVersion"] != float64(2) {
+	if sum["latestVersion"] != float64(2) || sum["retired"] != true {
 		t.Errorf("the policy in Studio after the object was deleted: %v", sum)
 	}
 }

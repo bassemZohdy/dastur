@@ -86,6 +86,7 @@ type (
 		ScopeKind     string     `json:"scopeKind,omitempty"`
 		LatestVersion int        `json:"latestVersion,omitempty"`
 		HasDraft      bool       `json:"hasDraft"`
+		Retired       bool       `json:"retired,omitempty"`
 		DraftValid    *bool      `json:"draftValid,omitempty"`
 		UpdatedAt     *time.Time `json:"updatedAt,omitempty"`
 		// Deployed lists the environments the policy is active in, in
@@ -373,6 +374,9 @@ func (s *Service) summary(tx Tx, id string) (*PolicySummary, error) {
 	}
 	sum := summarize(id, draft, latest)
 	if sum.Deployed, err = s.deployedIn(tx, id); err != nil {
+		return nil, err
+	}
+	if sum.Retired, err = tx.Retired(id); err != nil {
 		return nil, err
 	}
 	return &sum, nil
@@ -718,6 +722,18 @@ func (s *Service) publishChecked(ctx context.Context, tx Tx, id string, revision
 	}
 	if err := tx.DeleteDraft(id); err != nil {
 		return nil, err
+	}
+	if retired, err := tx.Retired(id); err != nil {
+		return nil, err
+	} else if retired {
+		// Publishing a retired policy brings it back.
+		if err := tx.SetRetired(id, false); err != nil {
+			return nil, err
+		}
+		if extra == nil {
+			extra = map[string]any{}
+		}
+		extra["unretired"] = true
 	}
 	// A request to publish this draft that is not the one being approved
 	// has nothing left to approve.

@@ -16,7 +16,7 @@ go build -o pm ./cli/cmd/pm
 | `pm test [--json] [--tests FILE] POLICY` | Validates the policy, then runs its test cases. | no |
 | `pm diff [--json] OLD NEW` | Lists the differences between two policy documents. | only for `studio:` references |
 | `pm publish [--tests FILE] [--note TEXT] [--studio URL] POLICY` | Validates and tests locally, then saves the draft and the test cases in Studio and publishes. | yes |
-| `pm sync [--dry-run] [--note TEXT] [--json] [--studio URL] DIRECTORY` | Brings every policy file under DIRECTORY into Studio: validates and tests them all, shows what differs, publishes what differs. See [docs/gitops.md](../docs/gitops.md). | yes |
+| `pm sync [--dry-run] [--prune] [--note TEXT] [--json] [--studio URL] DIRECTORY` | Brings every policy file under DIRECTORY into Studio: validates and tests them all, shows what differs, publishes what differs; with `--prune` retires the policies DIRECTORY no longer has. See [docs/gitops.md](../docs/gitops.md). | yes |
 | `pm promote --policy ID --version N --to ENVIRONMENT [--studio URL]` | Makes a published version active in an environment (ADR-020). `publish` already makes a new version active in the first environment. | yes |
 | `pm keygen --out FILE` | Makes an Ed25519 key pair for signing bundles (ADR-018). The private key is written to FILE, readable only by its owner; the public key is printed. | no |
 | `pm version` | Prints the version of the command line. | no |

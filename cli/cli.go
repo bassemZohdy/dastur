@@ -45,7 +45,7 @@ Usage:
   pm test     [--json] [--tests FILE] POLICY
   pm diff     [--json] OLD NEW
   pm publish  [--tests FILE] [--note TEXT] [--studio URL] POLICY
-  pm sync     [--dry-run] [--note TEXT] [--json] [--studio URL] DIRECTORY
+  pm sync     [--dry-run] [--prune] [--note TEXT] [--json] [--studio URL] DIRECTORY
   pm promote  --policy ID --version N --to ENVIRONMENT [--studio URL]
   pm keygen   --out FILE
   pm version

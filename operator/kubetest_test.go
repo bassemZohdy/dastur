@@ -87,6 +87,7 @@ func newAPIServer(t *testing.T) *apiServer {
 		a.listOrWatch(w, r, r.PathValue("namespace"))
 	})
 	mux.HandleFunc("PATCH "+collection+"/namespaces/{namespace}/policies/{name}/status", a.patchStatus)
+	mux.HandleFunc("PATCH "+collection+"/namespaces/{namespace}/policies/{name}", a.patchMetadata)
 	a.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		a.mu.Lock()
 		want := "Bearer " + a.token
@@ -157,6 +158,11 @@ func (a *apiServer) apply(namespace, name string, specYAML string) error {
 		if st, ok := old["status"]; ok {
 			object["status"] = st
 		}
+		for _, k := range []string{"finalizers", "deletionTimestamp"} {
+			if v, ok := meta[k]; ok {
+				object["metadata"].(map[string]any)[k] = v
+			}
+		}
 	}
 	if err := a.validate(object); err != nil {
 		return err
@@ -170,10 +176,73 @@ func (a *apiServer) delete(namespace, name string) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	key := namespace + "/" + name
-	if object := a.objects[key]; object != nil {
+	object := a.objects[key]
+	if object == nil {
+		return
+	}
+	// An object with finalizers stays, marked, until they are removed.
+	meta := object["metadata"].(map[string]any)
+	if f, _ := meta["finalizers"].([]any); len(f) > 0 {
+		if meta["deletionTimestamp"] == nil {
+			meta["deletionTimestamp"] = time.Now().UTC().Format(time.RFC3339)
+			a.record("MODIFIED", object)
+		}
+		return
+	}
+	delete(a.objects, key)
+	a.record("DELETED", object)
+}
+
+// exists reports whether the object is still in the cluster.
+func (a *apiServer) exists(namespace, name string) bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.objects[namespace+"/"+name] != nil
+}
+
+// patchMetadata takes a merge patch of the finalizers, as the API server
+// does for the main resource; a resource version that is not the current
+// one is a conflict. An object that is being deleted goes when its last
+// finalizer does. Only finalizers are applied: the stand-in does not take
+// spec changes through this route.
+func (a *apiServer) patchMetadata(w http.ResponseWriter, r *http.Request) {
+	var patch struct {
+		Metadata map[string]any `json:"metadata"`
+	}
+	raw, _ := io.ReadAll(r.Body)
+	if err := json.Unmarshal(raw, &patch); err != nil {
+		a.fail(w, 400, "BadRequest", err.Error())
+		return
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	key := r.PathValue("namespace") + "/" + r.PathValue("name")
+	object := a.objects[key]
+	if object == nil {
+		a.fail(w, 404, "NotFound", "policies \""+r.PathValue("name")+"\" not found")
+		return
+	}
+	meta := object["metadata"].(map[string]any)
+	if rv, ok := patch.Metadata["resourceVersion"]; ok && rv != meta["resourceVersion"] {
+		a.fail(w, 409, "Conflict", "the object has been modified")
+		return
+	}
+	if f, ok := patch.Metadata["finalizers"].([]any); ok {
+		if len(f) == 0 {
+			delete(meta, "finalizers")
+		} else {
+			meta["finalizers"] = f
+		}
+	}
+	a.patches++
+	if meta["deletionTimestamp"] != nil && meta["finalizers"] == nil {
 		delete(a.objects, key)
 		a.record("DELETED", object)
+	} else {
+		a.record("MODIFIED", object)
 	}
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(object)
 }
 
 // status returns the status of an object as the operator's type.

@@ -22,6 +22,7 @@ import (
 	"net/http"
 	"os"
 	"reflect"
+	"slices"
 	"sort"
 	"sync"
 	"sync/atomic"
@@ -46,6 +47,11 @@ const (
 	// PhaseError: Studio could not be asked. The operator tries again.
 	PhaseError = "Error"
 )
+
+// Finalizer is on every Policy object the operator manages. Deleting the
+// object then waits until the operator has retired the policy in Studio,
+// so that a deletion made while the operator was away is not lost.
+const Finalizer = Group + "/retire-policy"
 
 // ConditionReady is the condition the operator maintains: True exactly
 // when the phase is Published for the current generation.
@@ -322,7 +328,7 @@ func (r *Runtime) handle(ctx context.Context, e event) {
 		delete(r.cache, key)
 		delete(r.attempts, key)
 		delete(r.retryAt, key)
-		r.log.Info("a Policy object was deleted; the policy stays in Studio", "object", key)
+		r.log.Info("a Policy object is gone", "object", key)
 		// Another object that names the same policy may own it now.
 		if old != nil {
 			if id := policyID(old); id != "" {
@@ -336,6 +342,10 @@ func (r *Runtime) handle(ctx context.Context, e event) {
 		return
 	}
 	r.cache[key] = &p
+	if p.Metadata.DeletionTimestamp != nil {
+		r.reconcile(ctx, &p)
+		return
+	}
 	// A change of the status alone, the operator's own included, is not a
 	// reason to ask Studio again.
 	if p.Status.ObservedGeneration == p.Metadata.Generation && p.Status.Phase != "" {
@@ -372,10 +382,31 @@ func (r *Runtime) owner(id string) *Policy {
 // reconcile asks Studio to have what the object says, and writes the
 // answer to the object's status.
 func (r *Runtime) reconcile(ctx context.Context, p *Policy) {
+	key := p.key()
 	if p.Metadata.DeletionTimestamp != nil {
+		r.finalize(ctx, p)
 		return
 	}
-	key := p.key()
+	if !slices.Contains(p.Metadata.Finalizers, Finalizer) {
+		// Before anything is published for the object, so that every
+		// policy it brought into Studio is retired when it is deleted.
+		fctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+		err := r.kube.setFinalizers(fctx, p, append(slices.Clone(p.Metadata.Finalizers), Finalizer))
+		cancel()
+		if err != nil {
+			if ctx.Err() == nil {
+				r.log.Warn("the finalizer could not be added to a Policy object; trying again", "object", key, "error", err.Error())
+				r.retryAt[key] = r.now().Add(r.retry)
+			}
+			return
+		}
+		// The change comes back as an event, and the object is looked at
+		// again then, with the finalizer and the version the API server
+		// holds now.
+		if p.Status.Phase == "" {
+			return
+		}
+	}
 	st := Status{ObservedGeneration: p.Metadata.Generation}
 	failed := false
 
@@ -462,6 +493,68 @@ func (r *Runtime) reconcile(ctx context.Context, p *Policy) {
 	p.Status = st
 	if st.Phase == PhaseRefused {
 		r.log.Warn("a Policy object was refused", "object", key, "policy", st.PolicyID, "reason", st.Message)
+	}
+}
+
+// finalize runs when an object is being deleted: it retires the policy
+// the object brought into Studio, unless another object still names it,
+// and then lets the deletion go on. When Studio refuses or cannot be
+// asked, the finalizer stays and the operator tries again; to give up,
+// remove the finalizer by hand.
+func (r *Runtime) finalize(ctx context.Context, p *Policy) {
+	key := p.key()
+	if !slices.Contains(p.Metadata.Finalizers, Finalizer) {
+		return
+	}
+	id := p.Status.PolicyID
+	retire := id != ""
+	if retire {
+		if o := r.owner(id); o != nil {
+			// Another object defines the policy; it takes over.
+			retire = false
+			r.log.Info("a Policy object was deleted; another object defines the policy, which stays in Studio", "object", key, "policy", id, "owner", o.key())
+		}
+	}
+	if retire {
+		var se *studioclient.Error
+		switch err := r.studio.Retire(id); {
+		case errors.As(err, &se) && se.Status == http.StatusNotFound:
+			// Studio never had the policy: nothing to retire.
+		case err != nil:
+			r.fail(ctx, p, err.Error())
+			return
+		}
+		r.log.Info("a Policy object was deleted; its policy was retired in Studio", "object", key, "policy", id)
+	}
+	fctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	rest := slices.DeleteFunc(slices.Clone(p.Metadata.Finalizers), func(f string) bool { return f == Finalizer })
+	if err := r.kube.setFinalizers(fctx, p, rest); err != nil && ctx.Err() == nil {
+		r.log.Warn("the finalizer could not be removed from a Policy object; trying again", "object", key, "error", err.Error())
+		r.retryAt[key] = r.now().Add(r.retry)
+	}
+}
+
+// fail logs why an object could not be finalized, writes it to the
+// status, and schedules another attempt with growing delays.
+func (r *Runtime) fail(ctx context.Context, p *Policy, message string) {
+	key := p.key()
+	r.attempts[key]++
+	delay := r.retry << min(r.attempts[key]-1, 10)
+	if delay > r.resync || delay <= 0 {
+		delay = r.resync
+	}
+	r.retryAt[key] = r.now().Add(delay)
+	r.log.Warn("a deleted Policy object could not be released; trying again", "object", key, "in", delay.String(), "error", message)
+	st := p.Status
+	st.Phase, st.Message = PhaseError, "the object is deleted and waits for its policy to be retired in Studio: "+message
+	if sameStatus(p.Status, st) {
+		return
+	}
+	pctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	if err := r.kube.patchStatus(pctx, p.Metadata.Namespace, p.Metadata.Name, st); err == nil {
+		p.Status = st
 	}
 }
 

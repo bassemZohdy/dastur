@@ -170,6 +170,11 @@ var migrations = []string{
 		WHERE t.policy_id = v.policy_id AND v.version = (SELECT MAX(version) FROM pm_versions m WHERE m.policy_id = v.policy_id);
 	ALTER TABLE pm_versions ENABLE TRIGGER pm_versions_no_change;
 	DROP TABLE pm_tests;`,
+	// Retired policies (ADR-038): a flag; versions, drafts and audit stay.
+	`CREATE TABLE pm_retired (
+		policy_id  text PRIMARY KEY,
+		retired_at timestamptz NOT NULL DEFAULT now()
+	);`,
 }
 
 // advisoryLock serializes migrations and updates across Studio instances.
@@ -922,4 +927,40 @@ func (t *pgTx) PutOutcomeType(name string, doc json.RawMessage) error {
 func (t *pgTx) DeleteOutcomeType(name string) error {
 	_, err := t.tx.ExecContext(t.ctx, `DELETE FROM pm_outcome_types WHERE name = $1`, name)
 	return err
+}
+
+func (t *pgTx) Retired(id string) (bool, error) {
+	var one int
+	err := t.tx.QueryRowContext(t.ctx, `SELECT 1 FROM pm_retired WHERE policy_id = $1`, id).Scan(&one)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
+func (t *pgTx) SetRetired(id string, retired bool) error {
+	var err error
+	if retired {
+		_, err = t.tx.ExecContext(t.ctx, `INSERT INTO pm_retired (policy_id) VALUES ($1) ON CONFLICT (policy_id) DO NOTHING`, id)
+	} else {
+		_, err = t.tx.ExecContext(t.ctx, `DELETE FROM pm_retired WHERE policy_id = $1`, id)
+	}
+	return err
+}
+
+func (t *pgTx) RetiredIDs() ([]string, error) {
+	rows, err := t.tx.QueryContext(t.ctx, `SELECT policy_id FROM pm_retired ORDER BY policy_id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		out = append(out, id)
+	}
+	return out, rows.Err()
 }

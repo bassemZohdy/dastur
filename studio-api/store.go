@@ -224,6 +224,12 @@ type Tx interface {
 	Rollout(environment string) (*Rollout, error)
 	PutRollout(r Rollout) error
 	DeleteRollout(environment string) error
+	// Retired reports whether a policy was retired (ADR-038): it is in no
+	// bundle, and keeps its versions, drafts and audit entries.
+	Retired(id string) (bool, error)
+	SetRetired(id string, retired bool) error
+	// RetiredIDs lists the retired policies, sorted.
+	RetiredIDs() ([]string, error)
 	// AnyDeployment reports whether the Registry holds any deployment.
 	AnyDeployment() (bool, error)
 	// Reviews (ADR-025). AddReview assigns and returns the id.
@@ -457,6 +463,7 @@ type memData struct {
 	types    map[string]json.RawMessage // shared outcome types
 	audit    []AuditEntry               // ascending
 	reviews  []Review                   // ascending; the id is the position plus one
+	retired  map[string]bool
 }
 
 // NewMemoryStore returns an empty in-memory Registry.
@@ -481,6 +488,7 @@ func (d memData) clone() memData {
 		c.profiles[k] = v
 	}
 	c.types = maps.Clone(d.types)
+	c.retired = maps.Clone(d.retired)
 	c.deployed = append([]Deployment(nil), d.deployed...)
 	c.reviews = append([]Review(nil), d.reviews...)
 	c.audit = append([]AuditEntry(nil), d.audit...)
@@ -759,6 +767,27 @@ func (t *memTx) Reviews(policyID, status string, limit int) ([]Review, error) {
 		}
 	}
 	return out, nil
+}
+
+func (t *memTx) Retired(id string) (bool, error) { return t.d.retired[id], nil }
+
+func (t *memTx) SetRetired(id string, retired bool) error {
+	if t.readOnly {
+		return errReadOnly
+	}
+	if retired {
+		if t.d.retired == nil {
+			t.d.retired = map[string]bool{}
+		}
+		t.d.retired[id] = true
+	} else {
+		delete(t.d.retired, id)
+	}
+	return nil
+}
+
+func (t *memTx) RetiredIDs() ([]string, error) {
+	return slices.Sorted(maps.Keys(t.d.retired)), nil
 }
 
 func (t *memTx) AnyDeployment() (bool, error) { return len(t.d.deployed) > 0, nil }

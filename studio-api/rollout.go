@@ -237,6 +237,16 @@ func (s *Service) RollBackEnvironment(ctx context.Context, environment string) (
 				delete(target, last.PolicyID)
 			}
 		}
+		for id := range target {
+			if _, ok := active[id]; ok {
+				continue
+			}
+			if retired, err := tx.Retired(id); err != nil {
+				return err
+			} else if retired {
+				return errf(CodeConflict, "rolling %s back would bring back '%s', which is retired", environment, id)
+			}
+		}
 		if len(target) == 0 {
 			return errf(CodeConflict, "rolling %s back would leave it without any policy, and a bundle needs one; promote or publish the version you want instead", environment)
 		}

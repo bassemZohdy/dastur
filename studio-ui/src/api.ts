@@ -4,7 +4,7 @@ export interface Issue { severity: 'error' | 'warning'; code: string; path: stri
 export interface Validation { valid: boolean; issues: Issue[] }
 export type Doc = Record<string, any>;
 export interface Draft { id: string; revision: number; basedOnVersion?: number; document: Doc; updatedAt?: string; validation: Validation }
-export interface PolicySummary { id: string; namespace?: string; description?: string; owner?: string; scopeKind?: string; latestVersion?: number; hasDraft: boolean; draftValid?: boolean; updatedAt?: string; deployed?: { environment: string; version: number; mode: string; answering?: number }[] }
+export interface PolicySummary { id: string; namespace?: string; description?: string; owner?: string; scopeKind?: string; latestVersion?: number; hasDraft: boolean; retired?: boolean; draftValid?: boolean; updatedAt?: string; deployed?: { environment: string; version: number; mode: string; answering?: number }[] }
 export interface VersionSummary { id: string; version: number; publishedAt: string; bundle: string; mode: string }
 export interface Version extends VersionSummary { document: Doc }
 export interface Profile { id: string; name: string; description: string; builtIn: boolean; template: Doc; authorMustSet?: { field: string; hint: string; example: unknown }[] }
@@ -179,6 +179,8 @@ export const api = {
   listAudit: (id: string) => call<{ entries: AuditEntry[] }>('GET', `/v1/audit?policy=${encodeURIComponent(id)}&limit=50`).then(r => r.entries),
   listEnvironments: () => call<{ environments: Environment[] }>('GET', '/v1/environments').then(r => r.environments),
   raiseRollout: (environment: string, share: number) => call<Environment>('POST', `/v1/environments/${environment}/rollout`, { share }),
+  retire: (id: string) => call<PolicySummary>('POST', `/v1/policies/${id}/retire`),
+  unretire: (id: string) => call<PolicySummary>('POST', `/v1/policies/${id}/unretire`),
   rollBackEnvironment: (environment: string) => call<Environment>('POST', `/v1/environments/${environment}/rollback`),
   promote: (id: string, version: number, environment: string) => call<{ bundle: string } | Review>('POST', `/v1/policies/${id}/promote`, { version, environment }),
   listReviews: (policy?: string, status?: string) => {
