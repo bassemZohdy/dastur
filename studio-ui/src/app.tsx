@@ -287,7 +287,7 @@ const hasLeaf = (doc: Doc) => JSON.stringify(doc.body ?? null).includes('"kind":
 const standInsOf = (v: unknown): StandIns | undefined => (typeof v === 'object' && v !== null && !Array.isArray(v) && Object.keys(v).length > 0 ? v as StandIns : undefined);
 const STAND_IN_HINT = 'Studio does not ask the evaluators. Name what each evaluator leaf answers, by the id of the leaf, for example {"risk-check": {"status": "FIRED", "outcome": "DENY", "reason": "Too risky"}}. Use {"status": "NOT_APPLICABLE"} for a leaf that does not apply, or {"error": "text"} for one that fails. A leaf with no answer here is unavailable.';
 
-function TestConsole({ id, doc }: { id: string; doc: Doc }) {
+function TestConsole({ id, doc, draftStarted }: { id: string; doc: Doc; draftStarted: (revision: number) => void }) {
   const [standIns, setStandIns] = useState<unknown>({});
   const [ranStandIns, setRanStandIns] = useState<StandIns | undefined>(undefined);
   const [ranInput, setRanInput] = useState<Record<string, unknown> | null>(null);
@@ -323,8 +323,8 @@ function TestConsole({ id, doc }: { id: string; doc: Doc }) {
       {error && <p class="field-error" role="alert">{error}</p>}
       <IssueList issues={issues} />
       {output && <OutputView output={output} />}
-      {output && ranInput && can('write') && <SaveCase id={id} input={ranInput} standIns={ranStandIns} output={output} done={() => setSaved(n => n + 1)} />}
-      <SavedTests id={id} refresh={saved} />
+      {output && ranInput && can('write') && <SaveCase id={id} input={ranInput} standIns={ranStandIns} output={output} done={() => setSaved(n => n + 1)} draftStarted={draftStarted} />}
+      <SavedTests id={id} refresh={saved} draftStarted={draftStarted} />
     </section>
   );
 }
@@ -430,12 +430,14 @@ function WhatIf({ id, doc }: { id: string; doc: Doc }) {
 
 // SaveCase keeps the run that was just made as a saved test case: this
 // input must keep giving this status and outcome.
-function SaveCase(props: { id: string; input: Record<string, unknown>; standIns?: StandIns; output: Output; done: () => void }) {
+function SaveCase(props: { id: string; input: Record<string, unknown>; standIns?: StandIns; output: Output; done: () => void; draftStarted: (revision: number) => void }) {
   const [name, setName] = useState('');
   const [error, setError] = useState('');
   const save = async () => {
     setError('');
     try {
+      const started = await api.ensureDraft(props.id);
+      if (started) props.draftStarted(started);
       const tests = await api.getTests(props.id);
       if (tests.some(t => t.name === name.trim())) throw new Error(`There is already a test case named ${name.trim()}.`);
       const expect: Record<string, unknown> = { status: props.output.status };
@@ -454,13 +456,13 @@ function SaveCase(props: { id: string; input: Record<string, unknown>; standIns?
   );
 }
 
-function SavedTests({ id, refresh }: { id: string; refresh: number }) {
+function SavedTests({ id, refresh, draftStarted }: { id: string; refresh: number; draftStarted: (revision: number) => void }) {
   const [tests, setTests] = useState<TestCase[] | null>(null);
   const [report, setReport] = useState<TestReport | null>(null);
   const [error, setError] = useState('');
   useEffect(() => { setReport(null); api.getTests(id).then(setTests).catch(e => setError(message(e))); }, [id, refresh]);
   const run = () => { setError(''); api.runTests(id).then(setReport).catch(e => { setReport(null); setError(e instanceof ApiError && e.code === 'INVALID_POLICY' ? 'The saved draft has errors. Fix and save it, then run the test cases.' : message(e)); }); };
-  const remove = (name: string) => { setError(''); api.putTests(id, (tests ?? []).filter(t => t.name !== name)).then(t => { setTests(t); setReport(null); }).catch(e => setError(message(e))); };
+  const remove = (name: string) => { setError(''); api.ensureDraft(id).then(started => { if (started) draftStarted(started); return api.putTests(id, (tests ?? []).filter(t => t.name !== name)); }).then(t => { setTests(t); setReport(null); }).catch(e => setError(message(e))); };
   const result = (name: string) => report?.results.find(r => r.name === name);
   return (
     <>
@@ -870,7 +872,7 @@ function Editor(props: { id: string; go: (to: string) => void; changed: () => vo
             <IssueList issues={issues} />
           </section>
         )}
-        {tab === 'test' && <TestConsole id={id} doc={doc} />}
+        {tab === 'test' && <TestConsole id={id} doc={doc} draftStarted={revision => setDraft(d => (d && d.revision === 0 ? { ...d, revision } : d))} />}
         {tab === 'test' && can('audit') && <WhatIf id={id} doc={doc} />}
         {tab === 'analytics' && can('audit') && <AnalyticsView id={id} go={props.go} />}
         {tab === 'history' && <History id={id} refresh={history} environments={props.environments} draftRevision={stored ? draft.revision : undefined}

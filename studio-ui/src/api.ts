@@ -173,6 +173,16 @@ export const api = {
   testRun: (document: Doc, input: Record<string, unknown>, standIns?: StandIns) => call<{ output: Output }>('POST', '/v1/test-run', { document, input, ...(standIns ? { standIns } : {}) }).then(r => r.output),
   getTests: (id: string) => call<{ tests: TestCase[] }>('GET', `/v1/policies/${id}/tests`).then(r => r.tests),
   putTests: (id: string, tests: TestCase[]) => call<{ tests: TestCase[] }>('PUT', `/v1/policies/${id}/tests`, { tests }).then(r => r.tests),
+  // Test cases belong to a version (ADR-041): they are saved in the draft.
+  // Where the policy has none, one starts from the latest version, as
+  // editing does. It answers the revision of the draft it started, or 0
+  // when there already was one.
+  ensureDraft: async (id: string): Promise<number> => {
+    const policy = await call<PolicySummary>('GET', `/v1/policies/${id}`);
+    if (policy.hasDraft || !policy.latestVersion) return 0;
+    const latest = await call<Version>('GET', `/v1/policies/${id}/versions/${policy.latestVersion}`);
+    return (await call<Draft>('PUT', `/v1/policies/${id}/draft`, { document: latest.document, revision: 0 })).revision;
+  },
   runTests: (id: string) => call<TestReport>('POST', `/v1/policies/${id}/tests/run`),
   diff: (id: string, from: string, to: string) => call<{ changes: Change[] }>('GET', `/v1/policies/${id}/diff?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`).then(r => r.changes),
   rollback: (id: string, version: number, revision?: number) => call<Draft>('POST', `/v1/policies/${id}/rollback`, revision === undefined ? { version } : { version, revision }),
