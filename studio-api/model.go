@@ -200,6 +200,82 @@ func (s *Service) PutOutcomeType(ctx context.Context, name string, raw json.RawM
 	return &o, nil
 }
 
+// OutcomeTypeUse is one policy that names a shared outcome type: the
+// published versions that do, newest first, and whether its draft does.
+type OutcomeTypeUse struct {
+	ID        string `json:"id"`
+	Namespace string `json:"namespace,omitempty"`
+	Draft     bool   `json:"draft,omitempty"`
+	Versions  []int  `json:"versions"`
+}
+
+func namesOutcomeType(document []byte, name string) bool {
+	var doc struct {
+		OutcomeType struct {
+			Ref string `json:"ref"`
+		} `json:"outcomeType"`
+	}
+	return json.Unmarshal(document, &doc) == nil && doc.OutcomeType.Ref == name
+}
+
+// OutcomeTypeUsage lists the policies, with their versions and drafts,
+// that name a shared outcome type (ADR-028). Published versions keep the
+// definition they carry; the drafts and the next publish of each take a
+// changed one, so this is who a change reaches. Sorted by policy id.
+func (s *Service) OutcomeTypeUsage(ctx context.Context, name string) ([]OutcomeTypeUse, *Error) {
+	out := []OutcomeTypeUse{}
+	missing := false
+	err := s.Store.View(ctx, func(tx Tx) error {
+		types, err := s.outcomeTypes(tx)
+		if err != nil {
+			return err
+		}
+		if _, ok := types[name]; !ok {
+			missing = true
+			return nil
+		}
+		ids, err := tx.PolicyIDs()
+		if err != nil {
+			return err
+		}
+		sort.Strings(ids)
+		for _, id := range ids {
+			use := OutcomeTypeUse{ID: id, Versions: []int{}}
+			draft, err := tx.Draft(id)
+			if err != nil {
+				return err
+			}
+			if draft != nil {
+				use.Draft = namesOutcomeType(draft.Document, name)
+				use.Namespace = namespaceOfDocument(draft.Document)
+			}
+			versions, err := tx.Versions(id)
+			if err != nil {
+				return err
+			}
+			for i, v := range versions {
+				if i == 0 {
+					use.Namespace = namespaceOfDocument(v.Document)
+				}
+				if namesOutcomeType(v.Document, name) {
+					use.Versions = append(use.Versions, v.Version)
+				}
+			}
+			if use.Draft || len(use.Versions) > 0 {
+				out = append(out, use)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, internal(err)
+	}
+	if missing {
+		return nil, errf(CodeNotFound, "there is no outcome type '%s'", name)
+	}
+	return out, nil
+}
+
 // DeleteOutcomeType removes a shared outcome type. Published versions that
 // name it keep working: they carry the definition. A draft that names it
 // is no longer valid until it names another type or writes its own.

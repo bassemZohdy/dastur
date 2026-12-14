@@ -32,7 +32,7 @@ Forces:
 
 **Migration (D9).** Inline types stay valid, so nothing has to migrate. A policy moves to a shared type when its author names one.
 
-**Changing a type.** A type can be saved again or deleted at any time. Drafts take the new definition at their next check; published versions keep theirs until the policy is published again. Studio does not list or republish the policies that use a type.
+**Changing a type.** A type can be saved again or deleted at any time. Drafts take the new definition at their next check; published versions keep theirs until the policy is published again. Studio does not republish the policies that use a type, but lists them: `GET /v1/outcome-types/{id}/usage` returns the policies, with the published versions and the draft that name the type (TASK-024), and the Outcome types page of the UI shows the list and asks for a second step before a change is saved.
 
 ### References
 

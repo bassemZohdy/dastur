@@ -1321,6 +1321,60 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /v1/outcome-types/{id}/usage:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: The name of the outcome type.
+        schema: { type: string, pattern: '^[a-z][a-z0-9]*(-[a-z0-9]+)*$', maxLength: 63 }
+    get:
+      tags: [profiles]
+      operationId: outcomeTypeUsage
+      x-permission: read
+      summary: Policies and versions that name a shared outcome type
+      description: |
+        Who a change to the type reaches (ADR-028). Published versions keep
+        the definition they carry; the drafts, and the next publish of each
+        policy, take the changed one. Lists the policies whose draft or
+        published versions name the type with `outcomeType.ref`, sorted by
+        id, limited to the policies the caller may read.
+      responses:
+        '200':
+          description: The policies that name the type; empty when none does.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [outcomeType, policies]
+                properties:
+                  outcomeType: { type: string }
+                  policies:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [id, versions]
+                      properties:
+                        id: { type: string }
+                        namespace: { type: string }
+                        draft:
+                          type: boolean
+                          description: Present and true when the draft names the type.
+                        versions:
+                          type: array
+                          description: Published versions that name the type, newest first.
+                          items: { type: integer, minimum: 1 }
+              examples:
+                usage:
+                  value:
+                    outcomeType: decision
+                    policies:
+                      - { id: agent-tools, namespace: security, draft: true, versions: [3, 2, 1] }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /v1/environments:
     get:
       tags: [versions]

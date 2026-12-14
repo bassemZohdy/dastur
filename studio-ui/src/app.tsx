@@ -6,6 +6,7 @@ import { finishSignIn, returning, startSignIn } from './auth';
 import type { AuthInfo, Session, TraceNode, DecisionFilter, DecisionSummary, Analytics, Override, ReplayAnswer, ReplayReport, StoredDecision, Environment, Namespace, Review, Runtime, AuditEntry, Change, Doc, Draft, Issue, Output, PolicySummary, Profile, TestCase, TestReport, Validation, Version, VersionSummary } from './api';
 import { IssueList, JsonField, SelectField, TextField } from './fields';
 import { PolicyForm } from './form';
+import { OutcomeTypes } from './outcometypes';
 
 // ---- routing: /, /new, /policies/:id ---------------------------------
 
@@ -1450,6 +1451,7 @@ function App() {
         <div class="row">
           {canAnywhere('read') && <a href="/reviews" class={path === '/reviews' ? 'toplink current' : 'toplink'} aria-current={path === '/reviews' ? 'page' : undefined} onClick={e => { e.preventDefault(); go('/reviews'); }}>Reviews</a>}
           {canAnywhere('audit') && <a href="/decisions" class={path === '/decisions' ? 'toplink current' : 'toplink'} aria-current={path === '/decisions' ? 'page' : undefined} onClick={e => { e.preventDefault(); go('/decisions'); }}>Decisions</a>}
+          {canAnywhere('read') && <a href="/outcome-types" class={path === '/outcome-types' ? 'toplink current' : 'toplink'} aria-current={path === '/outcome-types' ? 'page' : undefined} onClick={e => { e.preventDefault(); go('/outcome-types'); }}>Outcome types</a>}
           {canAnywhere('read') && <a href="/fleet" class={path === '/fleet' ? 'toplink current' : 'toplink'} aria-current={path === '/fleet' ? 'page' : undefined} onClick={e => { e.preventDefault(); go('/fleet'); }}>Runtimes</a>}
           {auth.mode === 'oidc' && <span class="who">{session.actor} · {session.roles.length ? session.roles.join(', ') : 'no role'}</span>}
           {auth.mode !== 'none' && <button type="button" class="quiet" onClick={signOut}>Sign out</button>}
@@ -1460,7 +1462,7 @@ function App() {
           <h1>No access yet</h1>
           <p>You are signed in as {session.actor}, but your account has no Studio role. Ask whoever manages access for one of these: viewer, author, reviewer, publisher, admin. Then sign out and in again.</p>
         </main>
-      ) : path === '/fleet' ? <Fleet /> : path === '/reviews' ? <Reviews go={go} /> : path === '/decisions' && canAnywhere('audit') ? <Decisions go={go} /> : (
+      ) : path === '/outcome-types' ? <OutcomeTypes go={go} /> : path === '/fleet' ? <Fleet /> : path === '/reviews' ? <Reviews go={go} /> : path === '/decisions' && canAnywhere('audit') ? <Decisions go={go} /> : (
         <div class="layout">
           <PolicyList go={go} selected={selected} refresh={refresh} />
           {path === '/new' && canAnywhere('write') ? <NewPolicy go={go} created={changed} />
