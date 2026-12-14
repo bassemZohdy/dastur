@@ -53,3 +53,54 @@ namespaces:
 		}
 	})
 }
+
+// A policy cannot get around its namespace by referring to a policy that
+// holds the evaluator it may not name (ADR-024): the referenced leaves are
+// judged as if they were its own, to any depth, with the referencing mode.
+func TestNamespaceLimitsFollowReferences(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "namespaces.yaml")
+	if err := os.WriteFile(file, []byte(`
+namespaces:
+  - id: limited
+    constraints:
+      allowedEvaluators: [other-evaluator]
+  - id: noagents
+    constraints:
+      forbidAgentEnforcement: true
+`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	eachStore(t, func(t *testing.T, store Store) {
+		_, c := newStudio(t, store, "PM_STUDIO_NAMESPACES_FILE="+file)
+		// The policy that holds the agent leaf belongs to no namespace.
+		holder := agentPolicy(t, "advisory")
+		holder["id"] = "holder"
+		mustPublish(t, c, holder)
+		middle := agentPolicy(t, "advisory")
+		middle["id"] = "middle"
+		middle["body"] = map[string]any{"kind": "ruleSet", "combinator": "first-match", "rules": []any{refTo("r", "holder")}}
+		mustPublish(t, c, middle)
+
+		referrer := func(ns, mode, target string) map[string]any {
+			d := agentPolicy(t, mode)
+			d["id"] = "referrer"
+			d["namespace"] = ns
+			d["body"] = map[string]any{"kind": "ruleSet", "combinator": "first-match", "rules": []any{refTo("r", target)}}
+			return d
+		}
+		for name, tc := range map[string]struct {
+			ns, mode, target string
+			bad              bool
+		}{
+			"a referenced evaluator that is not allowed":         {"limited", "advisory", "holder", true},
+			"the same, two references down":                      {"limited", "advisory", "middle", true},
+			"a referenced agent that the referrer would enforce": {"noagents", "enforce", "holder", true},
+			"the referrer in advisory mode enforces nothing":     {"noagents", "advisory", "holder", false},
+		} {
+			got := fmt.Sprint(issuesOf(t, c, referrer(tc.ns, tc.mode, tc.target)))
+			if has := strings.Contains(got, "NAMESPACE_CONSTRAINT"); has != tc.bad {
+				t.Errorf("%s: %s", name, got)
+			}
+		}
+	})
+}

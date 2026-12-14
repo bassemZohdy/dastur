@@ -149,12 +149,44 @@ func (s *Service) namespaceIssues(doc map[string]any, p *core.Policy) core.Issue
 		out = append(out, fail("NAMESPACE_CONSTRAINT", "/mode", "namespace %s allows the modes %s, and this policy is in mode %s", name, strings.Join(c.Modes, ", "), mode))
 	}
 	mode, _ := doc["mode"].(string)
-	for _, l := range evaluatorLeaves(doc["body"], "/body") {
+	judge := func(l docLeaf, path, via string) {
 		if len(c.AllowedEvaluators) > 0 && !slices.Contains(c.AllowedEvaluators, l.name) {
-			out = append(out, fail("NAMESPACE_CONSTRAINT", l.path+"/evaluator", "namespace %s allows the evaluators %s, and this policy names %s", name, strings.Join(c.AllowedEvaluators, ", "), l.name))
+			out = append(out, fail("NAMESPACE_CONSTRAINT", path+"/evaluator", "namespace %s allows the evaluators %s, and this policy names %s%s", name, strings.Join(c.AllowedEvaluators, ", "), l.name, via))
 		}
+		// An agent leaf of a referenced policy enforces when the policy
+		// that refers to it does: the referencing mode decides.
 		if c.ForbidAgentEnforcement && l.typ == "agent" && mode == core.ModeEnforce {
-			out = append(out, fail("NAMESPACE_CONSTRAINT", "/mode", "namespace %s forbids an agent leaf in mode enforce, and this policy enforces the agent leaf %s; use shadow or advisory", name, l.name))
+			out = append(out, fail("NAMESPACE_CONSTRAINT", "/mode", "namespace %s forbids an agent leaf in mode enforce, and this policy enforces the agent leaf %s%s; use shadow or advisory", name, l.name, via))
+		}
+	}
+	for _, l := range evaluatorLeaves(doc["body"], "/body") {
+		judge(l, l.path, "")
+	}
+	// A policy that refers to another carries that policy's leaves, so
+	// they are judged too, to any depth. Where the references could not be
+	// resolved the leaves cannot be seen, so a constrained namespace
+	// refuses the reference (fail closed).
+	if len(c.AllowedEvaluators) > 0 || c.ForbidAgentEnforcement {
+		if p == nil {
+			if hasPolicyRef(doc["body"]) {
+				out = append(out, fail("NAMESPACE_CONSTRAINT", "/body", "namespace %s limits evaluators, and this policy refers to another policy that could not be resolved, so its evaluators cannot be checked", name))
+			}
+		} else {
+			seen := map[*core.Policy]bool{}
+			var walk func(refs []*core.Policy)
+			walk = func(refs []*core.Policy) {
+				for _, ref := range refs {
+					if seen[ref] {
+						continue
+					}
+					seen[ref] = true
+					for _, l := range evaluatorLeaves(ref.Doc["body"], "/body") {
+						judge(l, "/body", " (in the referenced policy "+ref.ID+")")
+					}
+					walk(ref.References())
+				}
+			}
+			walk(p.References())
 		}
 	}
 	if p == nil {
@@ -178,6 +210,28 @@ func (s *Service) namespaceIssues(doc map[string]any, p *core.Policy) core.Issue
 }
 
 type docLeaf struct{ path, name, typ string }
+
+// hasPolicyRef reports whether a body has a child that refers to a policy.
+func hasPolicyRef(v any) bool {
+	switch n := v.(type) {
+	case map[string]any:
+		if n["kind"] == "policy" {
+			return true
+		}
+		for k, c := range n {
+			if k != "params" && hasPolicyRef(c) {
+				return true
+			}
+		}
+	case []any:
+		for _, e := range n {
+			if hasPolicyRef(e) {
+				return true
+			}
+		}
+	}
+	return false
+}
 
 // evaluatorLeaves finds the evaluator leaves in the body of a document,
 // with their JSON pointers.

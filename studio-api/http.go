@@ -899,7 +899,7 @@ func Handler(s *Service, o HandlerOptions) http.Handler {
 		}
 		return 200, map[string]any{"outcomeType": name, "policies": visible}, nil
 	})
-	api("DELETE /v1/outcome-types/{id}", PermConfigure,func(_ http.ResponseWriter, r *http.Request) (int, any, *Error) {
+	api("DELETE /v1/outcome-types/{id}", PermConfigure, func(_ http.ResponseWriter, r *http.Request) (int, any, *Error) {
 		name := r.PathValue("id")
 		if !validID(name) {
 			return 0, nil, errf(CodeNotFound, "there is no outcome type '%s'", name)
