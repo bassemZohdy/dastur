@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -249,7 +250,12 @@ func TestKeepsOnlyWhatIsSigned(t *testing.T) {
 	}
 
 	// A second mirror starts from the directory while the upstream is
-	// away, and does not use a file that was changed.
+	// away, and does not use a file that was changed. The mirror serves a
+	// bundle first and saves it a moment later, so wait for the file.
+	eventually(t, "the bundle to be saved for the next start", func() bool {
+		_, err := os.Stat(dir + "/prod.bundle.tar.gz")
+		return err == nil
+	})
 	up.set(func() { up.down = true })
 	_, second := start(t, up.srv.URL, "PM_MIRROR_UPSTREAM_TRUSTED_KEYS="+public, "PM_MIRROR_CACHE_DIR="+dir)
 	if resp, body := get(t, second+pathLatest+"?environment=prod", regionKey); resp.StatusCode != 200 || string(body) != string(good) || resp.Header.Get(sign.Header) != signer.Sign(good) {

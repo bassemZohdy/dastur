@@ -29,12 +29,15 @@ history below records earlier milestones.
   not rechecked when a referenced policy changes; a configuration change that
   switches review off is not in the audit log; the operator's role can patch
   Policy objects.
-- **Flaky tests.** `e2e.TestGradualRolloutAcrossRuntimes` used to fail under
-  load because it took the time of a round for movement; it now counts wrong
-  answers and passed 12 of 12 with the CPU saturated. `mirror`
-  `TestKeepsOnlyWhatIsSigned` and `TestOperatorGoesThroughReview` failed once
-  each under load. `spec/validate.sh` fails locally on macOS system Ruby 2.6
-  for `single-rule-no-default.yaml`; CI passes it.
+- **Flaky tests are fixed.** `e2e.TestGradualRolloutAcrossRuntimes` took the
+  time of a round for movement, and `mirror.TestKeepsOnlyWhatIsSigned`
+  assumed that a served bundle is already saved (the mirror serves first and
+  saves a moment later, which is fine). Both now pass 12 and 25 times in a
+  row with the CPU saturated. `operator.TestOperatorGoesThroughReview` failed
+  once under load with an expired token and passed 10 of 10 afterwards; if it
+  returns, look at the lifetime of the test issuer's tokens. `spec/validate.sh`
+  fails locally on macOS system Ruby 2.6 for `single-rule-no-default.yaml`;
+  CI passes it.
 - **Import, export and examples** are new: [docs/import-export.md](docs/import-export.md)
   and [examples/](examples/README.md). Import validates against the target
   Studio, so a policy that refers to another needs that one published there
