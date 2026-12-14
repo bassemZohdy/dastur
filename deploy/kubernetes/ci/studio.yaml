@@ -1,0 +1,51 @@
+# A Studio for the CI test of the operator (deploy/kubernetes/ci/test.sh).
+# For tests only: the registry is in memory and the token is public.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: studio
+  namespace: policies
+  labels: { app.kubernetes.io/name: studio, app.kubernetes.io/part-of: policy-manager }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app.kubernetes.io/name: studio }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: studio, app.kubernetes.io/part-of: policy-manager }
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: studio
+          image: policy-manager/studio:ci
+          imagePullPolicy: IfNotPresent
+          env:
+            - { name: PM_STUDIO_REGISTRY_STORE, value: memory }
+            - { name: PM_STUDIO_AUTH_MODE, value: token }
+            - { name: PM_STUDIO_AUTH_TOKEN, value: ci-only-studio-token }
+            - { name: PM_STUDIO_INTERFACES_BUNDLES_API_KEY, value: ci-only-bundle-key }
+            - { name: PM_STUDIO_INTERFACES_LISTEN, value: "0.0.0.0:8081" }
+          ports:
+            - { name: http, containerPort: 8081 }
+          readinessProbe:
+            tcpSocket: { port: http }
+          resources:
+            requests: { cpu: 10m, memory: 64Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: studio
+  namespace: policies
+spec:
+  selector: { app.kubernetes.io/name: studio }
+  ports:
+    - { name: http, port: 8081, targetPort: http }

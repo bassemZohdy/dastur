@@ -131,6 +131,28 @@ jobs:
       - name: The operator against the API server
         run: PM_TEST_KUBE_APISERVER="$RUNNER_TEMP/bin/kube-apiserver" PM_TEST_ETCD="$RUNNER_TEMP/bin/etcd" go test -count=1 -v -run TestAgainstKubernetes ./operator/
 
+  # The operator as a pod (TASK-017): the images are built from the
+  # Dockerfiles, a kind cluster runs them from the manifests of
+  # deploy/kubernetes next to a throwaway Studio, and a Policy object must
+  # reach the status Published. The logic is in deploy/kubernetes/ci/test.sh.
+  kubernetes-pod:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      KIND_VERSION: v0.32.0
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Download kind and check it against its published checksum
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          base="https://github.com/kubernetes-sigs/kind/releases/download/$KIND_VERSION"
+          curl -fsSL -o "$RUNNER_TEMP/bin/kind" "$base/kind-linux-amd64"
+          echo "$(curl -fsSL "$base/kind-linux-amd64.sha256sum" | cut -d' ' -f1)  $RUNNER_TEMP/bin/kind" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/bin/kind"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Operator pod publishes a Policy object in a kind cluster
+        run: bash deploy/kubernetes/ci/test.sh
+
   # The Studio UI: types, a build that matches the committed dist, and a
   # browser test that authors, tests and publishes a policy using only the UI.
   ui:

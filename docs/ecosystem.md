@@ -80,7 +80,7 @@ confirm the documented errors when no upstream is configured.
 
 ## What remains unverified
 
-- **The operator has never run as a pod**, and only Kubernetes 1.37 was tested.
+- **The operator as a pod** ran in a kind cluster (Kubernetes 1.36.1) with stand-in images, and the CI job `kubernetes-pod` (TASK-017) is meant to run it with the images of the Dockerfiles; that job has not run on GitHub yet. Only Kubernetes 1.36 and 1.37 were tested.
 - **The mirror has not run across regions**, behind a load balancer, or with a long outage of Studio.
 - **No SDK is published to a package registry.** Names such as the Java package `io.github.bassemzohdy.policymanager` and the CRD group `policymanager.bassemzohdy.github.io` are to be renamed under bassem.dev (TASK-020).
 - **Analytics were not run on a large store.** A report reads up to 50,000 records when asked; its cost on PostgreSQL with months of decisions was not measured.
