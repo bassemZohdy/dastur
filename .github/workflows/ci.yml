@@ -129,17 +129,35 @@ jobs:
         run: go build -o "$RUNNER_TEMP/bin/etcd" .
         working-directory: operator/testdata/etcd
       - name: The operator against the API server
-        run: PM_TEST_KUBE_APISERVER="$RUNNER_TEMP/bin/kube-apiserver" PM_TEST_ETCD="$RUNNER_TEMP/bin/etcd" go test -count=1 -v -run TestAgainstKubernetes ./operator/
+        run: PM_TEST_KUBE_APISERVER="$RUNNER_TEMP/bin/kube-apiserver" PM_TEST_ETCD="$RUNNER_TEMP/bin/etcd" go test -count=1 -v -timeout 15m -run 'TestAgainstKubernetes|TestOperatorAtScaleAgainstKubernetes' ./operator/
 
   # The operator as a pod (TASK-017): the images are built from the
   # Dockerfiles, a kind cluster runs them from the manifests of
   # deploy/kubernetes next to a throwaway Studio, and a Policy object must
   # reach the status Published. The logic is in deploy/kubernetes/ci/test.sh.
+  #
+  # One run per Kubernetes version that has a kind node image. The images and
+  # their digests are those of the release notes of the kind release named in
+  # the row (kind v0.32.0 publishes 1.36.1, v0.33.0 publishes 1.37.0). There is
+  # no node image for Kubernetes 1.38 yet; add its row when a kind release
+  # lists one.
   kubernetes-pod:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - kubernetes: "1.36.1"
+            kind: v0.32.0
+            node_image: kindest/node:v1.36.1@sha256:3489c7674813ba5d8b1a9977baea8a6e553784dab7b84759d1014dbd78f7ebd5
+          - kubernetes: "1.37.0"
+            kind: v0.33.0
+            node_image: kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
+    name: kubernetes-pod (Kubernetes ${{ matrix.kubernetes }})
     env:
-      KIND_VERSION: v0.32.0
+      KIND_VERSION: ${{ matrix.kind }}
+      NODE_IMAGE: ${{ matrix.node_image }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Download kind and check it against its published checksum
