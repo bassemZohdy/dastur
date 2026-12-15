@@ -64,7 +64,7 @@ func scaleName(i int) string { return fmt.Sprintf("p-%05d", i) }
 
 // scaleRun creates n objects at once, waits until every one is Published,
 // and reports and checks what it cost.
-func scaleRun(t *testing.T, w *world, b scaleBackend, n int) {
+func scaleRun(t *testing.T, w *world, b scaleBackend, n int) time.Duration {
 	t.Helper()
 	var before, after runtime.MemStats
 	runtime.GC()
@@ -142,12 +142,16 @@ func scaleRun(t *testing.T, w *world, b scaleBackend, n int) {
 	if limit := uint64(n) * 256 << 10; after.HeapAlloc > limit+before.HeapAlloc && os.Getenv("PM_TEST_SCALE_REAL_STUDIO") == "" {
 		t.Errorf("the heap holds %d MiB after GC, the ceiling is %d MiB for %d objects", after.HeapAlloc>>20, (limit+before.HeapAlloc)>>20, n)
 	}
+	return reconciled
 }
 
 // The operator against 2,000 objects created at once, on the stand-in API
 // server.
 func TestOperatorAtScale(t *testing.T) {
-	n := scaleObjects()
+	scaleOnStandIn(t, scaleObjects())
+}
+
+func scaleOnStandIn(t *testing.T, n int) time.Duration {
 	// A resync of ten minutes: the periodic pass asks Studio about every
 	// object, which is the design but not what is measured here.
 	var w *world
@@ -157,7 +161,7 @@ func TestOperatorAtScale(t *testing.T) {
 		w = startWith(t, newStudioStandIn(), studioToken, "PM_OPERATOR_RESYNC=10m")
 	}
 	w.api.pageSize = 250 // what the operator asks for
-	scaleRun(t, w, scaleBackend{
+	return scaleRun(t, w, scaleBackend{
 		create: func(i int) { w.apply("policies", scaleName(i), window(scaleName(i), 20+i%4)) },
 		phases: func(n int) (int, int) {
 			w.api.mu.Lock()
@@ -177,6 +181,34 @@ func TestOperatorAtScale(t *testing.T) {
 		writes: func() (int, int) { r := w.api.requests(); return r["finalizer"], r["status"] },
 		lists:  func() int { return w.api.requests()["list"] },
 	}, n)
+}
+
+// A pass over n objects must cost n, not n squared (FEAT-016: Runtime.owner
+// used to parse every cached document for each object reconciled). The same
+// run at 500, 1,000 and 2,000 objects; the time to reach Published for 2,000
+// must be under 6 times that of 500. Linear growth gives 4; the old
+// quadratic one gave 11 (1.4 s and 16 s) and would give 16 in the limit. 6
+// leaves half as much again for noise (a fixed cost at 500 objects makes
+// the real ratio a little lower than 4, GC and a busy machine a little
+// higher; measured 2.1 to 4.1, the low ones when the first, 500-object run
+// pays for warming up).
+func TestOperatorScaleIsLinear(t *testing.T) {
+	if os.Getenv("PM_TEST_SCALE") != "" || os.Getenv("PM_TEST_SCALE_REAL_STUDIO") != "" {
+		t.Skip("compares fixed counts on the stand-ins; PM_TEST_SCALE and PM_TEST_SCALE_REAL_STUDIO change what is measured")
+	}
+	took := map[int]time.Duration{}
+	for _, n := range []int{500, 1000, 2000} {
+		// The faster of two runs: one slow outlier (a pause of the machine,
+		// 4.7 s for 2,000 once) says nothing about the growth, and a
+		// quadratic pass is slow in both.
+		took[n] = min(scaleOnStandIn(t, n), scaleOnStandIn(t, n))
+		t.Logf("linear: %d objects all Published after %s (%s per object)", n, took[n].Round(time.Millisecond), (took[n] / time.Duration(n)).Round(time.Microsecond))
+	}
+	ratio := float64(took[2000]) / float64(took[500])
+	t.Logf("linear: time(2000) / time(500) = %.2f (linear 4, quadratic 16, limit 6)", ratio)
+	if ratio >= 6 {
+		t.Errorf("time(2000) = %s is %.1f times time(500) = %s; the limit is 6 (linear is 4)", took[2000], ratio, took[500])
+	}
 }
 
 // The same against a real kube-apiserver with etcd, where the binaries are

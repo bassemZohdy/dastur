@@ -79,6 +79,8 @@ type Runtime struct {
 
 	// Owned by the reconcile loop.
 	cache    map[string]*Policy
+	byID     map[string]map[string]struct{} // policy id -> keys of the cached objects naming it
+	idOf     map[string]string              // key -> policy id, as indexed
 	attempts map[string]int
 	retryAt  map[string]time.Time
 
@@ -113,7 +115,7 @@ func New(cfg *config.Config, opts Options) (*Runtime, error) {
 			HTTP: &http.Client{Timeout: cfg.Duration("studio.timeout"), CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
 		},
 		resync: cfg.Duration("resync"), retry: opts.RetryBase, now: opts.Now,
-		cache: map[string]*Policy{}, attempts: map[string]int{}, retryAt: map[string]time.Time{},
+		cache: map[string]*Policy{}, byID: map[string]map[string]struct{}{}, idOf: map[string]string{}, attempts: map[string]int{}, retryAt: map[string]time.Time{},
 		serveErr: make(chan error, 1),
 	}
 	if err := r.studio.CheckBase(); err != nil {
@@ -230,8 +232,9 @@ func (r *Runtime) run(ctx context.Context) {
 		}
 		wait = 0
 		r.cache = map[string]*Policy{}
+		r.byID, r.idOf = map[string]map[string]struct{}{}, map[string]string{}
 		for i := range items {
-			r.cache[items[i].key()] = &items[i]
+			r.put(&items[i])
 		}
 		r.ready.Store(true)
 		r.reconcileAll(ctx)
@@ -325,23 +328,21 @@ func (r *Runtime) handle(ctx context.Context, e event) {
 	key := p.key()
 	if e.Type == "DELETED" {
 		old := r.cache[key]
-		delete(r.cache, key)
+		r.drop(key)
 		delete(r.attempts, key)
 		delete(r.retryAt, key)
 		r.log.Info("a Policy object is gone", "object", key)
 		// Another object that names the same policy may own it now.
 		if old != nil {
 			if id := policyID(old); id != "" {
-				for _, k := range sortedKeys(r.cache) {
-					if policyID(r.cache[k]) == id {
-						r.reconcile(ctx, r.cache[k])
-					}
+				for _, k := range sortedKeys(r.byID[id]) {
+					r.reconcile(ctx, r.cache[k])
 				}
 			}
 		}
 		return
 	}
-	r.cache[key] = &p
+	r.put(&p)
 	if p.Metadata.DeletionTimestamp != nil {
 		r.reconcile(ctx, &p)
 		return
@@ -362,14 +363,44 @@ func policyID(p *Policy) string {
 	return doc.ID
 }
 
+// put caches an object and indexes the policy id it names. The cache and
+// the index are used by the reconcile loop alone.
+func (r *Runtime) put(p *Policy) {
+	key := p.key()
+	r.drop(key)
+	r.cache[key] = p
+	id := policyID(p)
+	r.idOf[key] = id
+	set := r.byID[id]
+	if set == nil {
+		set = map[string]struct{}{}
+		r.byID[id] = set
+	}
+	set[key] = struct{}{}
+}
+
+// drop removes an object from the cache and the index.
+func (r *Runtime) drop(key string) {
+	delete(r.cache, key)
+	if id, ok := r.idOf[key]; ok {
+		delete(r.idOf, key)
+		if set := r.byID[id]; set != nil {
+			delete(set, key)
+			if len(set) == 0 {
+				delete(r.byID, id)
+			}
+		}
+	}
+}
+
 // owner returns the object that may publish the policy id: the oldest of
 // those that name it. Two objects must not take turns publishing one
-// policy.
+// policy. Only the objects that name the id are looked at.
 func (r *Runtime) owner(id string) *Policy {
 	var first *Policy
-	for _, key := range sortedKeys(r.cache) {
+	for _, key := range sortedKeys(r.byID[id]) {
 		p := r.cache[key]
-		if p.Metadata.DeletionTimestamp != nil || policyID(p) != id {
+		if p.Metadata.DeletionTimestamp != nil {
 			continue
 		}
 		if first == nil || p.Metadata.CreationTimestamp.Before(first.Metadata.CreationTimestamp) {
