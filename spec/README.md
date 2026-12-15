@@ -17,6 +17,7 @@ validates; the components check their behaviour against it.
 | `decision-api.openapi.yaml` | OpenAPI for `/v1/decide`, `/v1/decide/batch`, the AuthZEN adapter routes, the guardrail webhook, `/healthz`, `/readyz`, `/metrics` |
 | `ext-authz.md` | The Envoy ext_authz adapter: the input a check becomes, the answer, and what the mapping loses (FR-6.5, FR-8.14) |
 | `guardrail-webhook.md` | The guardrail webhook for agent gateways: request, answer, and what the mapping loses (FR-6.5) |
+| `admission.md` | The Kubernetes validating admission webhook adapter: the AdmissionReview a write becomes, the answer, the webhook registration, and what the mapping loses (ADR-042) |
 | `authzen.md` | The OpenID AuthZEN adapter: how a request is mapped to a policy and a boolean, and what the mapping loses (FR-8.14) |
 | `evaluators.schema.json`, `evaluator-protocol.md`, `examples/evaluators.yaml` | The evaluators file of a runtime, and how an evaluator is asked over HTTP: the evaluator protocol, OPA and DMN (FR-6.2) |
 | `decision-api.proto`, `decisionpb/` | The gRPC envelope of the same decision contract, and its generated Go code |
