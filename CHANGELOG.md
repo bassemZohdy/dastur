@@ -30,6 +30,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). There is no re
 
 - **FEAT-011.2** (docs): `spec/admission.md`, the contract of the Kubernetes admission adapter, from ADR-042 and the owner's decisions; not yet built.
 - **FEAT-017.1** (feat): Adapter behavior (`onShadowOnly`, `onIndeterminate`, `onEscalate`) is read from platform configuration for AuthZEN, guardrail and ext_authz, and logged at start. The defaults of these three adapters stay as they were (a no); the new adapters will default to the owner's choices (`docs/adapter-behavior.md`).
+- **FEAT-016** (perf): The operator finds a policy's owning object through an index instead of scanning the cache, so a full pass over 2,000 objects takes about 2 s instead of 16 s and grows linearly.
 
 ### Proposed
 

@@ -66,9 +66,6 @@
   - Done when: `bash .todo/check.sh` passes and each chosen item has an Accepted ADR
   - Links: Ref: docs/adr/017-runtime-flavors-and-performance-budget.md · Lane: reach
   - State: next: decompose
-- [ ] **FEAT-016** · P2 · mid · Operator reconcile cost grows with the square of the object count (Runtime.owner parses every cached document on each reconcile)
-  - Done when: `go test ./operator/...` passes and the scale test shows a reconcile time that grows linearly from 500 to 2,000 objects
-  - Links: Ref: tier=mid; files=operator/operator.go,operator/scale_test.go; docs=docs/kubernetes.md · Lane: operator
 - [ ] **FEAT-017** · P1 · mid · Adapter behavior set in Studio and overridable by platform configuration (ADR-007 amendment, ADR-042, ADR-043)
   - Done when: `go test ./core/... ./verdict/... ./studio-api/... ./config/...` passes and docs/configuration.md lists the platform overrides
   - Links: Ref: docs/adr/007-externalized-configuration.md · Lane: adapters
