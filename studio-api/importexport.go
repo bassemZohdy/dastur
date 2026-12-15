@@ -7,10 +7,12 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
 	"sort"
 	"strings"
 	"time"
 
+	"github.com/bassemZohdy/policy-manager/config"
 	"github.com/bassemZohdy/policy-manager/core"
 )
 
@@ -52,6 +54,13 @@ const (
 	TypeInvalid   = "invalid"
 )
 
+// The results of an import, per custom profile (TypeCreated, TypeForbidden
+// and TypeInvalid as above).
+const (
+	ProfileReplaced  = "replaced"
+	ProfileUnchanged = "unchanged"
+)
+
 const maxImportPolicies = 500
 
 type (
@@ -61,6 +70,13 @@ type (
 		ExportedAt   time.Time             `json:"exportedAt"`
 		Policies     []ExportedPolicy      `json:"policies"`
 		OutcomeTypes []ExportedOutcomeType `json:"outcomeTypes"`
+		// Profiles are the custom profiles (stored data); left out when
+		// there are none or they were not asked for.
+		Profiles []json.RawMessage `json:"profiles,omitempty"`
+		// Namespaces and Environments are this Studio's configuration, for
+		// comparison only: an import never writes them.
+		Namespaces   []Namespace `json:"namespaces"`
+		Environments []string    `json:"environments"`
 	}
 	// ExportedPolicy is one policy of an export: the draft if there is
 	// one, else the latest published version (Source says which).
@@ -82,12 +98,14 @@ type (
 	ImportOptions struct {
 		OnExisting string
 		DryRun     bool
+		// IncludeProfiles also imports the custom profiles of the file.
+		IncludeProfiles bool
 	}
 	// ImportPermissions is what the caller may do. The service leaves the
 	// reading of roles to the transport.
 	ImportPermissions struct {
 		CanWrite     func(namespace string) bool
-		CanConfigure bool
+		CanConfigure bool // configure without a namespace limit
 	}
 	// ImportReport is the answer to an import.
 	ImportReport struct {
@@ -97,6 +115,11 @@ type (
 		Applied      bool               `json:"applied"`
 		Policies     []ImportResult     `json:"policies"`
 		OutcomeTypes []ImportTypeResult `json:"outcomeTypes"`
+		Profiles     []ImportTypeResult `json:"profiles"`
+		// Warnings are not errors: what differs between the file's
+		// namespaces and environments and this Studio's, and profiles that
+		// were left alone.
+		Warnings []string `json:"warnings"`
 	}
 	ImportResult struct {
 		ID      string       `json:"id"`
@@ -127,8 +150,10 @@ func outcomeTypeRef(doc []byte) string {
 // Export returns the policies in an envelope: those of ids, or every
 // policy canRead allows when ids is empty. A policy that does not exist is
 // NOT_FOUND; one the caller may not read is FORBIDDEN.
-func (s *Service) Export(ctx context.Context, ids []string, canRead func(namespace string) bool) (*ExportEnvelope, *Error) {
-	out := &ExportEnvelope{Format: FormatExport, ExportedAt: s.now(), Policies: []ExportedPolicy{}, OutcomeTypes: []ExportedOutcomeType{}}
+// With profiles, the custom profiles are in it too.
+func (s *Service) Export(ctx context.Context, ids []string, canRead func(namespace string) bool, profiles bool) (*ExportEnvelope, *Error) {
+	out := &ExportEnvelope{Format: FormatExport, ExportedAt: s.now(), Policies: []ExportedPolicy{}, OutcomeTypes: []ExportedOutcomeType{},
+		Namespaces: append([]Namespace{}, s.Namespaces...), Environments: s.environments()}
 	err := s.Store.View(ctx, func(tx Tx) error {
 		explicit := len(ids) > 0
 		if !explicit {
@@ -171,6 +196,20 @@ func (s *Service) Export(ctx context.Context, ids []string, canRead func(namespa
 			}
 		}
 		sort.Slice(out.OutcomeTypes, func(i, j int) bool { return out.OutcomeTypes[i].Name < out.OutcomeTypes[j].Name })
+		if profiles {
+			stored, err := tx.Profiles()
+			if err != nil {
+				return err
+			}
+			pids := make([]string, 0, len(stored))
+			for id := range stored {
+				pids = append(pids, id)
+			}
+			sort.Strings(pids)
+			for _, id := range pids {
+				out.Profiles = append(out.Profiles, stored[id])
+			}
+		}
 		return nil
 	})
 	if err != nil {
@@ -215,6 +254,15 @@ type importEntry struct {
 	nTests   int
 }
 
+// importExtras are the members of an envelope beyond policies and outcome
+// types: profiles to store, and namespaces and environments to compare.
+type importExtras struct {
+	profiles                       []json.RawMessage
+	namespaces                     []json.RawMessage
+	environments                   []string
+	hasNamespaces, hasEnvironments bool
+}
+
 type importTypeEntry struct {
 	name string
 	raw  json.RawMessage // OutcomeType JSON
@@ -225,52 +273,57 @@ type importTypeEntry struct {
 // policy document, or an array of documents (or of envelope entries). A
 // file that is none of them is MALFORMED_REQUEST; a single entry that is
 // wrong is reported for that entry only.
-func (s *Service) parseImport(raw json.RawMessage) ([]importEntry, []importTypeEntry, *Error) {
+func (s *Service) parseImport(raw json.RawMessage) ([]importEntry, []importTypeEntry, importExtras, *Error) {
+	var extras importExtras
 	raw = bytes.TrimSpace(raw)
 	if len(raw) == 0 {
-		return nil, nil, errf(CodeMalformed, "a JSON request body is required")
+		return nil, nil, extras, errf(CodeMalformed, "a JSON request body is required")
 	}
 	var items []json.RawMessage
 	var types []ExportedOutcomeType
 	switch raw[0] {
 	case '[':
 		if err := json.Unmarshal(raw, &items); err != nil {
-			return nil, nil, errf(CodeMalformed, "the import is not a JSON array")
+			return nil, nil, extras, errf(CodeMalformed, "the import is not a JSON array")
 		}
 	case '{':
 		var probe map[string]json.RawMessage
 		if err := json.Unmarshal(raw, &probe); err != nil {
-			return nil, nil, errf(CodeMalformed, "the import is not a JSON object")
+			return nil, nil, extras, errf(CodeMalformed, "the import is not a JSON object")
 		}
 		if _, ok := probe["format"]; ok {
+			// Members that this reader does not know are ignored, so that
+			// the format can grow; the entries below stay strict.
 			var env struct {
 				Format       string                `json:"format"`
 				ExportedAt   json.RawMessage       `json:"exportedAt"`
 				Policies     []json.RawMessage     `json:"policies"`
 				OutcomeTypes []ExportedOutcomeType `json:"outcomeTypes"`
+				Profiles     []json.RawMessage     `json:"profiles"`
+				Namespaces   []json.RawMessage     `json:"namespaces"`
+				Environments []string              `json:"environments"`
 			}
-			dec := json.NewDecoder(bytes.NewReader(raw))
-			dec.DisallowUnknownFields()
-			if err := dec.Decode(&env); err != nil {
-				return nil, nil, errf(CodeMalformed, "the export file does not match its format: %s", trimJSONError(err))
+			if err := json.Unmarshal(raw, &env); err != nil {
+				return nil, nil, extras, errf(CodeMalformed, "the export file does not match its format: %s", trimJSONError(err))
 			}
 			if env.Format != FormatExport {
-				return nil, nil, errf(CodeMalformed, "unsupported format %q: this Studio reads %q", env.Format, FormatExport)
+				return nil, nil, extras, errf(CodeMalformed, "unsupported format %q: this Studio reads %q", env.Format, FormatExport)
 			}
 			if env.Policies == nil {
-				return nil, nil, errf(CodeMalformed, "the export file has no 'policies'")
+				return nil, nil, extras, errf(CodeMalformed, "the export file has no 'policies'")
 			}
 			items, types = env.Policies, env.OutcomeTypes
+			extras = importExtras{profiles: env.Profiles, namespaces: env.Namespaces, environments: env.Environments, hasNamespaces: probe["namespaces"] != nil, hasEnvironments: probe["environments"] != nil}
 		} else if _, ok := probe["id"]; ok {
 			items = []json.RawMessage{raw}
 		} else {
-			return nil, nil, errf(CodeMalformed, "the import is neither an export file ('format'), nor a policy document ('id'), nor an array of them")
+			return nil, nil, extras, errf(CodeMalformed, "the import is neither an export file ('format'), nor a policy document ('id'), nor an array of them")
 		}
 	default:
-		return nil, nil, errf(CodeMalformed, "the import must be a JSON object or array")
+		return nil, nil, extras, errf(CodeMalformed, "the import must be a JSON object or array")
 	}
 	if len(items) > maxImportPolicies {
-		return nil, nil, errf(CodeTooLarge, "an import takes at most %d policies, this has %d", maxImportPolicies, len(items))
+		return nil, nil, extras, errf(CodeTooLarge, "an import takes at most %d policies, this has %d", maxImportPolicies, len(items))
 	}
 	entries := make([]importEntry, 0, len(items))
 	seen := map[string]bool{}
@@ -293,7 +346,7 @@ func (s *Service) parseImport(raw json.RawMessage) ([]importEntry, []importTypeE
 		}
 		tys = append(tys, importTypeEntry{name: t.Name, raw: mustJSONBytes(def)})
 	}
-	return entries, tys, nil
+	return entries, tys, extras, nil
 }
 
 func trimJSONError(err error) string {
@@ -367,14 +420,14 @@ func (s *Service) Import(ctx context.Context, raw json.RawMessage, opt ImportOpt
 	if opt.OnExisting != OnExistingFail && opt.OnExisting != OnExistingSkip && opt.OnExisting != OnExistingReplace {
 		return nil, errf(CodeMalformed, "onExisting is fail, skip or replace")
 	}
-	entries, types, e := s.parseImport(raw)
+	entries, types, extras, e := s.parseImport(raw)
 	if e != nil {
 		return nil, e
 	}
-	rep := &ImportReport{DryRun: opt.DryRun, Policies: []ImportResult{}, OutcomeTypes: []ImportTypeResult{}}
+	rep := &ImportReport{DryRun: opt.DryRun, Policies: []ImportResult{}, OutcomeTypes: []ImportTypeResult{}, Profiles: []ImportTypeResult{}, Warnings: s.configWarnings(extras)}
 	problems := false
 	err := s.Store.Update(ctx, func(tx Tx) error {
-		rep.Policies, rep.OutcomeTypes, problems = nil, nil, false
+		rep.Policies, rep.OutcomeTypes, rep.Profiles, problems = nil, nil, nil, false
 		// The shared outcome types go first, so that the policies that
 		// name them are validated against them.
 		stored, err := tx.OutcomeTypes()
@@ -407,6 +460,11 @@ func (s *Service) Import(ctx context.Context, raw json.RawMessage, opt ImportOpt
 			}
 			rep.OutcomeTypes = append(rep.OutcomeTypes, r)
 		}
+		if opt.IncludeProfiles {
+			if rep.Profiles, problems, err = s.importProfiles(ctx, tx, extras.profiles, perm, problems); err != nil {
+				return err
+			}
+		}
 		for _, en := range entries {
 			r, err := s.importEntry(ctx, tx, en, opt, perm)
 			if err != nil {
@@ -431,6 +489,12 @@ func (s *Service) Import(ctx context.Context, raw json.RawMessage, opt ImportOpt
 	}
 	if rep.OutcomeTypes == nil {
 		rep.OutcomeTypes = []ImportTypeResult{}
+	}
+	if rep.Profiles == nil {
+		rep.Profiles = []ImportTypeResult{}
+	}
+	if !opt.IncludeProfiles && len(extras.profiles) > 0 {
+		rep.Warnings = append(rep.Warnings, fmt.Sprintf("the file has %d custom profile(s), which were left alone: import with includeProfiles=true to store them", len(extras.profiles)))
 	}
 	return rep, nil
 }
@@ -527,4 +591,117 @@ func (s *Service) importEntry(ctx context.Context, tx Tx, en importEntry, opt Im
 		}
 	}
 	return r, s.audit(ctx, tx, ActionImport, en.id, map[string]any{"result": r.Action, "revision": d.Revision, "valid": true, "testCases": en.nTests})
+}
+
+// importProfiles creates or replaces the custom profiles of a file, as PUT
+// /v1/profiles/{id} does, and says what it did to each.
+func (s *Service) importProfiles(ctx context.Context, tx Tx, profiles []json.RawMessage, perm ImportPermissions, problems bool) ([]ImportTypeResult, bool, error) {
+	stored, err := tx.Profiles()
+	if err != nil {
+		return nil, problems, err
+	}
+	out := make([]ImportTypeResult, 0, len(profiles))
+	for i, raw := range profiles {
+		var head struct {
+			ID string `json:"id"`
+		}
+		_ = json.Unmarshal(raw, &head)
+		r := ImportTypeResult{Name: head.ID}
+		if r.Name == "" {
+			r.Name = fmt.Sprintf("#%d", i+1)
+		}
+		var p config.Profile
+		var perr error
+		switch {
+		case !perm.CanConfigure:
+			r.Action, r.Message = TypeForbidden, "storing a profile needs the permission 'configure' without a namespace limit"
+		case s.MaxPolicyBytes > 0 && len(raw) > s.MaxPolicyBytes:
+			r.Action, r.Message = TypeInvalid, fmt.Sprintf("the profile is larger than %d bytes", s.MaxPolicyBytes)
+		case head.ID == "" || !validID(head.ID):
+			r.Action, r.Message = TypeInvalid, "the profile has no valid id"
+		case s.fixedProfile(head.ID):
+			r.Action, r.Message = TypeInvalid, "this is a built-in profile or comes from the profiles directory, and cannot be replaced through the API"
+		default:
+			if p, perr = config.ParseProfile(head.ID, raw); perr != nil {
+				r.Action, r.Message = TypeInvalid, perr.Error()
+			}
+		}
+		if r.Action == "" {
+			cur, exists := stored[p.ID]
+			switch {
+			case exists && reflect.DeepEqual(roundTrip(json.RawMessage(cur)), roundTrip(json.RawMessage(raw))):
+				r.Action = ProfileUnchanged
+			default:
+				if err := tx.PutProfile(p.ID, raw); err != nil {
+					return nil, problems, err
+				}
+				if err := s.audit(ctx, tx, ActionProfileSave, "", map[string]any{"profile": p.ID, "imported": true}); err != nil {
+					return nil, problems, err
+				}
+				r.Action = TypeCreated
+				if exists {
+					r.Action = ProfileReplaced
+				}
+			}
+		}
+		if r.Action == TypeInvalid || r.Action == TypeForbidden {
+			problems = true
+		}
+		out = append(out, r)
+	}
+	return out, problems, nil
+}
+
+// configWarnings compares the namespaces and environments of a file with
+// this Studio's configuration, and names each difference. They are not
+// stored by an import: the operator owns them.
+func (s *Service) configWarnings(x importExtras) []string {
+	out := []string{}
+	if x.hasNamespaces {
+		theirs := map[string]any{}
+		var order []string
+		for _, raw := range x.namespaces {
+			var v map[string]any
+			if json.Unmarshal(raw, &v) != nil {
+				continue
+			}
+			id, _ := v["id"].(string)
+			theirs[id] = v
+			order = append(order, id)
+		}
+		ours := map[string]any{}
+		for _, n := range s.Namespaces {
+			ours[n.ID] = roundTrip(n)
+		}
+		for _, id := range order {
+			switch o, ok := ours[id]; {
+			case !ok:
+				out = append(out, fmt.Sprintf("namespace '%s' is in the file but not configured here: its policies are invalid here until the operator adds it", id))
+			case !reflect.DeepEqual(o, theirs[id]):
+				out = append(out, fmt.Sprintf("namespace '%s' is defined differently here (description, constraints or review)", id))
+			}
+		}
+		for _, n := range s.Namespaces {
+			if _, ok := theirs[n.ID]; !ok {
+				out = append(out, fmt.Sprintf("namespace '%s' is configured here but not in the file", n.ID))
+			}
+		}
+	}
+	if x.hasEnvironments && !slices.Equal(x.environments, s.environments()) {
+		here, before := s.environments(), len(out)
+		for _, e := range x.environments {
+			if !slices.Contains(here, e) {
+				out = append(out, fmt.Sprintf("environment '%s' is in the file but not configured here", e))
+			}
+		}
+		for _, e := range here {
+			if !slices.Contains(x.environments, e) {
+				out = append(out, fmt.Sprintf("environment '%s' is configured here but not in the file", e))
+			}
+		}
+		if len(out) == before {
+			out = append(out, fmt.Sprintf("the environments are in another order: the file has %s, this Studio has %s", strings.Join(x.environments, ", "), strings.Join(here, ", ")))
+		}
+	}
+	return out
 }

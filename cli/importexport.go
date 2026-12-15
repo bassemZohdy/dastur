@@ -15,6 +15,7 @@ import (
 func (a *app) export(args []string) error {
 	fs := a.flags("export")
 	out := fs.String("o", "", "write the export file to `FILE` instead of standard output")
+	profiles := fs.Bool("profiles", false, "include the custom profiles (always included when no ID is named)")
 	studioURL := fs.String("studio", "", "the Studio URL")
 	if err := fs.Parse(args); err != nil {
 		return usageError{err.Error()}
@@ -23,7 +24,7 @@ func (a *app) export(args []string) error {
 	if err := ready(studio); err != nil {
 		return err
 	}
-	raw, err := studio.Export(fs.Args())
+	raw, err := studio.Export(fs.Args(), *profiles)
 	if err != nil {
 		return err
 	}
@@ -56,6 +57,7 @@ func (a *app) importCmd(args []string) error {
 	onExisting := fs.String("on-existing", "fail", "what to do with a policy that exists: fail, skip or replace")
 	dryRun := fs.Bool("dry-run", false, "report what would happen and change nothing")
 	asJSON := fs.Bool("json", false, "print the report as JSON")
+	profiles := fs.Bool("profiles", false, "also import the custom profiles of the file (needs the permission configure)")
 	studioURL := fs.String("studio", "", "the Studio URL")
 	if err := fs.Parse(args); err != nil {
 		return usageError{err.Error()}
@@ -76,7 +78,7 @@ func (a *app) importCmd(args []string) error {
 	if err := ready(studio); err != nil {
 		return err
 	}
-	rep, err := studio.Import(body, *onExisting, *dryRun)
+	rep, err := studio.Import(body, *onExisting, *dryRun, *profiles)
 	if err != nil {
 		return err
 	}

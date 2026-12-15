@@ -951,7 +951,16 @@ func Handler(s *Service, o HandlerOptions) http.Handler {
 	// caller may read; an import creates drafts and never publishes.
 	exported := func(w http.ResponseWriter, r *http.Request, ids []string, filename string) (int, any, *Error) {
 		caller := identityOf(r.Context())
-		env, e := s.Export(r.Context(), ids, func(ns string) bool { return caller.CanIn(PermRead, ns) })
+		// The custom profiles go with an export of all policies, and with
+		// one of named policies only when asked.
+		profiles := len(ids) == 0
+		if v := r.URL.Query().Get("profiles"); v != "" {
+			var err error
+			if profiles, err = strconv.ParseBool(v); err != nil {
+				return 0, nil, errf(CodeMalformed, "profiles is true or false")
+			}
+		}
+		env, e := s.Export(r.Context(), ids, func(ns string) bool { return caller.CanIn(PermRead, ns) }, profiles)
 		if e != nil {
 			return 0, nil, e
 		}
@@ -985,6 +994,13 @@ func Handler(s *Service, o HandlerOptions) http.Handler {
 		}
 		q := r.URL.Query()
 		opt := ImportOptions{OnExisting: q.Get("onExisting")}
+		if v := q.Get("includeProfiles"); v != "" {
+			inc, err := strconv.ParseBool(v)
+			if err != nil {
+				return 0, nil, errf(CodeMalformed, "includeProfiles is true or false")
+			}
+			opt.IncludeProfiles = inc
+		}
 		if v := q.Get("dryRun"); v != "" {
 			dry, err := strconv.ParseBool(v)
 			if err != nil {

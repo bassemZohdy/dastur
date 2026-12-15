@@ -44,6 +44,7 @@ const chipOf = (action: string) => (action === 'conflict' || action === 'invalid
 export function ImportPolicies(props: { go: (to: string) => void; imported: () => void }) {
   const [text, setText] = useState('');
   const [onExisting, setOnExisting] = useState<OnExisting>('fail');
+  const [includeProfiles, setIncludeProfiles] = useState(false);
   const [report, setReport] = useState<ImportReport | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState('');
@@ -66,14 +67,14 @@ export function ImportPolicies(props: { go: (to: string) => void; imported: () =
     if (b === undefined) return;
     setBusy(dryRun ? 'check' : 'import');
     try {
-      const r = await api.importPolicies(b, onExisting, dryRun);
+      const r = await api.importPolicies(b, onExisting, dryRun, includeProfiles);
       setReport(r);
       if (r.applied) props.imported();
     } catch (err) {
       setError(err instanceof ApiError && err.code === 'REQUEST_TOO_LARGE' ? 'The file is larger than this Studio takes in one request. Import it in parts.' : message(err));
     } finally { setBusy(''); }
   };
-  const failed = !!report && (report.policies.some(p => p.action === 'conflict' || p.action === 'invalid') || report.outcomeTypes.some(t => t.action === 'forbidden' || t.action === 'invalid'));
+  const failed = !!report && (report.policies.some(p => p.action === 'conflict' || p.action === 'invalid') || report.outcomeTypes.some(t => t.action === 'forbidden' || t.action === 'invalid') || (report.profiles ?? []).some(t => t.action === 'forbidden' || t.action === 'invalid'));
   const ready = !!report && report.dryRun && !failed;
   return (
     <main class="content">
@@ -102,6 +103,13 @@ export function ImportPolicies(props: { go: (to: string) => void; imported: () =
           ))}
         </div>
       </section>
+      <section class="card">
+        <h2>3. Custom profiles</h2>
+        <label class="choice">
+          <input type="checkbox" checked={includeProfiles} onChange={e => { setIncludeProfiles((e.target as HTMLInputElement).checked); reset(); }} />
+          <span> Include profiles</span> <span class="hint">Creates or replaces the custom profiles of the file, which needs the permission to configure. Namespaces and environments in the file are never imported; the report warns when they differ from this Studio's.</span>
+        </label>
+      </section>
       <div class="row">
         <button type="button" onClick={() => run(true)} disabled={!text.trim() || !!busy}>{busy === 'check' ? 'Checking…' : 'Check the import'}</button>
         <button type="button" class="primary" onClick={() => run(false)} disabled={!ready || !!busy}
@@ -123,6 +131,14 @@ export function ImportPolicies(props: { go: (to: string) => void; imported: () =
                 ))}</ul>
               </>
             )}
+            {(report.profiles ?? []).length > 0 && (
+              <>
+                <h3>Custom profiles</h3>
+                <ul class="plain">{report.profiles.map(t => (
+                  <li key={t.name}><code>{t.name}</code> <span class={chipOf(t.action === 'replaced' ? 'created' : t.action === 'unchanged' ? 'exists' : t.action)}>{t.action === 'created' || t.action === 'replaced' ? (report.applied ? t.action : `will be ${t.action}`) : t.action}</span>{t.message ? ` ${t.message}` : ''}</li>
+                ))}</ul>
+              </>
+            )}
             <h3>Policies</h3>
             <ul class="plain">{report.policies.map((p, i) => (
               <li key={`${p.id}:${i}`}>
@@ -133,6 +149,12 @@ export function ImportPolicies(props: { go: (to: string) => void; imported: () =
                 {p.issues && p.issues.length > 0 && p.action !== 'conflict' && <IssueList issues={p.issues} />}
               </li>
             ))}</ul>
+            {(report.warnings ?? []).length > 0 && (
+              <>
+                <h3>Warnings</h3>
+                <ul class="plain" aria-label="Warnings">{report.warnings.map((w, i) => <li key={i} class="notice">{w}</li>)}</ul>
+              </>
+            )}
           </section>
         )}
       </div>

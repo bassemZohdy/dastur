@@ -84,7 +84,8 @@ export interface ReplayReport {
 }
 export interface ImportResult { id: string; action: 'created' | 'replaced' | 'skipped' | 'conflict' | 'invalid'; message?: string; issues?: Issue[]; tests: number }
 export interface ImportTypeResult { name: string; action: 'created' | 'exists' | 'differs' | 'forbidden' | 'invalid'; message?: string }
-export interface ImportReport { dryRun: boolean; applied: boolean; policies: ImportResult[]; outcomeTypes: ImportTypeResult[] }
+export interface ImportProfileResult { name: string; action: 'created' | 'replaced' | 'unchanged' | 'forbidden' | 'invalid'; message?: string }
+export interface ImportReport { dryRun: boolean; applied: boolean; policies: ImportResult[]; outcomeTypes: ImportTypeResult[]; profiles: ImportProfileResult[]; warnings: string[] }
 export type OnExisting = 'fail' | 'skip' | 'replace';
 export interface Rollout {
   share: number; bundle: string; stableBundle: string; startedAt: string; startedBy: string; runtimesInShare: number; runtimesOutside: number;
@@ -188,8 +189,8 @@ export const api = {
   // The export file of one policy: its draft, or else its latest version, with its test cases.
   exportPolicy: (id: string) => download(`/v1/policies/${id}/export`),
   // body is an export file, a policy document or an array of documents.
-  importPolicies: (body: unknown, onExisting: OnExisting, dryRun: boolean) =>
-    call<ImportReport>('POST', `/v1/import?onExisting=${onExisting}${dryRun ? '&dryRun=true' : ''}`, body),
+  importPolicies: (body: unknown, onExisting: OnExisting, dryRun: boolean, includeProfiles = false) =>
+    call<ImportReport>('POST', `/v1/import?onExisting=${onExisting}${dryRun ? '&dryRun=true' : ''}${includeProfiles ? '&includeProfiles=true' : ''}`, body),
   getPolicy: (id: string) => call<PolicySummary>('GET', `/v1/policies/${id}`),
   createPolicy: (document: Doc) => call<Draft>('POST', '/v1/policies', { document }),
   getDraft: (id: string) => call<Draft>('GET', `/v1/policies/${id}/draft`),
