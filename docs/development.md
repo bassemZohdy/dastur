@@ -19,6 +19,13 @@ go run ./bench/cmd/pmbench -h          # the benchmark (bench/README.md)
 
 **Backlog.** Add a task to `TODO.md` before working on it; the lint in `.todo/todo-lint.sh` keeps the tree valid, and a finished task becomes a line of `CHANGELOG.md`.
 
+**Running tasks with subagents.** Each leaf task is one unit for one runner:
+- `Ref: tier=` says what the work needs: `cheap` for a record, a contract or a text change from a template; `mid` for code with a clear contract; `strong` for work that needs infrastructure or design. `files=` is where to start and `docs=` what to read first; a runner reads those and nothing wider.
+- A runner takes a task whose `Depends:` are all done, works on its own branch, changes only the files it was given plus the tests and docs the task names, and stops when every command in `Done when` passes. It never edits `TODO.md` except to mark its own task.
+- Tasks in different lanes (`security`, `verification`, `adapters`, `portability`, `release`) share no files, so one runner per lane can work at the same time. Inside a lane the order is the `Depends:` order.
+- A task marked `State: next: decompose` is split into leaf tasks first; a runner does not start it.
+- Nothing is published, pushed to a registry or merged without the owner's approval (FEAT-014.2 builds the workflow and stops there).
+
 ## Known limits
 
 - The mirror has not run across regions; [ecosystem.md](ecosystem.md#what-remains-unverified) lists this and the other unverified parts.

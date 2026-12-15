@@ -119,7 +119,7 @@ Run once locally (kind v0.32.0, node image Kubernetes 1.36.1, Docker Desktop on 
 
 Not verified:
 
-- **The images built by the Dockerfiles in CI.** The job `kubernetes-pod` (`deploy/kubernetes/ci/test.sh`) builds both images, starts a kind cluster, installs the CRD and `operator.yaml` with the built image next to a throwaway Studio (`deploy/kubernetes/ci/studio.yaml`, memory registry, token authentication), creates the example `Policy` and waits for `Published`. That job has not yet run on GitHub: the Dockerfile builds could not be run where this was written (no access to `gcr.io` and the Go module proxy).
+- **The operator at scale.** The images built by the Dockerfiles run as a pod in the CI job `kubernetes-pod` (`deploy/kubernetes/ci/test.sh`), which creates the example `Policy` and waits for `Published`; that job passes on `main`.
 - Kubernetes versions other than 1.37.
 - Behaviour with thousands of objects, and across an API server restart or a network partition.
 - Managed clusters with their own admission policies (Pod Security levels, image policies).

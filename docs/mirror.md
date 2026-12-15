@@ -148,5 +148,5 @@ bundles, so a broken upstream cannot fill its cache.
 
 The mirror is tested with a real Studio and real Verdicts in one process
 (`e2e/mirror_test.go`) and against a steerable upstream
-(`mirror/mirror_test.go`). It has not been run across regions, behind a
-load balancer, or as the image built from `mirror/Dockerfile`.
+(`mirror/mirror_test.go`). The image built from `mirror/Dockerfile` is built in CI and checked for its non-root user and its error without an upstream. The mirror has not been run across regions or behind a
+load balancer.
