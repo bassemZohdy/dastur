@@ -10,6 +10,7 @@ package telemetry
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -18,6 +19,8 @@ import (
 
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/exporters/otlp/otlptrace"
+	"go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc"
 	"go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp"
 	"go.opentelemetry.io/otel/propagation"
 	"go.opentelemetry.io/otel/sdk/resource"
@@ -32,7 +35,8 @@ const scope = "github.com/bassemZohdy/policy-manager"
 // Options say whether and where spans go.
 type Options struct {
 	Enabled  bool
-	Endpoint string        // OTLP/HTTP collector, for example http://collector:4318
+	Endpoint string        // collector, for example http://collector:4318 (http) or http://collector:4317 (grpc)
+	Protocol string        // "http" (the default) or "grpc"
 	Timeout  time.Duration // one export; zero is 5 s
 	Service  string        // service.name, for example policy-manager-verdict
 	Version  string        // service.version; empty leaves it out
@@ -49,15 +53,27 @@ func New(o Options) (*Provider, error) {
 	if !o.Enabled {
 		return &Provider{}, nil
 	}
-	endpoint, err := tracesURL(o.Endpoint)
-	if err != nil {
-		return nil, err
-	}
 	timeout := o.Timeout
 	if timeout <= 0 {
 		timeout = 5 * time.Second
 	}
-	exp, err := otlptracehttp.New(context.Background(), otlptracehttp.WithEndpointURL(endpoint), otlptracehttp.WithTimeout(timeout))
+	var exp *otlptrace.Exporter
+	var err error
+	switch o.Protocol {
+	case "", "http":
+		var endpoint string
+		if endpoint, err = tracesURL(o.Endpoint); err != nil {
+			return nil, err
+		}
+		exp, err = otlptracehttp.New(context.Background(), otlptracehttp.WithEndpointURL(endpoint), otlptracehttp.WithTimeout(timeout))
+	case "grpc":
+		if _, err = url.Parse(o.Endpoint); err != nil {
+			return nil, err
+		}
+		exp, err = otlptracegrpc.New(context.Background(), otlptracegrpc.WithEndpointURL(o.Endpoint), otlptracegrpc.WithTimeout(timeout))
+	default:
+		return nil, fmt.Errorf("unknown protocol %q: use http or grpc", o.Protocol)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -119,6 +135,19 @@ func (p *Provider) Start(ctx context.Context, carrier propagation.TextMapCarrier
 		ctx = p.prop.Extract(ctx, carrier)
 	}
 	return p.tp.Tracer(scope).Start(ctx, name, append([]trace.SpanStartOption{trace.WithSpanKind(trace.SpanKindServer)}, opts...)...)
+}
+
+// Client begins a span for a call to another service and puts its trace
+// context into header, so that the callee continues the trace. It starts a
+// trace of its own when ctx has none. The caller ends it. A disabled Provider
+// returns ctx and a span that does nothing, and sets no header.
+func (p *Provider) Client(ctx context.Context, header http.Header, name string, opts ...trace.SpanStartOption) (context.Context, trace.Span) {
+	if !p.Enabled() {
+		return ctx, trace.SpanFromContext(ctx)
+	}
+	ctx, span := p.tp.Tracer(scope).Start(ctx, name, append([]trace.SpanStartOption{trace.WithSpanKind(trace.SpanKindClient)}, opts...)...)
+	p.prop.Inject(ctx, propagation.HeaderCarrier(header))
+	return ctx, span
 }
 
 // Child begins a span under the span in ctx, for work inside a request. It

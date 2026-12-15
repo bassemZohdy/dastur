@@ -93,7 +93,7 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Runtime, error
 	}
 	r := &Runtime{cfg: cfg, log: slog.New(h).With("component", "studio"), serveErr: make(chan error, 1)}
 	tracer, err := telemetry.New(telemetry.Options{
-		Enabled: cfg.Bool("tracing.enabled"), Endpoint: cfg.String("tracing.endpoint"),
+		Enabled: cfg.Bool("tracing.enabled"), Endpoint: cfg.String("tracing.endpoint"), Protocol: cfg.String("tracing.protocol"),
 		Timeout: cfg.Duration("tracing.timeout"), Service: "policy-manager-studio",
 	})
 	if err != nil {

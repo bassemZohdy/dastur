@@ -164,7 +164,7 @@ func TestAStoreThatHangsNeverBlocksADecision(t *testing.T) {
 
 	// The buffer is bounded: what does not fit is dropped and counted.
 	m := newMetrics()
-	s, err := newShipper(hung.URL, "", "", "x", &http.Client{Timeout: 30 * time.Second}, 1, time.Hour, slog.New(slog.NewTextHandler(io.Discard, nil)), m)
+	s, err := newShipper(hung.URL, "", "", "x", &http.Client{Timeout: 30 * time.Second}, nil, 1, time.Hour, slog.New(slog.NewTextHandler(io.Discard, nil)), m)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -193,7 +193,7 @@ func TestShippingRetriesAndGivesUp(t *testing.T) {
 			return 200
 		}
 		m := newMetrics()
-		s, err := newShipper(store.srv.URL, "", "", "x", &http.Client{Timeout: time.Second}, 10, 50*time.Millisecond, quiet, m)
+		s, err := newShipper(store.srv.URL, "", "", "x", &http.Client{Timeout: time.Second}, nil, 10, 50*time.Millisecond, quiet, m)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -213,7 +213,7 @@ func TestShippingRetriesAndGivesUp(t *testing.T) {
 			return 200
 		}
 		m := newMetrics()
-		s, err := newShipper(store.srv.URL, "", "", "x", &http.Client{Timeout: time.Second}, 1, 50*time.Millisecond, quiet, m)
+		s, err := newShipper(store.srv.URL, "", "", "x", &http.Client{Timeout: time.Second}, nil, 1, 50*time.Millisecond, quiet, m)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -227,7 +227,7 @@ func TestShippingRetriesAndGivesUp(t *testing.T) {
 	})
 	t.Run("shutdown sends what is buffered", func(t *testing.T) {
 		store := newDecisionStore(t)
-		s, err := newShipper(store.srv.URL, "", "", "x", &http.Client{Timeout: time.Second}, 100, time.Hour, quiet, newMetrics())
+		s, err := newShipper(store.srv.URL, "", "", "x", &http.Client{Timeout: time.Second}, nil, 100, time.Hour, quiet, newMetrics())
 		if err != nil {
 			t.Fatal(err)
 		}
