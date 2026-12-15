@@ -293,6 +293,11 @@ func (s *Service) promoteTx(ctx context.Context, tx Tx, id string, version int, 
 	if err != nil {
 		return nil, err
 	}
+	if issues, err := s.referrerNamespaceIssues(tx, environment, active, id, nil); err != nil {
+		return nil, err
+	} else if len(issues) > 0 {
+		return nil, invalid(Validation{Issues: issues}, "the change")
+	}
 	if dryRun {
 		return &PromotionView{ID: id, Version: version, Environment: environment}, nil
 	}

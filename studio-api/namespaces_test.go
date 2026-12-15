@@ -300,3 +300,61 @@ func appendFile(t *testing.T, file, text string) {
 		t.Fatal(err)
 	}
 }
+
+// FEAT-010.1: a change to a policy that other policies refer to is checked
+// against the namespaces of those policies, as a publish of each of them
+// would be.
+func TestReferenceChangeRechecksNamespaces(t *testing.T) {
+	eachStore(t, func(t *testing.T, store Store) {
+		_, c := newStudio(t, store, withNamespaces(t))
+		strict := func(doc map[string]any) {
+			doc["default"] = map[string]any{"outcome": "DENY"}
+			doc["onIndeterminate"] = map[string]any{"outcome": "DENY"}
+		}
+		mustPublish(t, c, guard(t, "shared-base", strict))
+		mustPublish(t, c, guard(t, "sec-team", func(doc map[string]any) {
+			strict(doc)
+			doc["namespace"] = "security"
+			addRule(doc, refTo("uses-base", "shared-base"))
+		}))
+
+		// A change that makes a child that cannot decide answer ALLOW:
+		// the security namespace requires DENY there.
+		breaking := guard(t, "shared-base", func(doc map[string]any) {
+			strict(doc)
+			doc["body"].(map[string]any)["onChildIndeterminate"] = map[string]any{"outcome": "ALLOW"}
+		})
+		if _, issues := save(t, c, breaking); fmt.Sprint(issues) != "[OUTCOME_CHILD_INDETERMINATE /body/onChildIndeterminate]" {
+			t.Fatalf("the change is valid by itself, with a warning: %v", issues)
+		}
+		s, m := publishIt(t, c, "shared-base")
+		text := fmt.Sprint(m)
+		if s != 422 || code(m) != CodeInvalid || !strings.Contains(text, "NAMESPACE_CONSTRAINT") ||
+			!strings.Contains(text, "policy sec-team") || !strings.Contains(text, "namespace security requires that what cannot be evaluated answers DENY") {
+			t.Fatalf("a change that breaks the namespace of a referrer must be refused: %d %v", s, m)
+		}
+		if b := bundleOf(t, c, ""); b.versions["shared-base"] != 1 {
+			t.Errorf("nothing changed in the bundle: %+v", b)
+		}
+
+		// A harmless change is accepted.
+		harmless := guard(t, "shared-base", func(doc map[string]any) {
+			strict(doc)
+			doc["description"] = "Reworded"
+		})
+		save(t, c, harmless)
+		if s, m := publishIt(t, c, "shared-base"); s != 201 {
+			t.Fatalf("a harmless change: %d %v", s, m)
+		}
+		if b := bundleOf(t, c, ""); b.versions["shared-base"] != 2 {
+			t.Errorf("the harmless change is active: %+v", b)
+		}
+	})
+}
+
+func TestDocumentRefers(t *testing.T) {
+	doc := map[string]any{"body": map[string]any{"rules": []any{map[string]any{"kind": "policy", "policy": "base"}}}}
+	if !documentRefers(doc, "base") || documentRefers(doc, "other") {
+		t.Fatal("a child of kind policy is found by its policy id, and only that")
+	}
+}

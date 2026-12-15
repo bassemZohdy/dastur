@@ -224,6 +224,138 @@ func (s *Service) namespaceIssues(doc map[string]any, p *core.Policy) core.Issue
 	return out
 }
 
+// referrerNamespaceIssues checks the policies that refer to the policy
+// being published or promoted. active is what the environment would run
+// after the change, and replace the document of the changed policy when it
+// is not stored yet. A referrer carries the leaves and the answers of what
+// it refers to, so a change there can break what its namespace requires
+// although the referrer itself did not change (ADR-024). Each issue says
+// which policy it is about.
+func (s *Service) referrerNamespaceIssues(tx Tx, environment string, active map[string]int, changed string, replace map[string]any) (core.Issues, error) {
+	opts := core.Options{MaxRules: s.MaxRules, OutcomeTypes: map[string]map[string]any{}, Evaluators: s.Evaluators, AgentReviewPending: true}
+	types, err := s.outcomeTypes(tx)
+	if err != nil {
+		return nil, err
+	}
+	for name, o := range types {
+		opts.OutcomeTypes[name] = o.definition()
+	}
+	load := func(id string, version int) (map[string]any, error) {
+		if id == changed && replace != nil {
+			return replace, nil
+		}
+		v, err := tx.Version(id, version)
+		if err != nil || v == nil {
+			return nil, err
+		}
+		return core.ParseDocument(id+".json", v.Document)
+	}
+	linker := &core.Linker{Engines: s.Engines, Options: opts, Lookup: func(id string) (map[string]any, error) {
+		version := active[id]
+		if version == 0 {
+			return nil, nil
+		}
+		doc, err := load(id, version)
+		if err != nil || doc == nil {
+			return nil, err
+		}
+		// Next to a shadow version, the version before it keeps answering.
+		if mode, _ := doc["mode"].(string); mode == core.ModeShadow {
+			behind, err := s.answeringBehind(tx, environment, id, version)
+			if err != nil || behind == 0 {
+				return doc, err
+			}
+			return load(id, behind)
+		}
+		return doc, nil
+	}}
+	// A promotion puts a stored version where the policies it refers to
+	// may be other versions than at its publish, so the promoted policy is
+	// checked as well; a publish already validated its own document.
+	ids := make([]string, 0, len(active))
+	for id := range active {
+		if id != changed || replace == nil {
+			ids = append(ids, id)
+		}
+	}
+	slices.Sort(ids)
+	// Every node is walked once, so a policy that many others share is not
+	// walked again for each of them.
+	seen := map[*core.Policy]bool{}
+	var reaches func(refs []*core.Policy) bool
+	reaches = func(refs []*core.Policy) bool {
+		for _, r := range refs {
+			if seen[r] {
+				continue
+			}
+			seen[r] = true
+			if r.ID == changed || reaches(r.References()) {
+				return true
+			}
+		}
+		return false
+	}
+	var out core.Issues
+	for _, id := range ids {
+		doc, err := load(id, active[id])
+		if err != nil {
+			return nil, err
+		}
+		// What answers is checked, and next to it a shadow version, which
+		// is evaluated and logged and may become the answer.
+		docs := []map[string]any{doc}
+		if mode, _ := doc["mode"].(string); mode == core.ModeShadow {
+			behind, err := s.answeringBehind(tx, environment, id, active[id])
+			if err != nil {
+				return nil, err
+			}
+			if behind != 0 {
+				d, err := load(id, behind)
+				if err != nil {
+					return nil, err
+				}
+				if d != nil {
+					docs = append(docs, d)
+				}
+			}
+		}
+		for _, doc := range docs {
+			if name, _ := doc["namespace"].(string); name == "" {
+				continue
+			}
+			subject := fmt.Sprintf("the change to %s would leave policy %s, which refers to it, breaking its namespace", changed, id)
+			if id == changed {
+				subject = fmt.Sprintf("policy %s would break its namespace in %s", id, environment)
+			}
+			p, issues := linker.Compile(doc)
+			if p == nil || issues.HasErrors() {
+				// A bundle that cannot load is refused where it is built, but
+				// a namespaced policy that cannot be checked is not let
+				// through when the change concerns it.
+				if id == changed || documentRefers(doc, changed) {
+					out = append(out, core.Issue{Severity: "error", Code: "NAMESPACE_CONSTRAINT", Message: subject + ": it cannot be compiled to check it"})
+				}
+				continue
+			}
+			if id != changed && !reaches(p.References()) {
+				continue
+			}
+			for _, i := range s.namespaceIssues(doc, p) {
+				if i.Severity != "error" {
+					continue
+				}
+				// Naming the referrer discloses nothing: a policy of a namespace can
+				// be referred to only from the same namespace or, when it belongs
+				// to none, from anywhere (REFERENCE_NAMESPACE), and only a role that
+				// holds everywhere changes a policy that belongs to none.
+				i.Message = subject + ": " + i.Message
+				out = append(out, i)
+			}
+		}
+	}
+	return out, nil
+}
+
 type docLeaf struct{ path, name, typ string }
 
 type childOutcome struct {
@@ -389,4 +521,29 @@ func (s *Service) PolicyNamespace(ctx context.Context, id string) (namespace str
 		return "", false, internal(err)
 	}
 	return namespace, found, nil
+}
+
+// documentRefers reports whether a policy document names the policy as a
+// child (kind policy), anywhere in its body.
+func documentRefers(v any, policy string) bool {
+	switch n := v.(type) {
+	case map[string]any:
+		if k, _ := n["kind"].(string); k == "policy" {
+			if id, _ := n["policy"].(string); id == policy {
+				return true
+			}
+		}
+		for _, c := range n {
+			if documentRefers(c, policy) {
+				return true
+			}
+		}
+	case []any:
+		for _, c := range n {
+			if documentRefers(c, policy) {
+				return true
+			}
+		}
+	}
+	return false
 }
