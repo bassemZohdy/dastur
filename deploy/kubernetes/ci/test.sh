@@ -9,6 +9,9 @@
 #   bash deploy/kubernetes/ci/test.sh
 #
 # KEEP_CLUSTER=1 leaves the cluster in place; CLUSTER names it.
+# NODE_IMAGE is the kind node image, and so the Kubernetes version, for
+# example kindest/node:v1.36.1@sha256:... (the CI job runs one per version);
+# unset, the default image of the kind in use.
 # SKIP_BUILD=1 uses images already tagged policy-manager/studio:ci and policy-manager/operator:ci.
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
@@ -43,9 +46,10 @@ trap cleanup EXIT
 [ -n "${SKIP_BUILD:-}" ] || docker build --file operator/Dockerfile --tag "$OPERATOR_IMAGE" .
 
 kind delete cluster --name "$CLUSTER" >/dev/null 2>&1 || true
-kind create cluster --name "$CLUSTER" --wait 120s
+kind create cluster --name "$CLUSTER" --wait 120s ${NODE_IMAGE:+--image "$NODE_IMAGE"}
 kind load docker-image --name "$CLUSTER" "$STUDIO_IMAGE" "$OPERATOR_IMAGE"
 
+$K version | sed "s/^/kubernetes: /" || true
 $K apply -f deploy/kubernetes/crd.yaml
 $K wait --for=condition=Established crd/policies.policymanager.bassem.dev --timeout="$TIMEOUT"
 $K create namespace "$NS"

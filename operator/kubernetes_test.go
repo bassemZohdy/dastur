@@ -217,31 +217,7 @@ func TestAgainstKubernetes(t *testing.T) {
 	}
 	c := startCluster(t, apiserver, etcd)
 
-	// Kubernetes accepts the CRD and serves the new kind.
-	c.mustCreate(decode(t, "../deploy/kubernetes/crd.yaml")[0])
-	crdPath := collections["CustomResourceDefinition"] + "/" + operator.Resource + "." + operator.Group
-	deadline := time.Now().Add(30 * time.Second)
-	for established := false; !established; {
-		_, m := c.do("GET", crdPath, adminToken, "", nil)
-		status, _ := m["status"].(map[string]any)
-		for _, cond := range asList(status["conditions"]) {
-			cd := cond.(map[string]any)
-			if cd["type"] == "NonStructuralSchema" && cd["status"] == "True" {
-				t.Fatalf("Kubernetes calls the schema of the CRD non-structural: %v", cd["message"])
-			}
-			established = established || (cd["type"] == "Established" && cd["status"] == "True")
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("the CRD was not established: %v", status)
-		}
-		time.Sleep(100 * time.Millisecond)
-	}
-	// ... and the rest of the manifests: account, role, binding, deployment.
-	c.mustCreate(map[string]any{"apiVersion": "v1", "kind": "Namespace", "metadata": map[string]any{"name": "policies"}})
-	c.mustCreate(map[string]any{"apiVersion": "v1", "kind": "Namespace", "metadata": map[string]any{"name": "elsewhere"}})
-	for _, object := range decode(t, "../deploy/kubernetes/operator.yaml") {
-		c.mustCreate(object)
-	}
+	installPolicyCRD(t, c)
 
 	// What the schema must refuse, Kubernetes refuses.
 	for name, specYAML := range map[string]string{
@@ -408,4 +384,48 @@ func policyObject(t *testing.T, namespace, name, specYAML string) map[string]any
 		"apiVersion": operator.Group + "/" + operator.Version, "kind": "Policy",
 		"metadata": map[string]any{"name": name, "namespace": namespace}, "spec": decode(t, file)[0],
 	}
+}
+
+// installPolicyCRD creates the CRD, the namespaces and the manifests of the
+// operator in the cluster, and waits until the kind is served.
+func installPolicyCRD(t *testing.T, c *cluster) {
+	t.Helper()
+	// Kubernetes accepts the CRD and serves the new kind.
+	c.mustCreate(decode(t, "../deploy/kubernetes/crd.yaml")[0])
+	crdPath := collections["CustomResourceDefinition"] + "/" + operator.Resource + "." + operator.Group
+	deadline := time.Now().Add(30 * time.Second)
+	for established := false; !established; {
+		_, m := c.do("GET", crdPath, adminToken, "", nil)
+		status, _ := m["status"].(map[string]any)
+		for _, cond := range asList(status["conditions"]) {
+			cd := cond.(map[string]any)
+			if cd["type"] == "NonStructuralSchema" && cd["status"] == "True" {
+				t.Fatalf("Kubernetes calls the schema of the CRD non-structural: %v", cd["message"])
+			}
+			established = established || (cd["type"] == "Established" && cd["status"] == "True")
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("the CRD was not established: %v", status)
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	// ... and the rest of the manifests: account, role, binding, deployment.
+	c.mustCreate(map[string]any{"apiVersion": "v1", "kind": "Namespace", "metadata": map[string]any{"name": "policies"}})
+	c.mustCreate(map[string]any{"apiVersion": "v1", "kind": "Namespace", "metadata": map[string]any{"name": "elsewhere"}})
+	for _, object := range decode(t, "../deploy/kubernetes/operator.yaml") {
+		c.mustCreate(object)
+	}
+}
+
+// metrics is the text of the metrics of the API server.
+func (c *cluster) metrics() string {
+	req, _ := http.NewRequest("GET", c.url+"/metrics", nil)
+	req.Header.Set("Authorization", "Bearer "+adminToken)
+	resp, err := c.client.Do(req)
+	if err != nil {
+		return ""
+	}
+	defer resp.Body.Close()
+	raw, _ := io.ReadAll(resp.Body)
+	return string(raw)
 }

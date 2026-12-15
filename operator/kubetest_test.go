@@ -1,9 +1,11 @@
 package operator_test
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -38,6 +40,8 @@ type apiServer struct {
 	gone     bool                      // the next watch is told that its version is too old
 	patches  int                       // status patches taken
 	lists    int
+	pageSize int            // objects to a page of a list; 0 is two, to make the client follow "continue"
+	reqs     map[string]int // requests taken, by kind: list, watch, status, finalizer
 	lastAuth string
 }
 
@@ -79,7 +83,7 @@ func newAPIServer(t *testing.T) *apiServer {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a := &apiServer{t: t, schema: compiled, token: "service-account-token-1", objects: map[string]map[string]any{}, changed: make(chan struct{})}
+	a := &apiServer{t: t, schema: compiled, token: "service-account-token-1", objects: map[string]map[string]any{}, changed: make(chan struct{}), reqs: map[string]int{}}
 	collection := "/apis/" + operator.Group + "/" + operator.Version
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+collection+"/policies", func(w http.ResponseWriter, r *http.Request) { a.listOrWatch(w, r, "") })
@@ -92,6 +96,16 @@ func newAPIServer(t *testing.T) *apiServer {
 		a.mu.Lock()
 		want := "Bearer " + a.token
 		a.lastAuth = r.Header.Get("Authorization")
+		switch {
+		case r.Method == "PATCH" && strings.HasSuffix(r.URL.Path, "/status"):
+			a.reqs["status"]++
+		case r.Method == "PATCH":
+			a.reqs["finalizer"]++
+		case r.URL.Query().Get("watch") != "":
+			a.reqs["watch"]++
+		default:
+			a.reqs["list"]++
+		}
 		a.mu.Unlock()
 		if r.Header.Get("Authorization") != want {
 			a.fail(w, 401, "Unauthorized", "Unauthorized")
@@ -257,6 +271,50 @@ func (a *apiServer) status(namespace, name string) operator.Status {
 	return st
 }
 
+// requests is a copy of the count of requests taken, by kind.
+func (a *apiServer) requests() map[string]int {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	out := map[string]int{}
+	for k, v := range a.reqs {
+		out[k] = v
+	}
+	return out
+}
+
+// outage takes the server off the network: the watches that are open are
+// dropped and new connections are refused, as when the API server is down or
+// the network is cut. The returned function brings it back on the same
+// address.
+func (a *apiServer) outage() (restore func()) {
+	a.t.Helper()
+	addr := a.srv.Listener.Addr().String()
+	a.srv.Listener.Close()
+	a.srv.CloseClientConnections()
+	return func() {
+		a.t.Helper()
+		var ln net.Listener
+		var err error
+		for i := 0; i < 50; i++ {
+			if ln, err = net.Listen("tcp", addr); err == nil {
+				break
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
+		if err != nil {
+			a.t.Fatalf("the address of the API server could not be taken again: %v", err)
+		}
+		go a.srv.Config.Serve(ln)
+	}
+}
+
+// goneOnce makes the next watch be told that its version is too old.
+func (a *apiServer) goneOnce() {
+	a.mu.Lock()
+	a.gone = true
+	a.mu.Unlock()
+}
+
 func (a *apiServer) counts() (patches, lists int) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -283,8 +341,12 @@ func (a *apiServer) listOrWatch(w http.ResponseWriter, r *http.Request, namespac
 		}
 		// Pages of two, to make the client follow "continue".
 		sortStrings(keys)
+		size := a.pageSize
+		if size == 0 {
+			size = 2
+		}
 		start, _ := strconv.Atoi(q.Get("continue"))
-		end := min(start+2, len(keys))
+		end := min(start+size, len(keys))
 		items := []any{}
 		for _, key := range keys[start:end] {
 			items = append(items, a.objects[key])
@@ -417,4 +479,11 @@ func (s *syncWriter) Write(p []byte) (int, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.w.Write(p)
+}
+
+// text is what has been written so far, when w is a buffer.
+func (s *syncWriter) text() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.w.(*bytes.Buffer).String()
 }

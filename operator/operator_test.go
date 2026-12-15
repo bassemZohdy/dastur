@@ -66,6 +66,10 @@ type world struct {
 	token  string       // a token that may read everything in Studio
 	op     *operator.Runtime
 	tokens string // the file with the service account token
+	// studioReqs counts the requests that reached Studio.
+	studioReqs atomic.Int64
+	log        syncWriter // what the operator logged, see logLines
+	logBuf     bytes.Buffer
 }
 
 func start(t *testing.T, studioEnv []string, bearer string, operatorEnv ...string) *world {
@@ -78,9 +82,17 @@ func start(t *testing.T, studioEnv []string, bearer string, operatorEnv ...strin
 	if err != nil {
 		t.Fatal(err)
 	}
+	return startWith(t, st.Handler(), bearer, operatorEnv...)
+}
+
+// startWith is start with a handler in place of Studio.
+func startWith(t *testing.T, handler http.Handler, bearer string, operatorEnv ...string) *world {
+	t.Helper()
+	var err error
 	w := &world{t: t, api: newAPIServer(t), down: &atomic.Bool{}, token: bearer}
-	handler := st.Handler()
+	w.log.w = &w.logBuf
 	door := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		w.studioReqs.Add(1)
 		if w.down.Load() {
 			http.Error(rw, "bad gateway", http.StatusBadGateway)
 			return
@@ -102,7 +114,7 @@ func start(t *testing.T, studioEnv []string, bearer string, operatorEnv ...strin
 	if err != nil {
 		t.Fatal(err)
 	}
-	w.op, err = operator.New(ocfg, operator.Options{Log: io.Discard, RetryBase: 50 * time.Millisecond})
+	w.op, err = operator.New(ocfg, operator.Options{Log: &w.log, RetryBase: 50 * time.Millisecond})
 	if err != nil {
 		t.Fatal(err)
 	}
