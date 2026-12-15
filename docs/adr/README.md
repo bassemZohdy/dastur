@@ -66,6 +66,7 @@ Accepting a record means changing its status and date in the same commit that ca
 | [041](041-choices-made-without-a-record.md) | Choices made without a record | Accepted (decided 2026-12-13, built by TASK-027 to TASK-029) | D37 | |
 | [042](042-kubernetes-admission-adapter.md) | A Kubernetes admission webhook as an adapter: one policy per resource with a default, advice as warnings, and failure left to the webhook's failurePolicy | Proposed | D38 | FEAT-011 |
 | [043](043-opa-compatible-endpoint.md) | An OPA-compatible data endpoint on Verdict, as an adapter for the read path of the Data API | Proposed | D39 | FEAT-012 |
+| [044](044-policy-importers.md) | Policy importers from Rego, Cedar, XACML and DMN decision tables | Proposed | D40 | FEAT-013 |
 
 D8 (authoring layer per purpose) has no record yet; it matters later and is revisited when its phase starts. D9 (outcome-type registry) is settled with D24 in ADR-028.
 
