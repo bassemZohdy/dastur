@@ -28,6 +28,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). There is no re
 - **FEAT-013.1** (feat): Custom profiles are exported and imported (`--profiles`, `includeProfiles`); namespaces and environments are exported read-only and an import warns about differences. The export envelope now ignores unknown top-level members, which older importers rejected.
 - **FEAT-014.2** (ci): A manual release workflow with a dry run and an environment gate; nothing is published without the owner's approval (`docs/releasing.md`).
 
+- **FEAT-011.2** (docs): `spec/admission.md`, the contract of the Kubernetes admission adapter, from ADR-042 and the owner's decisions; not yet built.
+- **FEAT-017.1** (feat): Adapter behavior (`onShadowOnly`, `onIndeterminate`, `onEscalate`) is read from platform configuration for AuthZEN, guardrail and ext_authz, and logged at start. The defaults of these three adapters stay as they were (a no); the new adapters will default to the owner's choices (`docs/adapter-behavior.md`).
+
 ### Proposed
 
 - **FEAT-011.1** (docs): ADR-042 (Kubernetes admission adapter), ADR-043 (OPA-compatible endpoint) and ADR-044 (policy importers) are written and wait for the owner's decisions. Includes: FEAT-012.1, FEAT-013.3.

@@ -22,10 +22,7 @@
 - [ ] **FEAT-011** · P1 · mid · Kubernetes admission webhook adapter
   - Done when: `go test ./verdict/... ./config/...` passes with the adapter on and off, and a kind job admits and refuses a pod
   - Links: Ref: docs/adr/034-ext-authz-and-guardrail-adapters.md · Lane: adapters
-  - [ ] **FEAT-011.2** · low · Write spec/admission.md, the contract, and an example request and answer
-    - Done when: `grep -c "AdmissionReview" spec/admission.md` prints a number above 0 and `bash spec/validate.sh` passes
-    - Links: Depends: FEAT-011.1 · Ref: tier=cheap; files=spec/admission.md,spec/README.md; docs=spec/guardrail-webhook.md
-  - [ ] **FEAT-011.3** · mid · Add the adapter flag and its authentication modes (mtls, bearer, jwt, none with the acknowledgment) to the config schema, regenerate docs/configuration.md, serve POST /admission/v1/review in verdict/admission.go
+  - [ ] **FEAT-011.3** · mid · Add the INDETERMINATE and ESCALATE error codes to spec/error-model.yaml, the adapter flag and its authentication modes (mtls, bearer, jwt, none with the acknowledgment) to the config schema, regenerate docs/configuration.md, serve POST /admission/v1/review in verdict/admission.go
     - Done when: `go test ./verdict/... ./config/...` passes and `go run ./config/cmd/configdoc` leaves no diff
     - Links: Depends: FEAT-011.2, FEAT-017.1 · Ref: tier=mid; files=verdict/admission.go,verdict/http.go,config/config.schema.json; docs=spec/admission.md
   - [ ] **FEAT-011.4** · mid · Test the mapping with request vectors: allow, deny, advisory, shadow, indeterminate and failure policy
@@ -75,9 +72,6 @@
 - [ ] **FEAT-017** · P1 · mid · Adapter behavior set in Studio and overridable by platform configuration (ADR-007 amendment, ADR-042, ADR-043)
   - Done when: `go test ./core/... ./verdict/... ./studio-api/... ./config/...` passes and docs/configuration.md lists the platform overrides
   - Links: Ref: docs/adr/007-externalized-configuration.md · Lane: adapters
-  - [ ] **FEAT-017.1** · mid · Platform configuration: per adapter, the answer for shadow-only, INDETERMINATE, ESCALATE and the result shape, resolved platform over bundle over default
-    - Done when: `go test ./verdict/... ./config/...` passes and `go run ./config/cmd/configdoc` leaves no diff
-    - Links: Ref: tier=mid; files=config/config.schema.json,verdict/adapters.go,spec/policy.schema.json; docs=docs/adr/007-externalized-configuration.md
   - [ ] **FEAT-017.2** · mid · Studio: store the settings with a policy or namespace, ship them in the bundle, edit them in the UI and the API
     - Done when: `go test ./studio-api/... ./core/...` passes and `cd studio-ui && npm run check` passes
     - Links: Depends: FEAT-017.1 · Ref: tier=mid; files=studio-api/model.go,spec/policy.schema.json,studio-ui/src; docs=spec/policy.md
@@ -88,7 +82,7 @@
   - Done when: `go test ./cli/... ./studio-api/...` passes and docs/import-export.md describes the supported subset
   - Links: Ref: docs/adr/044-policy-importers.md · Lane: portability
   - State: next: decompose
-- [ ] **FEAT-019** · P1 · low · Decide the project name before anything is published
+- [ ] **FEAT-019** · P1 · low · Decide the project name before anything is published (ADR-045 proposes candidates; the owner picks)
   - Done when: `grep -c "^- Status: Proposed" docs/adr/045-project-name.md` prints 1
   - Links: Ref: tier=cheap; files=docs/adr/045-project-name.md,docs/adr/014-component-names.md · Lane: release
 
