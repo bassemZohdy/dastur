@@ -515,6 +515,7 @@ D1 to D7, D9 to D13, D15 to D32 and D34 are settled and their records in [docs/a
 | D38 | Kubernetes admission adapter | Proposed (2026-12-15), the owner decided the authentication, shadow and INDETERMINATE points on 2026-12-15; see [ADR-042](docs/adr/042-kubernetes-admission-adapter.md): which answer INDETERMINATE gets, shadow-only policies, and how the API server calls without a token. |
 | D39 | OPA-compatible decision endpoint | Proposed (2026-12-15), the owner decided the result shape and the failure default on 2026-12-15; see [ADR-043](docs/adr/043-opa-compatible-endpoint.md): the path table, non-boolean outcomes, and ESCALATE. |
 | D40 | Policy importers | Proposed (2026-12-15), the recommendation and its open points are in [ADR-044](docs/adr/044-policy-importers.md): a one-way importer for a written subset, drafts only. |
+| D41 | Project name | Proposed (2026-12-15), the options, nine candidate names with their registry and DNS checks, and the rename plan are in [ADR-045](docs/adr/045-project-name.md): keep Policy Manager or rename. Nothing is decided. |
 
 Where each decision is recorded:
 
