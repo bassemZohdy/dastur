@@ -1,0 +1,30 @@
+# Adapter behavior
+
+An adapter maps a decision onto the protocol of its caller: AuthZEN answers a boolean, the guardrail webhook allow or block, ext_authz OK or denied. Some decisions have no natural answer in those protocols, so how the adapter answers is a setting. No setting changes what a policy decides (ADR-007 amendment); each only decides what the adapter says to its caller.
+
+## The settings
+
+| Setting | Values | Meaning |
+| --- | --- | --- |
+| `onShadowOnly` | `allow`, `deny`, `error` | The policy has only a shadow version, so it has no answer yet. |
+| `onIndeterminate` | `error`, `deny`, `allow-with-warning` | The policy could not be evaluated (status INDETERMINATE). |
+| `onEscalate` | `error`, `deny`, `allow-with-warning` | The policy asks for the decision to be escalated (status ESCALATE). |
+| `resultShape` | `value`, `boolean` | Only for the OPA-style endpoint (FEAT-012): the whole result, or only a boolean. |
+
+`error` answers with the adapter's error (HTTP 500 `INTERNAL`, or gRPC `UNAVAILABLE` with a denied response for ext_authz), never with a yes. `allow-with-warning` answers yes and adds a `warning` to the answer (`context.warning` for AuthZEN, `warning` for the guardrail webhook, `warning` in the dynamic metadata for ext_authz). An advisory policy never blocks, so these settings do not apply to it.
+
+## Three layers
+
+Each setting is resolved on its own, and the first layer that sets it wins:
+
+1. Platform configuration: `verdict.interfaces.http.authzen.behavior.*`, `verdict.interfaces.http.guardrail.behavior.*` and `verdict.interfaces.grpc.extAuthz.behavior.*` (see [configuration.md](configuration.md)). Empty means unset.
+2. The bundle, set in Studio with the policy or namespace (FEAT-017.2, not built yet).
+3. The default of the adapter.
+
+## Defaults
+
+The defaults of the owner's decision are `onShadowOnly: allow` (allow and log what the policy would have said), `onIndeterminate: error`, `onEscalate: error` and `resultShape: value`. They are the defaults of adapters that are new, such as the admission and OPA-style adapters.
+
+The adapters that existed before the settings keep the answers they always gave (ADR-029, ADR-034), so an upgrade changes nothing: AuthZEN, the guardrail webhook and ext_authz answer no (`false`, `block`, denied) for a shadow-only policy, INDETERMINATE and ESCALATE. To get the new defaults, set the options explicitly.
+
+Verdict logs the effective values of every enabled adapter at start (`adapter behavior`). When it allows a decision the policy did not say yes to, it logs what the policy said at debug level.

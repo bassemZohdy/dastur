@@ -251,6 +251,15 @@ func (r *Runtime) Start(ctx context.Context) (err error) {
 		}
 	}()
 	r.log.Info("effective configuration", "config", r.cfg.Masked())
+	for _, a := range []struct{ on, name, prefix string }{
+		{"interfaces.http.adapters.authzen", InterfaceAuthZEN, "interfaces.http.authzen"},
+		{"interfaces.http.adapters.guardrail", InterfaceGuardrail, "interfaces.http.guardrail"},
+		{"interfaces.grpc.adapters.extAuthz", InterfaceExtAuthz, "interfaces.grpc.extAuthz"},
+	} {
+		if r.cfg.Bool(a.on) {
+			r.logBehavior(a.name, r.behaviorOf(a.prefix))
+		}
+	}
 	if r.verifier != nil {
 		r.log.Info("only signed bundles are accepted", "trustedKeyIds", strings.Join(r.verifier.KeyIDs(), ","))
 	} else if r.allowUnsigned {

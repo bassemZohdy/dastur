@@ -31,17 +31,11 @@ const (
 	extAuthzNamespace = "policy_manager"
 )
 
-// verdictOf reads an answer for an adapter that can only say yes or no
-// (ADR-034). binding is what the adapter does. An advisory answer does not
-// bind the caller, so it never blocks: binding is yes, and advice is what
-// the policy said. A policy that only has a shadow version, a failure and
-// an escalation are never a yes.
-func verdictOf(d service.Decision) (binding, advice, advisory bool) { return service.Verdict(d) }
-
 type extAuthz struct {
 	authv3.UnimplementedAuthorizationServer
-	r      *Runtime
-	policy string // answers when the route names none
+	r        *Runtime
+	policy   string // answers when the route names none
+	behavior AdapterBehavior
 }
 
 // Check answers one request Envoy asks about. It always answers with a
@@ -67,13 +61,21 @@ func (a *extAuthz) Check(ctx context.Context, in *authv3.CheckRequest) (*authv3.
 		return extAuthzDenied(code, status, perr.Message, nil), nil
 	}
 	out := d.Output
-	binding, advice, advisory := verdictOf(d)
+	ans := a.behavior.answer(d)
+	if ans.err != nil {
+		return extAuthzDenied(codes.Unavailable, http.StatusServiceUnavailable, ans.err.Message, nil), nil
+	}
+	binding, advice, advisory := ans.binding, ans.advice, ans.advisory
 	fields := map[string]any{"policy": out.Trace.Policy, "version": float64(out.Trace.Version), "mode": out.Trace.Mode, "status": out.Status, "bundle": out.Trace.Bundle}
 	if out.Status == core.Fired {
 		fields["outcome"] = out.Outcome
 	}
 	if out.Reason != "" {
 		fields["reason"] = out.Reason
+	}
+	if ans.warning != "" {
+		fields["warning"] = ans.warning
+		a.r.told(InterfaceExtAuthz, d, ans)
 	}
 	if advisory {
 		fields["advisory"], fields["advice"] = true, map[bool]string{true: "allow", false: "deny"}[advice]

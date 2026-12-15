@@ -23,12 +23,13 @@ const (
 )
 
 type authzen struct {
-	policy string            // answers when the resource type is not listed
-	byType map[string]string // resource type -> policy
+	behavior AdapterBehavior
+	policy   string            // answers when the resource type is not listed
+	byType   map[string]string // resource type -> policy
 }
 
-func newAuthzen(policy, policies string) *authzen {
-	a := &authzen{policy: policy, byType: map[string]string{}}
+func newAuthzen(policy, policies string, behavior AdapterBehavior) *authzen {
+	a := &authzen{policy: policy, byType: map[string]string{}, behavior: behavior}
 	for _, entry := range strings.Split(policies, ",") {
 		if k, v, ok := strings.Cut(entry, "="); ok {
 			a.byType[strings.TrimSpace(k)] = strings.TrimSpace(v)
@@ -113,11 +114,18 @@ func (a *authzen) decide(r *Runtime, caller string, input map[string]any) (map[s
 	}
 	// An advisory answer does not bind the caller, so it is never a no
 	// (ADR-034): what the policy said is in the context.
-	binding, advice, advisory := verdictOf(d)
-	if advisory {
-		ctx["advisory"], ctx["advice"] = true, advice
+	ans := a.behavior.answer(d)
+	if ans.err != nil {
+		return nil, ans.err
 	}
-	return map[string]any{"decision": binding, "context": ctx}, nil
+	if ans.advisory {
+		ctx["advisory"], ctx["advice"] = true, ans.advice
+	}
+	if ans.warning != "" {
+		ctx["warning"] = ans.warning
+		r.told(InterfaceAuthZEN, d, ans)
+	}
+	return map[string]any{"decision": ans.binding, "context": ctx}, nil
 }
 
 // permits is the yes of every adapter (service.Permits).

@@ -126,12 +126,12 @@ func (r *Runtime) decideHandler(auth *authenticator) http.Handler {
 
 	var az *authzen
 	if r.cfg.Bool(prefix + ".adapters.authzen") {
-		az = newAuthzen(r.cfg.String(prefix+".authzen.policy"), r.cfg.String(prefix+".authzen.policies"))
+		az = newAuthzen(r.cfg.String(prefix+".authzen.policy"), r.cfg.String(prefix+".authzen.policies"), r.behaviorOf(prefix+".authzen"))
 	}
 
 	var gr *guardrail
 	if r.cfg.Bool(prefix + ".adapters.guardrail") {
-		gr = newGuardrail(r.cfg.String(prefix+".guardrail.policy"), r.cfg.String(prefix+".guardrail.policies"))
+		gr = newGuardrail(r.cfg.String(prefix+".guardrail.policy"), r.cfg.String(prefix+".guardrail.policies"), r.behaviorOf(prefix+".guardrail"))
 	}
 
 	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {

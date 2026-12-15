@@ -308,6 +308,31 @@
                       "type": "string",
                       "pattern": "^\\s*([^=,\\s]+\\s*=\\s*[a-z][a-z0-9]*(-[a-z0-9]+)*\\s*(,\\s*[^=,\\s]+\\s*=\\s*[a-z][a-z0-9]*(-[a-z0-9]+)*\\s*)*)?$",
                       "default": ""
+                    },
+                    "behavior": {
+                      "description": "What this adapter answers its caller. Each setting is empty (unset) or one of its values; a value set here wins over the one in the bundle (docs/adapter-behavior.md). No setting changes what a policy decides. Verdict logs the effective values at start.",
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "onShadowOnly": {
+                          "description": "The answer for a policy that has only a shadow version: allow, deny, or error. Empty: deny, the answer this adapter has always given.",
+                          "type": "string",
+                          "enum": ["", "allow", "deny", "error"],
+                          "default": ""
+                        },
+                        "onIndeterminate": {
+                          "description": "The answer when the policy could not be evaluated (INDETERMINATE): error, deny, or allow-with-warning (the caller is told yes, with a warning). Empty: deny, the answer this adapter has always given.",
+                          "type": "string",
+                          "enum": ["", "error", "deny", "allow-with-warning"],
+                          "default": ""
+                        },
+                        "onEscalate": {
+                          "description": "The answer when the policy asks for the decision to be escalated (ESCALATE): error, deny, or allow-with-warning. Empty: deny, the answer this adapter has always given.",
+                          "type": "string",
+                          "enum": ["", "error", "deny", "allow-with-warning"],
+                          "default": ""
+                        }
+                      }
                     }
                   }
                 },
@@ -327,6 +352,31 @@
                       "type": "string",
                       "pattern": "^\\s*([^=,\\s]+\\s*=\\s*[a-z][a-z0-9]*(-[a-z0-9]+)*\\s*(,\\s*[^=,\\s]+\\s*=\\s*[a-z][a-z0-9]*(-[a-z0-9]+)*\\s*)*)?$",
                       "default": ""
+                    },
+                    "behavior": {
+                      "description": "What this adapter answers its caller. Each setting is empty (unset) or one of its values; a value set here wins over the one in the bundle (docs/adapter-behavior.md). No setting changes what a policy decides. Verdict logs the effective values at start.",
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "onShadowOnly": {
+                          "description": "The answer for a policy that has only a shadow version: allow, deny, or error. Empty: deny, the answer this adapter has always given.",
+                          "type": "string",
+                          "enum": ["", "allow", "deny", "error"],
+                          "default": ""
+                        },
+                        "onIndeterminate": {
+                          "description": "The answer when the policy could not be evaluated (INDETERMINATE): error, deny, or allow-with-warning (the caller is told yes, with a warning). Empty: deny, the answer this adapter has always given.",
+                          "type": "string",
+                          "enum": ["", "error", "deny", "allow-with-warning"],
+                          "default": ""
+                        },
+                        "onEscalate": {
+                          "description": "The answer when the policy asks for the decision to be escalated (ESCALATE): error, deny, or allow-with-warning. Empty: deny, the answer this adapter has always given.",
+                          "type": "string",
+                          "enum": ["", "error", "deny", "allow-with-warning"],
+                          "default": ""
+                        }
+                      }
                     }
                   }
                 }
@@ -390,6 +440,31 @@
                       "type": "string",
                       "pattern": "^([a-z][a-z0-9]*(-[a-z0-9]+)*)?$",
                       "default": ""
+                    },
+                    "behavior": {
+                      "description": "What this adapter answers its caller. Each setting is empty (unset) or one of its values; a value set here wins over the one in the bundle (docs/adapter-behavior.md). No setting changes what a policy decides. Verdict logs the effective values at start.",
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "onShadowOnly": {
+                          "description": "The answer for a policy that has only a shadow version: allow, deny, or error. Empty: deny, the answer this adapter has always given.",
+                          "type": "string",
+                          "enum": ["", "allow", "deny", "error"],
+                          "default": ""
+                        },
+                        "onIndeterminate": {
+                          "description": "The answer when the policy could not be evaluated (INDETERMINATE): error, deny, or allow-with-warning (the caller is told yes, with a warning). Empty: deny, the answer this adapter has always given.",
+                          "type": "string",
+                          "enum": ["", "error", "deny", "allow-with-warning"],
+                          "default": ""
+                        },
+                        "onEscalate": {
+                          "description": "The answer when the policy asks for the decision to be escalated (ESCALATE): error, deny, or allow-with-warning. Empty: deny, the answer this adapter has always given.",
+                          "type": "string",
+                          "enum": ["", "error", "deny", "allow-with-warning"],
+                          "default": ""
+                        }
+                      }
                     }
                   }
                 },
