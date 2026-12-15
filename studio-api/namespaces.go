@@ -224,6 +224,90 @@ func (s *Service) namespaceIssues(doc map[string]any, p *core.Policy) core.Issue
 	return out
 }
 
+// referrerNamespaceIssues checks the policies that refer to the policy
+// being published or promoted. active is what the environment would run
+// after the change, and replace the document of the changed policy when it
+// is not stored yet. A referrer carries the leaves and the answers of what
+// it refers to, so a change there can break what its namespace requires
+// although the referrer itself did not change (ADR-024). Each issue says
+// which policy it is about.
+func (s *Service) referrerNamespaceIssues(tx Tx, environment string, active map[string]int, changed string, replace map[string]any) (core.Issues, error) {
+	opts := core.Options{MaxRules: s.MaxRules, OutcomeTypes: map[string]map[string]any{}, Evaluators: s.Evaluators, AgentReviewPending: true}
+	types, err := s.outcomeTypes(tx)
+	if err != nil {
+		return nil, err
+	}
+	for name, o := range types {
+		opts.OutcomeTypes[name] = o.definition()
+	}
+	load := func(id string, version int) (map[string]any, error) {
+		if id == changed && replace != nil {
+			return replace, nil
+		}
+		v, err := tx.Version(id, version)
+		if err != nil || v == nil {
+			return nil, err
+		}
+		return core.ParseDocument(id+".json", v.Document)
+	}
+	linker := &core.Linker{Engines: s.Engines, Options: opts, Lookup: func(id string) (map[string]any, error) {
+		version := active[id]
+		if version == 0 {
+			return nil, nil
+		}
+		doc, err := load(id, version)
+		if err != nil || doc == nil {
+			return nil, err
+		}
+		// Next to a shadow version, the version before it keeps answering.
+		if mode, _ := doc["mode"].(string); mode == core.ModeShadow {
+			behind, err := s.answeringBehind(tx, environment, id, version)
+			if err != nil || behind == 0 {
+				return doc, err
+			}
+			return load(id, behind)
+		}
+		return doc, nil
+	}}
+	ids := make([]string, 0, len(active))
+	for id := range active {
+		if id != changed {
+			ids = append(ids, id)
+		}
+	}
+	slices.Sort(ids)
+	var reaches func(refs []*core.Policy) bool
+	reaches = func(refs []*core.Policy) bool {
+		for _, r := range refs {
+			if r.ID == changed || reaches(r.References()) {
+				return true
+			}
+		}
+		return false
+	}
+	var out core.Issues
+	for _, id := range ids {
+		doc, err := load(id, active[id])
+		if err != nil {
+			return nil, err
+		}
+		if name, _ := doc["namespace"].(string); name == "" {
+			continue
+		}
+		p, issues := linker.Compile(doc)
+		if p == nil || issues.HasErrors() || !reaches(p.References()) {
+			continue // a bundle that cannot load is refused where it is built
+		}
+		for _, i := range s.namespaceIssues(doc, p) {
+			if i.Severity == "error" {
+				i.Message = fmt.Sprintf("the change to %s would leave policy %s, which refers to it, breaking its namespace: %s", changed, id, i.Message)
+				out = append(out, i)
+			}
+		}
+	}
+	return out, nil
+}
+
 type docLeaf struct{ path, name, typ string }
 
 type childOutcome struct {

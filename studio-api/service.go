@@ -703,6 +703,11 @@ func (s *Service) publishChecked(ctx context.Context, tx Tx, id string, revision
 	if err != nil {
 		return nil, err
 	}
+	if issues, err := s.referrerNamespaceIssues(tx, env, active, id, doc); err != nil {
+		return nil, err
+	} else if len(issues) > 0 {
+		return nil, invalid(Validation{Issues: issues}, "the change")
+	}
 	if dryRun {
 		return &VersionSummary{ID: id, Version: next, Mode: fmt.Sprint(doc["mode"]), agentReview: agentReview}, nil
 	}
