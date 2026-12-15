@@ -81,6 +81,7 @@ Nine coined names, chosen to be short, pronounceable and not an existing well-kn
 | **Decidium** | "Decide" plus "-ium": reads as a technical name. Docker Hub user is taken. |
 | **Nomik** | From Greek "nomos", law. Short and easy to say. Docker Hub user and 330 GitHub name matches. |
 | **Hukm** | Suggested by the owner (2026-12-15). Arabic *hukm*, a ruling or judgment; the same root means "command" or "law" in Hindi, Urdu, Persian, Turkish and Indonesian. Four letters, so a short CLI name, and it fits Verdict. Risks: English speakers may say it "hook-um"; in Islamic jurisprudence *hukm* is a ruling on what is allowed or forbidden, which some audiences will read first; "command" can sound authoritarian. The GitHub user and the Docker Hub user `hukm` already exist. |
+| **Krar** | Suggested by the owner (2026-12-15). Arabic *qarar* (قرار), a decision or resolution, written in the Latin letters the owner chose; the closest meaning to the product's output. Four letters, short CLI name. Risks: a *krar* is also an Ethiopian and Eritrean lyre, so searches mix both meanings; the spelling hides the Arabic *q*, so Arabic readers may not see the word; the GitHub user and the Docker Hub user `krar` already exist. |
 
 ## Availability
 
@@ -98,6 +99,7 @@ All lookups were read-only and made on 2026-12-15 from one machine. Nothing was 
 | decidium | 404 free | 404 free | 5; `vlad-sitnikov/decidium` 1, `ChyamyIG/Decidium` 0, `K-eet/decidium` 0 | **200 taken** / 308 | taken (`ns2.afternic.com`, for sale) | none | none |
 | nomik | 404 free | 404 free | 330; `willFreed1/nomik` 23, `cppdecl/Nomikai` 20, `d3tourrr/NomiKin-Discord` 9 | **200 taken** / 308 | taken (`ns53.domaincontrol.com`) | taken (`dns1.registrar-servers.com`) | none |
 | hukm | 404 free (`@hukm/cli` also 404) | 404 free | 84; `NoorBayan/Hukm` 16, `ahmedio3/HukmAi` 1, `hukmaram28/hukmaram28.github.io` 1 | **200 taken** / 308 (GitHub user `hukm` also exists) | taken (`ns1.namefind.com`) | taken (`ns1.rmrf.network`) | none (probably free, unconfirmed) |
+| krar | 404 free (`@krar/cli` also 404) | 404 free | 271 (mostly longer names that contain it); `MasiaVittorio/krarkulator` 6, `mpope9/krarup` 6, `slash-mnt/helm-krar` 3 | **200 taken** / 308 (GitHub user `krar` also exists) | taken (`ns50.domaincontrol.com`) | none (probably free, unconfirmed) | none (probably free, unconfirmed) |
 
 How to read it:
 
