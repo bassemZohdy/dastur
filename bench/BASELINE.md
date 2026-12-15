@@ -254,3 +254,230 @@ Limits: one run on a laptop (Apple M5, darwin/arm64, Go benchmark with
 `-benchtime 2s`, other processes running), not comparable with the Linux VM
 figures above, and one policy shape. The old and new figures are from the same
 run on the same machine. The `pmbench` harness was not re-run for this.
+
+## Round 3: analytics and indexing with the example policies
+
+**This machine is a laptop, not the dedicated Linux runner this task asks for
+(FEAT-009.4). The figures below are real measurements, but they are not the
+final baseline.** They show the shape of the cost and find the problems of the
+harness; the p50 and p99 against dedicated hardware are still to be taken with
+`bench/run-round3.sh` (see the end of this section).
+
+### Machine and conditions
+
+```
+$ uname -a
+Darwin DDA500553LMAC 25.5.0 Darwin Kernel Version 25.5.0: Mon Apr 27 20:39:29 PDT 2026; root:xnu-12377.121.6~2/RELEASE_ARM64_T8142 arm64
+$ sysctl -n hw.ncpu machdep.cpu.brand_string
+10
+Apple M5
+```
+
+24 GB RAM (`sysctl -n hw.memsize` 25769803776), 10 cores (4 performance, 6 efficiency), macOS, go1.26.4 darwin/arm64. The laptop was in use for
+other work during every run: load average 14 to 18 on 10 cores, plus other
+Docker containers. Run to run noise is therefore large (tens of percent for
+the small cases; the p99 of 30 samples is the slowest sample). The PostgreSQL
+used for the analytics run was `postgres:16-alpine` in Docker Desktop (a Linux
+VM with 8 CPUs and 8 GB), default configuration, reached over the loopback
+interface, so its disk and CPU are shared with the macOS host.
+
+### Analytics over 1,000,000 decision records
+
+Scenario `analytics`: seeds N records of one policy (10 rules traced, one rule
+decided, one record in ten answered by the default, one in fifty a shadow
+record), spread evenly over the last 7 days, straight into the store; then
+times `GET /v1/policies/bench/analytics?environment=prod&from=...` through the
+HTTP handler of a Studio instance (in process, no network between caller and
+handler) 30 times per window after one warm-up. "Rows read" is the number of
+decisions the report counted. The report reads at most 50,000 decisions
+(`MaxAnalyticsDecisions`, docs/analytics.md) and sets `truncated` beyond that.
+
+Commands:
+
+```bash
+docker run -d --name pmbench-pg-r3 -e POSTGRES_USER=pm -e POSTGRES_PASSWORD=bench-only -e POSTGRES_DB=pmbench -p 127.0.0.1:55432:5432 postgres:16-alpine
+go build -o pmbench ./bench/cmd/pmbench
+PM_BENCH_DATABASE_URL='postgres://pm:bench-only@127.0.0.1:55432/pmbench?sslmode=disable' ./pmbench -scenario analytics -records 1000000 -reps 30 -hardware laptop
+```
+
+**PostgreSQL, 1,000,000 records seeded** (11 min 54 s to seed through
+`AddDecisions`, 1,161 MB with indexes):
+
+| Window | Stored in window | Rows read | Truncated | p50 | p99 | max | Response |
+|---|---|---|---|---|---|---|---|
+| last 1 hour | 5952 | 5953 | false | 107 ms | 513 ms | 513 ms | 1 KB |
+| last 6 hours | 35712 | 35715 | false | 1168 ms | 1993 ms | 1993 ms | 1 KB |
+| last 24 hours | 142848 | 50000 | true | 1309 ms | 2818 ms | 2818 ms | 1 KB |
+| last 7 days | 999936 | 50000 | true | 880 ms | 1760 ms | 1760 ms | 1 KB |
+| no window (all stored) | 1000000 | 50000 | true | 1158 ms | 2341 ms | 2341 ms | 1 KB |
+
+**Memory store** (`./pmbench -scenario analytics -hardware laptop`, no
+`PM_BENCH_DATABASE_URL`). The memory store keeps at most 100,000 decision
+records (`MaxMemoryDecisions`), so only 100,000 of the 1,000,000 requested were
+stored, and the windows hold a tenth of the PostgreSQL ones. These are not
+PostgreSQL figures:
+
+| Window | Stored in window | Rows read | Truncated | p50 | p99 | max | Response |
+|---|---|---|---|---|---|---|---|
+| last 1 hour | 595 | 595 | false | 4.30 ms | 11.94 ms | 11.94 ms | 1 KB |
+| last 6 hours | 3570 | 3571 | false | 25.20 ms | 33.24 ms | 33.24 ms | 1 KB |
+| last 24 hours | 14280 | 14285 | false | 96.64 ms | 144 ms | 144 ms | 1 KB |
+| last 7 days | 99960 | 50000 | true | 375 ms | 661 ms | 661 ms | 1 KB |
+| no window (all stored) | 100000 | 50000 | true | 499 ms | 2247 ms | 2247 ms | 1 KB |
+
+Reading:
+
+- The cost is about the number of rows read, not the size of the store. The
+  one-hour window (5,953 rows) took 107 ms at p50 on PostgreSQL; the three
+  windows that reach the 50,000-row cap took 0.9 to 1.3 s at p50 and 1.8 to
+  2.8 s at the slowest of 30. A store of 1,000,000 records does not make a
+  capped report slower than a store of 150,000 (24 hours: 142,848 records).
+- On the memory store the same 50,000 rows cost 0.4 to 0.5 s, so the JSON
+  decoding of each record in `Analyze` is about 7 to 10 µs per row of that and
+  PostgreSQL adds roughly the rest (about 18 to 26 µs per row in all). The
+  report is computed when asked (docs/analytics.md): a capped report is a
+  second of work.
+- **Against README section 5.10:** the section states p50 and p99 targets for a
+  decision (in process, under 0.2 ms and 1 ms up to 100 rules; interface adds
+  under 5 ms at p99). It states none for the analytics report, and the
+  figures above are not decisions, so no target is met or missed here. The
+  analytics report is an operator query, not on the decision path. If it needs
+  a target, the owner has to set one; with these figures a capped report
+  would miss anything under about 1 s at p50 on this machine.
+- The 1 KB response says the answer is small whatever the store holds.
+- Not measured: concurrent reports, a store being written to at the same
+  time, the `version` filter (it reads rows and discards the others after the
+  fetch, so it costs the same as no filter), and a database on a separate host.
+
+### Rule indexing with the policies of examples/
+
+Scenario `examples`: loads every `examples/*.policy.json` and the inputs of its
+`*.policy.tests.json`, compiles it twice (rule index on and off,
+`core.Options.NoRuleIndex`), checks that both answer every input identically
+(they did; the command exits 1 otherwise), and times `Policy.Evaluate` over all
+the policy's test inputs for 500 ms per case. The figures are means over those
+inputs, not percentiles, so they are not a p50 or p99. Rules traced is the
+average number of trace entries per decision; ns/rule is ns per decision over
+that number (a rule the index rules out is still traced, as NOT_APPLICABLE, so
+the trace is the same with and without the index).
+
+Scaling: a policy is scaled to 10, 100, 1,000 and 10,000 rules by cloning its
+own rules that are conjunctions with an equality against a string constant
+(`input.action == "read" && ...`) with distinct ids (`<id>-clone-NNNNN`) and a
+distinct constant (`"read~c17"`), placed in front of the policy's own rules so
+every decision passes all of them, and so the clones never match the test
+inputs. Policies with no such rule (a decision table, an evaluator leaf, a
+reference, or only `||`, `in` or field-to-field conditions) are measured as
+shipped only. The distinct constants are what a real large policy with a rule
+per tenant, product or country looks like; clones with the same constant would
+all land in one bucket.
+
+Command:
+
+```bash
+./pmbench -scenario examples -examples-time 500ms -hardware laptop
+```
+
+| Policy | Rules | Scaled | Rules traced | Indexed ns/decision | Scanned ns/decision | Indexed ns/rule | Scanned ns/rule | Indexed vs scanned |
+|---|---|---|---|---|---|---|---|---|
+| abac-owner-department | 3 | no | 2.0 | 4767 | 4151 | 2383 | 2075 | 0.87x |
+| abac-owner-department | 10 | yes | 7.8 | 9066 | 9778 | 1157 | 1248 | 1.08x |
+| abac-owner-department | 100 | yes | 82.8 | 50275 | 51902 | 607 | 627 | 1.03x |
+| abac-owner-department | 1000 | yes | 832.8 | 454475 | 984799 | 546 | 1182 | 2.17x |
+| abac-owner-department | 10000 | yes | 8332.8 | 10801707 | 9353134 | 1296 | 1122 | 0.87x |
+| agent-tool-guardrail | 3 | no | 2.1 | 1241 | 1542 | 579 | 719 | 1.24x |
+| agent-tool-guardrail | 10 | yes | 8.1 | 1323 | 2461 | 163 | 302 | 1.86x |
+| agent-tool-guardrail | 100 | yes | 85.3 | 5436 | 16967 | 64 | 199 | 3.12x |
+| agent-tool-guardrail | 1000 | yes | 856.7 | 34429 | 170243 | 40 | 199 | 4.94x |
+| agent-tool-guardrail | 10000 | yes | 8571.0 | 1019645 | 11978011 | 119 | 1398 | 11.75x |
+| approval-escalation | 3 | no | 1.7 | 3117 | 3783 | 1870 | 2270 | 1.21x |
+| business-hours | 1 | no | 0.9 | 2779 | 2495 | 2779 | 2495 | 0.90x |
+| company-guardrail | 2 | no | 1.8 | 1546 | 1078 | 859 | 599 | 0.70x |
+| company-guardrail | 10 | yes | 9.8 | 1300 | 2957 | 133 | 302 | 2.28x |
+| company-guardrail | 100 | yes | 99.8 | 6318 | 19817 | 63 | 199 | 3.14x |
+| company-guardrail | 1000 | yes | 999.8 | 62442 | 509948 | 62 | 510 | 8.17x |
+| company-guardrail | 10000 | yes | 9999.8 | 569656 | 8341658 | 57 | 834 | 14.64x |
+| discount-tiers | 5 | no | 2.9 | 2270 | 2911 | 795 | 1019 | 1.28x |
+| feature-rollout | 3 | no | 2.0 | 2657 | 2230 | 1328 | 1115 | 0.84x |
+| feature-rollout | 10 | yes | 7.8 | 3636 | 7681 | 464 | 981 | 2.11x |
+| feature-rollout | 100 | yes | 82.8 | 7363 | 53776 | 89 | 649 | 7.30x |
+| feature-rollout | 1000 | yes | 832.8 | 37539 | 187925 | 45 | 226 | 5.01x |
+| feature-rollout | 10000 | yes | 8332.8 | 291445 | 6914134 | 35 | 830 | 23.72x |
+| log-redaction | 1 | no | 0.8 | 2495 | 2344 | 2495 | 2344 | 0.94x |
+| pii-secret-guardrail | 2 | no | 1.9 | 1769 | 1668 | 953 | 898 | 0.94x |
+| pii-secret-guardrail | 10 | yes | 9.9 | 5005 | 5147 | 508 | 522 | 1.03x |
+| pii-secret-guardrail | 100 | yes | 99.9 | 7853 | 26494 | 79 | 265 | 3.37x |
+| pii-secret-guardrail | 1000 | yes | 999.9 | 68416 | 289202 | 68 | 289 | 4.23x |
+| pii-secret-guardrail | 10000 | yes | 9999.9 | 533291 | 5793031 | 53 | 579 | 10.86x |
+| project-guardrail | 2 | no | 1.5 | 5828 | 9089 | 3886 | 6059 | 1.56x |
+| rate-limit | 2 | no | 1.5 | 2778 | 2290 | 1852 | 1526 | 0.82x |
+| rate-limit | 10 | yes | 4.2 | 3158 | 3242 | 758 | 778 | 1.03x |
+| rate-limit | 100 | yes | 34.2 | 10406 | 15061 | 305 | 441 | 1.45x |
+| rate-limit | 1000 | yes | 334.2 | 109030 | 95791 | 326 | 287 | 0.88x |
+| rate-limit | 10000 | yes | 3334.2 | 3414515 | 4949797 | 1024 | 1485 | 1.45x |
+| rbac-document-access | 3 | no | 2.0 | 2774 | 2743 | 1387 | 1371 | 0.99x |
+| rbac-document-access | 10 | yes | 7.8 | 5585 | 8024 | 713 | 1024 | 1.44x |
+| rbac-document-access | 100 | yes | 82.8 | 71305 | 60403 | 861 | 729 | 0.85x |
+| rbac-document-access | 1000 | yes | 832.8 | 608339 | 531938 | 730 | 639 | 0.87x |
+| rbac-document-access | 10000 | yes | 8332.8 | 10127445 | 12761533 | 1215 | 1531 | 1.26x |
+| shadow-stricter-email | 1 | no | 0.8 | 1580 | 1669 | 1580 | 1669 | 1.06x |
+| shared-outcome-type | 1 | no | 0.7 | 1230 | 955 | 1230 | 955 | 0.78x |
+| transfer-fee | 2 | no | 1.2 | 1967 | 1558 | 1686 | 1336 | 0.79x |
+| transfer-fee | 10 | yes | 6.5 | 2482 | 5865 | 382 | 902 | 2.36x |
+| transfer-fee | 100 | yes | 66.5 | 9420 | 23263 | 142 | 350 | 2.47x |
+| transfer-fee | 1000 | yes | 666.5 | 24564 | 151484 | 37 | 227 | 6.17x |
+| transfer-fee | 10000 | yes | 6666.5 | 236824 | 6564448 | 36 | 985 | 27.72x |
+
+Reading:
+
+- **As shipped (1 to 5 rules), indexing does nothing**: the index is only built
+  from 8 indexable rules (`minIndexedRules`), so the two columns are the same
+  code and differ only by noise (0.70x to 1.56x on this loaded machine). A
+  ratio under 1.0 or over 1.0 in those rows means nothing.
+- **Where indexing starts to pay: at about 10 rules the first gain shows, at
+  100 rules it is clear, from 1,000 it is large.** For the policies whose
+  equalities are indexed (agent-tool-guardrail, company-guardrail,
+  feature-rollout, pii-secret-guardrail, transfer-fee): 10 rules 1.0x to 2.4x
+  (noisy), 100 rules 2.5x to 7.3x, 1,000 rules 4.2x to 8.2x, 10,000 rules 10.9x
+  to 27.7x. With indexing a decision at 10,000 rules costs 0.23 to 1.0 ms and
+  a scan 5.8 to 12 ms.
+- **Policies whose conditions the index cannot use gain nothing**:
+  rbac-document-access, abac-owner-department and rate-limit stay at 0.85x to
+  1.45x at every size (noise), except one 2.17x for abac at 1,000 rules that
+  its neighbouring sizes do not repeat, and cost 0.5 to 1.5 µs per rule. Their
+  conditions use `in` over a list or a role list, an equality between two input
+  fields, or a ternary. The index description covers conjunctions of
+  comparisons against constants only (`core/index.go`); that these forms are
+  the reason was read from the code, not checked with a profile.
+- **Against README section 5.10 (above 100 rules, under 3 µs per rule
+  evaluated; up to 100 rules, p50 under 0.2 ms):** every policy at every size
+  is under 3 µs per rule traced, with or without the index (scan: 0.2 to 1.5
+  µs per rule; indexed: 0.03 to 1.3 µs). Up to 100 rules every mean decision
+  is under 0.2 ms (largest 71 µs, rbac-document-access scaled to 100). These
+  are means on a loaded laptop, so they say the targets are not near the limit
+  for these policy shapes, not that the p50 and p99 are met.
+- **A finding about the target itself:** the per-rule target is easy to meet by
+  tracing a rule without evaluating it. A 10,000-rule indexed decision takes
+  35 to 120 ns per rule traced, and a decision of 10,000 rules can still cost
+  0.2 to 1 ms, which is over the 0.2 ms that applies up to 100 rules. The per-rule figure does not bound the decision.
+- No bug was found: indexed and scanned answers were identical for every
+  policy and size.
+
+### What still needs a dedicated Linux runner
+
+- All figures above: p50 and p99 of a decision for these policies against
+  README 5.10 need percentiles on quiet, dedicated hardware (the examples
+  scenario reports a mean today; percentiles per decision would need a
+  per-decision timer, which costs more than the smallest decisions).
+- Analytics against PostgreSQL on a separate host with its own disk, with
+  `shared_buffers` and `work_mem` set as in a deployment, and the 1,000,000
+  record seed repeated with the database on the runner (seeding took 12 minutes
+  through a Docker VM on this laptop).
+- A target for the analytics report, if the owner wants one.
+
+To run it: `PM_BENCH_DATABASE_URL=postgres://... bench/run-round3.sh [folder]`.
+It builds `pmbench`, runs both scenarios with the defaults used here (1,000,000
+records, 30 requests per window, 500 ms per examples case) and writes
+`analytics.md`, `examples.md` and `machine.txt` to the folder (default
+`bench/round3-out`). Without `PM_BENCH_DATABASE_URL` the analytics part runs on
+the memory store and says so.

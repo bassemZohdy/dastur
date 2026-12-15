@@ -52,3 +52,46 @@ func TestPercentile(t *testing.T) {
 		t.Error("no samples, no percentile")
 	}
 }
+
+// The examples scenario must run on the shipped examples, scale the ones that
+// can be scaled, and find no difference between indexed and scanned evaluation.
+func TestExamplesScenario(t *testing.T) {
+	rep, err := RunExamples(ExamplesOptions{Dir: "../examples", Sizes: []int{10, 50}, Time: time.Millisecond})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m := rep.Mismatches(); len(m) > 0 {
+		t.Fatalf("indexed and scanned evaluation differ: %v", m)
+	}
+	scaled := 0
+	for _, c := range rep.Cases {
+		if c.Scaled {
+			scaled++
+		}
+	}
+	if len(rep.Cases) < 15 || scaled == 0 {
+		t.Fatalf("%d cases, %d scaled", len(rep.Cases), scaled)
+	}
+}
+
+// The analytics scenario on a small memory store: every window answers, and
+// the window larger than the read cap says it was truncated.
+func TestAnalyticsScenario(t *testing.T) {
+	if testing.Short() {
+		t.Skip("seeds a store")
+	}
+	rep, err := RunAnalytics(AnalyticsOptions{Records: 60000, Reps: 2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.Store != "memory" || len(rep.Cases) != 5 {
+		t.Fatalf("store %s, %d cases", rep.Store, len(rep.Cases))
+	}
+	all := rep.Cases[len(rep.Cases)-1]
+	if !all.Truncated || all.RowsRead != rep.ReadCap {
+		t.Errorf("all stored: truncated %v, %d rows read, cap %d", all.Truncated, all.RowsRead, rep.ReadCap)
+	}
+	if first := rep.Cases[0]; first.Truncated || first.RowsRead == 0 {
+		t.Errorf("one hour: truncated %v, %d rows read", first.Truncated, first.RowsRead)
+	}
+}
