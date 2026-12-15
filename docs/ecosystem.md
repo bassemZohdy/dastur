@@ -70,7 +70,7 @@ confirm the documented errors when no upstream is configured.
 ## What remains unverified
 
 - **The operator as a pod** runs in the CI job `kubernetes-pod`, in a kind cluster with the images of the Dockerfiles, and brings a `Policy` object to Published. Only Kubernetes 1.36 and 1.37 were tested.
-- **The mirror has not run across regions**, behind a load balancer, or with a long outage of Studio.
+- **The mirror has not run across real regions** or behind a real load balancer. `e2e/mirror_regions_test.go` runs two regions, two mirrors behind a round-robin proxy, a chained mirror and a long outage in one process, with fault-injecting reverse proxies for the links; real latency, health checks, separate machines and outages of days remain untested (see [mirror.md](mirror.md#what-is-not-verified)).
 - **No SDK is published to a package registry.** The Java package and Maven group are `dev.bassem.policymanager`, the CRD group is `policymanager.bassem.dev`, and the SDKs take the version in the `VERSION` file.
 - **Analytics were not run on a large store.** A report reads up to 50,000 records when asked; its cost on PostgreSQL with months of decisions was not measured.
 - **Records of older runtimes** do not name the rule that decided; the report attributes them only when one rule fired.

@@ -146,7 +146,40 @@ bundles, so a broken upstream cannot fill its cache.
 
 ## What is not verified
 
-The mirror is tested with a real Studio and real Verdicts in one process
-(`e2e/mirror_test.go`) and against a steerable upstream
-(`mirror/mirror_test.go`). The image built from `mirror/Dockerfile` is built in CI and checked for its non-root user and its error without an upstream. The mirror has not been run across regions or behind a
-load balancer.
+Tested with a real Studio and real Verdicts in one process
+(`e2e/mirror_test.go`), against a steerable upstream
+(`mirror/mirror_test.go`), and across regions in
+`e2e/mirror_regions_test.go`. The regions are not real: they are mirrors
+in one process whose links to Studio are `httptest` reverse proxies that
+can add latency, refuse everything, refuse every second request or drop the
+answer to a batch of decision records. The load balancer is a small
+round-robin proxy that skips a backend that refuses connections. That test
+covers:
+
+- region A with two mirrors behind the balancer (one of them stopped),
+  region B with one mirror, and a mirror whose upstream is mirror A1;
+- an outage of the link to Studio that lasts many poll intervals, with new
+  releases published meanwhile: every Verdict keeps deciding with its last
+  bundle, no bundle that Studio did not sign and none that is not newer
+  becomes active, a Verdict that starts meanwhile gets the stable bundle
+  marked `stale`, and after the outage every Verdict has the newest bundle;
+- decision records made during the outage reach Studio once each, and the
+  fleet view shows every runtime on the new bundle afterwards;
+- a link that is slower than the mirror's timeout, a link that flaps, a
+  link between two mirrors that is cut, and an answer to a batch that is
+  lost after Studio stored it (the Verdict sends it again and Studio takes
+  each record once, by its id);
+- the chained mirror serves the same bytes, hash and signature as Studio;
+- a mirror has no option for a signing key, and the key of Studio is not in
+  its answers or in its cache directory;
+- a link that leads to a Studio that signs nothing: a mirror with
+  `upstream.trustedKeys` keeps what it has, and Verdicts take nothing.
+
+Still not verified: real regions, real latency and packet loss, a real load
+balancer (health checks, sticky sessions, TLS termination), a mirror and a
+Studio on separate machines with separate clocks, outages of hours or days,
+and a rollout (ADR-027) that is in progress while the link is cut. The
+image built from `mirror/Dockerfile` is built in CI and checked for its
+non-root user and its error without an upstream. Records wait in the
+Verdict and are sent again with pauses that grow up to 30 s, so after a long
+outage they reach Studio some seconds after the link is back, not at once.
