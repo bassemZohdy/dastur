@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/"
+             id="transfer-approval-definitions"
+             name="Transfer approval"
+             namespace="https://policy-manager.example/test/transfer-approval">
+  <!-- Hit policy UNIQUE. Amounts over 10000 match no rule on purpose: the
+       engine answers with an empty list, which is NOT_APPLICABLE. -->
+  <decision id="transfer-approval" name="Transfer approval">
+    <decisionTable id="transfer-approval-table" hitPolicy="UNIQUE">
+      <input id="amount-input" label="Amount">
+        <inputExpression id="amount-expression" typeRef="integer">
+          <text>amount</text>
+        </inputExpression>
+      </input>
+      <output id="decision-output" label="Decision" name="decision" typeRef="string"/>
+      <output id="why-output" label="Why" name="why" typeRef="string"/>
+      <rule id="small">
+        <inputEntry id="small-amount"><text>&lt; 1000</text></inputEntry>
+        <outputEntry id="small-decision"><text>"ALLOW"</text></outputEntry>
+        <outputEntry id="small-why"><text>"Small transfer"</text></outputEntry>
+      </rule>
+      <rule id="medium">
+        <inputEntry id="medium-amount"><text>[1000..10000]</text></inputEntry>
+        <outputEntry id="medium-decision"><text>"REVIEW"</text></outputEntry>
+        <outputEntry id="medium-why"><text>"A person looks at it"</text></outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+</definitions>

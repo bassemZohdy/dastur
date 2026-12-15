@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/"
+             id="risk-flags-definitions"
+             name="Risk flags"
+             namespace="https://policy-manager.example/test/risk-flags">
+  <!-- Hit policy COLLECT: every rule that matches gives a result, so an
+       amount of 5000 or more gives two, which a leaf refuses. -->
+  <decision id="risk-flags" name="Risk flags">
+    <decisionTable id="risk-flags-table" hitPolicy="COLLECT">
+      <input id="flags-amount-input" label="Amount">
+        <inputExpression id="flags-amount-expression" typeRef="integer">
+          <text>amount</text>
+        </inputExpression>
+      </input>
+      <output id="flag-output" label="Flag" name="flag" typeRef="string"/>
+      <rule id="large">
+        <inputEntry id="large-amount"><text>&gt;= 1000</text></inputEntry>
+        <outputEntry id="large-flag"><text>"large"</text></outputEntry>
+      </rule>
+      <rule id="huge">
+        <inputEntry id="huge-amount"><text>&gt;= 5000</text></inputEntry>
+        <outputEntry id="huge-flag"><text>"huge"</text></outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+</definitions>

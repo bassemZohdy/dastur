@@ -71,6 +71,34 @@ jobs:
       - name: Leaves answered by OPA
         run: PM_TEST_OPA="$RUNNER_TEMP/bin/opa" go test -count=1 -v -run TestAgainstOPA ./evaluators/
 
+  # A real DMN engine and a real classifier process (FR-6.2, FEAT-009.6).
+  # The image camunda/camunda-bpm-platform is no longer on Docker Hub, so
+  # the engine is Operaton, the open fork of Camunda 7, which keeps the
+  # Camunda 7 REST API (/engine-rest).
+  external-engines-dmn:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: go.mod
+      - name: Start the DMN engine
+        run: docker run --detach --name dmn-engine --publish 127.0.0.1:8080:8080 operaton/operaton:2.2.2
+      - name: Wait for the REST API
+        run: |
+          for i in $(seq 1 90); do
+            if curl --silent --fail http://127.0.0.1:8080/engine-rest/version; then echo; exit 0; fi
+            sleep 2
+          done
+          docker logs dmn-engine
+          echo "the DMN engine did not come up" >&2
+          exit 1
+      - name: Leaves answered by a DMN engine and a classifier process
+        run: PM_TEST_DMN=http://127.0.0.1:8080/engine-rest go test -count=1 -v ./evaluators/...
+      - name: Engine log on failure
+        if: failure()
+        run: docker logs dmn-engine
+
   component-images:
     name: ${{ matrix.component }} container smoke test
     runs-on: ubuntu-latest
