@@ -381,8 +381,16 @@ func cause(err error) string {
 // last given are what the limit is for; the stable one is never forgotten.
 func (e *environment) keepBundle(k *kept, max int) *kept {
 	if have := e.bundles[k.hash]; have != nil {
-		if k.signature != "" {
-			have.signature = k.signature // the current key applies
+		if k.signature != "" && k.signature != have.signature {
+			// The current key applies. A kept bundle is never changed once
+			// handed out: requests read it without the lock.
+			renewed := *have
+			renewed.signature = k.signature
+			e.bundles[k.hash] = &renewed
+			if e.stable == have {
+				e.stable = &renewed
+			}
+			return &renewed
 		}
 		return have
 	}
