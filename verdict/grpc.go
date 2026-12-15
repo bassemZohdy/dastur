@@ -114,7 +114,7 @@ func (r *Runtime) newGRPCServer(tc *tls.Config, auth *authenticator) *grpc.Serve
 	// With the adapter off the service is not registered, and a call to
 	// it is answered as any unknown service is (FR-8.14).
 	if r.cfg.Bool(prefix + ".adapters.extAuthz") {
-		authv3.RegisterAuthorizationServer(srv, &extAuthz{r: r, policy: r.cfg.String(prefix + ".extAuthz.policy")})
+		authv3.RegisterAuthorizationServer(srv, &extAuthz{r: r, policy: r.cfg.String(prefix + ".extAuthz.policy"), behavior: r.behaviorOf(prefix + ".extAuthz")})
 	}
 	return srv
 }

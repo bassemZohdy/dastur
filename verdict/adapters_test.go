@@ -14,6 +14,7 @@ import (
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 
+	"github.com/bassemZohdy/policy-manager/config"
 	"github.com/bassemZohdy/policy-manager/core"
 )
 
@@ -255,5 +256,148 @@ func TestGuardrailWebhook(t *testing.T) {
 	off, _, _ := start(t)
 	if s, m, _ := httpDo(t, "POST", "http://"+off.Addr(InterfaceHTTP)+guardrailCheck, "", map[string]any{"stage": "input"}); s != 404 {
 		t.Errorf("flag off: %d %v", s, m)
+	}
+}
+
+// FEAT-017.1: the layers of adapter behavior resolve platform over bundle
+// over default, field by field, and empty means unset.
+func TestAdapterBehaviorResolve(t *testing.T) {
+	if got := Resolve(nil, nil); got != DefaultBehavior {
+		t.Errorf("default: %+v", got)
+	}
+	platform := &AdapterBehavior{OnShadowOnly: BehaviorDeny}
+	bundle := &AdapterBehavior{OnShadowOnly: BehaviorError, OnIndeterminate: BehaviorAllowWithWarning, ResultShape: ShapeBoolean}
+	want := AdapterBehavior{OnShadowOnly: BehaviorDeny, OnIndeterminate: BehaviorAllowWithWarning, OnEscalate: BehaviorError, ResultShape: ShapeBoolean}
+	if got := Resolve(platform, bundle); got != want {
+		t.Errorf("platform over bundle over default: %+v", got)
+	}
+	if got := Resolve(nil, bundle); got.OnShadowOnly != BehaviorError {
+		t.Errorf("bundle over default: %+v", got)
+	}
+	if got := ResolveOver(YesNoDefaults, &AdapterBehavior{}, nil); got != YesNoDefaults {
+		t.Errorf("an empty layer is unset: %+v", got)
+	}
+	if err := (AdapterBehavior{OnEscalate: "allow"}).Validate(); err == nil {
+		t.Error("allow is not an answer for ESCALATE")
+	}
+	if err := want.Validate(); err != nil {
+		t.Error(err)
+	}
+}
+
+// behaviorPolicy is a policy whose answer is the given status: a rule that
+// cannot be evaluated, mapped by onIndeterminate.
+func behaviorPolicy(t *testing.T, id, mode, onIndeterminate string) map[string]any {
+	t.Helper()
+	doc := adapterPolicy(t, id, mode, `    - {id: broken, when: 'input.nothing.here == 1', then: {outcome: ALLOW}}`)
+	doc["onIndeterminate"] = onIndeterminate
+	return doc
+}
+
+type answerKind string
+
+const (
+	said   answerKind = "yes"
+	refuse answerKind = "no"
+	failed answerKind = "error"
+)
+
+// Each setting value on each existing adapter. The policies are named by
+// what they give: shadow-only, INDETERMINATE and ESCALATE.
+func TestAdapterBehaviorSettings(t *testing.T) {
+	const key = "behavior-key-0123456789abcdef"
+	type want struct{ shadow, indeterminate, escalate answerKind }
+	cases := []struct {
+		name string
+		env  []string
+		want want
+	}{
+		{"defaults keep today's answers", nil, want{refuse, refuse, refuse}},
+		{"allow, error", []string{"SHADOW_ONLY=allow", "INDETERMINATE=error", "ESCALATE=error"}, want{said, failed, failed}},
+		{"deny, deny", []string{"SHADOW_ONLY=deny", "INDETERMINATE=deny", "ESCALATE=deny"}, want{refuse, refuse, refuse}},
+		{"error, allow-with-warning", []string{"SHADOW_ONLY=error", "INDETERMINATE=allow-with-warning", "ESCALATE=allow-with-warning"}, want{failed, said, said}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			env := []string{"PM_VERDICT_INTERFACES_HTTP_ENABLED=true", "PM_VERDICT_INTERFACES_GRPC_ENABLED=true",
+				"PM_VERDICT_INTERFACES_HTTP_ADAPTERS_AUTHZEN=true", "PM_VERDICT_INTERFACES_HTTP_ADAPTERS_GUARDRAIL=true", "PM_VERDICT_INTERFACES_GRPC_ADAPTERS_EXT_AUTHZ=true",
+				"PM_VERDICT_INTERFACES_HTTP_AUTHZEN_POLICIES=shadow=only-shadow, indet=indeterminate, esc=escalated",
+				"PM_VERDICT_INTERFACES_HTTP_GUARDRAIL_POLICIES=shadow=only-shadow, indet=indeterminate, esc=escalated",
+				"PM_VERDICT_INTERFACES_HTTP_AUTH_MODE=apiKey", "PM_VERDICT_INTERFACES_HTTP_AUTH_API_KEY=" + key,
+				"PM_VERDICT_INTERFACES_GRPC_AUTH_MODE=apiKey", "PM_VERDICT_INTERFACES_GRPC_AUTH_API_KEY=" + key}
+			for _, prefix := range []string{"HTTP_AUTHZEN", "HTTP_GUARDRAIL", "GRPC_EXT_AUTHZ"} {
+				for _, e := range tc.env {
+					name, value, _ := strings.Cut(e, "=")
+					name = map[string]string{"SHADOW_ONLY": "ON_SHADOW_ONLY", "INDETERMINATE": "ON_INDETERMINATE", "ESCALATE": "ON_ESCALATE"}[name]
+					env = append(env, "PM_VERDICT_INTERFACES_"+prefix+"_BEHAVIOR_"+name+"="+value)
+				}
+			}
+			rt, src, _ := start(t, env...)
+			src.Set(buildBundle(t,
+				behaviorPolicy(t, "only-shadow", "shadow", "error"),
+				behaviorPolicy(t, "indeterminate", "enforce", "error"),
+				behaviorPolicy(t, "escalated", "enforce", "escalate")))
+			rt.SyncOnce(context.Background())
+
+			http := func(path string, body any, yes func(map[string]any) bool) (answerKind, map[string]any) {
+				t.Helper()
+				s, m, _ := httpDo(t, "POST", "http://"+rt.Addr(InterfaceHTTP)+path, key, body)
+				switch {
+				case s != 200:
+					return failed, m
+				case yes(m):
+					return said, m
+				}
+				return refuse, m
+			}
+			conn, err := grpc.NewClient(rt.Addr(InterfaceGRPC), grpc.WithTransportCredentials(insecure.NewCredentials()))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer conn.Close()
+			ctx := metadata.AppendToOutgoingContext(context.Background(), "authorization", "Bearer "+key)
+			for i, s := range []struct {
+				name, tag string
+				want      answerKind
+			}{{"shadow-only", "shadow", tc.want.shadow}, {"INDETERMINATE", "indet", tc.want.indeterminate}, {"ESCALATE", "esc", tc.want.escalate}} {
+				got, m := http(authzenEvaluation, map[string]any{"subject": map[string]any{"type": "user", "id": "a"}, "resource": map[string]any{"type": s.tag, "id": "1"}, "action": map[string]any{"name": "read"}},
+					func(m map[string]any) bool { return m["decision"] == true })
+				if got != s.want {
+					t.Errorf("authzen %s: %s, want %s: %v", s.name, got, s.want, m)
+				}
+				if got == said && s.want == said && i > 0 {
+					if c, _ := m["context"].(map[string]any); c["warning"] == nil {
+						t.Errorf("authzen %s: yes without the warning: %v", s.name, m)
+					}
+				}
+				got, m = http(guardrailCheck, map[string]any{"stage": s.tag}, func(m map[string]any) bool { return m["action"] == "allow" })
+				if got != s.want {
+					t.Errorf("guardrail %s: %s, want %s: %v", s.name, got, s.want, m)
+				}
+				resp, err := authv3.NewAuthorizationClient(conn).Check(ctx, checkRequest("GET", "/x", nil, map[string]string{"policy": map[string]string{"shadow": "only-shadow", "indet": "indeterminate", "esc": "escalated"}[s.tag]}))
+				if err != nil {
+					t.Fatal(err)
+				}
+				got = refuse
+				switch {
+				case resp.GetOkResponse() != nil:
+					got = said
+				case resp.GetStatus().GetCode() == int32(codes.Unavailable):
+					got = failed
+				}
+				if got != s.want {
+					t.Errorf("ext_authz %s: %s, want %s: %v", s.name, got, s.want, resp)
+				}
+			}
+		})
+	}
+}
+
+// A value outside the closed set is refused when the configuration is read.
+func TestAdapterBehaviorRefusesUnknownValue(t *testing.T) {
+	_, err := config.Load(config.Verdict, config.Source{Env: []string{"PM_VERDICT_SYNC_URL=http://unused.invalid/v1/bundles/latest", allowUnsignedFixtures,
+		"PM_VERDICT_INTERFACES_HTTP_GUARDRAIL_BEHAVIOR_ON_ESCALATE=allow"}})
+	if err == nil {
+		t.Error("allow is not an answer for ESCALATE")
 	}
 }

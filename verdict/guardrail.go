@@ -21,12 +21,13 @@ const (
 )
 
 type guardrail struct {
-	policy  string            // answers when the stage is not listed
-	byStage map[string]string // stage -> policy
+	behavior AdapterBehavior
+	policy   string            // answers when the stage is not listed
+	byStage  map[string]string // stage -> policy
 }
 
-func newGuardrail(policy, policies string) *guardrail {
-	g := &guardrail{policy: policy, byStage: map[string]string{}}
+func newGuardrail(policy, policies string, behavior AdapterBehavior) *guardrail {
+	g := &guardrail{policy: policy, byStage: map[string]string{}, behavior: behavior}
 	for _, entry := range strings.Split(policies, ",") {
 		if k, v, ok := strings.Cut(entry, "="); ok {
 			g.byStage[strings.TrimSpace(k)] = strings.TrimSpace(v)
@@ -73,12 +74,20 @@ func (g *guardrail) serve(r *Runtime, caller string, body []byte) (any, *service
 		}
 		return "block"
 	}
-	binding, advice, advisory := verdictOf(d)
+	ans := g.behavior.answer(d)
+	if ans.err != nil {
+		return fail(ans.err)
+	}
+	binding, advice, advisory := ans.binding, ans.advice, ans.advisory
 	decision := map[string]any{"status": out.Status, "policy": out.Trace.Policy, "version": out.Trace.Version, "mode": out.Trace.Mode}
 	if out.Status == core.Fired {
 		decision["outcome"] = out.Outcome
 	}
 	res := map[string]any{"action": action(binding), "decision": decision}
+	if ans.warning != "" {
+		res["warning"] = ans.warning
+		r.told(InterfaceGuardrail, d, ans)
+	}
 	told := res
 	if advisory {
 		// The policy's word is advice: it is passed on, and does not block.
