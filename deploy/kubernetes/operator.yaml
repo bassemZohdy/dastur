@@ -24,7 +24,10 @@ rules:
     resources: [policies]
     # patch: the operator adds and removes its finalizer, which is how a
     # deleted object waits for its policy to be retired in Studio. RBAC
-    # cannot limit a patch to metadata.
+    # cannot limit a patch to metadata, so
+    # deploy/kubernetes/operator-patch-policy.yaml (a
+    # ValidatingAdmissionPolicy, Kubernetes 1.30 or later) denies the
+    # operator any change but metadata.finalizers. Install it too.
     verbs: [get, list, watch, patch]
   - apiGroups: [policymanager.bassem.dev]
     resources: [policies/status]

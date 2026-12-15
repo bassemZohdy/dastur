@@ -58,6 +58,12 @@ kubectl apply -f deploy/kubernetes/operator.yaml
 kubectl apply -f deploy/kubernetes/example-policy.yaml
 ```
 
+Then limit what the operator's identity can patch (see [Security](#security)):
+
+```bash
+kubectl apply -f deploy/kubernetes/operator-patch-policy.yaml
+```
+
 The token belongs to an identity in Studio that may write and publish (the roles `author` and `publisher`).
 
 Every setting is an option of the `operator` section of the configuration ([configuration.md](configuration.md#operator)), given to the pod as `PM_OPERATOR_*` variables.
@@ -94,10 +100,16 @@ kubectl -n policies wait --for=condition=Ready policy/maintenance-window --timeo
 - **The policy id is `spec.document.id`**, not the name of the object. The Kubernetes namespace means nothing to Studio; Studio's namespace is `spec.document.namespace`.
 - **One policy has one object.** When two objects name the same policy id, the older one owns it and the other is `Refused`, so that two objects never take turns publishing. When the owner is deleted, the other takes over.
 - **The cluster is the source.** At every pass (`operator.resync`, 5 minutes by default) the operator compares each object with Studio. A change made in Studio's editor to a policy that an object defines is replaced by the object's document, as a new version.
-- **Deleting an object retires its policy.** Every object the operator manages carries the finalizer `policymanager.bassem.dev/retire-policy`, so a deletion waits until the operator has asked Studio to retire the policy: it leaves every bundle, and its versions, draft and audit entries stay. If another object still defines the same policy id, nothing is retired and that object takes over. While Studio cannot be asked, or refuses (for example because another policy still refers to this one), the object stays in `Terminating` with the reason in its status and the operator tries again; to give up, remove the finalizer by hand. The operator needs `patch` on `policies` to add and remove the finalizer; RBAC cannot restrict that to metadata. A policy that was retired comes back when an object defines it again (a publish brings it back).
+- **Deleting an object retires its policy.** Every object the operator manages carries the finalizer `policymanager.bassem.dev/retire-policy`, so a deletion waits until the operator has asked Studio to retire the policy: it leaves every bundle, and its versions, draft and audit entries stay. If another object still defines the same policy id, nothing is retired and that object takes over. While Studio cannot be asked, or refuses (for example because another policy still refers to this one), the object stays in `Terminating` with the reason in its status and the operator tries again; to give up, remove the finalizer by hand. The operator needs `patch` on `policies` to add and remove the finalizer; RBAC cannot restrict that to metadata (see [Security](#security)). A policy that was retired comes back when an object defines it again (a publish brings it back).
 - **The group was renamed, and nothing migrates.** The group is `policymanager.bassem.dev`; it was `policymanager.bassemzohdy.github.io` before the project had a release. A `Policy` object of the old group is not read by the operator and its finalizer is not removed: delete it (and the old CRD) and apply it again under the new group.
 - **The first environment only.** Like every publish, the operator's makes the version active in Studio's first environment. Promotion is done in Studio or with `pm promote`.
 - A policy that refers to another policy is refused until the other is published; the next pass tries again, so the order in which objects are created does not matter in the end.
+
+## Security
+
+The operator's `Role` grants `patch` on `policies`, because it adds and removes its finalizer, and RBAC cannot limit a patch to `metadata.finalizers`. Without more, the operator's identity could also change a `Policy` spec. `deploy/kubernetes/operator-patch-policy.yaml` holds a `ValidatingAdmissionPolicy` and its binding that deny an update made by the service account `system:serviceaccount:policies:policy-operator` when anything but `metadata.finalizers` (and `resourceVersion`, `managedFields`) differs from the stored object. Updates of the status subresource are not matched and stay allowed. Install it next to `operator.yaml` (the command is in [Install](#install)); if you rename the service account or its namespace, change the user name in the file.
+
+`ValidatingAdmissionPolicy` is generally available from Kubernetes 1.30. A cluster older than that cannot enforce the policy (the apply is refused or the policy does nothing), and there the operator's role can still patch a spec: grant it only in the namespaces it watches. `deploy/kubernetes/ci/test.sh` checks that, with the policy installed, the operator still adds its finalizer and publishes the example, and that a spec patch made with `kubectl --as=system:serviceaccount:policies:policy-operator` is refused.
 
 ## Limits
 

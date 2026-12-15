@@ -1,0 +1,53 @@
+# Limits what the operator's service account may change on a Policy object
+# to its finalizers (FEAT-010.3, docs/kubernetes.md, docs/security-review.md).
+#
+# The operator's Role grants `patch` on policies because it adds and removes
+# its finalizer, and RBAC cannot limit a patch to metadata.finalizers. This
+# ValidatingAdmissionPolicy closes that gap: an UPDATE or PATCH of a Policy
+# made by the operator's service account is denied when anything but
+# metadata.finalizers (and the bookkeeping fields resourceVersion and
+# managedFields) differs from the stored object. The status subresource
+# (policies/status) is not matched, so status updates stay allowed.
+#
+#   kubectl apply -f deploy/kubernetes/operator-patch-policy.yaml
+#
+# Needs Kubernetes 1.30 or later (ValidatingAdmissionPolicy is GA there). On an
+# older cluster the apply is refused or the policy is not enforced.
+# If the operator's service account is renamed or moved, change the user name
+# below (system:serviceaccount:<namespace>:<name>, see operator.yaml).
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: policy-operator-patches-finalizers-only
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [policymanager.bassem.dev]
+        apiVersions: ["*"]
+        operations: [UPDATE]
+        resources: [policies]
+  matchConditions:
+    - name: made-by-the-operator
+      expression: request.userInfo.username == 'system:serviceaccount:policies:policy-operator'
+  variables:
+    - name: ignored
+      expression: "['finalizers', 'resourceVersion', 'managedFields']"
+  validations:
+    - expression: >-
+        object.all(k, k in ['metadata', 'status'] ||
+          (k in oldObject && object[k] == oldObject[k])) &&
+        oldObject.all(k, k in ['metadata', 'status'] || k in object) &&
+        object.metadata.all(k, k in variables.ignored ||
+          (k in oldObject.metadata && object.metadata[k] == oldObject.metadata[k])) &&
+        oldObject.metadata.all(k, k in variables.ignored || k in object.metadata)
+      message: the operator may change only metadata.finalizers of a Policy
+      reason: Forbidden
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: policy-operator-patches-finalizers-only
+spec:
+  policyName: policy-operator-patches-finalizers-only
+  validationActions: [Deny]
