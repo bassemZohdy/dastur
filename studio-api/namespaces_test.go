@@ -351,3 +351,10 @@ func TestReferenceChangeRechecksNamespaces(t *testing.T) {
 		}
 	})
 }
+
+func TestDocumentRefers(t *testing.T) {
+	doc := map[string]any{"body": map[string]any{"rules": []any{map[string]any{"kind": "policy", "policy": "base"}}}}
+	if !documentRefers(doc, "base") || documentRefers(doc, "other") {
+		t.Fatal("a child of kind policy is found by its policy id, and only that")
+	}
+}
