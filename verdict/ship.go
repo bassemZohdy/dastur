@@ -9,8 +9,13 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"strconv"
 	"sync"
 	"time"
+
+	"go.opentelemetry.io/otel/attribute"
+
+	"github.com/bassemZohdy/policy-manager/telemetry"
 )
 
 // Shipping decision records to a store (FR-5.4, ADR-026). The shipper is
@@ -31,6 +36,7 @@ const HeaderShipInstance = "X-Verdict-Instance"
 type shipper struct {
 	url, apiKey, instance string
 	client                *http.Client
+	tracer                *telemetry.Provider // each post is a client span "decisions.ship"; nil or off does nothing
 	batch                 int
 	interval              time.Duration
 	log                   *slog.Logger
@@ -43,7 +49,7 @@ type shipper struct {
 	failed bool // the last attempt failed; logged once per outage
 }
 
-func newShipper(target, environment, apiKey, instance string, client *http.Client, batch int, interval time.Duration, log *slog.Logger, m *metrics) (*shipper, error) {
+func newShipper(target, environment, apiKey, instance string, client *http.Client, tracer *telemetry.Provider, batch int, interval time.Duration, log *slog.Logger, m *metrics) (*shipper, error) {
 	u, err := url.Parse(target)
 	if err != nil {
 		return nil, err
@@ -54,7 +60,7 @@ func newShipper(target, environment, apiKey, instance string, client *http.Clien
 		u.RawQuery = q.Encode()
 	}
 	s := &shipper{
-		url: u.String(), apiKey: apiKey, instance: instance, client: client, batch: batch, interval: interval, log: log, metrics: m,
+		url: u.String(), apiKey: apiKey, instance: instance, client: client, tracer: tracer, batch: batch, interval: interval, log: log, metrics: m,
 		ch: make(chan []byte, shipBuffer), stop: make(chan struct{}), done: make(chan struct{}),
 	}
 	go s.run()
@@ -181,6 +187,11 @@ func (s *shipper) post(body []byte) (retry bool, err error) {
 	if err != nil {
 		return false, err
 	}
+	if s.tracer.Enabled() {
+		ctx, span := s.tracer.Client(ctx, req.Header, "decisions.ship")
+		defer span.End()
+		req = req.WithContext(ctx)
+	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set(HeaderShipInstance, s.instance)
 	if s.apiKey != "" {
@@ -188,9 +199,14 @@ func (s *shipper) post(body []byte) (retry bool, err error) {
 	}
 	resp, err := s.client.Do(req)
 	if err != nil {
+		telemetry.Fail(req.Context(), err.Error())
 		return true, err
 	}
 	defer resp.Body.Close()
+	telemetry.Annotate(req.Context(), attribute.Int("http.response.status_code", resp.StatusCode))
+	if resp.StatusCode >= 400 {
+		telemetry.Fail(req.Context(), strconv.Itoa(resp.StatusCode))
+	}
 	msg, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
 	switch {
 	case resp.StatusCode/100 == 2:

@@ -135,7 +135,7 @@ func New(cfg *config.Config, opts Options) (*Runtime, error) {
 	}
 	r.log = r.log.With("component", "verdict")
 	tracer, err := telemetry.New(telemetry.Options{
-		Enabled: cfg.Bool("tracing.enabled"), Endpoint: cfg.String("tracing.endpoint"),
+		Enabled: cfg.Bool("tracing.enabled"), Endpoint: cfg.String("tracing.endpoint"), Protocol: cfg.String("tracing.protocol"),
 		Timeout: cfg.Duration("tracing.timeout"), Service: "policy-manager-verdict",
 	})
 	if err != nil {
@@ -169,7 +169,7 @@ func New(cfg *config.Config, opts Options) (*Runtime, error) {
 	if r.source == nil && cfg.String("sync.url") != "" {
 		src := &HTTPSource{
 			URL: cfg.String("sync.url"), Environment: cfg.String("sync.environment"), APIKey: cfg.String("sync.apiKey"), MaxBytes: cfg.Int("limits.maxBundleBytes"),
-			Client: &http.Client{Timeout: r.syncTimeout},
+			Client: &http.Client{Timeout: r.syncTimeout}, Tracer: r.tracer,
 		}
 		if cfg.Bool("sync.report.enabled") {
 			src.Describe = r.describe
@@ -203,7 +203,7 @@ func New(cfg *config.Config, opts Options) (*Runtime, error) {
 		if target == "" {
 			target = config.DecisionsURL(cfg.String("sync.url"))
 		}
-		r.shipper, err = newShipper(target, r.environment, cfg.String("sync.apiKey"), r.instance, &http.Client{Timeout: r.syncTimeout},
+		r.shipper, err = newShipper(target, r.environment, cfg.String("sync.apiKey"), r.instance, &http.Client{Timeout: r.syncTimeout}, r.tracer,
 			int(cfg.Int("decisionLog.ship.batchSize")), cfg.Duration("decisionLog.ship.interval"), r.log, r.metrics)
 		if err != nil {
 			return nil, fmt.Errorf("decisionLog.ship.url: %w", err)

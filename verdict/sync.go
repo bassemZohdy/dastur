@@ -14,8 +14,11 @@ import (
 	"sync"
 	"time"
 
+	"go.opentelemetry.io/otel/attribute"
+
 	"github.com/bassemZohdy/policy-manager/core/bundle"
 	"github.com/bassemZohdy/policy-manager/core/sign"
+	"github.com/bassemZohdy/policy-manager/telemetry"
 )
 
 // BundleSource is the port bundles arrive through (ADR-005, ADR-015). The
@@ -48,6 +51,9 @@ type HTTPSource struct {
 	APIKey      string
 	MaxBytes    int64
 	Client      *http.Client
+	// Tracer, when enabled, makes each pull a client span "bundle.sync"
+	// (under the span in ctx, if any) and sends its trace context to Studio.
+	Tracer *telemetry.Provider
 	// Describe, when set, returns headers that tell Studio about this
 	// instance, for the fleet view (FR-2.12).
 	Describe func() map[string]string
@@ -84,11 +90,18 @@ func (s *HTTPSource) Fetch(ctx context.Context, etag string) (Fetched, error) {
 	if client == nil {
 		client = http.DefaultClient
 	}
+	if s.Tracer.Enabled() {
+		ctx, span := s.Tracer.Client(ctx, req.Header, "bundle.sync")
+		defer span.End()
+		req = req.WithContext(ctx)
+	}
 	resp, err := client.Do(req)
 	if err != nil {
+		telemetry.Fail(req.Context(), err.Error())
 		return Fetched{}, err
 	}
 	defer resp.Body.Close()
+	telemetry.Annotate(req.Context(), attribute.Int("http.response.status_code", resp.StatusCode))
 	switch resp.StatusCode {
 	case http.StatusNotModified:
 		return Fetched{Unchanged: true}, nil

@@ -179,6 +179,19 @@ jobs:
           npx playwright install --with-deps chromium
           npm run e2e
 
+  # Tracing against a real OpenTelemetry Collector (NFR-9, FEAT-009.5): Studio
+  # exports over OTLP/HTTP and Verdict over OTLP/gRPC to the contrib collector's
+  # file exporter, and the file must hold the spans of one trace from both.
+  tracing-collector:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: go.mod
+      - name: Spans in the collector's file
+        run: bash deploy/ci/tracing-collector.sh
+
   # The quickstart exactly as a new user runs it: build the images, start the
   # stack, and expect every demo request to get its decision.
   quickstart:

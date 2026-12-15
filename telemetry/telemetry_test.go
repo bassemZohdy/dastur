@@ -109,3 +109,54 @@ func TestTracesURL(t *testing.T) {
 }
 
 func attr(k, v string) attribute.KeyValue { return attribute.String(k, v) }
+
+// The same export over OTLP/gRPC, to a stand-in that speaks it.
+func TestGRPCExport(t *testing.T) {
+	c := telemetrytest.NewGRPC(t)
+	p, err := New(Options{Enabled: true, Endpoint: c.URL, Protocol: "grpc", Service: "svc"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := p.HTTP(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}), func(r *http.Request) string { return "grpc-export" })
+	req := httptest.NewRequest("GET", "/", nil)
+	req.Header.Set("traceparent", "00-"+traceID+"-"+parent+"-01")
+	h.ServeHTTP(httptest.NewRecorder(), req)
+	if err := p.Shutdown(ctxOf(t)); err != nil {
+		t.Fatal(err)
+	}
+	if s := c.Find(t, "grpc-export"); s.TraceID != traceID || s.ParentSpanID != parent || s.Service != "svc" {
+		t.Errorf("span: %+v", s)
+	}
+}
+
+func TestUnknownProtocol(t *testing.T) {
+	if _, err := New(Options{Enabled: true, Endpoint: "http://c:4317", Protocol: "udp"}); err == nil {
+		t.Error("an unknown protocol must be refused")
+	}
+}
+
+// A client span puts its context in the header and, with no span in ctx,
+// starts a trace; disabled, it sets nothing.
+func TestClientInjectsTraceContext(t *testing.T) {
+	c := telemetrytest.New(t)
+	p, _ := New(Options{Enabled: true, Endpoint: c.URL, Service: "svc"})
+	h := http.Header{}
+	ctx, span := p.Client(context.Background(), h, "call")
+	if !span.SpanContext().IsValid() || h.Get("traceparent") == "" {
+		t.Fatalf("header %v, span %v", h, span.SpanContext())
+	}
+	_, inner := p.Client(ctx, http.Header{}, "inner")
+	inner.End()
+	span.End()
+	p.Shutdown(ctxOf(t))
+	root, in := c.Find(t, "call"), c.Find(t, "inner")
+	if root.ParentSpanID != "" || in.ParentSpanID != root.SpanID || in.TraceID != root.TraceID {
+		t.Errorf("root %+v, inner %+v", root, in)
+	}
+	off, _ := New(Options{})
+	h = http.Header{}
+	off.Client(context.Background(), h, "call")
+	if len(h) != 0 {
+		t.Errorf("disabled sets no header: %v", h)
+	}
+}
