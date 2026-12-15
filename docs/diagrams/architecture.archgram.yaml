@@ -1,0 +1,24 @@
+archgram: 1
+title: Policy Manager, two planes
+description: >-
+  Authors work in Studio (the control plane); Studio builds bundles that
+  Verdict (the data plane) pulls, and Verdict answers callers from memory.
+direction: right
+nodes:
+  - { id: ui, kind: browser, label: Studio UI, note: "build, test, publish", frame: control, source: "../../README.md#The control plane. A web UI and a management API" }
+  - { id: studio-api, kind: service, label: Studio API, note: "versions, validation, bundle build", frame: control, source: "../../README.md#The control plane. A web UI and a management API" }
+  - { id: registry, kind: database, label: Registry store, note: "policies, versions, audit", frame: control, source: "../../README.md#Storage for policies, versions, bundles and the audit log." }
+  - { id: caller, kind: service, label: Caller, note: "service, agent or gateway", variant: external, frame: data, source: "../../README.md#takes a policy id (optional version) and an input" }
+  - { id: verdict, kind: service, label: Verdict, note: in-memory evaluation, frame: data, source: "../../README.md#The data plane. A small, stateless" }
+frames:
+  - { id: control, label: Control plane }
+  - { id: data, label: Data plane }
+edges:
+  - { from: ui, to: studio-api, source: "../../README.md#The control plane. A web UI and a management API" }
+  - { from: studio-api, to: registry, source: "../../README.md#Storage for policies, versions, bundles and the audit log." }
+  - { from: studio-api, to: verdict, label: bundle (pull), source: "../../README.md#Verdict polls with conditional requests" }
+  - { from: caller, to: verdict, label: POST /v1/decide, source: "../../README.md#takes a policy id (optional version) and an input" }
+  - { from: verdict, to: studio-api, label: decision records, style: dashed, source: "../../README.md#Verdict ships decision records in batches to Studio" }
+flows:
+  - { name: publish, steps: [ui, studio-api, verdict] }
+  - { name: decide, steps: [caller, verdict] }

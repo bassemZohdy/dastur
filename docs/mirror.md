@@ -4,11 +4,7 @@ A mirror serves the bundle endpoint of Studio to the runtimes of a region
 (FR-3.7, ADR-036). The runtimes sync from the mirror next to them, and
 keep getting bundles when the link to Studio is slow or down.
 
-```
-Studio ──(bundles, events)──▶ mirror ──▶ Verdict, Verdict, …   (region A)
-   ▲                            │
-   └──(fleet reports, decision records)
-```
+![Studio sends bundles and events to the mirror, which serves them to the Verdicts of one region and passes fleet reports and decision records back to Studio.](diagrams/mirror.svg)
 
 A mirror is a relay. It evaluates nothing, signs nothing and has no
 signing key. Run one or more per region; they do not know of each other.

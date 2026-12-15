@@ -1,0 +1,16 @@
+archgram: 1
+title: The bundle mirror
+description: >-
+  A mirror relays Studio's bundles and events to the Verdicts of one region,
+  and passes fleet reports and decision records back.
+direction: right
+nodes:
+  - { id: studio, kind: service, label: Studio, source: "../../docs/mirror.md#serves the bundle endpoint of Studio" }
+  - { id: mirror, kind: service, label: Mirror, note: evaluates and signs nothing, source: "../../docs/mirror.md#A mirror is a relay" }
+  - { id: verdict, kind: service, label: Verdict, note: region A, variant: multi, source: "../../docs/mirror.md#The runtimes sync from the mirror next to them" }
+edges:
+  - { from: studio, to: mirror, label: "bundles, events", source: "../../docs/mirror.md#serves the bundle endpoint of Studio" }
+  - { from: mirror, to: verdict, label: bundles, source: "../../docs/mirror.md#The runtimes sync from the mirror next to them" }
+  - { from: mirror, to: studio, label: "fleet reports, decision records", style: dashed, source: "../../docs/ecosystem.md#Rollouts, change notifications, fleet reports and decision records pass through the mirror" }
+flows:
+  - { name: a bundle, steps: [studio, mirror, verdict] }

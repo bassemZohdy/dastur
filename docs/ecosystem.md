@@ -14,18 +14,7 @@ All five decision records are Accepted.
 
 ## The picture
 
-```
- Git ── pm sync ──┐
-                  ├──▶ Studio API ──▶ validation, tests, constraints, review ──▶ version ──▶ signed bundle
- Policy object ───┘        ▲                                                                    │
-   (operator)              │                                                              ┌─────┴─────┐
- Editor (UI) ──────────────┘                                                              ▼           ▼
-                                                                                       Verdict      mirror ──▶ Verdict
- Application ── SDK ──▶ Verdict                                                           │           (another region)
-                                                                                          │
- Studio ◀── decision records (direct, or passed on by the mirror) ───────────────────────┘
-   └── analytics: a report for the people who write policies
-```
+![Git, a Kubernetes Policy object and the editor all reach the Studio API; Studio makes a signed bundle for Verdict directly or through a mirror to Verdict in another region, and decision records and fleet reports flow back; Studio also reports analytics.](diagrams/ecosystem.svg)
 
 ## Three ways in, one path to a version
 
@@ -80,7 +69,7 @@ confirm the documented errors when no upstream is configured.
 
 ## What remains unverified
 
-- **The operator as a pod** ran in a kind cluster (Kubernetes 1.36.1) with stand-in images, and the CI job `kubernetes-pod` (TASK-017) is meant to run it with the images of the Dockerfiles; that job has not run on GitHub yet. Only Kubernetes 1.36 and 1.37 were tested.
+- **The operator as a pod** runs in the CI job `kubernetes-pod`, in a kind cluster with the images of the Dockerfiles, and brings a `Policy` object to Published. Only Kubernetes 1.36 and 1.37 were tested.
 - **The mirror has not run across regions**, behind a load balancer, or with a long outage of Studio.
 - **No SDK is published to a package registry.** The Java package and Maven group are `dev.bassem.policymanager`, the CRD group is `policymanager.bassem.dev`, and the SDKs take the version in the `VERSION` file.
 - **Analytics were not run on a large store.** A report reads up to 50,000 records when asked; its cost on PostgreSQL with months of decisions was not measured.

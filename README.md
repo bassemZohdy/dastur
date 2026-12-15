@@ -2,7 +2,14 @@
 
 A generic, configurable policy platform. Authors build policies in a web control panel, the platform compiles them into immutable bundles, and a low-latency decision runtime applies them. The same model serves guardrails, authorization, business rules, routing and any other "input in, decision out" need.
 
-**Status: the Phase 1 MVP is built. Studio, its web UI and Verdict run, and one command starts them with three demo policies: see the [quickstart](deploy/README.md). The first benchmark baseline is in [bench/BASELINE.md](bench/BASELINE.md). Phase 2 is built: offline start, batch decide, more combinators, decision tables, saved test cases, version diff and rollback, the audit log, log redaction, signed bundles, JWT and mTLS for the decision interfaces, OIDC sign-in with roles for Studio, environments with promotion, custom profiles in the Registry, bundle notification over SSE, the fleet view, Unix socket listeners, static analysis warnings, the visual condition builder and decision table editor, a [security review](docs/security-review.md) with its fixes, and the [`pm` command line](cli/README.md) are built. Phases 3 to 5 are built as well: governance and lifecycle, pluggable evaluators, and the ecosystem around Studio and Verdict (a bundle mirror, client SDKs, GitOps, a Kubernetes operator and feedback analytics; see [docs/ecosystem.md](docs/ecosystem.md), which also lists what remains unverified). Since then: OpenTelemetry tracing ([docs/tracing.md](docs/tracing.md)), rule indexing, namespace limits on evaluators, review per environment, retiring policies, the decision id in answers, import and export ([docs/import-export.md](docs/import-export.md)), an overview page in Studio, and a folder of [ready-made examples](examples/README.md). The [CI run on `main`](https://github.com/bassemZohdy/policy-manager/actions/runs/49247882338) passed all nine jobs, including the operator as a pod in a kind cluster and the Studio browser tests.** The contracts are in [spec/](spec/README.md), the configuration reference in [docs/configuration.md](docs/configuration.md). See [TODO.md](TODO.md) for the task plan, [docs/adr](docs/adr/README.md) for decisions and [CHANGELOG.md](CHANGELOG.md) for changes.
+**Status: Phases 1 to 5 are built.** The [CI run on `main`](https://github.com/bassemZohdy/policy-manager/actions/runs/49247882338) passed all nine jobs, including the operator as a pod in a kind cluster and the Studio browser tests.
+
+- **Phase 1, the MVP:** Studio, its web UI and Verdict run, and one command starts them with three demo policies ([quickstart](deploy/README.md)). The first benchmark baseline is in [bench/BASELINE.md](bench/BASELINE.md).
+- **Phase 2, the production core:** offline start, batch decide, more combinators, decision tables, saved test cases, version diff and rollback, the audit log, log redaction, signed bundles, JWT and mTLS for the decision interfaces, OIDC sign-in with roles, environments with promotion, custom profiles, bundle notification over SSE, the fleet view, Unix socket listeners, static analysis warnings, the visual condition builder and decision table editor, a [security review](docs/security-review.md) with its fixes, and the [`pm` command line](cli/README.md).
+- **Phases 3 to 5:** governance and lifecycle, pluggable evaluators, and the ecosystem around Studio and Verdict: a bundle mirror, client SDKs, GitOps, a Kubernetes operator and feedback analytics ([docs/ecosystem.md](docs/ecosystem.md), which also lists what remains unverified).
+- **Since then:** OpenTelemetry tracing ([docs/tracing.md](docs/tracing.md)), rule indexing, namespace limits on evaluators, review per environment, retiring policies, the decision id in answers, import and export ([docs/import-export.md](docs/import-export.md)), an overview page in Studio, and a folder of [ready-made examples](examples/README.md).
+
+The contracts are in [spec/](spec/README.md) and the configuration reference in [docs/configuration.md](docs/configuration.md). See [TODO.md](TODO.md) for the task plan, [docs/adr](docs/adr/README.md) for decisions and [CHANGELOG.md](CHANGELOG.md) for changes.
 
 Tests: `bash .todo/check.sh` (backlog lint, Go tests, spec validation)
 
@@ -54,26 +61,7 @@ Three rules of thumb behind the model:
 
 Two planes, kept strictly separate: a control plane for authoring and distribution, and a data plane for decisions.
 
-```
-            CONTROL PLANE                                   DATA PLANE
-
-   +---------------------------+                  +---------------------------+
-   |  Studio UI (web)          |                  |  Caller (service, agent,  |
-   |  build, test, publish     |                  |  gateway)                 |
-   +-------------+-------------+                  +-------------+-------------+
-                 |                                              |  POST /v1/decide
-   +-------------v-------------+   bundle (pull,   +-------------v-------------+
-   |  Studio API               |   later push)     |  Verdict (decision        |
-   |  registry, versions,      +------------------>|  runtime)                 |
-   |  validation, bundle build |                   |  in-memory evaluation     |
-   +-------------+-------------+                   +-------------+-------------+
-                 |                                              |
-   +-------------v-------------+                   +-------------v-------------+
-   |  Registry store           |                   |  Decision log             |
-   |  policies, versions,      |<------------------+  (structured, async)      |
-   |  audit                    |   decision logs   +---------------------------+
-   +---------------------------+   (later phase)
-```
+![Studio, the control plane, stores policies in the Registry and builds bundles that Verdict, the data plane, pulls; callers send decision requests to Verdict, which ships decision records back to Studio.](docs/diagrams/architecture.svg)
 
 | Component | Role |
 |---|---|
@@ -523,7 +511,7 @@ D1 to D7, D9 to D13, D15 to D32 and D34 are settled and their records in [docs/a
 | D34 | GitOps | Accepted 2026-12-13: Git is brought into Studio by a command that the pipeline runs and that uses the same API and gates as a person; Studio does not read Git, and nothing is retired because a file is gone ([ADR-038](docs/adr/038-gitops-sync.md)). |
 | D35 | Kubernetes operator | Accepted 2026-12-13: a `Policy` custom resource whose operator is a client of Studio's API and of nothing else; it holds no state and is not in the decision path, and it calls the Kubernetes API directly instead of through client-go ([ADR-039](docs/adr/039-kubernetes-operator.md)). |
 | D36 | Feedback analytics | Decided by the owner 2026-12-13, proposed until TASK-019 lands: a report computed from the stored decisions, exact because the evaluator names the rules that decided beside the output and outside the output contract; an override is a note on a stored decision; nothing changes a policy by itself ([ADR-040](docs/adr/040-feedback-analytics.md)). |
-| D37 | Choices made without a record | Decided 2026-12-13, Proposed until TASK-027 to TASK-029 land: the combinator and decision-table semantics, redaction in the policy and the Phase 0 specification choices are kept; saved test cases belong to a version; a non-loopback operations interface needs the acknowledgment; `onChildIndeterminate` gains a stated outcome, amending ADR-011 ([ADR-041](docs/adr/041-choices-made-without-a-record.md)). |
+| D37 | Choices made without a record | Accepted 2026-12-13 and built (TASK-027 to TASK-029): the combinator and decision-table semantics, redaction in the policy and the Phase 0 specification choices are kept; saved test cases belong to a version; a non-loopback operations interface needs the acknowledgment; `onChildIndeterminate` gains a stated outcome, amending ADR-011 ([ADR-041](docs/adr/041-choices-made-without-a-record.md)). |
 
 Where each decision is recorded:
 
@@ -592,7 +580,7 @@ Per D1 (ADR-008); created by TASK-002.1.
 /bench         benchmark harness and baseline results
 /config        configuration schema and loader, example files and built-in purpose profiles
 /deploy        Docker Compose quickstart, the demo policies, Kubernetes manifests and their CI test
-/docs          guides and the configuration reference (generated from the configuration schema); docs/adr holds the decision records
+/docs          guides and the configuration reference (generated from the configuration schema); docs/adr holds the decision records, docs/diagrams the diagram sources and their SVGs
 VERSION        the product version, which the SDKs take
 ```
 

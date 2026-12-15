@@ -3,11 +3,11 @@
 - Status: Accepted (decided by the owner on 2026-12-13, with the three changes in points 3, 4 and 5; accepted when TASK-027 to TASK-029 landed)
 - Date: 2026-12-13
 - Decision ID: D37
-- Related: ADR-010, ADR-011 (amended by point 5), ADR-012, ADR-016, FEAT-005.2, FEAT-005.3, FEAT-005.4, FEAT-005.5, TASK-003, `spec/policy.md`, `HANDOFF.md`
+- Related: ADR-010, ADR-011 (amended by point 5), ADR-012, ADR-016, FEAT-005.2, FEAT-005.3, FEAT-005.4, FEAT-005.5, TASK-003, `spec/policy.md`
 
 ## Context
 
-Some choices were made while the specifications and Phases 0 to 2 were written, without a record of their own. They were listed in `HANDOFF.md` for the owner to confirm. `HANDOFF.md` is a snapshot that is rewritten at every handoff, and these choices shape decisions and outputs as much as the numbered records do, so they are collected here.
+Some choices were made while the specifications and Phases 0 to 2 were written, without a record of their own. They were listed in a handoff note for the owner to confirm. `HANDOFF.md` is a snapshot that is rewritten at every handoff, and these choices shape decisions and outputs as much as the numbered records do, so they are collected here.
 
 ## Decision
 
@@ -47,7 +47,7 @@ With `skip` or an outcome, the trace still shows the child as INDETERMINATE with
 ## Consequences
 
 - Accepting this record makes these choices as binding as the numbered records: a change is a new record that supersedes it.
-- `HANDOFF.md` no longer needs to carry them as open.
+- The handoff note no longer needs to carry them as open.
 
 ## Owner's decisions (2026-12-13)
 
@@ -60,5 +60,5 @@ Everything else in this record is kept as written.
 
 ## Alternatives considered
 
-- **Leave them in `HANDOFF.md`.** Cheaper, but the next handoff can drop them, and nothing marks them as decided.
+- **Leave them in a handoff note.** Cheaper, but the next handoff can drop them, and nothing marks them as decided.
 - **One record per choice.** Precise, but many small records for choices that were never contested.
