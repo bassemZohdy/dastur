@@ -19,6 +19,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). There is no re
 - **FEAT-010** (fix): The three open gaps of the security review are closed. A change to a policy that others refer to, or a promotion, is refused when it would break the namespace constraints of a referrer or of the promoted policy (shadow versions and uncompilable referrers included); a start that finds the review settings changed writes an audit entry (`config.review.changed`); and a ValidatingAdmissionPolicy limits the operator's patch of a `Policy` to `metadata.finalizers` (Kubernetes 1.30 or later). Includes: FEAT-010.1, FEAT-010.2, FEAT-010.3.
 - **FEAT-014.1** (docs): Package, image and domain names re-checked on 2026-12-15 (ADR-014). The npm name `policy-manager` of the TypeScript SDK is taken and needs a new name before the first publish.
 
+### Verified
+
+- **FEAT-009.1** (test): The bundle mirror across two regions, behind a round-robin balancer, with a long Studio outage, a flapping link, a chained mirror and a rogue upstream, in-process with fault-injecting proxies; every promise of `docs/mirror.md` held. The tests found a data race in the mirror (a kept bundle's signature was rewritten in place), now fixed.
+- **FEAT-009.4** (bench): `pmbench` scenarios `analytics` and `examples`. On a laptop with PostgreSQL 16: a report over 50,000 rows takes about 1 s at p50; rule indexing pays above about 100 rules (2.5x to 7.3x at 100, 10.9x to 27.7x at 10,000). Not the final baseline. Includes: FEAT-009.5, FEAT-009.7.
+- **FEAT-009.5** (feat): Verdict sends trace context on bundle pulls and decision shipping, `tracing.protocol: grpc` exports OTLP over gRPC, and a CI job checks the spans in a real OpenTelemetry Collector (run by hand once; the job has not run on GitHub). With a short `sync.interval` every poll is a `bundle.sync` span.
+- **FEAT-009.7** (test): Operator scale test (2,000 objects, 4 requests to Studio and 2 writes to the API server per object) and an API server outage test; the `kubernetes-pod` job runs on Kubernetes 1.36.1 and 1.37.0 (no node image exists for 1.38).
+- **FEAT-013.1** (feat): Custom profiles are exported and imported (`--profiles`, `includeProfiles`); namespaces and environments are exported read-only and an import warns about differences. The export envelope now ignores unknown top-level members, which older importers rejected.
+- **FEAT-014.2** (ci): A manual release workflow with a dry run and an environment gate; nothing is published without the owner's approval (`docs/releasing.md`).
+
 ### Proposed
 
 - **FEAT-011.1** (docs): ADR-042 (Kubernetes admission adapter), ADR-043 (OPA-compatible endpoint) and ADR-044 (policy importers) are written and wait for the owner's decisions. Includes: FEAT-012.1, FEAT-013.3.

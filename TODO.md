@@ -5,9 +5,6 @@
 - [ ] **FEAT-009** · P1 · high · Verify what is built against the real thing
   - Done when: `bash .todo/check.sh` passes and every item of "What remains unverified" in docs/ecosystem.md is verified or a stated known limit
   - Links: Ref: docs/ecosystem.md · Lane: verification
-  - [ ] **FEAT-009.1** · mid · Mirror across two regions behind a load balancer, with a long Studio outage and a mirror chained to a mirror
-    - Done when: `go test ./e2e/...` runs the new multi-region test and docs/mirror.md "What is not verified" is updated
-    - Links: Ref: tier=strong; files=e2e/mirror_test.go,mirror/mirror.go; docs=docs/mirror.md
   - [ ] **FEAT-009.2** · high · OIDC against Keycloak and one cloud identity provider, and a token refresh in the UI
     - Done when: `npm run e2e` in studio-ui signs in through a Keycloak container and refreshes before expiry
     - Links: Ref: tier=strong; files=studio-api/auth.go,studio-ui/src; docs=deploy/README.md · Depends: FEAT-010
@@ -16,18 +13,12 @@
     - Done when: `go test ./verdict/...` passes and a CI job runs the AuthZEN suite and an Envoy container
     - Links: Ref: tier=strong; files=verdict/authzen.go,verdict/extauthz.go,verdict/guardrail.go; docs=spec/authzen.md,spec/ext-authz.md,spec/guardrail-webhook.md
     - State: next: decompose
-  - [ ] **FEAT-009.4** · mid · Benchmark on a dedicated Linux runner: analytics on a large PostgreSQL store, and rule indexing with the policies of examples/
-    - Done when: `go run ./bench/cmd/pmbench -h` lists both scenarios and bench/BASELINE.md has figures against the p50 and p99 targets
-    - Links: Ref: tier=mid; files=bench/bench.go,bench/cmd,studio-api/analytics.go; docs=bench/BASELINE.md,README.md
-  - [ ] **FEAT-009.5** · mid · Tracing against a real OpenTelemetry Collector, OTLP/gRPC export, trace context on Verdict-to-Studio calls
-    - Done when: `go test ./telemetry/... ./verdict/... ./studio-api/...` passes and a CI job exports to a Collector container
-    - Links: Ref: tier=mid; files=telemetry/telemetry.go,verdict/sync.go,verdict/ship.go; docs=docs/tracing.md
-  - [ ] **FEAT-009.6** · mid · Evaluators against a real DMN engine (Camunda 7) and a real classifier server
-    - Done when: `go test ./evaluators/...` passes with PM_TEST_DMN set and the external-engines CI job runs it
+  - [ ] **FEAT-009.6** · mid · Run the external-engines-dmn CI job on GitHub and fix the DMN mapping where Operaton (the open fork of Camunda 7; the Camunda 7 image is gone from Docker Hub) disagrees
+    - Done when: `go test ./evaluators/...` passes with PM_TEST_DMN set and the external-engines-dmn CI job is green on main
     - Links: Ref: tier=mid; files=evaluators/dmn.go,.github/workflows/ci.yml; docs=spec/evaluator-protocol.md
-  - [ ] **FEAT-009.7** · low · Operator with thousands of objects, an API server restart, and Kubernetes 1.36 to 1.38 in the CI matrix
-    - Done when: `bash deploy/kubernetes/ci/test.sh` passes for each version in the matrix
-    - Links: Ref: tier=mid; files=deploy/kubernetes/ci/test.sh,.github/workflows/ci.yml,operator/operator.go; docs=docs/kubernetes.md
+  - [ ] **FEAT-009.8** · low · Run bench/run-round3.sh on a dedicated Linux runner with PostgreSQL on its own host, and decide a latency target for the analytics report
+    - Done when: `bash bench/run-round3.sh` writes both tables and bench/BASELINE.md has the figures with the runner described
+    - Links: Ref: tier=mid; files=bench/run-round3.sh,bench/BASELINE.md,README.md; docs=bench/README.md
 - [ ] **FEAT-011** · P1 · mid · Kubernetes admission webhook adapter
   - Done when: `go test ./verdict/... ./config/...` passes with the adapter on and off, and a kind job admits and refuses a pod
   - Links: Ref: docs/adr/034-ext-authz-and-guardrail-adapters.md · Lane: adapters
@@ -58,9 +49,6 @@
 - [ ] **FEAT-013** · P2 · mid · Export completeness
   - Done when: `go test ./studio-api/... ./cli/... ./core/...` passes and docs/import-export.md lists each exported kind
   - Links: Ref: docs/import-export.md · Lane: portability
-  - [ ] **FEAT-013.1** · mid · Export and import namespaces, environments and custom profiles in the API, pm and the UI
-    - Done when: `go test ./studio-api/... ./cli/...` passes and a test round-trips them between two Studios
-    - Links: Ref: tier=mid; files=studio-api/importexport.go,cli/importexport.go,spec/studio-api.openapi.yaml; docs=docs/import-export.md
   - [ ] **FEAT-013.2** · mid · Decision tables to and from CSV
     - Done when: `go test ./core/... ./studio-api/... ./cli/...` passes with a table round-tripped through CSV
     - Links: Ref: tier=mid; files=core/tablecsv.go,studio-api/importexport.go,cli/importexport.go
@@ -68,16 +56,19 @@
 - [ ] **FEAT-014** · P1 · mid · First release 0.1.0
   - Done when: `bash .todo/check.sh` passes and the release notes are in CHANGELOG.md
   - Links: Depends: FEAT-009, FEAT-010 · Lane: release
-  - [ ] **FEAT-014.2** · mid · Release workflow: build and sign the images and SDK packages, publish only after the owner approves
-    - Done when: `bash sdk/check.sh` passes and `grep -c "workflow_dispatch" .github/workflows/release.yml` prints 1
-    - Links: Depends: FEAT-014.1 · Ref: tier=strong; files=.github/workflows/release.yml,sdk/versions.sh,VERSION
   - [ ] **FEAT-014.3** · low · Decide the criteria for 1.0 of the embedded library and freeze its API (ADR-035)
     - Done when: `go test ./embedded/...` passes and docs/embedding.md no longer says experimental
     - Links: Ref: tier=mid; files=embedded,docs/embedding.md,docs/adr/035-in-process-library.md
   - [ ] **FEAT-014.4** · low · Turn the Unreleased section of CHANGELOG.md into the 0.1.0 release notes
     - Done when: `grep -c "## \[0.1.0\]" CHANGELOG.md` prints 1 and `bash .todo/todo-lint.sh TODO.md CHANGELOG.md` passes
     - Links: Depends: FEAT-014.2, FEAT-014.3 · Ref: tier=cheap; files=CHANGELOG.md,VERSION
+  - [ ] **FEAT-014.5** · low · Rename the TypeScript SDK package from the taken policy-manager (owner picks the name; @bassemzohdy/policy-manager is free)
+    - Done when: `bash sdk/check.sh` passes and `grep -c "@bassemzohdy/policy-manager" sdk/typescript/package.json` prints 1
+    - Links: Ref: tier=cheap; files=sdk/typescript/package.json,sdk/typescript/README.md,sdk/versions.sh,docs/releasing.md
 - [ ] **FEAT-015** · P2 · high · Only if wanted: Kafka or NATS adapter, OpenFeature provider, Rust runtime or SDK, .NET SDK
   - Done when: `bash .todo/check.sh` passes and each chosen item has an Accepted ADR
   - Links: Ref: docs/adr/017-runtime-flavors-and-performance-budget.md · Lane: reach
   - State: next: decompose
+- [ ] **FEAT-016** · P2 · mid · Operator reconcile cost grows with the square of the object count (Runtime.owner parses every cached document on each reconcile)
+  - Done when: `go test ./operator/...` passes and the scale test shows a reconcile time that grows linearly from 500 to 2,000 objects
+  - Links: Ref: tier=mid; files=operator/operator.go,operator/scale_test.go; docs=docs/kubernetes.md · Lane: operator
