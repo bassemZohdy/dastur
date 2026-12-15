@@ -18,6 +18,10 @@ type ImportReport struct {
 	Applied      bool               `json:"applied"`
 	Policies     []ImportResult     `json:"policies"`
 	OutcomeTypes []ImportTypeResult `json:"outcomeTypes"`
+	Profiles     []ImportTypeResult `json:"profiles"`
+	// Warnings are not errors: differences in the namespaces and
+	// environments, and profiles that were left alone.
+	Warnings []string `json:"warnings"`
 }
 
 // ImportResult is one policy of an import.
@@ -37,7 +41,7 @@ type ImportResult struct {
 // ImportTypeResult is one shared outcome type of an import.
 type ImportTypeResult struct {
 	Name    string `json:"name"`
-	Action  string `json:"action"` // created, exists, differs, forbidden or invalid
+	Action  string `json:"action"` // created, exists, differs, forbidden or invalid; for a profile: created, replaced, unchanged, forbidden or invalid
 	Message string `json:"message,omitempty"`
 }
 
@@ -50,7 +54,7 @@ func (r *ImportReport) Failed() bool {
 			return true
 		}
 	}
-	for _, t := range r.OutcomeTypes {
+	for _, t := range append(append([]ImportTypeResult{}, r.OutcomeTypes...), r.Profiles...) {
 		if t.Action == "forbidden" || t.Action == "invalid" {
 			return true
 		}
@@ -64,6 +68,13 @@ func (r *ImportReport) Lines() []string {
 	var out []string
 	for _, t := range r.OutcomeTypes {
 		line := fmt.Sprintf("outcome type %s: %s", t.Name, t.Action)
+		if t.Message != "" {
+			line += " (" + t.Message + ")"
+		}
+		out = append(out, line)
+	}
+	for _, t := range r.Profiles {
+		line := fmt.Sprintf("profile %s: %s", t.Name, t.Action)
 		if t.Message != "" {
 			line += " (" + t.Message + ")"
 		}
@@ -92,13 +103,20 @@ func (r *ImportReport) Lines() []string {
 			out = append(out, "  "+text)
 		}
 	}
+	for _, w := range r.Warnings {
+		out = append(out, "warning: "+w)
+	}
 	return out
 }
 
 // Export returns the export file of the policies, as Studio wrote it; of
-// every policy the token may read when ids is empty.
-func (c *Client) Export(ids []string) (json.RawMessage, error) {
+// every policy the token may read when ids is empty. The custom profiles
+// are in an export of all policies; profiles asks for them with named ones.
+func (c *Client) Export(ids []string, profiles bool) (json.RawMessage, error) {
 	q := url.Values{}
+	if profiles {
+		q.Set("profiles", "true")
+	}
 	for _, id := range ids {
 		q.Add("id", id)
 	}
@@ -114,9 +132,13 @@ func (c *Client) Export(ids []string) (json.RawMessage, error) {
 }
 
 // Import sends an export file, a policy document or an array of them.
-// onExisting is fail, skip or replace; empty means fail.
-func (c *Client) Import(file json.RawMessage, onExisting string, dryRun bool) (*ImportReport, error) {
+// onExisting is fail, skip or replace; empty means fail. includeProfiles
+// also imports the custom profiles of the file.
+func (c *Client) Import(file json.RawMessage, onExisting string, dryRun, includeProfiles bool) (*ImportReport, error) {
 	q := url.Values{}
+	if includeProfiles {
+		q.Set("includeProfiles", "true")
+	}
 	if onExisting != "" {
 		q.Set("onExisting", onExisting)
 	}

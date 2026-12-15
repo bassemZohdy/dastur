@@ -262,7 +262,6 @@ func TestImportForms(t *testing.T) {
 		for name, body := range map[string]any{
 			"another format":    map[string]any{"format": "policy-manager.export/v2", "policies": []any{}},
 			"no policies":       map[string]any{"format": FormatExport},
-			"an unknown field":  map[string]any{"format": FormatExport, "policies": []any{}, "extra": 1},
 			"neither":           map[string]any{"hello": "world"},
 			"a string":          "hello",
 			"too many policies": manyDocs(maxImportPolicies + 1),
@@ -429,5 +428,147 @@ func TestImportBodyIsLimited(t *testing.T) {
 	big := guard(t, "big", func(d map[string]any) { d["description"] = strings.Repeat("x", 4000) })
 	if s, m, _, _ := c.do("POST", "/v1/import", big); s != 413 || code(m) != "REQUEST_TOO_LARGE" {
 		t.Errorf("%d %v", s, m)
+	}
+}
+
+var routingProfile = map[string]any{
+	"id": "routing", "name": "Routing rule", "description": "Chooses a queue for a request.",
+	"template": map[string]any{
+		"scope": map[string]any{"kind": "business-rule"}, "language": "cel@1",
+		"inputSchema": map[string]any{"type": "object", "properties": map[string]any{}},
+		"outcomeType": map[string]any{"kind": "value", "schema": map[string]any{"type": "string"}},
+		"body": map[string]any{"kind": "ruleSet", "combinator": "first-match", "rules": []any{
+			map[string]any{"id": "example-rule", "when": "false", "then": map[string]any{"outcome": "general"}}}},
+		"onIndeterminate": "error", "mode": "enforce",
+	},
+	"authorMustSet": []any{map[string]any{"field": "default", "hint": "The queue when no rule matches.", "example": map[string]any{"outcome": "general"}}},
+}
+
+func warningsOf(m map[string]any) string {
+	out := []string{}
+	for _, w := range m["warnings"].([]any) {
+		out = append(out, w.(string))
+	}
+	return strings.Join(out, "\n")
+}
+
+// FEAT-013.1: a custom profile and a policy move from Studio A to Studio B;
+// namespaces and environments travel for comparison only, and an import
+// warns when they differ without writing them.
+func TestExportImportProfilesBetweenStudios(t *testing.T) {
+	eachStore(t, func(t *testing.T, store Store) {
+		_, a := newStudio(t, store, withNamespaces(t), "PM_STUDIO_ENVIRONMENTS=dev,prod")
+		_, b := newStudio(t, NewMemoryStore(), "PM_STUDIO_ENVIRONMENTS=dev,staging,prod")
+		seedExportable(t, a)
+		if s, _, _, raw := a.do("PUT", "/v1/profiles/routing", routingProfile); s != 200 {
+			t.Fatalf("profile: %d %s", s, raw)
+		}
+
+		s, env, _, raw := a.do("GET", "/v1/export", nil)
+		if s != 200 {
+			t.Fatalf("export: %d %s", s, raw)
+		}
+		conforms(t, "export", api+"ExportEnvelope", raw)
+		if len(env["profiles"].([]any)) != 1 || len(env["namespaces"].([]any)) != 2 || fmt.Sprint(env["environments"]) != "[dev prod]" {
+			t.Fatalf("envelope: %s", raw)
+		}
+		// Named policies leave the profiles out unless asked.
+		if _, one, _, _ := a.do("GET", "/v1/export?id=maintenance-window", nil); one["profiles"] != nil || one["namespaces"] == nil {
+			t.Errorf("named export: %v", one)
+		}
+		if _, one, _, _ := a.do("GET", "/v1/export?id=maintenance-window&profiles=true", nil); len(one["profiles"].([]any)) != 1 {
+			t.Errorf("named export with profiles: %v", one)
+		}
+
+		// Without includeProfiles: the profile is left alone, and warned about.
+		s, m, _, raw := b.do("POST", "/v1/import", raw)
+		if s != 200 || m["applied"] != true {
+			t.Fatalf("import: %d %s", s, raw)
+		}
+		conforms(t, "report", api+"ImportReport", raw)
+		w := warningsOf(m)
+		for _, want := range []string{"1 custom profile(s)", "namespace 'security' is in the file but not configured here", "namespace 'pricing' is in the file", "environment 'staging' is configured here but not in the file"} {
+			if !strings.Contains(w, want) {
+				t.Errorf("warnings lack %q:\n%s", want, w)
+			}
+		}
+		if _, m, _, _ := b.do("GET", "/v1/profiles", nil); strings.Contains(fmt.Sprint(m), "routing") {
+			t.Errorf("the profile was stored without includeProfiles")
+		}
+		// The policy and its tests arrived as drafts, nothing was published.
+		doc, tests := draftOfPolicy(t, b, "maintenance-window")
+		if doc["id"] != "maintenance-window" || len(tests) != 2 {
+			t.Errorf("draft: %v %v", doc, tests)
+		}
+		if _, m, _, _ := b.do("GET", "/v1/policies/maintenance-window/versions", nil); len(m["versions"].([]any)) != 0 {
+			t.Errorf("an import published: %v", m)
+		}
+
+		// With it: created, then unchanged, then replaced when it differs.
+		file, _ := json.Marshal(env)
+		s, m, _, raw = b.do("POST", "/v1/import?includeProfiles=true&onExisting=skip", file)
+		if s != 200 || m["applied"] != true || fmt.Sprint(m["profiles"]) != "[map[action:created name:routing]]" {
+			t.Fatalf("with profiles: %d %s", s, raw)
+		}
+		conforms(t, "report", api+"ImportReport", raw)
+		if _, m, _, _ := b.do("GET", "/v1/profiles", nil); !strings.Contains(fmt.Sprint(m), "Routing rule") {
+			t.Errorf("profile missing: %v", m)
+		}
+		if _, m, _, _ := b.do("POST", "/v1/import?includeProfiles=true&onExisting=skip", file); fmt.Sprint(m["profiles"]) != "[map[action:unchanged name:routing]]" {
+			t.Errorf("second time: %v", m["profiles"])
+		}
+		changed := map[string]any{}
+		raw2, _ := json.Marshal(routingProfile)
+		json.Unmarshal(raw2, &changed)
+		changed["name"] = "Routing v2"
+		env["profiles"] = []any{changed}
+		file, _ = json.Marshal(env)
+		if _, m, _, _ := b.do("POST", "/v1/import?includeProfiles=true&onExisting=skip", file); fmt.Sprint(m["profiles"]) != "[map[action:replaced name:routing]]" {
+			t.Errorf("third time: %v", m["profiles"])
+		}
+		// A built-in profile id, or a broken profile, stops the import.
+		bad := map[string]any{"format": FormatExport, "policies": []any{}, "profiles": []any{map[string]any{"id": "guardrail", "name": "x"}, map[string]any{"id": "broken"}}}
+		_, m, _, _ = b.do("POST", "/v1/import?includeProfiles=true", bad)
+		if m["applied"] != false || !strings.Contains(fmt.Sprint(m["profiles"]), "invalid") {
+			t.Errorf("bad profiles: %v", m)
+		}
+	})
+}
+
+// A file of the first format imports as before, a reader ignores members it
+// does not know, and a Studio with the same configuration warns of nothing.
+func TestImportOldFormatAndUnknownMembers(t *testing.T) {
+	_, c := newStudio(t, NewMemoryStore())
+	doc := guard(t, "old-format", nil)
+	old := map[string]any{"format": FormatExport, "exportedAt": "2026-12-14T09:00:00Z", "policies": []any{map[string]any{"source": "draft", "document": doc, "tests": []any{}}}, "outcomeTypes": []any{}}
+	s, m, _, raw := c.do("POST", "/v1/import", old)
+	if s != 200 || m["applied"] != true || len(m["warnings"].([]any)) != 0 || len(m["profiles"].([]any)) != 0 {
+		t.Fatalf("old format: %d %s", s, raw)
+	}
+	future := guard(t, "future-format", nil)
+	newer := map[string]any{"format": FormatExport, "policies": []any{map[string]any{"document": future}}, "outcomeTypes": []any{}, "somethingLater": map[string]any{"x": 1},
+		"namespaces": []any{}, "environments": []any{"default"}}
+	s, m, _, raw = c.do("POST", "/v1/import", newer)
+	if s != 200 || m["applied"] != true || warningsOf(m) != "" {
+		t.Fatalf("unknown member: %d %s", s, raw)
+	}
+	// An unknown member inside a policy entry is still an error.
+	entry := map[string]any{"format": FormatExport, "policies": []any{map[string]any{"document": guard(t, "strict", nil), "extra": 1}}, "outcomeTypes": []any{}}
+	if _, m, _, _ := c.do("POST", "/v1/import?dryRun=true", entry); resultsOf(m) != "#1:invalid" {
+		t.Errorf("entry: %v", m)
+	}
+}
+
+// Storing a profile needs the permission configure, as PUT does.
+func TestImportProfilesNeedConfigure(t *testing.T) {
+	iss, c := newOIDCStudio(t, withNamespaces(t))
+	admin := c.as(iss, "ada", "admin")
+	author := c.as(iss, "dana", "author")
+	file := map[string]any{"format": FormatExport, "policies": []any{}, "outcomeTypes": []any{}, "profiles": []any{routingProfile}}
+	if _, m, _, _ := author.do("POST", "/v1/import?includeProfiles=true", file); m["applied"] != false || !strings.Contains(fmt.Sprint(m["profiles"]), "forbidden") {
+		t.Errorf("author: %v", m)
+	}
+	if _, m, _, _ := admin.do("POST", "/v1/import?includeProfiles=true", file); m["applied"] != true {
+		t.Errorf("admin: %v", m)
 	}
 }

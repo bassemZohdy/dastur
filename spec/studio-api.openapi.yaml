@@ -974,6 +974,10 @@ paths:
         `version N`. Publishing history, the audit log and what is active in
         an environment are not exported. The file is sent as an attachment,
         `<id>.policy.json` for one policy and `policies.export.json` for more.
+
+        The file also carries the custom `profiles` (stored data) and, for
+        comparison only, this Studio's `namespaces` and `environments`
+        (configuration, which an import never writes).
       parameters:
         - name: id
           in: query
@@ -981,6 +985,10 @@ paths:
           schema: { type: array, items: { type: string }, maxItems: 500 }
           style: form
           explode: true
+        - name: profiles
+          in: query
+          description: Include the custom profiles. Default true when no `id` is named, else false.
+          schema: { type: boolean }
       responses:
         '200':
           description: The export file.
@@ -1001,6 +1009,8 @@ paths:
                         document: { id: transfer-fee, scope: { kind: pricing } }
                         tests: []
                     outcomeTypes: []
+                    namespaces: []
+                    environments: [dev]
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -1029,6 +1039,13 @@ paths:
         another). A policy that refers to another policy needs that policy
         published here first, as any draft does. The size limits of a request
         and of a policy document apply, and a file holds at most 500 policies.
+
+        With `includeProfiles=true` the custom profiles of the file are
+        created or replaced as `PUT /v1/profiles/{id}` does, which needs
+        `configure` without a namespace limit. Namespaces and environments
+        are configuration and are never written; when the file's differ from
+        this Studio's, each difference is a string of `warnings`, which does
+        not stop the import.
       parameters:
         - name: onExisting
           in: query
@@ -1037,6 +1054,10 @@ paths:
         - name: dryRun
           in: query
           description: Report what would happen and store nothing.
+          schema: { type: boolean, default: false }
+        - name: includeProfiles
+          in: query
+          description: Also import the custom profiles of the file. Without it they are left alone and a warning says so.
           schema: { type: boolean, default: false }
       requestBody:
         required: true
@@ -1057,6 +1078,8 @@ paths:
                     policies:
                       - { id: transfer-fee, action: conflict, message: "policy 'transfer-fee' already exists; import with onExisting=skip or replace to go on", tests: 0, issues: [{ severity: error, code: CONFLICT, path: '', message: "policy 'transfer-fee' already exists; import with onExisting=skip or replace to go on" }] }
                     outcomeTypes: []
+                    profiles: []
+                    warnings: ["namespace 'pricing' is in the file but not configured here: its policies are invalid here until the operator adds it"]
         '400': { $ref: '#/components/responses/MalformedRequest' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -2815,9 +2838,8 @@ components:
         document: { $ref: 'policy.schema.json' }
     ExportEnvelope:
       type: object
-      additionalProperties: false
-      required: [format, exportedAt, policies, outcomeTypes]
-      description: An export file. Policies and shared outcome types only; no history, audit or runtime state.
+      required: [format, exportedAt, policies, outcomeTypes, namespaces, environments]
+      description: An export file. Policies, shared outcome types and custom profiles; no history, audit or runtime state. A reader ignores members it does not know, so a file without `profiles`, `namespaces` and `environments` (written before they existed) is valid too.
       properties:
         format: { const: policy-manager.export/v1 }
         exportedAt: { type: string, format: date-time }
@@ -2842,6 +2864,18 @@ components:
               name: { type: string, pattern: '^[a-z][a-z0-9]*(-[a-z0-9]+)*$', maxLength: 63 }
               description: { type: string, maxLength: 2000 }
               definition: { type: object, description: 'The definition as a policy document writes it: `kind`, and `values`, `closed`, `open` or `schema`.' }
+        profiles:
+          type: array
+          description: The custom profiles (stored in the Registry), as `PUT /v1/profiles/{id}` takes them. Left out when there are none or they were not asked for. Imported only with `includeProfiles=true`.
+          items: { type: object }
+        namespaces:
+          type: array
+          description: 'The namespaces this Studio is configured with (`studio.namespaces.file`). Informational: an import never writes them, it warns when they differ.'
+          items: { $ref: '#/components/schemas/Namespace' }
+        environments:
+          type: array
+          description: The environments in promotion order (`studio.environments`). Informational, as `namespaces`.
+          items: { type: string }
     ImportInput:
       description: An export file, one policy document, or an array of policy documents (or of `{document, tests}` entries of an export file).
       anyOf:
@@ -2853,9 +2887,24 @@ components:
     ImportReport:
       type: object
       additionalProperties: false
-      required: [dryRun, applied, policies, outcomeTypes]
+      required: [dryRun, applied, policies, outcomeTypes, profiles, warnings]
       properties:
         dryRun: { type: boolean }
+        profiles:
+          type: array
+          description: What was done, or would be, to each custom profile of the file; empty without `includeProfiles`. `forbidden` and `invalid` stop the import.
+          items:
+            type: object
+            additionalProperties: false
+            required: [name, action]
+            properties:
+              name: { type: string, description: The profile id. }
+              action: { enum: [created, replaced, unchanged, forbidden, invalid] }
+              message: { type: string }
+        warnings:
+          type: array
+          description: Not errors. Namespaces and environments of the file that differ from this Studio's configuration, one string for each difference, and profiles left alone.
+          items: { type: string }
         applied: { type: boolean, description: 'True when the drafts and outcome types were stored. False for a dry run and when any policy conflicts or is invalid; then nothing was stored.' }
         policies:
           type: array

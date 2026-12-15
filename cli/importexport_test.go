@@ -208,3 +208,39 @@ mode: enforce
 		t.Errorf("unknown subcommand: %d", code)
 	}
 }
+
+// FEAT-013.1: custom profiles go with --profiles; namespaces and
+// environments of the file are compared and warned about, never written.
+func TestImportProfilesAndWarnings(t *testing.T) {
+	to := newStudio(t)
+	dir := t.TempDir()
+	profile := map[string]any{
+		"id": "routing", "name": "Routing rule", "description": "Chooses a queue.",
+		"template": map[string]any{
+			"scope": map[string]any{"kind": "business-rule"}, "language": "cel@1",
+			"inputSchema": map[string]any{"type": "object", "properties": map[string]any{}},
+			"outcomeType": map[string]any{"kind": "value", "schema": map[string]any{"type": "string"}},
+			"body": map[string]any{"kind": "ruleSet", "combinator": "first-match", "rules": []any{
+				map[string]any{"id": "example-rule", "when": "false", "then": map[string]any{"outcome": "general"}}}},
+			"onIndeterminate": "error", "mode": "enforce",
+		},
+		"authorMustSet": []any{map[string]any{"field": "default", "hint": "The queue.", "example": map[string]any{"outcome": "general"}}},
+	}
+	raw, _ := json.Marshal(map[string]any{"format": "policy-manager.export/v1", "policies": []any{}, "outcomeTypes": []any{},
+		"profiles": []any{profile}, "namespaces": []any{map[string]any{"id": "pricing"}}, "environments": []any{"dev", "prod"}})
+	file := filepath.Join(dir, "f.json")
+	if err := os.WriteFile(file, raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	code, out, errOut := run(t, to, "import", file)
+	if code != cli.ExitOK || !strings.Contains(out, "warning: namespace 'pricing' is in the file but not configured here") ||
+		!strings.Contains(out, "warning: environment 'dev' is in the file") || !strings.Contains(out, "left alone") {
+		t.Fatalf("without --profiles: %d %s %s", code, out, errOut)
+	}
+	if code, out, errOut := run(t, to, "import", "--profiles", file); code != cli.ExitOK || !strings.Contains(out, "profile routing: created") {
+		t.Fatalf("with --profiles: %d %s %s", code, out, errOut)
+	}
+	if code, out, _ := run(t, to, "export", "--profiles", "nothing"); code == cli.ExitOK {
+		t.Errorf("export of a missing policy: %d %s", code, out)
+	}
+}

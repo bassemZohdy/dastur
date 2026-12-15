@@ -21,7 +21,10 @@ the editor.
   ],
   "outcomeTypes": [
     { "name": "decision", "description": "Allow or deny", "definition": { "kind": "enum", "values": ["ALLOW", "DENY"], "closed": "DENY", "open": "ALLOW" } }
-  ]
+  ],
+  "profiles": [ { "id": "routing", "name": "Routing rule", "description": "...", "template": { "...": "..." } } ],
+  "namespaces": [ { "id": "security", "constraints": { "modes": ["enforce"] } } ],
+  "environments": ["dev", "staging", "prod"]
 }
 ```
 
@@ -35,8 +38,29 @@ the editor.
   version's).
 - **Shared outcome types** are the ones that the exported documents name with
   `outcomeType.ref`, so that another Studio can register them.
+- **Custom profiles** (`profiles`) are stored data, kept in the Registry, so
+  they travel like policies. They are the profile documents of `PUT
+  /v1/profiles/{id}`. The built-in profiles and those of the profiles
+  directory are not exported: every Studio has them. An export of all
+  policies includes the custom profiles; an export of named policies only
+  when asked (`profiles=true`, `pm export --profiles`). The member is left
+  out when there is none.
+- **Namespaces and environments** are configuration, not stored data: they
+  come from files and settings (`studio.namespaces.file`,
+  `studio.environments`), not from the Registry, and **an import never
+  writes them**. The file carries them (`namespaces`, `environments`, in
+  every export) only for information, like `source`, so that another Studio
+  can compare them with its own configuration; see *Warnings* below.
 - **Not exported:** the publishing history, the audit log, reviews,
   deployments and anything about runtimes.
+
+**Compatibility.** The format stays `policy-manager.export/v1`. A reader
+ignores members of the file's top level that it does not know (the first
+release of this reader rejected them; that was relaxed together with the
+three members above, so that later members do not need a new format). A file
+without `profiles`, `namespaces` and `environments`, as older Studios wrote
+it, imports as before. A reader older than these members rejects a file that
+has them.
 
 The schema is `ExportEnvelope` in
 [spec/studio-api.openapi.yaml](../spec/studio-api.openapi.yaml).
@@ -65,6 +89,16 @@ The body is an export file, **or** one policy document (an object with `id`),
   versions never change. A policy's namespace cannot change: a file that
   moves one is reported as invalid.
 - `dryRun=true`: report what would happen and store nothing.
+- `includeProfiles=true`: also import the custom profiles of the file. Off by
+  default: a profile shapes how others write policies, so it is a decision.
+  The caller needs the permission `configure` without a namespace limit, as
+  for `PUT /v1/profiles/{id}`. A profile is **created or replaced** (the
+  same as that call), after the same check as there (the profile schema, and
+  a template that is a valid policy); the new profile replaces the stored one
+  with that id. A profile with the id of a built-in profile or one of the
+  profiles directory cannot be replaced: it is `invalid`. Profiles do not
+  publish anything and a draft does not apply to them. Without the option,
+  the profiles of the file are left alone and a warning says so.
 
 The import is **all or nothing**. Every policy is judged first, in one
 transaction: the shared outcome types of the file are registered, each
@@ -79,7 +113,9 @@ answer is always `200` with a report:
   "dryRun": false,
   "applied": true,
   "policies": [ { "id": "transfer-fee", "action": "created", "tests": 3 } ],
-  "outcomeTypes": [ { "name": "decision", "action": "created" } ]
+  "outcomeTypes": [ { "name": "decision", "action": "created" } ],
+  "profiles": [ { "id": "routing", "action": "created" } ],
+  "warnings": [ "namespace 'pricing' is in the file but not configured here" ]
 }
 ```
 
@@ -92,6 +128,22 @@ Outcome types: one that is missing here is registered, which needs the
 permission `configure` without a namespace limit (`created`; otherwise
 `forbidden`, and the import fails). One that exists stays as it is
 (`exists`, or `differs` when its definition is another).
+
+Per profile, `action` is `created`, `replaced`, `unchanged` (the stored one is
+the same), `forbidden` (no `configure`) or `invalid`; the last two fail the
+import. Each stored profile is written to the audit log as `profile.save`.
+
+**Warnings.** When the file has `namespaces` or `environments` and they
+differ from this Studio's configuration, the report lists each difference in
+`warnings`: a namespace that only the file has, one that only this Studio
+has, one that has the same id but another definition (description,
+constraints, review), environments that only one side has, or another
+order. A warning is not an error: it does not stop the import and does not
+change `applied`. It tells the person that policies of the file may be
+invalid here (a namespace this Studio does not know is rejected for each
+policy) or behave differently, and the configuration is to be changed by the
+operator, not by the import. A file without these members gives no such
+warning.
 
 Each created or replaced draft is written to the audit log as
 `policy.import`; each registered outcome type as `outcome-type.save`. The
@@ -109,13 +161,13 @@ in the file.
 ## The command line
 
 ```
-pm export [-o FILE] [ID...]
-pm import [--on-existing fail|skip|replace] [--dry-run] [--json] FILE
+pm export [-o FILE] [--profiles] [ID...]
+pm import [--on-existing fail|skip|replace] [--profiles] [--dry-run] [--json] FILE
 ```
 
 `pm export` writes the file (to standard output without `-o`); with no ID, it
-exports every policy the token may read. `pm import` prints the report,
-one line per policy, and exits **1** when a policy conflicts or is invalid
+exports every policy the token may read (and the custom profiles; `--profiles` adds them to an export of named policies). `pm import` prints the report,
+one line per policy, and `--profiles` imports the custom profiles of the file too. Warnings are printed as `warning: ...` lines and do not change the exit code. It exits **1** when a policy conflicts or is invalid
 (nothing is imported then), **2** when the command could not run. A YAML
 file with one policy document is accepted too. See
 [cli/README.md](../cli/README.md).
@@ -125,7 +177,10 @@ file with one policy document is accepted too. See
 - **Export** on the policy page downloads `<id>.policy.json`.
 - **Import** beside *New policy* opens the Import page: choose a file or
   paste JSON, choose what to do with policies that exist, *Check the import*
-  to see the report (nothing is stored), then *Import*. The button stays off
+  to see the report (nothing is stored), then *Import*. The checkbox *Include
+  profiles* (shown when the file has some, and to people who may configure)
+  imports the custom profiles; the warnings of the report are listed under
+  the result. The button stays off
   until a check without a conflict or an error.
 
 ## Rules
