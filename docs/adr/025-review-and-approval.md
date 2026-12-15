@@ -56,7 +56,7 @@ Forces:
 
 The record was accepted on 2026-12-13. Its open points were settled as follows.
 
-- No emergency bypass. Switching review off in configuration is the way out, and Studio's audit log does not record it; TASK-025 documents this.
+- No emergency bypass. Switching review off in configuration is the way out, and Studio's audit log records it at the next start (`config.review.changed`, actor `system`; FEAT-010.2).
 - One approval is enough.
 - Review required only in chosen environments (for example prod): wanted (TASK-025).
 - The `reviewer` role keeps the `review` permission by default.
@@ -67,4 +67,4 @@ The record was accepted on 2026-12-13. Its open points were settled as follows.
 
 - A publish counts as a change to the first environment, a promotion to the environment it names. With `prod` listed, a publish into `dev` and a promotion into `staging` are carried out at once, and a promotion into `prod` waits for an approval.
 - The checks, the second-person rule and the audit entries are the same where review applies.
-- Turning review off, or narrowing the environments, is a configuration change. Studio's audit log does not record configuration changes, so it shows nothing about when review stopped being required; the record of such a change is the deployment's own (the configuration in version control, the orchestrator's history).
+- Turning review off, or narrowing the environments, is a configuration change. Studio keeps the review settings of each start in the Registry and, when a start finds them changed, writes an audit entry by `system` with `details.from` and `details.to` (FEAT-010.2). The audit log shows when review stopped being required, at the first start after the change; the deployment's own record (the configuration in version control) still says who changed it.

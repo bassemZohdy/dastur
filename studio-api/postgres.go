@@ -175,6 +175,12 @@ var migrations = []string{
 		policy_id  text PRIMARY KEY,
 		retired_at timestamptz NOT NULL DEFAULT now()
 	);`,
+	// Settings Studio keeps about itself (the review state of the last
+	// start, FEAT-010.2).
+	`CREATE TABLE pm_settings (
+		name  text PRIMARY KEY,
+		value text NOT NULL
+	);`,
 }
 
 // advisoryLock serializes migrations and updates across Studio instances.
@@ -898,6 +904,21 @@ func (t *pgTx) PutProfile(id string, doc json.RawMessage) error {
 
 func (t *pgTx) DeleteProfile(id string) error {
 	_, err := t.tx.ExecContext(t.ctx, `DELETE FROM pm_profiles WHERE profile_id = $1`, id)
+	return err
+}
+
+func (t *pgTx) Setting(name string) (string, bool, error) {
+	var v string
+	err := t.tx.QueryRowContext(t.ctx, `SELECT value FROM pm_settings WHERE name = $1`, name).Scan(&v)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", false, nil
+	}
+	return v, err == nil, err
+}
+
+func (t *pgTx) PutSetting(name, value string) error {
+	_, err := t.tx.ExecContext(t.ctx, `INSERT INTO pm_settings (name, value) VALUES ($1, $2)
+		ON CONFLICT (name) DO UPDATE SET value = EXCLUDED.value`, name, value)
 	return err
 }
 

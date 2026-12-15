@@ -2,6 +2,7 @@ package studio
 
 import (
 	"context"
+	"encoding/json"
 	"slices"
 	"strings"
 )
@@ -27,6 +28,9 @@ const (
 	ActionReviewReject   = "review.reject"
 	ActionReviewWithdraw = "review.withdraw"
 	ActionReviewOutdated = "review.outdated"
+	// ActionReviewConfig: at a start, the review settings differ from the
+	// ones of the start before. The actor is "system".
+	ActionReviewConfig = "config.review.changed"
 
 	PermReview = "review"
 
@@ -61,6 +65,62 @@ func (s *Service) reviewRequired(namespace, environment string) bool {
 // the check at startup that people can be told apart.
 func (s *Service) ReviewRequiredAnywhere() bool {
 	return s.ReviewRequired || len(s.ReviewEnvironments) > 0 || slices.ContainsFunc(s.Namespaces, func(n Namespace) bool { return n.Review == "required" })
+}
+
+// reviewState is what the configuration says about review, as recorded at
+// a start.
+type reviewState struct {
+	Required     bool     `json:"required"`
+	Environments []string `json:"environments"`
+	Namespaces   []string `json:"namespaces"` // those that say `review: required`
+}
+
+func (s *Service) reviewState() reviewState {
+	st := reviewState{Required: s.ReviewRequired, Environments: slices.Clone(s.ReviewEnvironments), Namespaces: []string{}}
+	if st.Environments == nil {
+		st.Environments = []string{}
+	}
+	slices.Sort(st.Environments)
+	for _, n := range s.Namespaces {
+		if n.Review == "required" {
+			st.Namespaces = append(st.Namespaces, n.ID)
+		}
+	}
+	slices.Sort(st.Namespaces)
+	return st
+}
+
+const reviewStateSetting = "review.state"
+
+// RecordReviewState keeps the review settings of this start in the
+// Registry. Where the start before recorded other settings, it writes an
+// audit entry with the actor "system", so that the log shows when review
+// stopped (or began) to apply. The first start only records.
+func (s *Service) RecordReviewState(ctx context.Context) error {
+	cur := s.reviewState()
+	raw, err := json.Marshal(cur)
+	if err != nil {
+		return err
+	}
+	return s.Store.Update(WithActor(ctx, "system"), func(tx Tx) error {
+		prev, found, err := tx.Setting(reviewStateSetting)
+		if err != nil {
+			return err
+		}
+		if found && prev == string(raw) {
+			return nil
+		}
+		if found {
+			var from reviewState
+			if err := json.Unmarshal([]byte(prev), &from); err != nil {
+				return err
+			}
+			if err := s.audit(WithActor(ctx, "system"), tx, ActionReviewConfig, "", map[string]any{"from": from, "to": cur}); err != nil {
+				return err
+			}
+		}
+		return tx.PutSetting(reviewStateSetting, string(raw))
+	})
 }
 
 // authorsSince lists who wrote the draft: everyone who created, saved or

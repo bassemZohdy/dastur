@@ -1,6 +1,8 @@
 package studio
 
 import (
+	"context"
+	"encoding/json"
 	"fmt"
 	"strings"
 	"testing"
@@ -318,4 +320,53 @@ func TestReviewEnvironmentsConfiguration(t *testing.T) {
 	if _, err := newStudioErr(t, append(oidc, "PM_STUDIO_ENVIRONMENTS=dev,prod", "PM_STUDIO_REVIEW_ENVIRONMENTS=prd")...); err == nil || !strings.Contains(err.Error(), "'prd' is not an environment") {
 		t.Errorf("an unknown environment: %v", err)
 	}
+}
+
+// A start that finds review off where the start before had it on writes an
+// audit entry by "system" with both states; a start that changes nothing
+// writes none (FEAT-010.2).
+func TestReviewOffIsAudited(t *testing.T) {
+	eachStore(t, func(t *testing.T, store Store) {
+		changes := func() []AuditEntry {
+			t.Helper()
+			var out []AuditEntry
+			store.View(context.Background(), func(tx Tx) error {
+				all, err := tx.Audit("", 0, 500)
+				for _, e := range all {
+					if e.Action == "config.review.changed" {
+						out = append(out, e)
+					}
+				}
+				return err
+			})
+			return out
+		}
+		// First start, review on: recorded, nothing to compare, no entry.
+		reviewStudio(t, store)
+		if n := len(changes()); n != 0 {
+			t.Fatalf("a first start writes no entry: %d", n)
+		}
+		// The same settings again: no entry.
+		reviewStudio(t, store)
+		if n := len(changes()); n != 0 {
+			t.Fatalf("an unchanged start writes no entry: %d", n)
+		}
+		// Review off at the next start: one entry.
+		newStudio(t, store)
+		got := changes()
+		if len(got) != 1 || got[0].Actor != "system" {
+			t.Fatalf("review switched off must be audited once, by system: %v", got)
+		}
+		raw, _ := json.Marshal(got[0].Details)
+		var d struct{ From, To reviewState }
+		json.Unmarshal(raw, &d)
+		if !d.From.Required || d.To.Required {
+			t.Fatalf("details.from and details.to: %v", d)
+		}
+		// Off again: still one.
+		newStudio(t, store)
+		if n := len(changes()); n != 1 {
+			t.Fatalf("an unchanged start writes no entry: %d", n)
+		}
+	})
 }
