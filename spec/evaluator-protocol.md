@@ -89,6 +89,11 @@ and the leaf is `INDETERMINATE` with the cause `INVALID_INPUT`, not
 see. A model server with another API
 needs a small service in front of it that speaks this.
 
+Tested against a classifier that runs as a separate process
+(`evaluators/testdata/classifier`, a keyword table behind HTTP), built and
+started by `TestAgainstClassifierProcess`. This is a real HTTP boundary,
+not a real model.
+
 ## Protocol `opa`: Open Policy Agent
 
 The Data API of an OPA server. The leaf names the document:
@@ -177,6 +182,15 @@ The answer is a list with one entry for each rule that matched:
 What is lost: outputs other than the outcome and the reason, the typed
 values of DMN (a date arrives as its text), and which rule matched.
 
-Not tested against a real DMN server: the mapping is written from the
-documentation of the Camunda 7 REST API and tested against a stand-in
-that answers in that shape.
+Tests against a real engine: `TestAgainstCamunda`
+(`evaluators/evaluators_test.go`) deploys the tables of
+`evaluators/testdata/dmn/` (one with the hit policy UNIQUE, one with
+COLLECT) through `POST /deployment/create` and asks them through this
+protocol, when `PM_TEST_DMN` names the base URL of the REST API. It is
+written to run in the CI job `external-engines-dmn`, against Operaton (the
+open fork of Camunda 7, with the same `/engine-rest` API), because the
+image `camunda/camunda-bpm-platform` is no longer on Docker Hub. Status:
+written, but not yet run against an engine, so the mapping above remains
+written from the documentation of the Camunda 7 REST API and tested
+against a stand-in that answers in that shape. No claim of a tested
+mapping is made until that job has passed.

@@ -1,9 +1,11 @@
 package evaluators
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"io"
+	"mime/multipart"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -421,5 +423,147 @@ fee := input.amount * 0.5
 	// A package that is not there is undefined as well, not an error.
 	if res, err := ask(t, ev, map[string]any{}, map[string]any{"path": "nothing/here"}); err != nil || res.Status != evaluator.NotApplicable {
 		t.Errorf("a missing document: %+v %v", res, err)
+	}
+}
+
+// deploy puts the DMN file testdata/dmn/<file> on a Camunda 7 compatible
+// engine through POST /deployment/create.
+func deploy(t *testing.T, base, file string) {
+	t.Helper()
+	raw, err := os.ReadFile(filepath.Join("testdata", "dmn", file))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var body bytes.Buffer
+	mw := multipart.NewWriter(&body)
+	mw.WriteField("deployment-name", file)
+	mw.WriteField("deployment-source", "policy-manager test")
+	part, err := mw.CreateFormFile("data", file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	part.Write(raw)
+	mw.Close()
+	req, _ := http.NewRequest(http.MethodPost, base+"/deployment/create", &body)
+	req.Header.Set("Content-Type", mw.FormDataContentType())
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	answer, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode != 200 {
+		t.Fatalf("deploying %s: HTTP %d: %s", file, resp.StatusCode, answer)
+	}
+}
+
+// A real Camunda 7 compatible DMN engine, when PM_TEST_DMN names the base
+// URL of its REST API (for example http://localhost:8080/engine-rest).
+// Skipped otherwise.
+func TestAgainstCamunda(t *testing.T) {
+	base := strings.TrimRight(os.Getenv("PM_TEST_DMN"), "/")
+	if base == "" {
+		t.Skip("no DMN engine: set PM_TEST_DMN to the base URL of a Camunda 7 REST API")
+	}
+	deploy(t, base, "transfer-approval.dmn")
+	deploy(t, base, "risk-flags.dmn")
+	ev := one(t, "dmn", base)
+	approval := map[string]any{"decision": "transfer-approval"}
+
+	// UNIQUE: one rule matches. Two outputs, so params.output names one.
+	res, err := ask(t, ev, map[string]any{"amount": json.Number("200")}, map[string]any{"decision": "transfer-approval", "output": "decision", "reason": "why"})
+	if err != nil || res.Status != evaluator.Fired || res.Outcome != "ALLOW" || res.Reason != "Small transfer" {
+		t.Errorf("one rule: %+v %v", res, err)
+	}
+	res, err = ask(t, ev, map[string]any{"amount": json.Number("2500")}, map[string]any{"decision": "transfer-approval", "output": "decision", "reason": "why"})
+	if err != nil || res.Outcome != "REVIEW" || res.Reason != "A person looks at it" {
+		t.Errorf("the second rule: %+v %v", res, err)
+	}
+	// Two outputs and none named is a failure of the leaf, not of the engine.
+	if res, err := ask(t, ev, map[string]any{"amount": json.Number("200")}, approval); err == nil {
+		t.Errorf("two outputs and none named must be an error, got %+v", res)
+	}
+	// No rule matches: an empty list.
+	if res, err := ask(t, ev, map[string]any{"amount": json.Number("20000")}, map[string]any{"decision": "transfer-approval", "output": "decision"}); err != nil || res.Status != evaluator.NotApplicable {
+		t.Errorf("no rule matched: %+v %v", res, err)
+	}
+
+	// COLLECT: none, one, and two results.
+	flags := map[string]any{"decision": "risk-flags"}
+	if res, err := ask(t, ev, map[string]any{"amount": json.Number("10")}, flags); err != nil || res.Status != evaluator.NotApplicable {
+		t.Errorf("collect, none: %+v %v", res, err)
+	}
+	if res, err := ask(t, ev, map[string]any{"amount": json.Number("2000")}, flags); err != nil || res.Status != evaluator.Fired || res.Outcome != "large" {
+		t.Errorf("collect, one: %+v %v", res, err)
+	}
+	if res, err := ask(t, ev, map[string]any{"amount": json.Number("6000")}, flags); err == nil || !strings.Contains(err.Error(), "2 results") {
+		t.Errorf("collect, two must be an error that says so: %+v %v", res, err)
+	}
+
+	// A decision the engine does not have: 404.
+	if res, err := ask(t, ev, map[string]any{"amount": json.Number("1")}, map[string]any{"decision": "no-such-decision"}); err == nil || !strings.Contains(err.Error(), "404") {
+		t.Errorf("a missing decision must be an error with status 404: %+v %v", res, err)
+	}
+	// An input the table cannot read (text for an integer) is an error of
+	// the engine. Camunda answers with a 4xx or 5xx; what matters is that
+	// it is an error naming a status and nothing of the answer.
+	_, err = ask(t, ev, map[string]any{"amount": "not a number"}, flags)
+	if err == nil || !strings.Contains(err.Error(), "HTTP status") || strings.Contains(err.Error(), "integer") {
+		t.Errorf("an engine error: %v", err)
+	} else {
+		t.Logf("engine error for a text amount: %v", err)
+	}
+}
+
+// A classifier that runs as a process of its own and speaks the evaluator
+// protocol (testdata/classifier), so the HTTP boundary is a real one.
+func TestAgainstClassifierProcess(t *testing.T) {
+	if _, err := exec.LookPath("go"); err != nil {
+		t.Skip("no go tool to build the classifier")
+	}
+	bin := filepath.Join(t.TempDir(), "classifier")
+	if out, err := exec.Command("go", "build", "-o", bin, "./testdata/classifier").CombinedOutput(); err != nil {
+		t.Fatalf("building the classifier: %v\n%s", err, out)
+	}
+	l, _ := net.Listen("tcp", "127.0.0.1:0")
+	address := l.Addr().String()
+	l.Close()
+	cmd := exec.Command(bin, "-addr", address)
+	cmd.Stderr = os.Stderr
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { cmd.Process.Kill(); cmd.Wait() })
+	for i := 0; ; i++ {
+		if c, err := net.Dial("tcp", address); err == nil {
+			c.Close()
+			break
+		}
+		if i > 100 {
+			t.Fatal("the classifier did not start")
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+
+	ev := one(t, "http", "http://"+address+"/classify", func(d *Definition) { d.Type = "classifier" })
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	req := evaluator.Request{Policy: "p", Version: 1, Node: "label", Text: "You stupid fool, click here", Labels: []string{"toxicity", "spam", "unknown"}}
+	res, err := ev.Evaluate(ctx, req)
+	want := map[string]float64{"toxicity": 0.95, "spam": 0.5}
+	if err != nil || len(res.Scores) != len(want) {
+		t.Fatalf("got %+v %v", res, err)
+	}
+	for label, w := range want {
+		if got := res.Scores[label]; got < w-0.001 || got > w+0.001 {
+			t.Errorf("score of %s: got %v, want %v", label, got, w)
+		}
+	}
+	if _, ok := res.Scores["unknown"]; ok {
+		t.Error("a label the classifier does not know has no score")
+	}
+	res, err = ev.Evaluate(ctx, evaluator.Request{Policy: "p", Version: 1, Node: "label", Text: "good morning", Labels: []string{"toxicity"}})
+	if err != nil || res.Scores["toxicity"] > 0.1 {
+		t.Errorf("a harmless text: %+v %v", res, err)
 	}
 }

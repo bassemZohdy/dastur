@@ -57,6 +57,7 @@ Analytics need decision records, so a region behind a mirror must leave the mirr
 - SDKs: each SDK's own tests, and the conformance vectors through every SDK against a running Verdict (`PM_SDK_REQUIRE=all` makes a missing toolchain a failure).
 - GitOps: `pm sync` against a real Studio, including a publish that goes through review, and the commit as the note.
 - Operator: against a stand-in for the API server, and against a real `kube-apiserver` 1.37 with etcd when `PM_TEST_KUBE_APISERVER` and `PM_TEST_ETCD` name the binaries.
+- Evaluators: against a real Open Policy Agent (`TestAgainstOPA`, CI job `external-engines`), and against a classifier that runs as its own process (`TestAgainstClassifierProcess`, runs everywhere `go` does). The DMN mapping has a test against a real engine (`TestAgainstCamunda`, `PM_TEST_DMN`, CI job `external-engines-dmn`, Operaton as a stand-in for Camunda 7 because its Docker Hub image is gone), but that job has not yet been run, so the mapping counts as tested against a stand-in only.
 - Analytics: with the memory store and PostgreSQL, and in the browser test of the UI against a real Verdict that ships its records.
 
 The [CI run on `main`](https://github.com/bassemZohdy/policy-manager/actions/runs/49234176588)
