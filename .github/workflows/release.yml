@@ -1,0 +1,279 @@
+# Manual release (FEAT-014.2, docs/releasing.md). Nothing here runs on a push,
+# a tag or a schedule. Run it from the Actions tab: with `publish` false (the
+# default) it is a dry run that builds and checks everything and publishes
+# nothing; with `publish` true the last job waits for the approval of the
+# required reviewers of the GitHub Environment `release`.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to release; must equal the VERSION file (for example 0.1.0)'
+        required: true
+        type: string
+      publish:
+        description: 'Publish after the approval of the environment "release" (false is a dry run)'
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  VERSION: ${{ inputs.version }}
+
+jobs:
+  # 1. The same gate as CI, and the version the owner typed is the version in
+  #    the tree.
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: pm
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: pmtest
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U pm -d pmtest"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      PM_TEST_DATABASE_URL: postgres://pm:ci-only-password@127.0.0.1:5432/pmtest?sslmode=disable
+      PM_SDK_REQUIRE: all
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: The input equals the VERSION file
+        run: |
+          want="$(tr -d '[:space:]' < VERSION)"
+          if [ "$VERSION" != "$want" ]; then
+            echo "input version '$VERSION' is not the VERSION file '$want'" >&2
+            exit 1
+          fi
+          echo "releasing $want"
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
+        with:
+          node-version: 22
+      - name: Compiler of the TypeScript SDK
+        run: npm ci
+        working-directory: sdk/typescript
+      - name: Backlog lint, tests and spec validation
+        run: bash .todo/check.sh
+
+  # 2a. The four images for both architectures, as OCI archives. Nothing is
+  #     pushed here; the archives carry the SBOM and the provenance of BuildKit.
+  images:
+    needs: verify
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - { name: verdict, dockerfile: verdict/Dockerfile }
+          - { name: studio, dockerfile: studio-api/Dockerfile }
+          - { name: mirror, dockerfile: mirror/Dockerfile }
+          - { name: operator, dockerfile: operator/Dockerfile }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build for linux/amd64 and linux/arm64
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          platforms: linux/amd64,linux/arm64
+          sbom: true
+          provenance: mode=max
+          push: false
+          outputs: type=oci,dest=${{ runner.temp }}/policy-manager-${{ matrix.name }}-${{ inputs.version }}.oci.tar
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: image-${{ matrix.name }}
+          path: ${{ runner.temp }}/policy-manager-${{ matrix.name }}-${{ inputs.version }}.oci.tar
+          if-no-files-found: error
+
+  # 2b. The SDK packages. The Go SDK is a module: it is released by tags only.
+  sdks:
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
+        with:
+          node-version: 22
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Python sdist and wheel
+        working-directory: sdk/python
+        run: |
+          python -m pip install build
+          python -m build --outdir "$GITHUB_WORKSPACE/dist/python"
+      - name: npm package
+        working-directory: sdk/typescript
+        run: |
+          npm ci
+          mkdir -p "$GITHUB_WORKSPACE/dist/npm"
+          npm pack --pack-destination "$GITHUB_WORKSPACE/dist/npm"
+          # What the registry would receive; publishes nothing.
+          npm publish --dry-run --access public "$GITHUB_WORKSPACE"/dist/npm/*.tgz
+      - name: Java jar
+        working-directory: sdk/java
+        run: |
+          bash build.sh
+          mkdir -p "$GITHUB_WORKSPACE/dist/java"
+          jar --create --file "$GITHUB_WORKSPACE/dist/java/policy-manager-$VERSION.jar" -C build/classes .
+      - name: Go module tags (instructions only)
+        run: |
+          mkdir -p dist/go
+          cat > dist/go/TAGS.txt <<TAGS
+          The Go modules are released by tags, not by files. After the release is approved,
+          on the commit that was released:
+            git tag v$VERSION            # github.com/bassemZohdy/policy-manager
+            git tag sdk/go/v$VERSION     # github.com/bassemZohdy/policy-manager/sdk/go
+            git push origin v$VERSION sdk/go/v$VERSION
+          TAGS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sdk-packages
+          path: dist
+          if-no-files-found: error
+
+  # 2c. One SHA256SUMS over everything built, and an SBOM of the source tree.
+  bundle:
+    needs: [images, sdks]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: release
+      - name: SBOM of the source tree
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          path: .
+          format: spdx-json
+          output-file: release/sbom-source-${{ inputs.version }}.spdx.json
+          upload-artifact: false
+      - name: SHA256SUMS
+        working-directory: release
+        run: |
+          find . -type f ! -name SHA256SUMS | sed 's|^\./||' | LC_ALL=C sort | xargs sha256sum > SHA256SUMS
+          cat SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-bundle
+          path: release
+          if-no-files-found: error
+      - name: Summary
+        run: |
+          {
+            echo "## Release $VERSION: built"
+            echo "Publish requested: \`${{ inputs.publish }}\`"
+            echo '```'
+            cat release/SHA256SUMS
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # 3. Publishing. Only when asked for, and only after the required reviewers
+  #    of the Environment `release` approve this job. The images are built
+  #    again with the same inputs and pushed, so that the digest is the one
+  #    that is signed.
+  publish:
+    if: inputs.publish
+    needs: bundle
+    runs-on: ubuntu-latest
+    environment:
+      name: release
+    permissions:
+      contents: read
+      packages: write
+      id-token: write # keyless signing, PyPI trusted publishing, npm provenance
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sdk-packages
+          path: dist
+      - name: The npm name is free
+        run: |
+          name="$(node -p "require('./sdk/typescript/package.json').name")"
+          if [ "$name" = "policy-manager" ]; then
+            echo "npm name 'policy-manager' is taken by another project (ADR-014 re-check, docs/releasing.md)." >&2
+            echo "Rename the package in sdk/typescript/package.json first." >&2
+            exit 1
+          fi
+          echo "npm name: $name"
+
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - name: Push and sign the images (BuildKit attaches the SBOM and the provenance)
+        env:
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          owner="${OWNER,,}"
+          for pair in verdict:verdict/Dockerfile studio:studio-api/Dockerfile mirror:mirror/Dockerfile operator:operator/Dockerfile; do
+            name="${pair%%:*}"; file="${pair#*:}"
+            ref="ghcr.io/$owner/policy-manager-$name"
+            docker buildx build --file "$file" --platform linux/amd64,linux/arm64 \
+              --sbom=true --provenance=mode=max \
+              --tag "$ref:$VERSION" --metadata-file "$RUNNER_TEMP/$name.json" --push .
+            digest="$(jq -r '."containerimage.digest"' "$RUNNER_TEMP/$name.json")"
+            # Keyless: the signature is bound to this workflow's identity.
+            cosign sign --yes "$ref@$digest"
+            echo "- \`$ref@$digest\`" >> "$GITHUB_STEP_SUMMARY"
+          done
+
+      # PyPI: trusted publishing. On pypi.org the project's publisher must name
+      # this repository, the workflow release.yml and the environment release.
+      - name: PyPI
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          packages-dir: dist/python
+
+      # npm: provenance needs the OIDC token above; NPM_TOKEN is a secret of
+      # the environment `release`.
+      - uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      - name: npm
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npm publish --provenance --access public dist/npm/*.tgz
+
+      # TODO(owner): Maven Central. Not expressed here because it needs things
+      # that cannot be created from this repository:
+      #   1. The group dev.bassem.policymanager verified in the Central Portal
+      #      (proof of control of bassem.dev).
+      #   2. A portal user token as the secrets MAVEN_CENTRAL_USERNAME and
+      #      MAVEN_CENTRAL_PASSWORD, and a GPG key as MAVEN_GPG_PRIVATE_KEY and
+      #      MAVEN_GPG_PASSPHRASE (all in the environment `release`).
+      #   3. In sdk/java/pom.xml: the sources and javadoc jars, the signing
+      #      plugin and the central-publishing plugin (Central rejects a
+      #      release without them).
+      # Then add steps that run actions/setup-java with server-id and the
+      # secrets above, and `mvn -B -f sdk/java/pom.xml deploy`. Until then the
+      # jar in the artifact sdk-packages is released by hand, as
+      # docs/releasing.md says.

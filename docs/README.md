@@ -14,5 +14,6 @@
 | [../spec/README.md](../spec/README.md) | The contracts: policy, output, decision API, adapters, conformance vectors |
 | [adr/README.md](adr/README.md) | Decision records |
 | [diagrams/README.md](diagrams/README.md) | Sources of the SVG diagrams |
+| [releasing.md](releasing.md) | Cutting a release: the manual workflow, its dry run and approval gate, secrets, the npm name, rollback |
 | [development.md](development.md) | Running tests, generated code, the demo without Docker, known limits and ideas not scheduled |
 | [../CHANGELOG.md](../CHANGELOG.md) | What each phase added |
