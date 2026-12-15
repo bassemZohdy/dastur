@@ -44,7 +44,7 @@
   - Done when: `go test ./verdict/... ./config/...` passes with the adapter on and off, and a kind job admits and refuses a pod
   - Links: Ref: docs/adr/034-ext-authz-and-guardrail-adapters.md · Lane: adapters
   - [ ] **FEAT-011.1** · low · Write ADR-042: AdmissionReview mapping, failure policy, what the adapter loses; add it to docs/adr/README.md
-    - Done when: `grep -c "Status: Accepted" docs/adr/042-kubernetes-admission-adapter.md` prints 1 and `bash .todo/check.sh` passes
+    - Done when: `grep -c "^- Status: Proposed" docs/adr/042-kubernetes-admission-adapter.md` prints 1 and `bash .todo/check.sh` passes
     - Links: Ref: tier=cheap; files=docs/adr/042-kubernetes-admission-adapter.md,docs/adr/README.md; docs=docs/adr/034-ext-authz-and-guardrail-adapters.md
   - [ ] **FEAT-011.2** · low · Write spec/admission.md, the contract, and an example request and answer
     - Done when: `grep -c "AdmissionReview" spec/admission.md` prints a number above 0 and `bash spec/validate.sh` passes
@@ -62,7 +62,7 @@
   - Done when: `go test ./verdict/...` runs an OPA client against the /v1/data endpoint and the guide is in docs/
   - Links: Ref: docs/adr/031-evaluators-over-http.md · Lane: adapters
   - [ ] **FEAT-012.1** · low · Write ADR-043: path to policy mapping, result shape, what it loses
-    - Done when: `grep -c "Status: Accepted" docs/adr/043-opa-compatible-endpoint.md` prints 1 and `bash .todo/check.sh` passes
+    - Done when: `grep -c "^- Status: Proposed" docs/adr/043-opa-compatible-endpoint.md` prints 1 and `bash .todo/check.sh` passes
     - Links: Ref: tier=cheap; files=docs/adr/043-opa-compatible-endpoint.md,docs/adr/README.md; docs=docs/adr/031-evaluators-over-http.md
   - [ ] **FEAT-012.2** · mid · Add the flag to the config schema and serve POST /v1/data/{path} in verdict/opaapi.go
     - Done when: `go test ./verdict/... ./config/...` passes and `go run ./config/cmd/configdoc` leaves no diff
@@ -84,7 +84,7 @@
     - Links: Ref: tier=mid; files=core/tablecsv.go,studio-api/importexport.go,cli/importexport.go
     - State: next: decompose
   - [ ] **FEAT-013.3** · low · Write ADR-044: import Rego or Cedar, or not, and what a migration would lose
-    - Done when: `grep -c "Status: Accepted" docs/adr/044-policy-importers.md` prints 1 and `bash .todo/check.sh` passes
+    - Done when: `grep -c "^- Status: Proposed" docs/adr/044-policy-importers.md` prints 1 and `bash .todo/check.sh` passes
     - Links: Ref: tier=cheap; files=docs/adr/044-policy-importers.md,docs/adr/README.md; docs=docs/adr/017-runtime-flavors-and-performance-budget.md
 - [ ] **FEAT-014** · P1 · mid · First release 0.1.0
   - Done when: `bash .todo/check.sh` passes and the release notes are in CHANGELOG.md
