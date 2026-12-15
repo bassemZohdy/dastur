@@ -64,6 +64,7 @@ Accepting a record means changing its status and date in the same commit that ca
 | [039](039-kubernetes-operator.md) | A Kubernetes operator that is a client of Studio | Accepted | D35 | FEAT-008.5 |
 | [040](040-feedback-analytics.md) | Feedback analytics are a report from the stored decisions, and an override is a note on one | Accepted (2026-12-13) | D36 | FEAT-008.6 |
 | [041](041-choices-made-without-a-record.md) | Choices made without a record | Accepted (decided 2026-12-13, built by TASK-027 to TASK-029) | D37 | |
+| [042](042-kubernetes-admission-adapter.md) | A Kubernetes admission webhook as an adapter: one policy per resource with a default, advice as warnings, and failure left to the webhook's failurePolicy | Proposed | D38 | FEAT-011 |
 
 D8 (authoring layer per purpose) has no record yet; it matters later and is revisited when its phase starts. D9 (outcome-type registry) is settled with D24 in ADR-028.
 
