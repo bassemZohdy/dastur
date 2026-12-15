@@ -14,6 +14,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). There is no re
 - **Afterwards.** OpenTelemetry tracing; rule indexing; namespace limits on evaluators; review per environment; retiring policies; the decision id in answers; import and export in Studio, `pm` and the UI; an overview page; ready-made examples in `examples/`; Java package, Maven group and CRD group under `bassem.dev`.
 - Forty-one decision records in `docs/adr/`, all Accepted.
 
+### Fixed
+
+- **FEAT-010** (fix): The three open gaps of the security review are closed. A change to a policy that others refer to, or a promotion, is refused when it would break the namespace constraints of a referrer or of the promoted policy (shadow versions and uncompilable referrers included); a start that finds the review settings changed writes an audit entry (`config.review.changed`); and a ValidatingAdmissionPolicy limits the operator's patch of a `Policy` to `metadata.finalizers` (Kubernetes 1.30 or later). Includes: FEAT-010.1, FEAT-010.2, FEAT-010.3.
+- **FEAT-014.1** (docs): Package, image and domain names re-checked on 2026-12-15 (ADR-014). The npm name `policy-manager` of the TypeScript SDK is taken and needs a new name before the first publish.
+
+### Proposed
+
+- **FEAT-011.1** (docs): ADR-042 (Kubernetes admission adapter), ADR-043 (OPA-compatible endpoint) and ADR-044 (policy importers) are written and wait for the owner's decisions. Includes: FEAT-012.1, FEAT-013.3.
+
 ### Changed
 
 - Verdict requires a trusted bundle signature by default; the Compose quickstart opts out explicitly.

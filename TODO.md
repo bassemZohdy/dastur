@@ -2,18 +2,6 @@
 
 ## 🌳 Task Tree
 
-- [ ] **FEAT-010** · P0 · mid · Close the three open gaps of the security review
-  - Done when: `go test ./studio-api/... ./operator/...` passes and `grep -c "Accepted\|Fixed" docs/security-review.md` shows each gap closed
-  - Links: Ref: docs/security-review.md · Lane: security
-  - [ ] **FEAT-010.1** · low · Recheck namespace limits when a referenced policy changes, so a change cannot break another namespace's constraint
-    - Done when: `go test ./studio-api/...` passes and `grep -l "TestReferenceChangeRechecksNamespaces" studio-api/namespaces_test.go` finds the new test
-    - Links: Ref: tier=mid; files=studio-api/namespaces.go,studio-api/model.go; docs=docs/security-review.md,spec/policy.md
-  - [ ] **FEAT-010.2** · low · Write the audit entry when a configuration change switches review off
-    - Done when: `go test ./studio-api/... ./config/...` passes and `grep -l "TestReviewOffIsAudited" studio-api/reviews_test.go` finds the new test
-    - Links: Ref: tier=mid; files=studio-api/reviews.go,config/reload.go; docs=docs/security-review.md
-  - [ ] **FEAT-010.3** · mid · Limit the operator's patch to metadata.finalizers with a ValidatingAdmissionPolicy (RBAC cannot), or record the gap as accepted in an ADR
-    - Done when: `bash deploy/kubernetes/ci/test.sh` passes and a patch to the spec by the operator identity is refused
-    - Links: Ref: tier=strong; files=deploy/kubernetes/operator.yaml,deploy/kubernetes/ci/test.sh; docs=docs/kubernetes.md,docs/security-review.md
 - [ ] **FEAT-009** · P1 · high · Verify what is built against the real thing
   - Done when: `bash .todo/check.sh` passes and every item of "What remains unverified" in docs/ecosystem.md is verified or a stated known limit
   - Links: Ref: docs/ecosystem.md · Lane: verification
@@ -43,9 +31,6 @@
 - [ ] **FEAT-011** · P1 · mid · Kubernetes admission webhook adapter
   - Done when: `go test ./verdict/... ./config/...` passes with the adapter on and off, and a kind job admits and refuses a pod
   - Links: Ref: docs/adr/034-ext-authz-and-guardrail-adapters.md · Lane: adapters
-  - [ ] **FEAT-011.1** · low · Write ADR-042: AdmissionReview mapping, failure policy, what the adapter loses; add it to docs/adr/README.md
-    - Done when: `grep -c "^- Status: Proposed" docs/adr/042-kubernetes-admission-adapter.md` prints 1 and `bash .todo/check.sh` passes
-    - Links: Ref: tier=cheap; files=docs/adr/042-kubernetes-admission-adapter.md,docs/adr/README.md; docs=docs/adr/034-ext-authz-and-guardrail-adapters.md
   - [ ] **FEAT-011.2** · low · Write spec/admission.md, the contract, and an example request and answer
     - Done when: `grep -c "AdmissionReview" spec/admission.md` prints a number above 0 and `bash spec/validate.sh` passes
     - Links: Depends: FEAT-011.1 · Ref: tier=cheap; files=spec/admission.md,spec/README.md; docs=spec/guardrail-webhook.md
@@ -61,9 +46,6 @@
 - [ ] **FEAT-012** · P1 · mid · OPA-compatible decision endpoint so existing OPA clients work unchanged
   - Done when: `go test ./verdict/...` runs an OPA client against the /v1/data endpoint and the guide is in docs/
   - Links: Ref: docs/adr/031-evaluators-over-http.md · Lane: adapters
-  - [ ] **FEAT-012.1** · low · Write ADR-043: path to policy mapping, result shape, what it loses
-    - Done when: `grep -c "^- Status: Proposed" docs/adr/043-opa-compatible-endpoint.md` prints 1 and `bash .todo/check.sh` passes
-    - Links: Ref: tier=cheap; files=docs/adr/043-opa-compatible-endpoint.md,docs/adr/README.md; docs=docs/adr/031-evaluators-over-http.md
   - [ ] **FEAT-012.2** · mid · Add the flag to the config schema and serve POST /v1/data/{path} in verdict/opaapi.go
     - Done when: `go test ./verdict/... ./config/...` passes and `go run ./config/cmd/configdoc` leaves no diff
     - Links: Depends: FEAT-012.1 · Ref: tier=mid; files=verdict/opaapi.go,verdict/http.go,config/config.schema.json
@@ -83,15 +65,9 @@
     - Done when: `go test ./core/... ./studio-api/... ./cli/...` passes with a table round-tripped through CSV
     - Links: Ref: tier=mid; files=core/tablecsv.go,studio-api/importexport.go,cli/importexport.go
     - State: next: decompose
-  - [ ] **FEAT-013.3** · low · Write ADR-044: import Rego or Cedar, or not, and what a migration would lose
-    - Done when: `grep -c "^- Status: Proposed" docs/adr/044-policy-importers.md` prints 1 and `bash .todo/check.sh` passes
-    - Links: Ref: tier=cheap; files=docs/adr/044-policy-importers.md,docs/adr/README.md; docs=docs/adr/017-runtime-flavors-and-performance-budget.md
 - [ ] **FEAT-014** · P1 · mid · First release 0.1.0
   - Done when: `bash .todo/check.sh` passes and the release notes are in CHANGELOG.md
   - Links: Depends: FEAT-009, FEAT-010 · Lane: release
-  - [ ] **FEAT-014.1** · low · Re-check package, image and domain names on every registry and record the date in ADR-014
-    - Done when: `grep -c "re-checked" docs/adr/014-component-names.md` prints 1
-    - Links: Ref: tier=cheap; files=docs/adr/014-component-names.md
   - [ ] **FEAT-014.2** · mid · Release workflow: build and sign the images and SDK packages, publish only after the owner approves
     - Done when: `bash sdk/check.sh` passes and `grep -c "workflow_dispatch" .github/workflows/release.yml` prints 1
     - Links: Depends: FEAT-014.1 · Ref: tier=strong; files=.github/workflows/release.yml,sdk/versions.sh,VERSION
