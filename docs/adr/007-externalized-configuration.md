@@ -55,3 +55,9 @@ Configuration is split into three kinds, by what it can affect.
 - Environment variable names are derived from the option path with the `PM_` prefix (for example `verdict.sync.interval` becomes `PM_VERDICT_SYNC_INTERVAL`). The exact option list is fixed by the configuration schema (TASK-003.3); the derivation scheme is settled here.
 - Hot reload of selected settings is not needed earlier than Phase 3 (FR-7.9); most settings apply at start, as the Decision states.
 - Studio's authoring configuration lives only in files in Phase 1 (built-in profiles ship as files, FR-7.7); Registry storage for custom profiles is added in Phase 2.
+
+## Amendment (2026-12-15): adapter behavior is set in Studio and may be overridden by platform configuration
+
+The owner decided (while deciding ADR-042 and ADR-043) that the behavior of an adapter that maps a decision onto a caller's protocol is set in two places: in Studio, where it is stored with the policy or namespace and travels in the bundle, and in platform configuration, which wins when it sets a value. This covers what an adapter answers for a shadow-only policy, for INDETERMINATE and ESCALATE, and the shape of the answer for a non-boolean outcome. It does not cover what a policy decides.
+
+This relaxes the rule above that anything that can change a result lives only in the policy: two Verdicts on the same bundle can now answer an adapter's caller differently when one has a platform override. What keeps this safe: the override is explicit, Verdict logs the effective value at start, the decision record and the fleet view carry it, and no setting changes what the policy itself decides, so replay and shadow comparison still hold. The mechanism is built in FEAT-017.

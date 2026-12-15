@@ -96,3 +96,12 @@ Forces:
 5. Whether a certificate can be reloaded without a restart. ADR-016 reads flags at startup, and this record says nothing about certificate rotation.
 6. Whether dry-run requests write decision records, since they change no object.
 7. Whether a mutating webhook is wanted later, which would need a patch contract of its own.
+
+## Owner's decisions (2026-12-15)
+
+Answers to the open points that blocked the build. The record stays Proposed until the owner accepts it.
+
+- **Authentication of the API server's call (point 3):** chosen by configuration, not fixed. The admission endpoint supports mTLS (the API server presents a client certificate through its AdmissionConfiguration kubeConfigFile; this is the recommended default), a bearer token, JWT, and no authentication, which Verdict refuses on a non-loopback address unless the acknowledgment of ADR-041 is set. The mode is platform configuration only: a credential setting is not stored in Studio.
+- **Shadow-only policy (point 2):** the default is to allow and log the answer it would have given. It is configurable in Studio (per policy or namespace) and in platform configuration, platform winning (ADR-007, amended 2026-12-15).
+- **INDETERMINATE and ESCALATE (point 1):** the default is an HTTP error, so the webhook's `failurePolicy` decides; configurable the same way, with a deny or an allow with a warning as the other values.
+- **Not asked, so the draft stands and the owner may change it:** subresources use the resource's policy unless a `resource/subresource` key is configured (point 4); certificates are reloaded on file change as the listener's TLS already allows, or at restart (point 5); dry-run requests are evaluated and logged with `dryRun: true` (point 6); a mutating webhook is out of scope (point 7).

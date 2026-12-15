@@ -93,3 +93,11 @@ A translated draft is never described as equivalent. The import report and the d
 5. How Cedar entity attributes and XACML attribute designators are given to the importer: a mapping file written by the owner, as proposed here, or a convention based on the input paths of the policy.
 6. Whether DMN test cases (the TCK format) are translated to saved test cases of the draft. This draft leaves that out of the first slice.
 7. The decision ID D40 is not yet in the decision table of README.md, and FEAT-013 is not yet in TODO.md. Both are to be added when the owner accepts or rejects this record.
+
+## Owner's decisions (2026-12-15)
+
+The record stays Proposed until the owner accepts it.
+
+- **Importer wanted now (point 1):** yes, option 2, a one-way importer for a written subset that creates drafts and never publishes. The first slice is DMN decision tables and Cedar permit and forbid policies; Rego is limited to simple boolean rules; XACML is not in the first release.
+- **Warnings (point 3):** shown in review next to the diff, they do not block a publish; the saved tests, validation and review still gate it.
+- **Not asked, so the draft stands:** the warnings appear in `pm import` output and in the API report (point 4); entity and attribute mapping uses an owner-written mapping file (point 5); DMN TCK cases are not translated to saved tests in the first slice, but the TCK is used to verify the importer's semantics (point 6).

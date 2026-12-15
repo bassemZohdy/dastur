@@ -13,7 +13,7 @@
     - Done when: `go test ./verdict/...` passes and a CI job runs the AuthZEN suite and an Envoy container
     - Links: Ref: tier=strong; files=verdict/authzen.go,verdict/extauthz.go,verdict/guardrail.go; docs=spec/authzen.md,spec/ext-authz.md,spec/guardrail-webhook.md
     - State: next: decompose
-  - [ ] **FEAT-009.6** · mid · Run the external-engines-dmn CI job on GitHub and fix the DMN mapping where Operaton (the open fork of Camunda 7; the Camunda 7 image is gone from Docker Hub) disagrees
+  - [ ] **FEAT-009.6** · mid · Verify the DMN wire format once, in CI only, against Operaton (the open fork of Camunda 7); no BPM engine is needed locally
     - Done when: `go test ./evaluators/...` passes with PM_TEST_DMN set and the external-engines-dmn CI job is green on main
     - Links: Ref: tier=mid; files=evaluators/dmn.go,.github/workflows/ci.yml; docs=spec/evaluator-protocol.md
   - [ ] **FEAT-009.8** · low · Run bench/run-round3.sh on a dedicated Linux runner with PostgreSQL on its own host, and decide a latency target for the analytics report
@@ -25,9 +25,9 @@
   - [ ] **FEAT-011.2** · low · Write spec/admission.md, the contract, and an example request and answer
     - Done when: `grep -c "AdmissionReview" spec/admission.md` prints a number above 0 and `bash spec/validate.sh` passes
     - Links: Depends: FEAT-011.1 · Ref: tier=cheap; files=spec/admission.md,spec/README.md; docs=spec/guardrail-webhook.md
-  - [ ] **FEAT-011.3** · mid · Add the adapter flag to the config schema, regenerate docs/configuration.md, serve POST /admission/v1/review in verdict/admission.go
+  - [ ] **FEAT-011.3** · mid · Add the adapter flag and its authentication modes (mtls, bearer, jwt, none with the acknowledgment) to the config schema, regenerate docs/configuration.md, serve POST /admission/v1/review in verdict/admission.go
     - Done when: `go test ./verdict/... ./config/...` passes and `go run ./config/cmd/configdoc` leaves no diff
-    - Links: Depends: FEAT-011.2 · Ref: tier=mid; files=verdict/admission.go,verdict/http.go,config/config.schema.json; docs=spec/admission.md
+    - Links: Depends: FEAT-011.2, FEAT-017.1 · Ref: tier=mid; files=verdict/admission.go,verdict/http.go,config/config.schema.json; docs=spec/admission.md
   - [ ] **FEAT-011.4** · mid · Test the mapping with request vectors: allow, deny, advisory, shadow, indeterminate and failure policy
     - Done when: `go test ./verdict/...` passes and `grep -c "func Test" verdict/admission_test.go` prints at least 6
     - Links: Depends: FEAT-011.3 · Ref: tier=mid; files=verdict/admission_test.go
@@ -39,7 +39,7 @@
   - Links: Ref: docs/adr/031-evaluators-over-http.md · Lane: adapters
   - [ ] **FEAT-012.2** · mid · Add the flag to the config schema and serve POST /v1/data/{path} in verdict/opaapi.go
     - Done when: `go test ./verdict/... ./config/...` passes and `go run ./config/cmd/configdoc` leaves no diff
-    - Links: Depends: FEAT-012.1 · Ref: tier=mid; files=verdict/opaapi.go,verdict/http.go,config/config.schema.json
+    - Links: Depends: FEAT-012.1, FEAT-017.1 · Ref: tier=mid; files=verdict/opaapi.go,verdict/http.go,config/config.schema.json
   - [ ] **FEAT-012.3** · mid · Conformance test with the policy vectors through the endpoint and with the opa binary as a client in the external-engines job
     - Done when: `go test ./verdict/...` passes and the external-engines job runs the test
     - Links: Depends: FEAT-012.2 · Ref: tier=mid; files=verdict/opaapi_test.go,.github/workflows/ci.yml
@@ -55,16 +55,16 @@
     - State: next: decompose
 - [ ] **FEAT-014** · P1 · mid · First release 0.1.0
   - Done when: `bash .todo/check.sh` passes and the release notes are in CHANGELOG.md
-  - Links: Depends: FEAT-009, FEAT-010 · Lane: release
+  - Links: Depends: FEAT-009, FEAT-019 · Lane: release
   - [ ] **FEAT-014.3** · low · Decide the criteria for 1.0 of the embedded library and freeze its API (ADR-035)
     - Done when: `go test ./embedded/...` passes and docs/embedding.md no longer says experimental
     - Links: Ref: tier=mid; files=embedded,docs/embedding.md,docs/adr/035-in-process-library.md
   - [ ] **FEAT-014.4** · low · Turn the Unreleased section of CHANGELOG.md into the 0.1.0 release notes
     - Done when: `grep -c "## \[0.1.0\]" CHANGELOG.md` prints 1 and `bash .todo/todo-lint.sh TODO.md CHANGELOG.md` passes
     - Links: Depends: FEAT-014.2, FEAT-014.3 · Ref: tier=cheap; files=CHANGELOG.md,VERSION
-  - [ ] **FEAT-014.5** · low · Rename the TypeScript SDK package from the taken policy-manager (owner picks the name; @bassemzohdy/policy-manager is free)
-    - Done when: `bash sdk/check.sh` passes and `grep -c "@bassemzohdy/policy-manager" sdk/typescript/package.json` prints 1
-    - Links: Ref: tier=cheap; files=sdk/typescript/package.json,sdk/typescript/README.md,sdk/versions.sh,docs/releasing.md
+  - [ ] **FEAT-014.5** · low · Rename the TypeScript SDK package after the project name is decided (FEAT-019)
+    - Done when: `bash sdk/check.sh` passes and `grep -c "policy-manager\"" sdk/typescript/package.json` prints 0
+    - Links: Depends: FEAT-019 · Ref: tier=cheap; files=sdk/typescript/package.json,sdk/typescript/README.md,sdk/versions.sh,docs/releasing.md
 - [ ] **FEAT-015** · P2 · high · Only if wanted: Kafka or NATS adapter, OpenFeature provider, Rust runtime or SDK, .NET SDK
   - Done when: `bash .todo/check.sh` passes and each chosen item has an Accepted ADR
   - Links: Ref: docs/adr/017-runtime-flavors-and-performance-budget.md · Lane: reach
@@ -72,3 +72,23 @@
 - [ ] **FEAT-016** · P2 · mid · Operator reconcile cost grows with the square of the object count (Runtime.owner parses every cached document on each reconcile)
   - Done when: `go test ./operator/...` passes and the scale test shows a reconcile time that grows linearly from 500 to 2,000 objects
   - Links: Ref: tier=mid; files=operator/operator.go,operator/scale_test.go; docs=docs/kubernetes.md · Lane: operator
+- [ ] **FEAT-017** · P1 · mid · Adapter behavior set in Studio and overridable by platform configuration (ADR-007 amendment, ADR-042, ADR-043)
+  - Done when: `go test ./core/... ./verdict/... ./studio-api/... ./config/...` passes and docs/configuration.md lists the platform overrides
+  - Links: Ref: docs/adr/007-externalized-configuration.md · Lane: adapters
+  - [ ] **FEAT-017.1** · mid · Platform configuration: per adapter, the answer for shadow-only, INDETERMINATE, ESCALATE and the result shape, resolved platform over bundle over default
+    - Done when: `go test ./verdict/... ./config/...` passes and `go run ./config/cmd/configdoc` leaves no diff
+    - Links: Ref: tier=mid; files=config/config.schema.json,verdict/adapters.go,spec/policy.schema.json; docs=docs/adr/007-externalized-configuration.md
+  - [ ] **FEAT-017.2** · mid · Studio: store the settings with a policy or namespace, ship them in the bundle, edit them in the UI and the API
+    - Done when: `go test ./studio-api/... ./core/...` passes and `cd studio-ui && npm run check` passes
+    - Links: Depends: FEAT-017.1 · Ref: tier=mid; files=studio-api/model.go,spec/policy.schema.json,studio-ui/src; docs=spec/policy.md
+  - [ ] **FEAT-017.3** · low · Show the effective value in the Verdict start log, the decision record and the fleet view
+    - Done when: `go test ./verdict/... ./studio-api/...` passes
+    - Links: Depends: FEAT-017.1 · Ref: tier=mid; files=verdict/runtime.go,verdict/decisionlog.go,studio-api/fleet.go
+- [ ] **FEAT-018** · P2 · high · One-way importer for DMN decision tables and Cedar policies, drafts only (ADR-044)
+  - Done when: `go test ./cli/... ./studio-api/...` passes and docs/import-export.md describes the supported subset
+  - Links: Ref: docs/adr/044-policy-importers.md · Lane: portability
+  - State: next: decompose
+- [ ] **FEAT-019** · P1 · low · Decide the project name before anything is published
+  - Done when: `grep -c "^- Status: Proposed" docs/adr/045-project-name.md` prints 1
+  - Links: Ref: tier=cheap; files=docs/adr/045-project-name.md,docs/adr/014-component-names.md · Lane: release
+

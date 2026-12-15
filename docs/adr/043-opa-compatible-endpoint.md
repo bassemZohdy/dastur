@@ -115,3 +115,11 @@ For an advisory policy the answer is yes (ADR-034). The result is `true` whateve
 4. Whether a namespace-based path (ADR-024) should replace the table for teams that have many paths.
 5. Whether `explain` or `provenance` should get a Verdict form later, and what it would hold.
 6. Whether `GET /v1/data/{path}` should be served for clients that send the input in the query string.
+
+## Owner's decisions (2026-12-15)
+
+The record stays Proposed until the owner accepts it.
+
+- **Result for a non-boolean outcome (point 2):** configurable per path, from Studio and from platform configuration, platform winning (ADR-007, amended 2026-12-15). The default is the outcome value as it is; `true`/`false` is the other value.
+- **INDETERMINATE and ESCALATE (point 3):** configurable the same way. The default is an error in OPA's envelope: 500 for INDETERMINATE and 503 for ESCALATE, which matches how OPA, the Envoy OPA plugin and Kubernetes webhooks leave a failure to the caller's fail-open or fail-closed setting. Undefined `{}` and `false` are the other values. The comparison with other platforms was made from memory on 2026-12-15, not re-checked online.
+- **Not asked, so the draft stands:** whether OPA's SDK ignores the top-level `advice` member is to be tested with the opa binary in FEAT-012.3 (point 4); the path table stays the only mapping, a namespace-based path is later (point 5); `GET` is not served (point 6); an absent input becomes `{}` and a wrong input is an error (point 8).
