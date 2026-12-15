@@ -248,6 +248,10 @@ type Tx interface {
 	OutcomeTypes() (map[string]json.RawMessage, error)
 	PutOutcomeType(name string, doc json.RawMessage) error
 	DeleteOutcomeType(name string) error
+	// Settings: small facts Studio keeps about itself between starts, by
+	// name (for example the review state of the last start).
+	Setting(name string) (string, bool, error)
+	PutSetting(name, value string) error
 }
 
 // ErrImmutable is returned when a version would be overwritten.
@@ -464,6 +468,7 @@ type memData struct {
 	audit    []AuditEntry               // ascending
 	reviews  []Review                   // ascending; the id is the position plus one
 	retired  map[string]bool
+	settings map[string]string
 }
 
 // NewMemoryStore returns an empty in-memory Registry.
@@ -489,6 +494,7 @@ func (d memData) clone() memData {
 	}
 	c.types = maps.Clone(d.types)
 	c.retired = maps.Clone(d.retired)
+	c.settings = maps.Clone(d.settings)
 	c.deployed = append([]Deployment(nil), d.deployed...)
 	c.reviews = append([]Review(nil), d.reviews...)
 	c.audit = append([]AuditEntry(nil), d.audit...)
@@ -813,6 +819,22 @@ func (t *memTx) DeleteProfile(id string) error {
 		return errReadOnly
 	}
 	delete(t.d.profiles, id)
+	return nil
+}
+
+func (t *memTx) Setting(name string) (string, bool, error) {
+	v, ok := t.d.settings[name]
+	return v, ok, nil
+}
+
+func (t *memTx) PutSetting(name, value string) error {
+	if t.readOnly {
+		return errReadOnly
+	}
+	if t.d.settings == nil {
+		t.d.settings = map[string]string{}
+	}
+	t.d.settings[name] = value
 	return nil
 }
 

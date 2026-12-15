@@ -567,12 +567,12 @@
           "additionalProperties": false,
           "properties": {
             "required": {
-              "description": "Every publish and every promotion waits for the approval of a second person with the review permission (FR-2.15, ADR-025): the request is stored, and approving it performs the change. The one who asked, and for a publish whoever wrote the draft, cannot approve. Needs auth.mode oidc, so that people can be told apart. A namespace can require review for itself in the namespaces file. Switching it off is a configuration change that Studio's audit log does not record (ADR-025).",
+              "description": "Every publish and every promotion waits for the approval of a second person with the review permission (FR-2.15, ADR-025): the request is stored, and approving it performs the change. The one who asked, and for a publish whoever wrote the draft, cannot approve. Needs auth.mode oidc, so that people can be told apart. A namespace can require review for itself in the namespaces file. Switching it off is a configuration change that Studio's audit log records at the next start (config.review.changed, actor system; ADR-025).",
               "type": "boolean",
               "default": false
             },
             "environments": {
-              "description": "Review only where a change reaches one of these environments, separated by commas, for example prod (FR-2.15, ADR-025). A publish counts as a change to the first environment of studio.environments, a promotion to the environment it names. Names must be listed in studio.environments. Empty: review applies to every environment, wherever studio.review.required or the namespace asks for it. Set: it applies to these environments only, also when studio.review.required is false. Needs auth.mode oidc. There is no emergency bypass; switching review off here is a configuration change that Studio's audit log does not record.",
+              "description": "Review only where a change reaches one of these environments, separated by commas, for example prod (FR-2.15, ADR-025). A publish counts as a change to the first environment of studio.environments, a promotion to the environment it names. Names must be listed in studio.environments. Empty: review applies to every environment, wherever studio.review.required or the namespace asks for it. Set: it applies to these environments only, also when studio.review.required is false. Needs auth.mode oidc. There is no emergency bypass; switching review off here is a configuration change that Studio's audit log records at the next start (config.review.changed, actor system).",
               "type": "string",
               "pattern": "^([a-z][a-z0-9-]*(,[a-z][a-z0-9-]*)*)?$",
               "default": ""

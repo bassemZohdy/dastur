@@ -170,6 +170,9 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Runtime, error
 	if err := r.svc.Initialize(ctx); err != nil {
 		return nil, fmt.Errorf("registry: preparing the first environment: %w", err)
 	}
+	if err := r.svc.RecordReviewState(ctx); err != nil {
+		return nil, fmt.Errorf("registry: recording the review settings: %w", err)
+	}
 	ui := opts.UIFiles
 	if dir := cfg.String("interfaces.ui.dir"); dir != "" {
 		ui = os.DirFS(dir)
