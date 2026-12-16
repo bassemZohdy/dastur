@@ -73,6 +73,10 @@ type (
 		// Profiles are the custom profiles (stored data); left out when
 		// there are none or they were not asked for.
 		Profiles []json.RawMessage `json:"profiles,omitempty"`
+		// Models are the model declarations (latest versions): all of them
+		// in an export of all policies, else those the policies name. A
+		// reader that does not know the member ignores it.
+		Models []json.RawMessage `json:"models,omitempty"`
 		// Namespaces and Environments are this Studio's configuration, for
 		// comparison only: an import never writes them.
 		Namespaces   []Namespace `json:"namespaces"`
@@ -116,6 +120,9 @@ type (
 		Policies     []ImportResult     `json:"policies"`
 		OutcomeTypes []ImportTypeResult `json:"outcomeTypes"`
 		Profiles     []ImportTypeResult `json:"profiles"`
+		// Models: each declaration of the file is stored as the next
+		// version of its model when it differs.
+		Models []ImportTypeResult `json:"models"`
 		// Warnings are not errors: what differs between the file's
 		// namespaces and environments and this Studio's, and profiles that
 		// were left alone.
@@ -196,6 +203,9 @@ func (s *Service) Export(ctx context.Context, ids []string, canRead func(namespa
 			}
 		}
 		sort.Slice(out.OutcomeTypes, func(i, j int) bool { return out.OutcomeTypes[i].Name < out.OutcomeTypes[j].Name })
+		if err := s.exportModels(tx, out, explicit); err != nil {
+			return err
+		}
 		if profiles {
 			stored, err := tx.Profiles()
 			if err != nil {
@@ -258,6 +268,7 @@ type importEntry struct {
 // types: profiles to store, and namespaces and environments to compare.
 type importExtras struct {
 	profiles                       []json.RawMessage
+	models                         []json.RawMessage
 	namespaces                     []json.RawMessage
 	environments                   []string
 	hasNamespaces, hasEnvironments bool
@@ -300,6 +311,7 @@ func (s *Service) parseImport(raw json.RawMessage) ([]importEntry, []importTypeE
 				Policies     []json.RawMessage     `json:"policies"`
 				OutcomeTypes []ExportedOutcomeType `json:"outcomeTypes"`
 				Profiles     []json.RawMessage     `json:"profiles"`
+				Models       []json.RawMessage     `json:"models"`
 				Namespaces   []json.RawMessage     `json:"namespaces"`
 				Environments []string              `json:"environments"`
 			}
@@ -313,7 +325,7 @@ func (s *Service) parseImport(raw json.RawMessage) ([]importEntry, []importTypeE
 				return nil, nil, extras, errf(CodeMalformed, "the export file has no 'policies'")
 			}
 			items, types = env.Policies, env.OutcomeTypes
-			extras = importExtras{profiles: env.Profiles, namespaces: env.Namespaces, environments: env.Environments, hasNamespaces: probe["namespaces"] != nil, hasEnvironments: probe["environments"] != nil}
+			extras = importExtras{profiles: env.Profiles, models: env.Models, namespaces: env.Namespaces, environments: env.Environments, hasNamespaces: probe["namespaces"] != nil, hasEnvironments: probe["environments"] != nil}
 		} else if _, ok := probe["id"]; ok {
 			items = []json.RawMessage{raw}
 		} else {
@@ -424,10 +436,10 @@ func (s *Service) Import(ctx context.Context, raw json.RawMessage, opt ImportOpt
 	if e != nil {
 		return nil, e
 	}
-	rep := &ImportReport{DryRun: opt.DryRun, Policies: []ImportResult{}, OutcomeTypes: []ImportTypeResult{}, Profiles: []ImportTypeResult{}, Warnings: s.configWarnings(extras)}
+	rep := &ImportReport{DryRun: opt.DryRun, Policies: []ImportResult{}, OutcomeTypes: []ImportTypeResult{}, Profiles: []ImportTypeResult{}, Models: []ImportTypeResult{}, Warnings: s.configWarnings(extras)}
 	problems := false
 	err := s.Store.Update(ctx, func(tx Tx) error {
-		rep.Policies, rep.OutcomeTypes, rep.Profiles, problems = nil, nil, nil, false
+		rep.Policies, rep.OutcomeTypes, rep.Profiles, rep.Models, problems = nil, nil, nil, nil, false
 		// The shared outcome types go first, so that the policies that
 		// name them are validated against them.
 		stored, err := tx.OutcomeTypes()
@@ -459,6 +471,11 @@ func (s *Service) Import(ctx context.Context, raw json.RawMessage, opt ImportOpt
 				problems = true
 			}
 			rep.OutcomeTypes = append(rep.OutcomeTypes, r)
+		}
+		// Declarations go before the policies that use them, so that the
+		// policies are validated against them.
+		if rep.Models, problems, err = s.importModels(ctx, tx, extras.models, opt, perm, problems); err != nil {
+			return err
 		}
 		if opt.IncludeProfiles {
 			if rep.Profiles, problems, err = s.importProfiles(ctx, tx, extras.profiles, perm, problems); err != nil {
@@ -492,6 +509,9 @@ func (s *Service) Import(ctx context.Context, raw json.RawMessage, opt ImportOpt
 	}
 	if rep.Profiles == nil {
 		rep.Profiles = []ImportTypeResult{}
+	}
+	if rep.Models == nil {
+		rep.Models = []ImportTypeResult{}
 	}
 	if !opt.IncludeProfiles && len(extras.profiles) > 0 {
 		rep.Warnings = append(rep.Warnings, fmt.Sprintf("the file has %d custom profile(s), which were left alone: import with includeProfiles=true to store them", len(extras.profiles)))

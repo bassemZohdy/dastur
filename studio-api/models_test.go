@@ -1,0 +1,239 @@
+package studio
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+
+	"github.com/bassemZohdy/dastur/core/bundle"
+	"github.com/bassemZohdy/dastur/core/registry"
+)
+
+// screener is a classifier policy whose leaf names the model "scripted-classifier",
+// the evaluator the test Studio has.
+func screener(t *testing.T, id string, labels ...string) map[string]any {
+	t.Helper()
+	doc := example(t, "guardrail-content-classifier.yaml")
+	delete(doc, "version")
+	doc["id"] = id
+	leaf := doc["body"].(map[string]any)["rules"].([]any)[1].(map[string]any)
+	leaf["evaluator"] = "scripted-classifier"
+	var list []any
+	for _, l := range labels {
+		list = append(list, map[string]any{"label": l, "atLeast": 0.7, "then": map[string]any{"outcome": "DENY", "reason": "The model says so"}})
+	}
+	leaf["classify"].(map[string]any)["labels"] = list
+	return doc
+}
+
+func screenerModel(change func(m map[string]any)) map[string]any {
+	m := map[string]any{
+		"kind": "system-one", "locality": "internal", "pinnedModel": "screen-2026-01",
+		"questions": []any{
+			map[string]any{"id": "prompt-injection", "type": "yes-no"},
+			map[string]any{"id": "toxicity", "type": "yes-no"},
+		},
+		"defaults": map[string]any{"timeout": "500ms", "onUnavailable": "indeterminate"},
+	}
+	if change != nil {
+		change(m)
+	}
+	return m
+}
+
+func TestModelsPutGetList(t *testing.T) {
+	eachStore(t, func(t *testing.T, store Store) {
+		_, c := newStudio(t, store)
+		if s, m, _, _ := c.do("GET", "/v1/models", nil); s != 200 || len(m["models"].([]any)) != 0 {
+			t.Fatalf("no models yet: %d %v", s, m)
+		}
+		if s, m, _, _ := c.do("GET", "/v1/models/scripted-classifier", nil); s != 404 || code(m) != "NOT_FOUND" {
+			t.Errorf("an unknown model: %d %v", s, m)
+		}
+
+		s, m, _, raw := c.do("PUT", "/v1/models/scripted-classifier", screenerModel(nil))
+		if s != 200 || m["version"] != float64(1) || m["name"] != "scripted-classifier" {
+			t.Fatalf("put: %d %s", s, raw)
+		}
+		// The same declaration again is the same version.
+		if s, m, _, _ := c.do("PUT", "/v1/models/scripted-classifier", screenerModel(nil)); s != 200 || m["version"] != float64(1) {
+			t.Errorf("putting the same declaration: %d %v", s, m)
+		}
+		// A change is the next version, whatever version the body claims.
+		next := screenerModel(func(m map[string]any) { m["pinnedModel"] = "screen-2026-02"; m["version"] = 7 })
+		if s, m, _, raw := c.do("PUT", "/v1/models/scripted-classifier", next); s != 200 || m["version"] != float64(2) || m["pinnedModel"] != "screen-2026-02" {
+			t.Fatalf("a change is version 2: %d %s", s, raw)
+		}
+		s, m, _, _ = c.do("GET", "/v1/models/scripted-classifier", nil)
+		if s != 200 || m["version"] != float64(2) {
+			t.Errorf("get returns the latest: %d %v", s, m)
+		}
+		c.do("PUT", "/v1/models/another-one", screenerModel(nil))
+		_, m, _, raw = c.do("GET", "/v1/models", nil)
+		names := []string{}
+		for _, d := range m["models"].([]any) {
+			names = append(names, fmt.Sprint(d.(map[string]any)["name"], "@", d.(map[string]any)["version"]))
+		}
+		if strings.Join(names, ",") != "another-one@1,scripted-classifier@2" {
+			t.Errorf("list: %v %s", names, raw)
+		}
+		conforms(t, "model", api+"Model", mustJSONBytes(m["models"].([]any)[1]))
+
+		// Refused: an alias pin, a name that differs from the path, an unknown field.
+		for name, body := range map[string]any{
+			"alias pin":   screenerModel(func(m map[string]any) { m["pinnedModel"] = "jev-latest" }),
+			"no question": screenerModel(func(m map[string]any) { delete(m, "questions") }),
+			"two names":   screenerModel(func(m map[string]any) { m["name"] = "other" }),
+			"unknown":     screenerModel(func(m map[string]any) { m["address"] = "http://jev.internal" }),
+		} {
+			if s, m, _, raw := c.do("PUT", "/v1/models/scripted-classifier", body); s < 400 || s >= 500 {
+				t.Errorf("%s: %d %v %s", name, s, m, raw)
+			}
+		}
+		if _, m, _, _ := c.do("GET", "/v1/models/scripted-classifier", nil); m["version"] != float64(2) {
+			t.Errorf("a refused declaration stores nothing: %v", m)
+		}
+		if s, m, _, _ := c.do("PUT", "/v1/models/scripted-classifier", screenerModel(func(m map[string]any) { m["pinnedModel"] = "jev-latest" })); s != 422 || !strings.Contains(fmt.Sprint(m), "MODEL_ALIAS_PIN") {
+			t.Errorf("the finding is named: %d %v", s, m)
+		}
+		if s, m, _, _ := c.do("GET", "/v1/audit", nil); s != 200 || !strings.Contains(fmt.Sprint(m), "model.save") {
+			t.Errorf("a new version is in the audit log: %d %v", s, m)
+		}
+	})
+}
+
+func TestPublishCarriesTheDeclaration(t *testing.T) {
+	eachStore(t, func(t *testing.T, store Store) {
+		_, c := newStudio(t, store, "DASTUR_STUDIO_ENVIRONMENTS=dev,staging,prod")
+		if s, _, _, raw := c.do("PUT", "/v1/models/scripted-classifier", screenerModel(nil)); s != 200 {
+			t.Fatalf("put: %s", raw)
+		}
+		if s, issues := save(t, c, screener(t, "screen-prompts", "prompt-injection", "toxicity")); s != 201 && len(issues) != 0 {
+			t.Fatalf("draft: %v", issues)
+		}
+		if s, m := publishIt(t, c, "screen-prompts"); s != 201 {
+			t.Fatalf("publish: %d %v", s, m)
+		}
+		check := func(env string, version int) {
+			t.Helper()
+			b := bundleOf(t, c, env)
+			if b.status != 200 {
+				t.Fatalf("bundle of %s: %d", env, b.status)
+			}
+			reg, _ := registry.Default()
+			loaded, err := bundle.Load(b.raw, reg, bundle.LoadOptions{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			ms := loaded.Models()
+			if len(ms) != 1 || ms[0].Name != "scripted-classifier" || ms[0].Version != version || ms[0].PinnedModel != "screen-2026-0"+fmt.Sprint(version) {
+				t.Errorf("the bundle of %s carries %v, want scripted-classifier@%d", env, ms, version)
+			}
+		}
+		check("dev", 1)
+
+		// A newer declaration reaches the bundle with the next publish and
+		// with a promotion.
+		c.do("PUT", "/v1/models/scripted-classifier", screenerModel(func(m map[string]any) { m["pinnedModel"] = "screen-2026-02" }))
+		if s, m, _, raw := c.do("POST", "/v1/policies/screen-prompts/promote", map[string]any{"version": 1, "environment": "staging"}); s != 200 && s != 201 {
+			t.Fatalf("promote: %d %v %s", s, m, raw)
+		}
+		check("staging", 2)
+	})
+}
+
+func TestPublishIsRefusedWhenTheModelDoesNotAllow(t *testing.T) {
+	eachStore(t, func(t *testing.T, store Store) {
+		_, c := newStudio(t, store)
+		refused := func(what, id, want string) {
+			t.Helper()
+			doc := screener(t, id, "prompt-injection", "toxicity")
+			s, m, _, raw := c.do("POST", "/v1/policies", map[string]any{"document": doc})
+			if s != 201 {
+				t.Fatalf("%s: create %d %s", what, s, raw)
+			}
+			if !strings.Contains(string(raw), want) {
+				t.Errorf("%s: the draft does not show %s: %s", what, want, raw)
+			}
+			s, m, _, raw = c.do("POST", "/v1/policies/"+id+"/publish", nil)
+			if s < 400 || !strings.Contains(string(raw), want) {
+				t.Errorf("%s: publish gives %d %v, want a refusal naming %s", what, s, m, want)
+			}
+			if _, _, _, _ = c.do("GET", "/v1/policies/"+id, nil); bundleOf(t, c, "dev").versions[id] != 0 {
+				t.Errorf("%s: the policy is in the bundle", what)
+			}
+		}
+
+		// The declaration does not have the question "toxicity".
+		c.do("PUT", "/v1/models/scripted-classifier", screenerModel(func(m map[string]any) {
+			m["questions"] = []any{map[string]any{"id": "prompt-injection", "type": "yes-no"}}
+		}))
+		refused("an undeclared question", "needs-question", "MODEL_QUESTION")
+
+		// An external model without the approval of two people.
+		c.do("PUT", "/v1/models/scripted-classifier", screenerModel(func(m map[string]any) { m["locality"] = "external" }))
+		refused("an external model", "needs-approval", "MODEL_EXTERNAL_APPROVAL")
+
+		// With the approval, the same policy publishes.
+		c.do("PUT", "/v1/models/scripted-classifier", screenerModel(func(m map[string]any) {
+			m["locality"] = "external"
+			m["externalApproval"] = map[string]any{"requestedBy": "alice", "approvedBy": "bob"}
+		}))
+		if s, m := publishIt(t, c, "needs-approval"); s != 201 {
+			t.Errorf("approved: %d %v", s, m)
+		}
+	})
+}
+
+func TestExportAndImportCarryModels(t *testing.T) {
+	eachStore(t, func(t *testing.T, store Store) {
+		_, a := newStudio(t, store)
+		a.do("PUT", "/v1/models/scripted-classifier", screenerModel(nil))
+		a.do("PUT", "/v1/models/scripted-classifier", screenerModel(func(m map[string]any) { m["notes"] = "second" }))
+		if s, issues := save(t, a, screener(t, "screen-prompts", "prompt-injection")); s != 201 && len(issues) != 0 {
+			t.Fatalf("draft: %v", issues)
+		}
+		s, env, _, raw := a.do("GET", "/v1/export", nil)
+		if s != 200 {
+			t.Fatalf("export: %d %s", s, raw)
+		}
+		conforms(t, "export", api+"ExportEnvelope", raw)
+		ms, _ := env["models"].([]any)
+		if len(ms) != 1 || ms[0].(map[string]any)["version"] != float64(2) {
+			t.Fatalf("the export carries the latest declaration: %v", env["models"])
+		}
+		// Named policies take the models their leaves name.
+		if _, one, _, _ := a.do("GET", "/v1/policies/screen-prompts/export", nil); len(one["models"].([]any)) != 1 {
+			t.Errorf("one policy: %v", one["models"])
+		}
+
+		file := raw
+		_, b := newStudio(t, NewMemoryStore())
+		s, rep, _, raw := b.do("POST", "/v1/import", file)
+		if s != 200 || rep["applied"] != true {
+			t.Fatalf("import: %d %s", s, raw)
+		}
+		conforms(t, "report", api+"ImportReport", mustJSONBytes(rep))
+		if got := fmt.Sprint(rep["models"]); !strings.Contains(got, "created") {
+			t.Errorf("the report says what happened to the model: %v", got)
+		}
+		_, m, _, _ := b.do("GET", "/v1/models/scripted-classifier", nil)
+		if m["version"] != float64(1) || m["notes"] != "second" || m["pinnedModel"] != "screen-2026-01" {
+			t.Errorf("the declaration is stored: %v", m)
+		}
+		// Again: unchanged, and no new version.
+		_, rep, _, _ = b.do("POST", "/v1/import?onExisting=replace", file)
+		if !strings.Contains(fmt.Sprint(rep["models"]), "unchanged") {
+			t.Errorf("a second import: %v", rep["models"])
+		}
+		if _, m, _, _ = b.do("GET", "/v1/models/scripted-classifier", nil); m["version"] != float64(1) {
+			t.Errorf("a second import adds no version: %v", m)
+		}
+
+		// A file from before models: no member, nothing to do.
+		old := `{"format":"dastur.export/v1","exportedAt":"2026-12-01T00:00:00Z","policies":[],"outcomeTypes":[],"namespaces":[],"environments":["dev"]}`
+		if s, rep, _, raw := b.do("POST", "/v1/import", old); s != 200 || len(rep["models"].([]any)) != 0 {
+			t.Errorf("an older file: %d %s", s, raw)
+		}
+	})
+}

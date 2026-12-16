@@ -206,7 +206,13 @@ func (s *Service) buildBundle(tx Tx, environment string, active map[string]int, 
 		}
 		sequence = last + 1
 	}
-	raw, hash, err := bundle.BuildSequenced(environment, sequence, policies)
+	// The declarations of the models go with the policies that may use
+	// them, in every bundle (FEAT-021.8).
+	_, declared, err := s.declarations(tx)
+	if err != nil {
+		return nil, "", err
+	}
+	raw, hash, err := bundle.BuildFull(environment, sequence, policies, declared)
 	if err != nil {
 		return nil, "", err
 	}

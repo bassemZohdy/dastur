@@ -45,6 +45,10 @@ func policyFiles(dir string) ([]string, error) {
 			}
 			return nil
 		}
+		// DIRECTORY/models holds model declarations, which sync reads apart.
+		if d.IsDir() && path == filepath.Join(dir, modelsDir) {
+			return filepath.SkipDir
+		}
 		if d.IsDir() {
 			return nil
 		}
@@ -125,7 +129,11 @@ func (a *app) sync(args []string) error {
 	if err != nil {
 		return err
 	}
-	if len(files) == 0 {
+	declarations, err := modelFiles(dir)
+	if err != nil {
+		return err
+	}
+	if len(files) == 0 && len(declarations) == 0 {
 		return fmt.Errorf("%s has no policy files (*.yaml, *.yml, *.json)", dir)
 	}
 	docs := map[string]map[string]any{}
@@ -208,12 +216,13 @@ func (a *app) sync(args []string) error {
 		Changes []core.Change `json:"changes,omitempty"`
 	}
 	report := struct {
-		DryRun   bool     `json:"dryRun"`
-		Note     string   `json:"note,omitempty"`
-		Policies []entry  `json:"policies"`
-		NotHere  []string `json:"notInDirectory"`
-		Retired  []string `json:"retired"`
-	}{DryRun: *dryRun, Policies: []entry{}, NotHere: []string{}, Retired: []string{}}
+		DryRun   bool         `json:"dryRun"`
+		Note     string       `json:"note,omitempty"`
+		Models   []modelEntry `json:"models"`
+		Policies []entry      `json:"policies"`
+		NotHere  []string     `json:"notInDirectory"`
+		Retired  []string     `json:"retired"`
+	}{DryRun: *dryRun, Models: []modelEntry{}, Policies: []entry{}, NotHere: []string{}, Retired: []string{}}
 	if invalid > 0 {
 		for _, s := range all {
 			e := entry{File: s.c.file, ID: s.id, Action: "checked"}
@@ -229,7 +238,20 @@ func (a *app) sync(args []string) error {
 		return errFailed
 	}
 
-	// 3. Compare with Studio.
+	// 3. Compare with Studio. The declarations of the models go first:
+	// the policies that use them are checked against them.
+	var modelsRefused int
+	if report.Models, modelsRefused, err = a.syncModels(studio, declarations, *dryRun, say); err != nil {
+		return err
+	}
+	invalid += modelsRefused
+	if modelsRefused > 0 {
+		if *asJSON {
+			a.printJSON(report)
+		}
+		say("Studio refused %d of %d model declarations: no policy was sent\n", modelsRefused, len(declarations))
+		return errFailed
+	}
 	for _, s := range all {
 		if s.state, err = studio.Compare(s.c.doc, s.tests); err != nil {
 			return err

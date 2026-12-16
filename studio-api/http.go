@@ -948,6 +948,36 @@ func Handler(s *Service, o HandlerOptions) http.Handler {
 		}
 		return 204, nil, s.DeleteOutcomeType(r.Context(), name)
 	})
+	// Model declarations (FEAT-021.8). They are shared, as outcome types
+	// are: changing one needs the role that writes policies without a
+	// namespace limit.
+	api("GET /v1/models", PermRead, func(_ http.ResponseWriter, r *http.Request) (int, any, *Error) {
+		list, e := s.ListModels(r.Context())
+		return 200, map[string]any{"models": list}, e
+	})
+	api("GET /v1/models/{id}", PermRead, func(_ http.ResponseWriter, r *http.Request) (int, any, *Error) {
+		name := r.PathValue("id")
+		if !validID(name) {
+			return 0, nil, errf(CodeNotFound, "there is no model '%s'", name)
+		}
+		d, e := s.GetModel(r.Context(), name)
+		return 200, d, e
+	})
+	api("PUT /v1/models/{id}", PermWrite, func(w http.ResponseWriter, r *http.Request) (int, any, *Error) {
+		name := r.PathValue("id")
+		if !validID(name) {
+			return 0, nil, errf(CodeMalformed, "the name of a model is lower-case letters, digits and single hyphens, starting with a letter")
+		}
+		if !identityOf(r.Context()).CanEverywhere(PermWrite) {
+			return 0, nil, errf(CodeForbidden, "this needs the permission '%s' without a namespace limit: a model is shared by every namespace", PermWrite)
+		}
+		var in json.RawMessage
+		if e := decodeBody(w, r, o.MaxRequestBytes, false, &in); e != nil {
+			return 0, nil, e
+		}
+		d, e := s.PutModel(r.Context(), name, in)
+		return 200, d, e
+	})
 	// Export and import of policies (TASK-031). An export is what the
 	// caller may read; an import creates drafts and never publishes.
 	exported := func(w http.ResponseWriter, r *http.Request, ids []string, filename string) (int, any, *Error) {

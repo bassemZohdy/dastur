@@ -261,6 +261,9 @@ func (s *Service) referrerNamespaceIssues(tx Tx, environment string, active map[
 	for name, o := range types {
 		opts.OutcomeTypes[name] = o.definition()
 	}
+	if opts.Models, _, err = s.declarations(tx); err != nil {
+		return nil, err
+	}
 	load := func(id string, version int) (map[string]any, error) {
 		if id == changed && replace != nil {
 			return replace, nil
