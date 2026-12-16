@@ -1494,7 +1494,7 @@ function App() {
   return (
     <div class="shell">
       <header class="topbar">
-        <a href="/" class="brand" onClick={e => { e.preventDefault(); go('/'); }}>Dastur <span>Studio</span></a>
+        <a href="/" class="brand" onClick={e => { e.preventDefault(); go('/'); }}><img class="logo" src="/favicon.svg" alt="" width="22" height="22" />Dastur <span>Studio</span></a>
         <div class="row">
           {canAnywhere('read') && <a href="/" class={path === '/' || path === '/new' || path.startsWith('/policies/') ? 'toplink current' : 'toplink'} aria-current={path === '/' || path.startsWith('/policies/') ? 'page' : undefined} onClick={e => { e.preventDefault(); go('/'); }}>Policies</a>}
           {canAnywhere('read') && <a href="/reviews" class={path === '/reviews' ? 'toplink current' : 'toplink'} aria-current={path === '/reviews' ? 'page' : undefined} onClick={e => { e.preventDefault(); go('/reviews'); }}>Reviews</a>}

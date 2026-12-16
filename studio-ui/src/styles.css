@@ -72,6 +72,7 @@ button.danger { color: var(--bad); }
 .topbar { display: flex; align-items: center; justify-content: space-between; padding: .5rem 1rem; background: var(--surface); border-bottom: 1px solid var(--border); }
 .brand { font-weight: 700; color: var(--text); text-decoration: none; }
 .brand span { color: var(--accent); }
+.brand .logo { vertical-align: -5px; margin-right: .45rem; }
 .layout { display: grid; grid-template-columns: 20rem 1fr; flex: 1; min-height: 0; }
 .sidebar { border-right: 1px solid var(--border); background: var(--surface); overflow-y: auto; padding: .75rem; }
 .sidebar-head select { width: 100%; }

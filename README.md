@@ -1,3 +1,5 @@
+<img src="docs/assets/logo.svg" alt="" width="80" align="right">
+
 # Dastur
 
 A generic, configurable policy platform. Authors build policies in a web control panel, the platform compiles them into immutable bundles, and a low-latency decision runtime applies them. The same model serves guardrails, authorization, business rules, routing and any other "input in, decision out" need.

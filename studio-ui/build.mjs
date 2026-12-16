@@ -26,6 +26,7 @@ await build({
 });
 await cp(join(root, 'src', 'index.html'), join(out, 'index.html'));
 await cp(join(root, 'src', 'styles.css'), join(out, 'styles.css'));
+await cp(join(root, 'src', 'favicon.svg'), join(out, 'favicon.svg'));
 
 if (verify) {
   const names = (await readdir(out)).sort();

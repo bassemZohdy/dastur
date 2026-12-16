@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+  <title>Dastur</title>
+  <rect width="32" height="32" rx="7" fill="#0F6E56"/>
+  <polygon points="15,9 5,7 5,23 15,25" fill="#ffffff"/>
+  <polygon points="17,9 27,7 27,23 17,25" fill="#ffffff"/>
+  <rect x="7.5" y="12" width="5" height="2.4" rx="1.2" fill="#0F6E56"/>
+  <rect x="7.5" y="17" width="5" height="2.4" rx="1.2" fill="#EF9F27"/>
+  <circle cx="22" cy="15.5" r="3.4" fill="none" stroke="#0F6E56" stroke-width="1.8"/>
+  <circle cx="22" cy="15.5" r="1.1" fill="#EF9F27"/>
+</svg>

@@ -48,6 +48,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). There is no re
 ### Changed
 
 - **FEAT-019** (rename): The project is called Dastur (ADR-045). Go module `github.com/bassemZohdy/dastur` (the repository stays under the owner's account), environment prefix `DASTUR_`, command `dastur`, CRD group `dastur.dev`, Java group and package `dev.dastur`, artifact prefix `dastur-`, SDK packages `dastur`, protobuf package `dastur.decision.v1`, wire format ids `dastur.export/v1` and `dastur.rules/v1`, PostgreSQL tables `dastur_*`. Nothing was published under the old name, so nothing migrates. Accepted ADRs keep the old name and carry a note in their status line. Includes: FEAT-014.5 (the TypeScript SDK is `dastur`; the release workflow no longer stops on that name).
+- The project has a logo: an open book with the rules on the left page and the verdict ring on the right (`docs/assets/logo.svg`, notes in `docs/assets/README.md`). Studio uses a simplified version as its favicon and next to its name; the README shows the mark.
 - Verdict requires a trusted bundle signature by default; the Compose quickstart opts out explicitly.
 - Saved test cases belong to a version, and a non-loopback operations interface needs an explicit acknowledgment.
 - Documentation: the diagrams are SVG, drawn by archgram from `docs/diagrams/`; the README status is a list; `docs/README.md` indexes the guides and `docs/development.md` holds the working notes. The handoff note and the plan documents were removed, since the documentation describes the current state (2026-12-15).
