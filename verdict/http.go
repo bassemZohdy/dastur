@@ -134,7 +134,17 @@ func (r *Runtime) decideHandler(auth *authenticator) http.Handler {
 		gr = newGuardrail(r.cfg.String(prefix+".guardrail.policy"), r.cfg.String(prefix+".guardrail.policies"), r.behaviorOf("guardrail", prefix+".guardrail"))
 	}
 
+	// The OPA-compatible endpoint (FEAT-012, ADR-043), served by opaapi.go.
+	var op *opa
+	if r.cfg.Bool(prefix + ".adapters.opa") {
+		op = newOPA(r.cfg.String(prefix+".opa.policies"), r.cfg.String(prefix+".opa.resultShapes"), r.behaviorOfOPA(prefix+".opa"))
+	}
+
 	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		if op != nil && (req.URL.Path == opaData || strings.HasPrefix(req.URL.Path, opaData+"/")) {
+			op.handle(r, w, req, auth, maxBytes, timeout)
+			return
+		}
 		batch, adapter := false, false
 		switch req.URL.Path {
 		case guardrailCheck:
@@ -288,6 +298,9 @@ func spanName(req *http.Request) string {
 	switch req.URL.Path {
 	case "/v1/decide", "/v1/decide/batch", guardrailCheck, authzenEvaluation, authzenEvaluations:
 		return req.Method + " " + req.URL.Path
+	}
+	if strings.HasPrefix(req.URL.Path, opaData+"/") {
+		return req.Method + " " + opaData
 	}
 	return req.Method + " unmatched"
 }

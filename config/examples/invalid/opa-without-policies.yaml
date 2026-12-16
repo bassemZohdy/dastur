@@ -1,0 +1,7 @@
+# INVALID: the OPA-compatible adapter needs a path table to answer with (ADR-043)
+verdict:
+  sync:
+    url: "http://studio-api:8081/v1/bundles/latest"
+  interfaces:
+    http:
+      adapters: { opa: true }

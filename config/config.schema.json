@@ -289,6 +289,11 @@
                       "description": "Serve the OpenID AuthZEN access evaluation API on this interface: POST /access/v1/evaluation, and POST /access/v1/evaluations when endpoints.batch is on (FR-8.14, ADR-029). Each request is evaluated by the policy that interfaces.http.authzen maps it to, and answered with a boolean. When false the routes do not exist.",
                       "type": "boolean",
                       "default": false
+                    },
+                    "opa": {
+                      "description": "Serve the read path of OPA's Data API on this interface: POST /v1/data/{path} with {\"input\": ...}, answered with {\"result\": ...} (FEAT-012, ADR-043). Each path is mapped to a policy by interfaces.http.opa.policies. When false the route does not exist.",
+                      "type": "boolean",
+                      "default": false
                     }
                   }
                 },
@@ -374,6 +379,56 @@
                           "description": "The answer when the policy asks for the decision to be escalated (ESCALATE): error, deny, or allow-with-warning. Empty: deny, the answer this adapter has always given.",
                           "type": "string",
                           "enum": ["", "error", "deny", "allow-with-warning"],
+                          "default": ""
+                        }
+                      }
+                    }
+                  }
+                },
+                "opa": {
+                  "description": "How the OPA-compatible endpoint maps a path to a policy and what it answers. Used when adapters.opa is on (ADR-043).",
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "policies": {
+                      "description": "Policies by path, as path=policy entries separated by commas, with the path as the client writes it after /v1/data/, for example authz/allow=account-access,orders/discount=order-discount. A path that is not listed is answered with 404 not_found.",
+                      "type": "string",
+                      "pattern": "^\\s*([^=,\\s]+\\s*=\\s*[a-z][a-z0-9]*(-[a-z0-9]+)*\\s*(,\\s*[^=,\\s]+\\s*=\\s*[a-z][a-z0-9]*(-[a-z0-9]+)*\\s*)*)?$",
+                      "default": ""
+                    },
+                    "resultShapes": {
+                      "description": "The result shape by path, as path=shape entries separated by commas, with shape value or boolean, for example orders/discount=boolean. A path that is not listed uses behavior.resultShape.",
+                      "type": "string",
+                      "pattern": "^\\s*([^=,\\s]+\\s*=\\s*(value|boolean)\\s*(,\\s*[^=,\\s]+\\s*=\\s*(value|boolean)\\s*)*)?$",
+                      "default": ""
+                    },
+                    "behavior": {
+                      "description": "What this adapter answers its caller. Each setting is empty (unset) or one of its values; a value set here wins over the one in the bundle (docs/adapter-behavior.md). No setting changes what a policy decides. Verdict logs the effective values at start.",
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "onShadowOnly": {
+                          "description": "The answer for a policy that has only a shadow version: allow (result true), deny (result false), or error. Empty: allow.",
+                          "type": "string",
+                          "enum": ["", "allow", "deny", "error"],
+                          "default": ""
+                        },
+                        "onIndeterminate": {
+                          "description": "The answer when the policy could not be evaluated (INDETERMINATE): error (OPA's error envelope, HTTP 500 internal_error), undefined (200 with {}), or false (result false). Empty: error.",
+                          "type": "string",
+                          "enum": ["", "error", "undefined", "false"],
+                          "default": ""
+                        },
+                        "onEscalate": {
+                          "description": "The answer when the policy asks for the decision to be escalated (ESCALATE): error (OPA's error envelope, HTTP 503 unavailable), undefined (200 with {}), or false (result false). Empty: error.",
+                          "type": "string",
+                          "enum": ["", "error", "undefined", "false"],
+                          "default": ""
+                        },
+                        "resultShape": {
+                          "description": "The result for an outcome that is not a boolean: value (the outcome as it is) or boolean (true when the outcome is the open decision of its outcome type). A boolean outcome is always true or false. Empty: value.",
+                          "type": "string",
+                          "enum": ["", "value", "boolean"],
                           "default": ""
                         }
                       }

@@ -114,6 +114,7 @@ func TestInvalidExamples(t *testing.T) {
 		"bad-duration":                      {Verdict, "verdict.sync.interval"},
 		"guardrail-without-policy":          {Verdict, "adapters.guardrail needs a policy"},
 		"authzen-without-policy":            {Verdict, "verdict.interfaces.http.adapters.authzen needs a policy to answer with"},
+		"opa-without-policies":              {Verdict, "verdict.interfaces.http.adapters.opa needs a path table"},
 		"push-without-stream-url":           {Verdict, "verdict.sync.push.url is required"},
 		"studio-push-without-bundles":       {Studio, "studio.distribution.push.sse.enabled needs studio.interfaces.bundles.enabled"},
 		"jwt-without-issuer":                {Verdict, "verdict.interfaces.http.auth.jwt.issuer is required when the authentication mode is jwt"},
