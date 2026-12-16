@@ -71,6 +71,7 @@ type Runtime struct {
 
 	loadOptions   bundle.LoadOptions
 	evalReload    *evaluatorsReload // the evaluators file, when it is read again
+	health        *modelHealth      // what the calls to evaluators came to; observed only
 	allowUnsigned bool              // permits unverified bundles when no trusted keys are configured
 	bundleFile    string            // sync.bundleFile: the bundle to start from, "" for none
 	saveBundle    bool              // sync.saveBundle: keep bundleFile up to date
@@ -128,6 +129,10 @@ func New(cfg *config.Config, opts Options) (*Runtime, error) {
 	}
 	r.started = r.now()
 	r.evalReload = evalReload
+	r.health = newModelHealth(cfg.Duration("evaluators.probe.interval"))
+	if reg, ok := leafEvaluators.(*evaluator.Registry); ok {
+		reg.OnCall(r.health.observe)
+	}
 	w := opts.Log
 	if w == nil {
 		w = os.Stderr

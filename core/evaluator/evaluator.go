@@ -13,6 +13,8 @@ package evaluator
 import (
 	"context"
 	"sync"
+	"sync/atomic"
+	"time"
 )
 
 // InterfaceVersion is the version of this contract.
@@ -100,10 +102,46 @@ type Resolver interface {
 	Evaluator(name string) (Evaluator, bool)
 }
 
+// Outcome is what one call of an evaluator came to, for whoever watches the
+// health of evaluators. It carries no input, no output and no error text.
+type Outcome struct {
+	OK      bool
+	Refused bool          // not asked: its circuit was open
+	Cause   string        // a short stable word for a failure: "timeout", "error"
+	Latency time.Duration // of the call; zero when it was not asked
+	Model   string        // Result.Model of an answer
+	Open    bool          // the leaf's circuit is open after this call
+}
+
+// Observer is a Resolver that is told how each call went. It only watches:
+// what it does cannot change an answer.
+type Observer interface {
+	Observe(name string, o Outcome)
+}
+
 // Registry is a Resolver that evaluators are added to.
 type Registry struct {
 	mu sync.RWMutex
 	by map[string]Evaluator
+
+	obs atomic.Pointer[func(string, Outcome)]
+}
+
+// OnCall sets the function that is told the outcome of each call; nil
+// removes it. It is kept when the evaluators are replaced.
+func (r *Registry) OnCall(f func(name string, o Outcome)) {
+	if f == nil {
+		r.obs.Store(nil)
+		return
+	}
+	r.obs.Store(&f)
+}
+
+// Observe implements Observer.
+func (r *Registry) Observe(name string, o Outcome) {
+	if f := r.obs.Load(); f != nil {
+		(*f)(name, o)
+	}
 }
 
 // NewRegistry returns a registry that holds the given evaluators under
