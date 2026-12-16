@@ -250,7 +250,10 @@ type Tx interface {
 	// Models and Model return the latest.
 	Models() ([]json.RawMessage, error)         // the latest version of every model, sorted by name
 	Model(name string) (json.RawMessage, error) // the latest version; nil when there is none
-	PutModel(name string, version int, doc json.RawMessage) error
+	// PutModel stores a version and who stored it; ModelAuthor is that identity
+	// for the latest version ("" when there is none).
+	PutModel(name string, version int, author string, doc json.RawMessage) error
+	ModelAuthor(name string) (string, error)
 	OutcomeTypes() (map[string]json.RawMessage, error)
 	PutOutcomeType(name string, doc json.RawMessage) error
 	DeleteOutcomeType(name string) error
@@ -476,6 +479,7 @@ type memData struct {
 	retired  map[string]bool
 	settings map[string]string
 	models   map[string][]json.RawMessage // by name, ascending by version
+	modelBy  map[string][]string          // who stored each version, as models
 }
 
 // NewMemoryStore returns an empty in-memory Registry.
@@ -505,6 +509,10 @@ func (d memData) clone() memData {
 	c.models = make(map[string][]json.RawMessage, len(d.models))
 	for k, v := range d.models {
 		c.models[k] = append([]json.RawMessage(nil), v...)
+	}
+	c.modelBy = make(map[string][]string, len(d.modelBy))
+	for k, v := range d.modelBy {
+		c.modelBy[k] = append([]string(nil), v...)
 	}
 	c.deployed = append([]Deployment(nil), d.deployed...)
 	c.reviews = append([]Review(nil), d.reviews...)
@@ -887,7 +895,14 @@ func (t *memTx) Model(name string) (json.RawMessage, error) {
 	return nil, nil
 }
 
-func (t *memTx) PutModel(name string, version int, doc json.RawMessage) error {
+func (t *memTx) ModelAuthor(name string) (string, error) {
+	if list := t.d.modelBy[name]; len(list) > 0 {
+		return list[len(list)-1], nil
+	}
+	return "", nil
+}
+
+func (t *memTx) PutModel(name string, version int, author string, doc json.RawMessage) error {
 	if t.readOnly {
 		return errReadOnly
 	}
@@ -897,6 +912,10 @@ func (t *memTx) PutModel(name string, version int, doc json.RawMessage) error {
 	if t.d.models == nil {
 		t.d.models = map[string][]json.RawMessage{}
 	}
+	if t.d.modelBy == nil {
+		t.d.modelBy = map[string][]string{}
+	}
 	t.d.models[name] = append(t.d.models[name], doc)
+	t.d.modelBy[name] = append(t.d.modelBy[name], author)
 	return nil
 }

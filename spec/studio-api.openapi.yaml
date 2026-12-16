@@ -1550,6 +1550,12 @@ paths:
         declaration does not have, or an external model without the
         approval of two people, is refused at publish with the Core code
         (`MODEL_QUESTION`, `MODEL_EXTERNAL_APPROVAL`).
+
+        A declaration with `externalApproval` is refused (`EXTERNAL_APPROVAL`
+        at `/externalApproval`): Studio records the approval when a different
+        person approves, with `POST /v1/models/{id}/approve-external`. A
+        declaration that differs from the latest version is stored without
+        the approval, and is approved again.
       requestBody:
         required: true
         content:
@@ -1575,6 +1581,38 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '413': { $ref: '#/components/responses/RequestTooLarge' }
         '422': { $ref: '#/components/responses/InvalidPolicy' }
+  /v1/models/{id}/approve-external:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: The name of the model.
+        schema: { type: string, pattern: '^[a-z][a-z0-9]*(-[a-z0-9]+)*$', maxLength: 63 }
+    post:
+      tags: [profiles]
+      operationId: approveExternalModel
+      x-permission: review
+      summary: Approve an external model
+      description: |
+        Records the approval of an external model (ADR-033's pattern, as for
+        `agentEnforcement`): a new version is stored with
+        `externalApproval: {requestedBy, approvedBy}`, where `requestedBy` is
+        the identity that stored the latest version and `approvedBy` is the
+        caller. The caller needs `review` without a namespace limit and must
+        be a different person (`SELF_APPROVAL`, 403). A model that is not
+        external is refused (`NOT_EXTERNAL`, 409). Studio must tell people
+        apart (`studio.auth.mode` oidc), else 409. A model that already has
+        the approval is returned as it is.
+      responses:
+        '200':
+          description: The declaration with its approval.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Model' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
   /v1/outcome-types:
     get:
       tags: [profiles]
@@ -3079,7 +3117,7 @@ components:
     ModelInput:
       type: object
       required: [kind, locality, pinnedModel]
-      description: 'A model declaration as a request takes it. `name` may be left out (the path gives it) and `version` is not used (Studio assigns it); the other members are those of `spec/model.schema.json`.'
+      description: 'A model declaration as a request takes it. `name` may be left out (the path gives it) and `version` is not used (Studio assigns it); `externalApproval` is refused, Studio records it; the other members are those of `spec/model.schema.json`.'
       properties:
         name: { type: string }
         version: { type: integer }

@@ -28,6 +28,8 @@
             "NOT_FOUND",
             "METHOD_NOT_ALLOWED",
             "FORBIDDEN",
+            "SELF_APPROVAL",
+            "NOT_EXTERNAL",
             "CONFLICT",
             "INVALID_POLICY",
             "TESTS_FAILED",

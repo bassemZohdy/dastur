@@ -82,7 +82,9 @@ A classifier leaf names the evaluator, the input field it sends (`classify.text`
 
 ## 4. External models and approval
 
-A model with `locality: external` sends data outside your boundary. A policy may use it only when its declaration has `externalApproval: {requestedBy, approvedBy, review?}` with two different people, as `agentEnforcement` does (ADR-033). Without it the policy does not compile (`MODEL_EXTERNAL_APPROVAL`). Jev is hosted by TypeSafe AI, so it is external; put the data-handling terms in `notes`.
+A model with `locality: external` sends data outside your boundary. A policy may use it only when its declaration has `externalApproval: {requestedBy, approvedBy, review?}` with two different people, as `agentEnforcement` does (ADR-033). Without it the policy does not compile (`MODEL_EXTERNAL_APPROVAL`).
+
+Studio records the approval; a declaration cannot bring it. `PUT /v1/models/{name}` and an import refuse a declaration that has `externalApproval` (`EXTERNAL_APPROVAL`), so one author cannot approve a model by writing two names. A person with the `review` permission who is not the identity that stored the latest version calls `POST /v1/models/{name}/approve-external`; Studio stores a new version with `requestedBy` (who stored the version) and `approvedBy` (the caller). The same person gets `SELF_APPROVAL` (403), and an internal model `NOT_EXTERNAL` (409). A changed declaration is a new version without the approval and has to be approved again; the same declaration put again changes nothing. An export of this Studio imports back with its approvals, because the same declaration with the same approval is unchanged; into another Studio an approval is refused, so approve there. Jev is hosted by TypeSafe AI, so it is external; put the data-handling terms in `notes`.
 
 ## 5. Reload, and what makes it refuse
 

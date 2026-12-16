@@ -27,6 +27,8 @@ const (
 	CodeMalformed    = "MALFORMED_REQUEST"
 	CodeUnauth       = "UNAUTHENTICATED"
 	CodeForbidden    = "FORBIDDEN"
+	CodeSelfApproval = "SELF_APPROVAL"
+	CodeNotExternal  = "NOT_EXTERNAL"
 	CodeNotFound     = "NOT_FOUND"
 	CodeConflict     = "CONFLICT"
 	CodeTooLarge     = "REQUEST_TOO_LARGE"

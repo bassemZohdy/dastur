@@ -1,10 +1,12 @@
 package studio
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 	"testing"
 
+	"github.com/bassemZohdy/dastur/core/authn/authntest"
 	"github.com/bassemZohdy/dastur/core/bundle"
 	"github.com/bassemZohdy/dastur/core/registry"
 )
@@ -174,14 +176,6 @@ func TestPublishIsRefusedWhenTheModelDoesNotAllow(t *testing.T) {
 		c.do("PUT", "/v1/models/scripted-classifier", screenerModel(func(m map[string]any) { m["locality"] = "external" }))
 		refused("an external model", "needs-approval", "MODEL_EXTERNAL_APPROVAL")
 
-		// With the approval, the same policy publishes.
-		c.do("PUT", "/v1/models/scripted-classifier", screenerModel(func(m map[string]any) {
-			m["locality"] = "external"
-			m["externalApproval"] = map[string]any{"requestedBy": "alice", "approvedBy": "bob"}
-		}))
-		if s, m := publishIt(t, c, "needs-approval"); s != 201 {
-			t.Errorf("approved: %d %v", s, m)
-		}
 	})
 }
 
@@ -234,6 +228,156 @@ func TestExportAndImportCarryModels(t *testing.T) {
 		old := `{"format":"dastur.export/v1","exportedAt":"2026-12-01T00:00:00Z","policies":[],"outcomeTypes":[],"namespaces":[],"environments":["dev"]}`
 		if s, rep, _, raw := b.do("POST", "/v1/import", old); s != 200 || len(rep["models"].([]any)) != 0 {
 			t.Errorf("an older file: %d %s", s, raw)
+		}
+	})
+}
+
+// externalStudio is a Studio that tells people apart, with an external model
+// stored by dana and a policy that uses it.
+func externalStudio(t *testing.T, store Store) (dana, rae, sam client) {
+	t.Helper()
+	iss := authntest.New(oidcAudience)
+	t.Cleanup(iss.Close)
+	_, c := newStudio(t, store, "DASTUR_STUDIO_AUTH_MODE=oidc", "DASTUR_STUDIO_AUTH_OIDC_ISSUER="+iss.URL, "DASTUR_STUDIO_AUTH_OIDC_AUDIENCE="+oidcAudience)
+	c.token = ""
+	dana, rae, sam = c.as(iss, "dana", "author", "publisher"), c.as(iss, "rae", "reviewer"), c.as(iss, "sam", "author", "reviewer")
+	if s, _, _, raw := dana.do("PUT", "/v1/models/scripted-classifier", screenerModel(func(m map[string]any) { m["locality"] = "external" })); s != 200 {
+		t.Fatalf("put: %d %s", s, raw)
+	}
+	if s, m, _, _ := dana.do("POST", "/v1/policies", map[string]any{"document": screener(t, "needs-approval", "prompt-injection", "toxicity")}); s != 201 {
+		t.Fatalf("create: %d %v", s, m)
+	}
+	return
+}
+
+func TestExternalApprovalIsNeverTakenFromTheBody(t *testing.T) {
+	eachStore(t, func(t *testing.T, store Store) {
+		dana, _, _ := externalStudio(t, store)
+		with := screenerModel(func(m map[string]any) {
+			m["locality"] = "external"
+			m["externalApproval"] = map[string]any{"requestedBy": "alice", "approvedBy": "bob"}
+		})
+		s, m, _, raw := dana.do("PUT", "/v1/models/scripted-classifier", with)
+		if s != 422 || !strings.Contains(string(raw), "EXTERNAL_APPROVAL") || !strings.Contains(string(raw), "/externalApproval") {
+			t.Fatalf("a declaration with an approval: %d %v", s, m)
+		}
+		if _, m, _, _ := dana.do("GET", "/v1/models/scripted-classifier", nil); m["version"] != float64(1) || m["externalApproval"] != nil {
+			t.Errorf("nothing stored: %v", m)
+		}
+		// Neither does import take one for a model this Studio does not have
+		// with that approval.
+		env := map[string]any{"format": FormatExport, "policies": []any{}, "outcomeTypes": []any{}, "models": []any{with}}
+		with["name"] = "scripted-classifier"
+		_, rep, _, raw := dana.do("POST", "/v1/import", env)
+		if !strings.Contains(string(raw), "EXTERNAL_APPROVAL") || rep["applied"] == true {
+			t.Errorf("import: %s", raw)
+		}
+		if _, m, _, _ := dana.do("GET", "/v1/models/scripted-classifier", nil); m["externalApproval"] != nil {
+			t.Errorf("import approved it: %v", m)
+		}
+	})
+}
+
+func TestExternalModelIsApprovedByAnotherPerson(t *testing.T) {
+	eachStore(t, func(t *testing.T, store Store) {
+		dana, rae, sam := externalStudio(t, store)
+		publish := func() int { s, _, _, _ := dana.do("POST", "/v1/policies/needs-approval/publish", nil); return s }
+		if s, _, _, raw := dana.do("POST", "/v1/policies/needs-approval/publish", nil); s < 400 || !strings.Contains(string(raw), "MODEL_EXTERNAL_APPROVAL") {
+			t.Fatalf("before the approval: %d %s", s, raw)
+		}
+
+		// Whoever stored the version cannot approve it, even with the role.
+		if s, m, _, _ := dana.do("POST", "/v1/models/scripted-classifier/approve-external", nil); s != 403 {
+			t.Errorf("an author without the role: %d %v", s, m)
+		}
+		if s, m, _, _ := rae.do("POST", "/v1/models/nothing-here/approve-external", nil); s != 404 {
+			t.Errorf("an unknown model: %d %v", s, m)
+		}
+
+		// A different person who may review records both names, as a new version.
+		s, m, _, raw := rae.do("POST", "/v1/models/scripted-classifier/approve-external", nil)
+		a, _ := m["externalApproval"].(map[string]any)
+		if s != 200 || m["version"] != float64(2) || a["requestedBy"] != "dana" || a["approvedBy"] != "rae" {
+			t.Fatalf("approve: %d %s", s, raw)
+		}
+		conforms(t, "model", api+"Model", raw)
+		if s := publish(); s != 201 {
+			t.Errorf("after the approval: %d", s)
+		}
+		// Asking again changes nothing.
+		if s, m, _, _ := sam.do("POST", "/v1/models/scripted-classifier/approve-external", nil); s != 200 || m["version"] != float64(2) {
+			t.Errorf("again: %d %v", s, m)
+		}
+		if s, m, _, _ := sam.do("GET", "/v1/audit", nil); s == 200 && !strings.Contains(fmt.Sprint(m), "model.approve-external") {
+			t.Errorf("not audited: %v", m)
+		}
+
+		// The same declaration again keeps the approval; a changed one is a
+		// new version without it and has to be approved again.
+		external := func(m map[string]any) { m["locality"] = "external" }
+		if s, m, _, _ := dana.do("PUT", "/v1/models/scripted-classifier", screenerModel(external)); s != 200 || m["version"] != float64(2) || m["externalApproval"] == nil {
+			t.Errorf("same again: %d %v", s, m)
+		}
+		changed := screenerModel(func(m map[string]any) { external(m); m["notes"] = "changed" })
+		if s, m, _, _ := dana.do("PUT", "/v1/models/scripted-classifier", changed); s != 200 || m["version"] != float64(3) || m["externalApproval"] != nil {
+			t.Fatalf("changed: %d %v", s, m)
+		}
+		doc := screener(t, "needs-approval", "prompt-injection", "toxicity")
+		doc["description"] = "again"
+		if s, m, _, _ := dana.do("PUT", "/v1/policies/needs-approval/draft", map[string]any{"document": doc}); s != 200 {
+			t.Fatalf("draft: %d %v", s, m)
+		}
+		if s, _, _, raw := dana.do("POST", "/v1/policies/needs-approval/publish", nil); s < 400 || !strings.Contains(string(raw), "MODEL_EXTERNAL_APPROVAL") {
+			t.Errorf("approval dropped: %d %s", s, raw)
+		}
+		// The one who stored version 3 cannot approve it; the approver of
+		// version 2 stored nothing since, so can.
+		if s, m, _, _ := dana.do("POST", "/v1/models/scripted-classifier/approve-external", nil); s != 403 {
+			t.Errorf("self: %d %v", s, m)
+		}
+		if s, m, _, _ := rae.do("POST", "/v1/models/scripted-classifier/approve-external", nil); s != 200 || m["version"] != float64(4) {
+			t.Errorf("rae: %d %v", s, m)
+		}
+	})
+}
+
+func TestSelfApprovalAndInternalModels(t *testing.T) {
+	eachStore(t, func(t *testing.T, store Store) {
+		iss := authntest.New(oidcAudience)
+		t.Cleanup(iss.Close)
+		_, c := newStudio(t, store, "DASTUR_STUDIO_AUTH_MODE=oidc", "DASTUR_STUDIO_AUTH_OIDC_ISSUER="+iss.URL, "DASTUR_STUDIO_AUTH_OIDC_AUDIENCE="+oidcAudience)
+		c.token = ""
+		both := c.as(iss, "dana", "author", "reviewer")
+		other := c.as(iss, "rae", "reviewer")
+		both.do("PUT", "/v1/models/ext", screenerModel(func(m map[string]any) { m["locality"] = "external" }))
+		both.do("PUT", "/v1/models/int", screenerModel(nil))
+		if s, m, _, _ := both.do("POST", "/v1/models/ext/approve-external", nil); s != 403 || code(m) != "SELF_APPROVAL" {
+			t.Errorf("self approval: %d %v", s, m)
+		}
+		if s, m, _, _ := other.do("POST", "/v1/models/int/approve-external", nil); s != 409 || code(m) != "NOT_EXTERNAL" {
+			t.Errorf("internal: %d %v", s, m)
+		}
+		if s, m, _, _ := other.do("POST", "/v1/models/ext/approve-external", nil); s != 200 {
+			t.Errorf("another person: %d %v", s, m)
+		}
+	})
+}
+
+func TestApprovedModelRoundTripsThroughExportAndImport(t *testing.T) {
+	eachStore(t, func(t *testing.T, store Store) {
+		dana, rae, _ := externalStudio(t, store)
+		rae.do("POST", "/v1/models/scripted-classifier/approve-external", nil)
+		s, _, _, file := dana.do("GET", "/v1/export", nil)
+		if s != 200 || !strings.Contains(string(file), "approvedBy") {
+			t.Fatalf("export: %d %s", s, file)
+		}
+		s, rep, _, raw := dana.do("POST", "/v1/import", json.RawMessage(file))
+		if s != 200 || strings.Contains(string(raw), "EXTERNAL_APPROVAL") {
+			t.Fatalf("import into the same Studio: %d %s", s, raw)
+		}
+		_ = rep
+		if _, m, _, _ := dana.do("GET", "/v1/models/scripted-classifier", nil); m["version"] != float64(2) || m["externalApproval"] == nil {
+			t.Errorf("the approval stays: %v", m)
 		}
 	})
 }

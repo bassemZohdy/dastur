@@ -978,6 +978,19 @@ func Handler(s *Service, o HandlerOptions) http.Handler {
 		d, e := s.PutModel(r.Context(), name, in)
 		return 200, d, e
 	})
+	// The approval of an external model: a second person with the review
+	// permission, who did not store the latest version.
+	api("POST /v1/models/{id}/approve-external", PermReview, func(_ http.ResponseWriter, r *http.Request) (int, any, *Error) {
+		name := r.PathValue("id")
+		if !validID(name) {
+			return 0, nil, errf(CodeNotFound, "there is no model '%s'", name)
+		}
+		if !identityOf(r.Context()).CanEverywhere(PermReview) {
+			return 0, nil, errf(CodeForbidden, "this needs the permission '%s' without a namespace limit: a model is shared by every namespace", PermReview)
+		}
+		d, e := s.ApproveExternalModel(r.Context(), name)
+		return 200, d, e
+	})
 	// Export and import of policies (TASK-031). An export is what the
 	// caller may read; an import creates drafts and never publishes.
 	exported := func(w http.ResponseWriter, r *http.Request, ids []string, filename string) (int, any, *Error) {

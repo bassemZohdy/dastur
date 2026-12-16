@@ -3,8 +3,10 @@ package studio
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"reflect"
+	"strings"
 
 	"github.com/bassemZohdy/dastur/core"
 	"github.com/bassemZohdy/dastur/core/model"
@@ -111,6 +113,15 @@ func parseModel(name string, raw json.RawMessage) (*model.Declaration, *Error) {
 	return d, nil
 }
 
+// refuseApproval is the finding for a declaration that brings its own
+// approval. Studio records it when a different person approves (ADR-033's
+// pattern for agentEnforcement), so one author cannot approve a model by
+// writing two names.
+func refuseApproval() *Error {
+	return invalid(Validation{Issues: core.Issues{{Severity: "error", Code: "EXTERNAL_APPROVAL", Path: "/externalApproval",
+		Message: "externalApproval is added by Studio when a different person approves the model (POST /v1/models/{name}/approve-external); remove it from the declaration"}}}, "the model declaration")
+}
+
 // sameDeclaration reports whether two declarations say the same, whatever
 // their versions.
 func sameDeclaration(a, b *model.Declaration) bool {
@@ -126,6 +137,9 @@ func (s *Service) PutModel(ctx context.Context, name string, raw json.RawMessage
 	d, e := parseModel(name, raw)
 	if e != nil {
 		return nil, e
+	}
+	if d.ExternalApproval != nil {
+		return nil, refuseApproval()
 	}
 	err := s.Store.Update(ctx, func(tx Tx) error {
 		var err error
@@ -151,12 +165,18 @@ func (s *Service) putModel(ctx context.Context, tx Tx, d *model.Declaration, imp
 		if err != nil {
 			return nil, false, fmt.Errorf("the stored model %s: %w", d.Name, err)
 		}
-		if sameDeclaration(prev, d) {
+		// Putting what the latest version says changes nothing, and keeps
+		// its approval; anything else is a new version without one.
+		same := *prev
+		if d.ExternalApproval == nil {
+			same.ExternalApproval = nil
+		}
+		if sameDeclaration(&same, d) {
 			return prev, false, nil
 		}
 		d.Version = prev.Version + 1
 	}
-	if err := tx.PutModel(d.Name, d.Version, mustJSONBytes(d)); err != nil {
+	if err := tx.PutModel(d.Name, d.Version, actorOf(ctx), mustJSONBytes(d)); err != nil {
 		return nil, false, err
 	}
 	details := map[string]any{"model": d.Name, "version": d.Version, "kind": d.Kind, "locality": d.Locality, "disabled": d.Disabled}
@@ -225,6 +245,22 @@ func (s *Service) importModels(ctx context.Context, tx Tx, models []json.RawMess
 			if err != nil {
 				return nil, problems, err
 			}
+			// An approval is kept only when this Studio already has the
+			// same declaration with the same approval (an export of this
+			// Studio coming back); it is never taken from a file otherwise.
+			if d.ExternalApproval != nil {
+				prev, perr := (*model.Declaration)(nil), error(nil)
+				if cur != nil {
+					prev, perr = model.Parse(cur)
+				}
+				if perr != nil || prev == nil || !sameDeclaration(prev, d) {
+					e := refuseApproval()
+					r.Action, r.Message = TypeInvalid, fmt.Sprintf("%s: %v", e.Message, e.Details["issues"])
+					problems = true
+					out = append(out, r)
+					continue
+				}
+			}
 			if cur != nil && opt.OnExisting != OnExistingReplace {
 				prev, perr := model.Parse(cur)
 				switch {
@@ -254,4 +290,62 @@ func (s *Service) importModels(ctx context.Context, tx Tx, models []json.RawMess
 		out = append(out, r)
 	}
 	return out, problems, nil
+}
+
+// ActionModelApprove is the audit action of the approval of an external model.
+const ActionModelApprove = "model.approve-external"
+
+// ApproveExternalModel records the approval of an external model by the
+// caller, as a new version: the person who stored the latest version asked
+// for it, the caller approves it, and they must be different people. A later
+// change to the declaration is a new version without the approval.
+func (s *Service) ApproveExternalModel(ctx context.Context, name string) (*model.Declaration, *Error) {
+	var out *model.Declaration
+	err := s.Store.Update(ctx, func(tx Tx) error {
+		cur, err := tx.Model(name)
+		if err != nil {
+			return err
+		}
+		if cur == nil {
+			return errf(CodeNotFound, "there is no model '%s'", name)
+		}
+		prev, err := model.Parse(cur)
+		if err != nil {
+			return fmt.Errorf("the stored model %s: %w", name, err)
+		}
+		if prev.Locality != "external" {
+			return errf(CodeNotExternal, "model '%s' is internal; only an external model needs an approval", name)
+		}
+		if prev.ExternalApproval != nil {
+			out = prev
+			return nil
+		}
+		if !s.PeopleKnown {
+			return errf(CodeConflict, "approving a model needs a second person; with a shared token or without authentication Studio cannot tell people apart (studio.auth.mode oidc)")
+		}
+		author, err := tx.ModelAuthor(name)
+		if err != nil {
+			return err
+		}
+		actor := actorOf(ctx)
+		if author == "" || strings.EqualFold(author, actor) {
+			return errf(CodeSelfApproval, "you stored this version of '%s'; it needs the approval of a second person", name)
+		}
+		d := *prev
+		d.Version = prev.Version + 1
+		d.ExternalApproval = &model.Approval{RequestedBy: author, ApprovedBy: actor}
+		if err := tx.PutModel(name, d.Version, actor, mustJSONBytes(&d)); err != nil {
+			return err
+		}
+		out = &d
+		return s.audit(ctx, tx, ActionModelApprove, "", map[string]any{"model": name, "version": d.Version, "requestedBy": author, "approvedBy": actor})
+	})
+	if err != nil {
+		var e *Error
+		if errors.As(err, &e) {
+			return nil, e
+		}
+		return nil, internal(err)
+	}
+	return out, nil
 }
