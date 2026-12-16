@@ -1,8 +1,8 @@
 // The form view of a policy document. It edits the same JSON the raw view
 // shows; nothing is kept outside the document.
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useId, useRef, useState } from 'preact/hooks';
 import { api } from './api';
-import type { Doc, Issue, SharedOutcomeType } from './api';
+import type { Doc, Issue, ModelDeclaration, SharedOutcomeType } from './api';
 import { Field, IssueList, JsonField, OutcomeField, SelectField, TextField, issuesUnder } from './fields';
 import { ConditionBuilder, TableEditor, firstOutcome, newTable } from './builder';
 
@@ -227,6 +227,56 @@ function Rule(props: { rule: Doc; index: number; count: number; outcomeType: Doc
   );
 }
 
+
+// ---- declared models ---------------------------------------------------------
+
+// The declarations Studio knows, for the evaluator leaf to pick from. Read
+// once in a few seconds however many leaves are on screen; a caller who may
+// not read models gets none, and every leaf then works by name as before.
+let modelsRead: { at: number; models: Promise<ModelDeclaration[]> } | undefined;
+function readModels(): Promise<ModelDeclaration[]> {
+  if (!modelsRead || Date.now() - modelsRead.at > 3000) modelsRead = { at: Date.now(), models: api.listModels().catch((): ModelDeclaration[] => []) };
+  return modelsRead.models;
+}
+function useModels(): ModelDeclaration[] {
+  const [models, setModels] = useState<ModelDeclaration[]>([]);
+  useEffect(() => { let live = true; readModels().then(m => { if (live) setModels(m); }); return () => { live = false; }; }, []);
+  return models;
+}
+
+// The labels a system-one model answers (the rules of core/models.go): a
+// question by its id, and for a choice or a scale question:option or
+// question:level.
+export function modelLabels(m: ModelDeclaration): string[] {
+  const out: string[] = [];
+  for (const q of m.questions ?? []) {
+    if (q.type === 'choice') for (const o of q.options ?? []) out.push(`${q.id}:${o}`);
+    else if (q.type === 'scale') for (const l of q.levels ?? []) out.push(`${q.id}:${l}`);
+    else out.push(q.id);
+  }
+  return out;
+}
+
+const MODES: { value: string; label: string }[] = [
+  { value: 'indeterminate', label: 'Indeterminate: the decision cannot be made (recommended)' },
+  { value: 'skip', label: 'Skip: this rule does not apply' },
+  { value: 'fixed', label: 'Fixed: this rule answers with a stated outcome' },
+  { value: 'fallback', label: 'Fallback: ask another evaluator of the same type' },
+];
+
+// stateText is the field list of params.state as the text of its input.
+function StateField(props: { value: unknown; onChange: (names: string[]) => void }) {
+  const shown = Array.isArray(props.value) ? props.value.filter(x => typeof x === 'string').join(', ') : '';
+  const [text, setText] = useState(shown);
+  const last = useRef(shown);
+  useEffect(() => { if (shown !== last.current) { last.current = shown; setText(shown); } }, [shown]);
+  return (
+    <TextField label="Input fields to send" code value={text} placeholder="amount, channel"
+      hint="Names of the input fields the model gets as its state, separated by commas. Nothing else of the input is sent."
+      onChange={v => { setText(v); const names = v.split(',').map(x => x.trim()).filter(Boolean); last.current = names.join(', '); props.onChange(names); }} />
+  );
+}
+
 // A place in the rules where an evaluator outside the policy is asked: an
 // external engine, a classifier or an agent.
 function Evaluator(props: { node: Doc; index: number; count: number; outcomeType: Doc | undefined; issues: Issue[]; prioritized?: boolean; change: (fn: (r: Doc) => void) => void; move: (by: number) => void; remove: () => void }) {
@@ -235,12 +285,58 @@ function Evaluator(props: { node: Doc; index: number; count: number; outcomeType
   const type: string = typeof node.type === 'string' ? node.type : '';
   const classify: Doc | undefined = isObject(node.classify) ? node.classify : undefined;
   const labels: Doc[] = classify && Array.isArray(classify.labels) ? classify.labels.filter(isObject) : [];
-  const extra = [isObject(node.params) ? 'parameters' : '', isObject(node.breaker) ? 'its own circuit breaker' : ''].filter(Boolean);
+  const models = useModels();
+  const listId = useId();
+  const name = typeof node.evaluator === 'string' ? node.evaluator : '';
+  const decl = models.find(m => m.name === name);
+  const labelOptions = decl?.kind === 'system-one' ? modelLabels(decl) : [];
+  const params: Doc | undefined = isObject(node.params) ? node.params : undefined;
+  const hasState = decl?.kind === 'system-one' || (params !== undefined && 'state' in params);
+  const otherParams = params ? Object.keys(params).filter(k => k !== 'state') : [];
+  const extra = otherParams.length ? ['parameters'] : [];
+  const breaker: Doc = isObject(node.breaker) ? node.breaker : {};
+  const unavailable: Doc = isObject(node.onUnavailable) ? node.onUnavailable : {};
+  const mode = typeof unavailable.mode === 'string' ? unavailable.mode : 'indeterminate';
+  const setBreaker = (patch: (b: Doc) => void) => props.change(r => { const b: Doc = isObject(r.breaker) ? r.breaker : {}; patch(b); if (Object.keys(b).length) r.breaker = b; else delete r.breaker; });
+  // Picking a declared model copies its defaults into the leaf. Nothing
+  // links the leaf to the declaration afterwards: the document holds values.
+  const pick = (modelName: string) => {
+    const m = models.find(x => x.name === modelName);
+    if (!m) return;
+    props.change(r => {
+      r.evaluator = m.name;
+      r.type = m.kind === 'llm' ? 'agent' : 'classifier';
+      const d = m.defaults ?? {};
+      if (d.timeout) r.timeout = d.timeout;
+      if (d.breaker) r.breaker = JSON.parse(JSON.stringify(d.breaker)); else delete r.breaker;
+      if (d.onUnavailable !== undefined && d.onUnavailable !== null) {
+        const o: Doc = typeof d.onUnavailable === 'string' ? { mode: d.onUnavailable } : JSON.parse(JSON.stringify(d.onUnavailable));
+        if (o.mode === 'fixed' && o.outcome === undefined) o.outcome = props.outcomeType?.closed ?? firstOutcome({ outcomeType: props.outcomeType });
+        if (o.mode === 'fallback' && o.fallback === undefined) o.fallback = '';
+        r.onUnavailable = o;
+      } else delete r.onUnavailable;
+      if (r.type !== 'classifier') delete r.classify;
+      else if (!isObject(r.classify)) {
+        const first = modelLabels(m)[0] ?? '';
+        r.classify = { text: '', labels: [{ label: first, atLeast: 0.8, then: { outcome: props.outcomeType?.closed ?? firstOutcome({ outcomeType: props.outcomeType }) } }] };
+      }
+    });
+  };
   return (
     <fieldset class={props.issues.some(i => i.severity === 'error') ? 'rule has-error' : props.issues.length ? 'rule has-warning' : 'rule'}>
       <legend>{title} <span class="chip">evaluator</span></legend>
       <div class="grid">
         <TextField label="Rule id" code value={node.id ?? ''} hint="Shown in the trace of every decision." onChange={v => props.change(r => { r.id = v; })} />
+        {models.length > 0 && (
+          <Field label="Declared model" hint="Picking one fills the type, the time to wait, the circuit breaker and what happens when it does not answer from the declaration. The values are copied into this rule; changing them here does not change the declaration.">
+            {id => (
+              <select id={id} value={decl ? decl.name : ''} onChange={e => pick((e.target as HTMLSelectElement).value)}>
+                <option value="">{decl || name === '' ? 'Choose a model, or type a name below' : 'None: this evaluator has no declaration'}</option>
+                {models.map(m => <option key={m.name} value={m.name}>{`${m.name} (${m.kind}, version ${m.version})`}</option>)}
+              </select>
+            )}
+          </Field>
+        )}
         <TextField label="Evaluator" code value={typeof node.evaluator === 'string' ? node.evaluator : ''}
           hint="The name the runtime knows it by. A runtime that does not have it refuses the policy."
           onChange={v => props.change(r => { r.evaluator = v; })} />
@@ -260,6 +356,45 @@ function Evaluator(props: { node: Doc; index: number; count: number; outcomeType
             onChange={v => props.change(r => { const n = Number(v); if (v.trim() !== '' && Number.isInteger(n)) r.priority = n; else delete r.priority; })} />
         )}
       </div>
+      <div class="grid">
+        <TextField label="Circuit breaker: failures in a row" code value={breaker.failures === undefined ? '' : String(breaker.failures)} placeholder="5"
+          hint="After this many failures the evaluator is not asked for the cooldown. Empty: the default."
+          onChange={v => setBreaker(b => { const n = Number(v); if (v.trim() !== '' && Number.isInteger(n)) b.failures = n; else delete b.failures; })} />
+        <TextField label="Circuit breaker: cooldown" code value={typeof breaker.cooldown === 'string' ? breaker.cooldown : ''} placeholder="10s"
+          hint="For example 10s. Empty: the default."
+          onChange={v => setBreaker(b => { if (v.trim()) b.cooldown = v.trim(); else delete b.cooldown; })} />
+        <SelectField label="When it does not answer" value={mode} options={MODES}
+          hint="It fails, times out, gives a bad answer, its circuit is open, or none is bound."
+          onChange={v => props.change(r => {
+            const o: Doc = { mode: v };
+            if (v === 'fixed') o.outcome = props.outcomeType?.closed ?? firstOutcome({ outcomeType: props.outcomeType });
+            if (v === 'fallback') o.fallback = '';
+            r.onUnavailable = o;
+          })} />
+        {mode === 'fixed' && (
+          <>
+            <OutcomeField label="Outcome when it does not answer" outcomeType={props.outcomeType} value={unavailable.outcome}
+              onChange={v => props.change(r => { r.onUnavailable.outcome = v; })} />
+            <TextField label="Reason when it does not answer" value={typeof unavailable.reason === 'string' ? unavailable.reason : ''}
+              onChange={v => props.change(r => { if (v) r.onUnavailable.reason = v; else delete r.onUnavailable.reason; })} />
+          </>
+        )}
+        {mode === 'fallback' && (
+          <TextField label="Fallback evaluator" code value={typeof unavailable.fallback === 'string' ? unavailable.fallback : ''} list={`${listId}-fallback`}
+            hint={`The name of one other evaluator of the same type${type ? ` (${type})` : ''}, not this one.`}
+            onChange={v => props.change(r => { r.onUnavailable.fallback = v.trim(); })} />
+        )}
+        {hasState && (
+          <StateField value={params?.state} onChange={names => props.change(r => { r.params = { ...(isObject(r.params) ? r.params : {}), state: names }; })} />
+        )}
+      </div>
+      <datalist id={`${listId}-fallback`}>
+        {models.filter(m => m.name !== name && (m.kind === 'llm' ? 'agent' : 'classifier') === type).map(m => <option key={m.name} value={m.name} />)}
+      </datalist>
+      <datalist id={`${listId}-labels`}>
+        {labelOptions.map(l => <option key={l} value={l} />)}
+      </datalist>
+      {decl && labelOptions.length > 0 && <p class="section-note">Labels of {decl.name}: {labelOptions.join(', ')}</p>}
       {type === 'classifier' && (classify ? (
         <div class="classify">
           <div class="grid">
@@ -270,7 +405,7 @@ function Evaluator(props: { node: Doc; index: number; count: number; outcomeType
           <p class="section-note">The classifier returns a score from 0 to 1 for each label. The first line whose score is at least its threshold decides; when none does, this rule does not apply.</p>
           {labels.map((l, i) => (
             <div class="grid label-row" key={i}>
-              <TextField label={`Label ${i + 1}`} code value={typeof l.label === 'string' ? l.label : ''} placeholder="toxicity"
+              <TextField label={`Label ${i + 1}`} code value={typeof l.label === 'string' ? l.label : ''} placeholder="toxicity" list={`${listId}-labels`}
                 onChange={v => props.change(r => { r.classify.labels[i].label = v; })} />
               <TextField label={`Score of label ${i + 1} is at least`} code value={l.atLeast === undefined ? '' : String(l.atLeast)} placeholder="0.8"
                 onChange={v => props.change(r => { const n = Number(v); if (v.trim() !== '' && Number.isFinite(n)) r.classify.labels[i].atLeast = n; else delete r.classify.labels[i].atLeast; })} />
