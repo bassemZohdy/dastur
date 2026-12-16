@@ -21,8 +21,9 @@ error, as it is for the guardrail.
 Only `admission.k8s.io/v1` is served. The TLS, the size limit and the request
 timeout are those of the listener. The listener's size limit must be at
 least the size of the largest object the API server sends, which is about
-1.5 MiB with the default etcd limit (to verify against a cluster in
-FEAT-011.5).
+1.5 MiB with the default etcd limit. Checked in a kind cluster (FEAT-011.5): a
+ConfigMap of 1.048 MB is over the default of 1 MiB and is refused with a 413
+under `failurePolicy: Fail`, so the example manifest sets 4 MiB.
 
 ## Request
 
@@ -263,10 +264,11 @@ Studio. The modes are:
   configuration (see "AdmissionConfiguration for mTLS").
 - **`bearer`.** The listener's `apiKey` mode, which expects
   `Authorization: Bearer <key>`. The API server sends a token only if the
-  kubeconfig it reads has one (to verify, see "What is not verified").
+  kubeconfig it reads has one. Checked in a kind cluster (FEAT-011.5): the
+  `token` of the kubeconfig user is sent and accepted.
 - **`jwt`.** The API server sends a JWT from an issuer that Verdict trusts,
   in the same way as `bearer`. A kubeconfig token is static, so the cluster
-  owner must rotate it (to verify in FEAT-011.5).
+  owner must rotate it. Not run in a cluster.
 - **`none`.** No authentication. Verdict refuses this mode on a
   non-loopback address unless the acknowledgment of ADR-041 is set. It is
   for local tests only.
@@ -279,8 +281,9 @@ has to come from the admission configuration described below.
 
 A `ValidatingWebhookConfiguration` in the cluster names the service and
 the rules. Verdict's own configuration names the policy. The example below
-uses placeholder values; the port, namespace and selector label are to
-verify against a cluster in FEAT-011.5.
+uses placeholder values; the port, namespace and selector label were
+checked against a cluster in FEAT-011.5 (see `deploy/kubernetes/admission-webhook.yaml`,
+which the CI job installs).
 
 ```yaml
 apiVersion: admissionregistration.k8s.io/v1
@@ -294,7 +297,7 @@ webhooks:
         name: verdict
         namespace: verdict-system
         path: /admission/v1/review
-        port: 8443
+        port: 443          # the port of the Service, which maps it to Verdict's 8443
       caBundle: "<base64-encoded CA certificate that signed the Verdict serving certificate>"
     rules:
       - apiGroups: ["apps"]
@@ -314,7 +317,7 @@ webhooks:
         - key: kubernetes.io/metadata.name
           operator: NotIn
           values: ["kube-system", "verdict-system"]
-    sideEffects: None            # see "Dry run": Verdict writes a decision record on a dry run
+    sideEffects: None            # see "Dry run"
     admissionReviewVersions: ["v1"]
 ```
 
@@ -368,18 +371,20 @@ current-context: verdict
 
 The client certificate must chain to the CA in the listener's
 `mtls.clientCaFile`. The `users` name is how the API server matches the
-credentials to the webhook host; the wildcard form is to verify (FEAT-011.5).
+credentials to the webhook host: `<service>.<namespace>.svc` for a service.
+Checked in a kind cluster (FEAT-011.5): the exact name and the wildcard form
+`*.verdict-system.svc` both work, and the kubeconfig needs only `users`.
 
 ## Dry run
 
 A request with `dryRun: true` gets the same answer as any other request,
 with the same HTTP status. Its decision record carries `dryRun: true`. The
 record is written even though no object is stored (ADR-042, open point 6;
-the owner left this draft standing). Because a record is
-written, `sideEffects: None` may be the wrong value; `NoneOnDryRun` is the
-value that describes a webhook that writes on a dry run. The example uses
-`None` as the brief asked, and the value is to verify against the API
-server's dry-run rules (FEAT-011.5).
+the owner left this draft standing). A decision record is a
+log and not a change to cluster state, so `sideEffects: None` is the right
+value (`NoneOnDryRun` is also accepted). Checked in a kind cluster
+(FEAT-011.5): with `None` the API server sends `--dry-run=server` requests
+to Verdict and gets the same answers.
 
 ## What the mapping loses
 
@@ -407,28 +412,39 @@ the policy for what must not be kept, or leave inputs out of the records
 
 ## What is not verified
 
-- **No real cluster.** Nothing in this contract has run against a Kubernetes
-  API server. The adapter is not built yet, and its tests use recorded
-  AdmissionReview JSON. The kind CI job of FEAT-011.5 is the first check.
+- **A real cluster.** The kind job of FEAT-011.5
+  (`deploy/kubernetes/ci/admission-test.sh`, Kubernetes 1.36.1) runs the
+  adapter against a real API server: mTLS and bearer authentication, an
+  admitted and a refused pod, a dry run, a warning, the size limit, and
+  `failurePolicy` with Verdict stopped. It does not cover `jwt`, a managed
+  cluster, or more than one Verdict replica.
 - **The request field name.** ADR-042 lists `requestKind` among the input
   fields, and the owner's brief lists `kind`. This contract passes `kind`
   only, which is the AdmissionRequest field for the object's kind. Whether
   `requestKind` is also needed (for a request converted by `matchPolicy`)
-  is to verify in FEAT-011.3.
+  is to verify in FEAT-011.3. In the kind run (FEAT-011.5) the `kind` seen
+  by the policy was the object's own (`Pod`, `v1`), as sent; `requestKind`
+  was not looked at, because the adapter does not pass it, and it differs
+  from `kind` only for a request converted through `matchPolicy: Equivalent`.
 - **Error codes.** `INDETERMINATE` and `ESCALATE` are used here as ADR-042
   maps them, but `error.schema.json` does not list them yet.
 - **The kubeconfig user name** that matches the webhook host in
-  `kubeConfigFile`, and whether a kubeconfig `token` is accepted for the
-  `bearer` and `jwt` modes. To verify in FEAT-011.5.
-- **`sideEffects`.** `None` or `NoneOnDryRun`, given the decision record on
-  a dry run. To verify (see "Dry run").
-- **The `namespaceSelector` label.** `kubernetes.io/metadata.name` is the
-  name label the API server sets on namespaces, and the example depends on
-  it. To verify.
-- **The service port and path** of the example, and the size limit of
-  about 1.5 MiB. To verify.
-- **How `kubectl` shows the status message and the warnings.** To verify
-  in FEAT-011.5.
+  `kubeConfigFile`: `<service>.<namespace>.svc` or the wildcard
+  `*.<namespace>.svc`, both checked. A kubeconfig `token` is accepted for
+  `bearer` (checked); for `jwt` it is the same mechanism and was not run.
+- **`sideEffects`.** `None`, checked: the API server sends a dry run to the
+  webhook and the answer is the same as for the real request.
+- **The `namespaceSelector` label.** `kubernetes.io/metadata.name` is set by
+  the API server on every namespace (checked on 1.36.1), and a pod in an
+  excluded namespace is not sent to Verdict.
+- **The service port and path** of the example (`443`, mapped to 8443, and
+  `/admission/v1/review`), checked. The size limit: the default of 1 MiB is
+  too small for a large object, the manifest sets 4 MiB (checked).
+- **How `kubectl` shows the status message and the warnings.** A refusal
+  prints `Error from server: admission webhook "<name>" denied the request:
+  <reason>` (`error when creating "STDIN":` is added for `kubectl apply`),
+  and a warning prints as `Warning: advice: <reason>`, before the object's
+  `created` line.
 - **The mode names.** `bearer` is the listener's `apiKey` mode, and the
   setting names of FEAT-011.3 may differ. This contract uses the names of
   the owner's brief.

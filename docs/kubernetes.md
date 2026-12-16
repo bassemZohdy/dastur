@@ -111,6 +111,96 @@ The operator's `Role` grants `patch` on `policies`, because it adds and removes 
 
 `ValidatingAdmissionPolicy` is generally available from Kubernetes 1.30. A cluster older than that cannot enforce the policy (the apply is refused or the policy does nothing), and there the operator's role can still patch a spec: grant it only in the namespaces it watches. `deploy/kubernetes/ci/test.sh` checks that, with the policy installed, the operator still adds its finalizer and publishes the example, and that a spec patch made with `kubectl --as=system:serviceaccount:policies:policy-operator` is refused.
 
+## Verdict as an admission webhook
+
+Verdict can be the validating webhook of the cluster: the API server asks it whether it may store a pod (or any object), and a policy answers (FEAT-011, [ADR-042](adr/042-kubernetes-admission-adapter.md), contract in [spec/admission.md](../spec/admission.md)). `deploy/kubernetes/admission-webhook.yaml` is the example: the namespace `verdict-system`, a Verdict `Deployment`, its `Service`, and the `ValidatingWebhookConfiguration`. `deploy/kubernetes/ci/admission-test.sh` installs exactly that file in a kind cluster, and the policies it uses are `deploy/kubernetes/ci/admission-pod-guard.policy.json` (a pod must carry the label `owner`) and `admission-config-advice.policy.json` (the same rule, advisory, for ConfigMaps).
+
+```
+$ kubectl -n demo run unowned --image=registry.k8s.io/pause:3.10
+Error from server: admission webhook "admission.verdict.dastur.dev" denied the request: A pod must carry the label owner
+$ kubectl -n demo run owned --labels=owner=alice --image=registry.k8s.io/pause:3.10
+pod/owned created
+$ kubectl -n demo create configmap plain --from-literal=a=b      # an advisory policy
+Warning: advice: A ConfigMap should carry the label owner
+configmap/plain created
+```
+
+The text after `denied the request:` is the policy's reason, and a warning of an advisory policy is printed by `kubectl` as it is.
+
+### Install
+
+1. Publish the policies the adapter maps to (here `pod-guard` and `config-advice`) in Studio, so that Verdict's bundle has them. Verdict is configured with the policy for every resource that the map does not name (`verdict.interfaces.http.admission.policy`) and a map for the others (`verdict.interfaces.http.admission.policies`, for example `configmaps=config-advice`).
+2. Make the certificates (below) and the secrets `verdict-tls` and `verdict-sync` in `verdict-system`.
+3. Replace the image, the Studio URL and `__CA_BUNDLE__` in `admission-webhook.yaml` (the base64 of `ca.crt`), and apply it.
+4. For mTLS, give the API server the admission configuration (below). The cluster has to be started with it, or its API server restarted: it is read only at start.
+
+### Registration
+
+- **Service and path.** `clientConfig.service` names the `Service` and the path `/admission/v1/review`. `port` is the port of the Service (443 is the default, and the Service maps it to Verdict's 8443); the API server always calls over HTTPS and checks the serving certificate against `<service>.<namespace>.svc` and the `caBundle`.
+- **Rules.** `pods` and `configmaps` on `CREATE` and `UPDATE`, scope `Namespaced`. A policy whose answer depends on `object` must not be bound to `DELETE`, which does not send it. `matchPolicy: Equivalent` makes the API server convert a request in another version of a matched resource, and `admissionReviewVersions: ["v1"]` is required: Verdict answers `admission.k8s.io/v1` only.
+- **`namespaceSelector`.** `kubernetes.io/metadata.name NotIn [kube-system, verdict-system, ...]`. The API server puts that label on every namespace (checked on 1.36.1), so no label has to be added. Leave out `kube-system` and Verdict's own namespace, and the namespace of Studio if it is in the cluster: if Verdict is down, the cluster must still be able to start it again, and a webhook that has to admit its own pods deadlocks.
+- **`sideEffects: None`.** A server-side dry run is sent to the webhook only when `sideEffects` is `None` or `NoneOnDryRun`; with `Some` or `Unknown` the API server refuses the dry run. Verdict writes a decision record on a dry run (marked `dryRun: true`), which is a log and not a change to any cluster state, so `None` is the right value. A server-side dry run gets the same answer as the real request (checked).
+- **`timeoutSeconds`.** 10, and the API server allows at most 30. It must be longer than Verdict's own `requestTimeout` (default 2 s).
+
+### failurePolicy and an outage
+
+When Verdict cannot give an answer (it is stopped, unreachable, too slow, or answers an HTTP error such as `INDETERMINATE` with the default `onIndeterminate: error`), the API server applies the webhook's `failurePolicy`:
+
+| `failurePolicy` | Verdict is down | Choose it when |
+|---|---|---|
+| `Fail` | Every matched write is refused: `failed calling webhook "...": failed to call webhook: ... connection refused` (an `InternalError`). The pods that exist go on running; nothing new can be created, and a controller that needs a pod waits. | The policy is a control that must not be skipped. Run at least two replicas, and keep Verdict's namespace out of the selector. |
+| `Ignore` | The writes are admitted, as if there were no webhook, and the policy is not applied. | The policy is advice, or a gap of a few minutes is better than a stopped cluster. |
+
+Both were checked: with Verdict scaled to zero a pod with the label was refused under `Fail` and a pod without it was admitted under `Ignore`. `onIndeterminate`, `onEscalate` and `onShadowOnly` (see [configuration](configuration.md)) set what Verdict itself answers when a policy cannot decide, so that `deny` or `allow-with-warning` can replace the HTTP error and the `failurePolicy`.
+
+### Certificates
+
+The webhook needs a serving certificate for `verdict.verdict-system.svc` (the name of the Service, with `.svc` and `.svc.cluster.local` as subject alternative names) and a CA the API server trusts, which goes base64 into `caBundle`. The script makes them with `openssl req -x509` for the CA and `openssl x509 -req -extfile` for the certificate (extended key usage `serverAuth`); in a cluster use cert-manager or your own CA, and rotate the certificate before it expires: an expired certificate is a failed call, so `failurePolicy` decides. Verdict reads the certificate files at start, so a rotation is a restart.
+
+### Authentication
+
+The API server sends no credentials unless its admission configuration says so. The listener's `auth.mode` decides what Verdict accepts; the script runs both of the first two against a real API server.
+
+- **`mtls` (recommended).** The API server presents a client certificate that chains to `auth.mtls.clientCaFile`. The decision record's caller is `mtls:<certificate CN>`.
+- **`apiKey` (bearer).** The kubeconfig of the API server gives the user a `token`, and the API server sends it as `Authorization: Bearer`. Verdict accepts it in `apiKey` mode. The token is static, so rotating it means editing the file and restarting the API server.
+- **`jwt`.** The same as a bearer token, with a token from an issuer Verdict trusts. Not run in a cluster; a static kubeconfig token expires with the JWT, so it is not a good fit.
+
+Both need the API server to read an `AdmissionConfiguration` file, given to `kube-apiserver` as `--admission-control-config-file`, with the plugin `ValidatingAdmissionWebhook` and a `kubeConfigFile`:
+
+```yaml
+apiVersion: apiserver.config.k8s.io/v1
+kind: AdmissionConfiguration
+plugins:
+  - name: ValidatingAdmissionWebhook
+    configuration:
+      apiVersion: apiserver.config.k8s.io/v1
+      kind: WebhookAdmissionConfiguration
+      kubeConfigFile: /etc/kubernetes/admission/verdict-kubeconfig.yaml
+```
+
+```yaml
+apiVersion: v1
+kind: Config
+users:
+  - name: "verdict.verdict-system.svc"      # <service>.<namespace>.svc; "*.verdict-system.svc" works too
+    user:
+      client-certificate: /etc/kubernetes/admission/apiserver-client.pem
+      client-key: /etc/kubernetes/admission/apiserver-client-key.pem
+      # token: <bearer token>               # instead, for apiKey mode
+```
+
+The kubeconfig needs only `users`: no `clusters` or `contexts` (the address comes from the webhook). The user name is how the API server picks the credentials, by the host of the webhook (`<service>.<namespace>.svc` for a service, `host[:port]` for a URL); the files must be readable inside the API server's container. The script's kind configuration mounts a directory into the node and adds it to the API server pod with a kubeadm `extraVolumes` patch. A managed cluster usually does not let you set `--admission-control-config-file`; there the API server sends no credentials, so limit who may reach Verdict with a network policy or a mesh, or use `none` only on an address you have acknowledged (ADR-041).
+
+### Size
+
+The API server sends the whole object, and on an `UPDATE` the old one too. Verdict's `interfaces.http.maxRequestBytes` defaults to 1 MiB: a ConfigMap of 1.048 MB (under Kubernetes' own limit of 1 MiB) is over it, Verdict answers 413, and the API server shows `the server responded with the status code 413` under `failurePolicy: Fail`. The manifest sets 4 MiB, which covers an object at etcd's limit of about 1.5 MiB and an `UPDATE` with its old object; both were checked at 4 MiB and 1 MiB.
+
+### Verified here
+
+`deploy/kubernetes/ci/admission-test.sh` ran (kind v0.32.0, Kubernetes 1.36.1, stand-in images built from the repository's binaries) for `AUTH=mtls`, `AUTH=bearer`, and the wildcard user name. It checks: a pod with `owner` admitted, one without refused with the policy's message (`kubectl run` and `kubectl apply`), the same answers for `--dry-run=server`, the warning of an advisory policy, the refusal at the size limit and the admission after raising it, the excluded namespace not asked, and `Fail` refusing and `Ignore` admitting with Verdict stopped. The CI job `admission` runs it on Kubernetes 1.36.1.
+
+Not verified: a `jwt` token in a cluster; `requestKind` (the adapter passes `kind`, which is the object's type in the version the rule matched; a request converted through `matchPolicy: Equivalent` carries the original in `requestKind`, which the policy does not see); Kubernetes 1.37; a cluster where the API server is not started with the admission configuration (managed clusters); rotation of the certificates under load; more than one Verdict replica behind the Service (the script runs one).
+
 ## Limits
 
 - **One replica.** There is no leader election. Two replicas would each ask Studio for the same thing; Studio answers the second that nothing changed, but this is not a tested way to run it.
