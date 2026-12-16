@@ -376,6 +376,7 @@ body:
       timeout: 200ms              # required; at most 30s
       params: { package: tools/risk }
       breaker: { failures: 5, cooldown: 10s }
+      onUnavailable: { mode: indeterminate }   # the default; see below
 ```
 
 The evaluator gets the input of the decision and the leaf's `params`, and
@@ -401,6 +402,25 @@ apply as they do for a rule that fails:
 | `EVALUATOR_UNAVAILABLE` | The circuit is open, or the runtime has no evaluator bound to the leaf. | An evaluator is not available |
 | `INVALID_OUTCOME` | The outcome it returned is not of the policy's outcome type. | as for a rule |
 
+`onUnavailable` says what the leaf is when its evaluator does not answer.
+"Does not answer" is every cause in the table above except a text that
+cannot be sent (`INVALID_INPUT`): `EVALUATOR_ERROR` (including a score
+outside 0 to 1), `EVALUATOR_TIMEOUT`, `EVALUATOR_UNAVAILABLE` (an open
+circuit, an evaluator that is unbound or disabled) and `INVALID_OUTCOME`.
+
+| `mode` | The leaf is |
+|---|---|
+| `indeterminate` (default, also when `onUnavailable` is absent) | `I`, with the cause above: fail closed |
+| `skip` | `N`: the leaf does not apply |
+| `fixed` | `F` with `outcome` (of the policy's outcome type) and `reason` |
+| `fallback` | the answer of the evaluator named in `fallback`, asked first; if it does not answer either, `I` with the first cause. One level: the fallback has no `onUnavailable` of its own, and a breaker of its own |
+
+Where the answer is `onUnavailable`'s, the trace node has `unavailable:
+true` and `unavailableCause`, the cause of the failure; under `fallback`
+its `evaluator` is the one that answered. `skip` can turn a failing
+evaluator into an allow when the combinators around it let `N` through:
+a policy where that must not happen keeps `indeterminate`.
+
 Circuit breaker: after `failures` failed calls in a row (default 5) the
 leaf is not called for `cooldown` (default 10s) and is `I` at once. After
 the cooldown one call is let through; if it answers, the leaf is called
@@ -416,6 +436,9 @@ Rules, each with its code:
 | `EVALUATOR_TIMEOUT` | `timeout` and `breaker.cooldown` are durations such as `200ms` or `2s`; `timeout` is at most 30s. |
 | `EVALUATOR_AS_BODY` | A leaf is a child of a rule set, not the whole body, so that the policy says what happens when the evaluator does not decide. |
 | `EVALUATOR_PARAMS` | The leaf's `params` are ones the evaluator can work with. What each kind of evaluator takes is in [evaluator-protocol.md](evaluator-protocol.md). |
+| `UNAVAILABLE_FIXED_OUTCOME` | `onUnavailable.mode: fixed` has an `outcome`, and it is of the policy's outcome type. |
+| `UNAVAILABLE_FALLBACK_SELF` | The `fallback` is not the leaf's own evaluator. |
+| `UNAVAILABLE_FALLBACK_TYPE` | `mode: fallback` names an evaluator, and it is of the same `type` as the leaf. |
 | `AGENT_MODE`, `AGENT_ORDER`, `AGENT_APPROVAL` | The rules for a leaf of type `agent`; see [Agent leaves](#agent-leaves). |
 
 ### Agent leaves

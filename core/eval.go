@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"reflect"
 	"strings"
 	"time"
 
@@ -25,6 +26,7 @@ type result struct {
 	reason      string
 	obligations []map[string]any
 	scores      map[string]float64 // of a classifier leaf
+	modelID     string             // the model that answered, when the evaluator says
 	// by: for FIRED, the ids of the rules the outcome comes from.
 	by []string
 	// for INDETERMINATE
@@ -207,7 +209,23 @@ func evalReference(n *node, in evalInput, trace *[]TraceNode) result {
 func (p *Policy) evalLeaf(n *node, in evalInput, trace *[]TraceNode) result {
 	l := n.leaf
 	res := p.askLeaf(n, in)
-	tn := TraceNode{Rule: n.id, Status: res.status, Error: res.message, Evaluator: l.name, EvaluatorType: l.typ, Scores: res.scores}
+	tn := TraceNode{Rule: n.id, Evaluator: l.name, EvaluatorType: l.typ}
+	if l.unavail != nil && failedToAnswer(res) {
+		// The answer of the node is onUnavailable's, and the trace says so.
+		cause := res.cause
+		var from *leafEval
+		var unavailableAnswer bool
+		if res, from, unavailableAnswer = p.answerUnavailable(n, in, res); unavailableAnswer {
+			tn.Unavailable, tn.UnavailableCause, tn.Evaluator = true, cause, from.name
+			l = from
+		} else if l.unavail.mode == "fallback" {
+			tn.FallbackTried = true
+		}
+	}
+	if l.decl != nil {
+		tn.ModelName, tn.ModelVersion, tn.ModelID = l.decl.Name, l.decl.Version, res.modelID
+	}
+	tn.Status, tn.Error, tn.Scores = res.status, res.message, res.scores
 	*trace = append(*trace, tn)
 	if res.status == Fired {
 		res.by = []string{n.id}
@@ -220,7 +238,7 @@ func (p *Policy) askLeaf(n *node, in evalInput) result {
 	ind := func(cause, format string, a ...any) result {
 		return result{status: Indeterminate, cause: cause, rule: n.id, message: fmt.Sprintf(format, a...)}
 	}
-	req := evaluator.Request{Policy: p.ID, Version: p.Version, Node: n.id, Input: in.raw, Params: l.params}
+	req := evaluator.Request{Policy: p.ID, Version: p.Version, Node: n.id, Input: in.raw, Params: l.params, Declaration: l.declMap}
 	if c := l.classify; c != nil {
 		// A text that is not there is not labelled, and the classifier is
 		// not asked: the leaf does not apply.
@@ -232,21 +250,29 @@ func (p *Policy) askLeaf(n *node, in evalInput) result {
 		if red := p.redaction; red != nil && isText && text != "" && pick(red.Input(in.raw), c.text) != at {
 			return ind(CauseInvalidInput, "the text to classify, input.%s, is redacted by the policy", strings.Join(c.text, "."))
 		}
+		// The fields a System One model is sent are checked the same way.
+		fields, bad := l.stateFields(p.redaction, in.raw)
+		if bad != "" {
+			return ind(CauseInvalidInput, "the field input.%s that the model is sent is redacted by the policy", bad)
+		}
 		switch {
 		case at == nil || (isText && text == ""):
 			return result{status: NotApplicable}
 		case !isText:
 			return ind(CauseInvalidInput, "the text to classify, input.%s, is not a string", strings.Join(c.text, "."))
 		}
-		req.Input, req.Text, req.Labels = nil, text, c.labels
+		req.Input, req.Text, req.Labels = fields, text, c.labels
 	}
 	parent := in.ctx
 	if parent == nil {
 		parent = context.Background()
 	}
-	ev, standIn := l.ev, false
+	ev, standIn := l.current(), false
 	if e, params, ok := evaluator.StandInFor(parent, n.id); ok {
 		ev, req.Params, standIn = e, params, true
+	}
+	if l.disabled && !standIn {
+		return ind(CauseEvaluatorUnavailable, "model %s is disabled", l.name)
 	}
 	if ev == nil {
 		return ind(CauseEvaluatorUnavailable, "evaluator %s is not available here", l.name)
@@ -282,7 +308,8 @@ func (p *Policy) askLeaf(n *node, in evalInput) result {
 		a.err = l.classify.checkScores(a.res.Scores)
 	}
 	if a.err != nil {
-		if !standIn {
+		// A call its caller cancelled says nothing about the evaluator.
+		if !standIn && !errors.Is(parent.Err(), context.Canceled) {
 			l.record(false, time.Now())
 		}
 		if errors.Is(a.err, context.DeadlineExceeded) || ctx.Err() == context.DeadlineExceeded {
@@ -302,10 +329,10 @@ func (p *Policy) askLeaf(n *node, in evalInput) result {
 		}
 		for _, r := range c.rules {
 			if scores[r.label] >= r.atLeast {
-				return result{status: Fired, outcome: r.outcome, reason: r.reason, obligations: r.obligations, scores: scores}
+				return result{status: Fired, outcome: r.outcome, reason: r.reason, obligations: r.obligations, scores: scores, modelID: a.res.Model}
 			}
 		}
-		return result{status: NotApplicable, scores: scores}
+		return result{status: NotApplicable, scores: scores, modelID: a.res.Model}
 	}
 	switch a.res.Status {
 	case evaluator.NotApplicable:
@@ -318,6 +345,34 @@ func (p *Policy) askLeaf(n *node, in evalInput) result {
 		return result{status: Fired, outcome: outcome, reason: a.res.Reason, obligations: a.res.Obligations}
 	}
 	return ind(CauseEvaluatorError, "evaluator %s answered with the status %q, which is not FIRED or NOT_APPLICABLE", l.name, a.res.Status)
+}
+
+// stateFields is the input a classifier leaf is sent. Only a System One
+// model gets any: the fields its params.state names, each of which must
+// pass the redaction the text passes (ADR-032). Any other classifier gets
+// nil. When a field is redacted, its name is returned.
+func (l *leafEval) stateFields(red *Redaction, raw map[string]any) (map[string]any, string) {
+	if l.decl == nil || l.decl.Kind != "system-one" {
+		return nil, ""
+	}
+	names, _ := l.params["state"].([]any)
+	var safe map[string]any
+	if red != nil {
+		safe = red.Input(raw)
+	}
+	out := map[string]any{}
+	for _, f := range names {
+		name, _ := f.(string)
+		v, ok := raw[name]
+		if !ok {
+			continue
+		}
+		if red != nil && !reflect.DeepEqual(safe[name], v) {
+			return nil, name
+		}
+		out[name] = v
+	}
+	return out, ""
 }
 
 // checkScores says what is wrong with the scores a classifier returned: a
@@ -334,6 +389,20 @@ func (c *classify) checkScores(scores map[string]float64) error {
 		}
 	}
 	return nil
+}
+
+// current is the evaluator the leaf is bound to now: looked up by name at
+// each call, because bindings can be replaced while a policy is active. nil
+// when there is none, or when it is not of the type the policy states.
+func (l *leafEval) current() evaluator.Evaluator {
+	if l.res == nil {
+		return nil
+	}
+	ev, ok := l.res.Evaluator(l.name)
+	if !ok || ev.Capabilities().Type != l.typ {
+		return nil
+	}
+	return ev
 }
 
 // allow says whether the leaf's evaluator may be asked now. While the

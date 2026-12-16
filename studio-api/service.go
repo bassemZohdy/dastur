@@ -27,6 +27,8 @@ const (
 	CodeMalformed    = "MALFORMED_REQUEST"
 	CodeUnauth       = "UNAUTHENTICATED"
 	CodeForbidden    = "FORBIDDEN"
+	CodeSelfApproval = "SELF_APPROVAL"
+	CodeNotExternal  = "NOT_EXTERNAL"
 	CodeNotFound     = "NOT_FOUND"
 	CodeConflict     = "CONFLICT"
 	CodeTooLarge     = "REQUEST_TOO_LARGE"
@@ -100,6 +102,9 @@ type (
 		Bundle      string    `json:"bundle"`
 		Mode        string    `json:"mode"`
 		agentReview bool      // dry run: publishing lets an agent leaf enforce and needs a review
+		// ModelChanges lists the model declarations that this publish
+		// brings, changes or takes out of the bundle of the environment.
+		ModelChanges []string `json:"modelChanges,omitempty"`
 	}
 	VersionView struct {
 		VersionSummary
@@ -710,13 +715,17 @@ func (s *Service) publishChecked(ctx context.Context, tx Tx, id string, revision
 	if err != nil {
 		return nil, err
 	}
+	changes, err := s.modelChanges(tx, env, bundleRaw)
+	if err != nil {
+		return nil, err
+	}
 	if issues, err := s.referrerNamespaceIssues(tx, env, active, id, doc); err != nil {
 		return nil, err
 	} else if len(issues) > 0 {
 		return nil, invalid(Validation{Issues: issues}, "the change")
 	}
 	if dryRun {
-		return &VersionSummary{ID: id, Version: next, Mode: fmt.Sprint(doc["mode"]), agentReview: agentReview}, nil
+		return &VersionSummary{ID: id, Version: next, Mode: fmt.Sprint(doc["mode"]), agentReview: agentReview, ModelChanges: changes}, nil
 	}
 	stable, err := tx.CurrentBundle(env)
 	if err != nil {
@@ -761,6 +770,9 @@ func (s *Service) publishChecked(ctx context.Context, tx Tx, id string, revision
 		return nil, err
 	}
 	details := map[string]any{"version": next, "environment": env, "bundle": hash, "revision": draft.Revision, "testCases": len(cases), "mode": doc["mode"]}
+	if len(changes) > 0 {
+		details["modelChanges"] = changes
+	}
 	if share < 100 {
 		details["rolloutShare"] = share
 	}
@@ -773,7 +785,7 @@ func (s *Service) publishChecked(ctx context.Context, tx Tx, id string, revision
 	if err := s.audit(ctx, tx, ActionPublish, id, details); err != nil {
 		return nil, err
 	}
-	return &VersionSummary{ID: id, Version: next, PublishedAt: now, Bundle: hash, Mode: fmt.Sprint(doc["mode"])}, nil
+	return &VersionSummary{ID: id, Version: next, PublishedAt: now, Bundle: hash, Mode: fmt.Sprint(doc["mode"]), ModelChanges: changes}, nil
 }
 
 // errAgentReview: the draft has an agent leaf and mode enforce, and the

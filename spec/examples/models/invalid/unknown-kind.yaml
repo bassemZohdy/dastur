@@ -1,0 +1,8 @@
+name: fraud-signal
+version: 3
+kind: classifier
+locality: internal
+pinnedModel: jev-1.14.0
+questions:
+  - id: is-fraud
+    type: yes-no

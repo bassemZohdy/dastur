@@ -40,7 +40,7 @@ func stores(t *testing.T) map[string]Store {
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, table := range []string{"dastur_drafts", "dastur_bundles", "dastur_audit", "dastur_profiles", "dastur_runtimes", "dastur_reviews", "dastur_decisions", "dastur_rollouts", "dastur_outcome_types", "dastur_retired", "dastur_settings"} {
+		for _, table := range []string{"dastur_drafts", "dastur_bundles", "dastur_audit", "dastur_profiles", "dastur_runtimes", "dastur_reviews", "dastur_decisions", "dastur_rollouts", "dastur_outcome_types", "dastur_models", "dastur_retired", "dastur_settings"} {
 			if _, err := pg.db.Exec("TRUNCATE " + table); err != nil {
 				t.Fatal(err)
 			}

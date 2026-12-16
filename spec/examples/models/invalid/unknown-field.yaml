@@ -1,0 +1,9 @@
+name: fraud-signal
+version: 3
+kind: system-one
+locality: internal
+pinnedModel: jev-1.14.0
+endpoint: https://api.example.test
+questions:
+  - id: is-fraud
+    type: yes-no

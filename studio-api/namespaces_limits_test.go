@@ -169,3 +169,86 @@ namespaces:
 		}
 	})
 }
+
+// onUnavailable can name a fallback evaluator, and that one is asked when
+// the first does not answer: the allowlist of the namespace covers it, in
+// the policy and in the policies it refers to.
+func TestNamespaceAllowlistSeesTheFallbackEvaluator(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "namespaces.yaml")
+	if err := os.WriteFile(file, []byte(`
+namespaces:
+  - id: limited
+    constraints:
+      allowedEvaluators: [scripted-agent]
+`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	eachStore(t, func(t *testing.T, store Store) {
+		_, c := newStudio(t, store, "DASTUR_STUDIO_NAMESPACES_FILE="+file)
+		withFallback := func(name string) map[string]any {
+			d := agentPolicy(t, "advisory")
+			d["namespace"] = "limited"
+			rules := d["body"].(map[string]any)["rules"].([]any)
+			rules[1].(map[string]any)["onUnavailable"] = map[string]any{"mode": "fallback", "fallback": name}
+			return d
+		}
+		got := fmt.Sprint(issuesOf(t, c, withFallback("sneaky-agent")))
+		if !strings.Contains(got, "NAMESPACE_CONSTRAINT /body/rules/1/onUnavailable/fallback") {
+			t.Errorf("a fallback that is not allowed: %s", got)
+		}
+		if got := fmt.Sprint(issuesOf(t, c, withFallback("scripted-agent"))); strings.Contains(got, "NAMESPACE_CONSTRAINT") {
+			t.Errorf("an allowed fallback: %s", got)
+		}
+	})
+}
+
+// A namespace that says what an undecidable policy answers is not undone by
+// onUnavailable: skip hides the failure, and fixed answers by itself.
+func TestNamespaceIndeterminateOutcomeCoversOnUnavailable(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "namespaces.yaml")
+	if err := os.WriteFile(file, []byte(`
+namespaces:
+  - id: failclosed
+    constraints:
+      indeterminateOutcome: [DENY]
+`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	eachStore(t, func(t *testing.T, store Store) {
+		_, c := newStudio(t, store, "DASTUR_STUDIO_NAMESPACES_FILE="+file)
+		with := func(u map[string]any) map[string]any {
+			d := agentPolicy(t, "advisory")
+			d["namespace"] = "failclosed"
+			d["onIndeterminate"] = map[string]any{"outcome": "DENY"}
+			d["body"].(map[string]any)["rules"].([]any)[1].(map[string]any)["onUnavailable"] = u
+			return d
+		}
+		for name, tc := range map[string]struct {
+			u   map[string]any
+			bad bool
+		}{
+			"skip is refused":                 {map[string]any{"mode": "skip"}, true},
+			"fixed with another outcome":      {map[string]any{"mode": "fixed", "outcome": "ALLOW"}, true},
+			"fixed with the accepted one":     {map[string]any{"mode": "fixed", "outcome": "DENY"}, false},
+			"indeterminate":                   {map[string]any{"mode": "indeterminate"}, false},
+			"fallback keeps it INDETERMINATE": {map[string]any{"mode": "fallback", "fallback": "scripted-agent"}, false},
+		} {
+			got := fmt.Sprint(issuesOf(t, c, with(tc.u)))
+			if has := strings.Contains(got, "NAMESPACE_CONSTRAINT"); has != tc.bad {
+				t.Errorf("%s: %s", name, got)
+			}
+		}
+		holder := with(map[string]any{"mode": "skip"})
+		holder["id"] = "holder"
+		delete(holder, "namespace")
+		mustPublish(t, c, holder)
+		d := agentPolicy(t, "advisory")
+		d["id"] = "referrer"
+		d["namespace"] = "failclosed"
+		d["onIndeterminate"] = map[string]any{"outcome": "DENY"}
+		d["body"] = map[string]any{"kind": "ruleSet", "combinator": "first-match", "rules": []any{refTo("r", "holder")}}
+		if got := fmt.Sprint(issuesOf(t, c, d)); !strings.Contains(got, "NAMESPACE_CONSTRAINT") {
+			t.Errorf("a referenced policy that skips an unavailable leaf: %s", got)
+		}
+	})
+}

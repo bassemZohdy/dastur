@@ -41,6 +41,10 @@ func run() error {
 	hup := make(chan os.Signal, 1)
 	signal.Notify(hup, syscall.SIGHUP)
 	go cfg.ReloadLoop(ctx, hup, 5*time.Second, config.FromProcess, rt.Log())
+	// The evaluators file too: on SIGHUP, and when it changes.
+	hupEvaluators := make(chan os.Signal, 1)
+	signal.Notify(hupEvaluators, syscall.SIGHUP)
+	go rt.WatchEvaluators(ctx, hupEvaluators)
 	var failed error
 	select {
 	case <-ctx.Done():

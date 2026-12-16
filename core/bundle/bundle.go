@@ -7,6 +7,7 @@
 //
 //	manifest.json                  schema version, environment, sequence, entries with hashes
 //	policies/<id>@<version>.json   the normalized policy document
+//	models/<name>.json             a model declaration (FEAT-021.3), when there are any
 //
 // Entries are sorted, timestamps and owners are zero, and JSON is written
 // with sorted keys. The gzip layer uses stored (uncompressed) blocks: its
@@ -24,12 +25,14 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
 
 	"github.com/bassemZohdy/dastur/core"
 	"github.com/bassemZohdy/dastur/core/engine"
+	"github.com/bassemZohdy/dastur/core/model"
 )
 
 // Manifest schema versions. Version 2 adds the sequence (ADR-022); a
@@ -50,6 +53,9 @@ type Manifest struct {
 	// (ADR-022). Zero means the builder assigned none.
 	Sequence int64   `json:"sequence,omitempty"`
 	Policies []Entry `json:"policies"`
+	// Models lists the model declarations (ID is the name). Absent when the
+	// bundle has none, so such a bundle keeps its bytes and its hash.
+	Models []Entry `json:"models,omitempty"`
 }
 
 // Entry describes one policy file of a bundle.
@@ -87,6 +93,15 @@ func Build(environment string, policies []map[string]any) ([]byte, string, error
 // BuildSequenced is Build for a bundle that takes a place in the order of
 // its environment's bundles. sequence 0 assigns none.
 func BuildSequenced(environment string, sequence int64, policies []map[string]any) ([]byte, string, error) {
+	return BuildFull(environment, sequence, policies, nil)
+}
+
+// BuildFull is BuildSequenced for a bundle that also carries model
+// declarations. Each declaration needs a name and a version; its file is
+// models/<name>.json, so a name appears once. The declarations are listed
+// in the manifest with their hashes, like policies, and so are signed with
+// the bundle.
+func BuildFull(environment string, sequence int64, policies []map[string]any, models []map[string]any) ([]byte, string, error) {
 	if sequence < 0 {
 		return nil, "", fmt.Errorf("bundle: sequence %d is negative", sequence)
 	}
@@ -120,6 +135,29 @@ func BuildSequenced(environment string, sequence int64, policies []map[string]an
 		manifest.Policies = append(manifest.Policies, Entry{ID: id, Version: version, Language: language, File: name, SHA256: hex.EncodeToString(sum[:])})
 		files = append(files, file{name, data})
 	}
+	for _, doc := range models {
+		name, _ := doc["name"].(string)
+		version := intOf(doc["version"])
+		if name == "" || version < 1 {
+			return nil, "", fmt.Errorf("bundle: every model needs a name and a version (got name %q, version %d)", name, version)
+		}
+		file := fmt.Sprintf("models/%s.json", name)
+		if seen[file] {
+			return nil, "", fmt.Errorf("bundle: the model %s is listed twice", name)
+		}
+		seen[file] = true
+		data, err := canonicalJSON(doc)
+		if err != nil {
+			return nil, "", fmt.Errorf("bundle: %s: %w", file, err)
+		}
+		sum := sha256.Sum256(data)
+		manifest.Models = append(manifest.Models, Entry{ID: name, Version: version, File: file, SHA256: hex.EncodeToString(sum[:])})
+		files = append(files, struct {
+			name string
+			data []byte
+		}{file, data})
+	}
+	sort.Slice(manifest.Models, func(i, j int) bool { return manifest.Models[i].ID < manifest.Models[j].ID })
 	sort.Slice(manifest.Policies, func(i, j int) bool {
 		a, b := manifest.Policies[i], manifest.Policies[j]
 		if a.ID != b.ID {
@@ -182,9 +220,38 @@ type Loaded struct {
 	Manifest    Manifest
 	// policies by id, then by version
 	policies map[string]map[int]*core.Policy
+	models   []*model.Declaration
 	active   map[string]int
 	shadows  map[string][]*core.Policy
 	count    int
+}
+
+var notBound = regexp.MustCompile(`there is no evaluator named (\S+) here`)
+
+// UnboundError is the refusal of a bundle whose policies use evaluators
+// (models) this Verdict has no binding for. It names them, nothing else
+// about them: no address, no token.
+type UnboundError struct {
+	Evaluators []string // sorted
+	err        error
+}
+
+func (e *UnboundError) Error() string {
+	return "evaluators not bound here: " + strings.Join(e.Evaluators, ", ") + "; " + e.err.Error()
+}
+func (e *UnboundError) Unwrap() error { return e.err }
+
+// Policies returns the policies that decide or run in shadow: for each id
+// its answering version and its shadow versions.
+func (l *Loaded) Policies() []*core.Policy {
+	var out []*core.Policy
+	for id, versions := range l.policies {
+		if p := versions[l.active[id]]; p != nil {
+			out = append(out, p)
+		}
+		out = append(out, l.shadows[id]...)
+	}
+	return out
 }
 
 // Policy returns one policy. version 0 asks for the active version, which
@@ -207,6 +274,9 @@ func (l *Loaded) Policy(id string, version int) (p *core.Policy, found bool) {
 // order. A policy whose versions are all shadow has an answering version
 // (the highest), which gives no verdict, and no others next to it.
 func (l *Loaded) Shadows(id string) []*core.Policy { return l.shadows[id] }
+
+// Models returns the model declarations of the bundle, sorted by name.
+func (l *Loaded) Models() []*model.Declaration { return l.models }
 
 // Count is the number of policy versions in the bundle.
 func (l *Loaded) Count() int { return l.count }
@@ -311,8 +381,15 @@ func Load(raw []byte, engines engine.Resolver, opts LoadOptions) (*Loaded, error
 	if m.Sequence < 0 || (m.Sequence > 0) != (m.SchemaVersion == SchemaVersionSequenced) {
 		return nil, fmt.Errorf("bundle: manifest schema version %d with sequence %d", m.SchemaVersion, m.Sequence)
 	}
-	if len(files) != len(m.Policies)+1 {
-		return nil, fmt.Errorf("bundle: the archive has %d policy files, the manifest lists %d", len(files)-1, len(m.Policies))
+	seenModels := map[string]bool{}
+	for _, e := range m.Models {
+		if seenModels[e.ID] {
+			return nil, fmt.Errorf("bundle: the manifest lists the model %s twice", e.ID)
+		}
+		seenModels[e.ID] = true
+	}
+	if len(files) != len(m.Policies)+len(m.Models)+1 {
+		return nil, fmt.Errorf("bundle: the archive has %d policy and model files, the manifest lists %d", len(files)-1, len(m.Policies)+len(m.Models))
 	}
 	l := &Loaded{Hash: Hash(raw), Environment: m.Environment, Sequence: m.Sequence, Manifest: m, policies: map[string]map[int]*core.Policy{}, active: map[string]int{}, shadows: map[string][]*core.Policy{}}
 	// Read every document first: a policy may refer to another one, and
@@ -344,11 +421,57 @@ func Load(raw []byte, engines engine.Resolver, opts LoadOptions) (*Loaded, error
 			answering[e.ID] = doc
 		}
 	}
-	linker := &core.Linker{Engines: engines, Options: opts.Compile, Lookup: func(id string) (map[string]any, error) { return answering[id], nil }}
+	for _, e := range m.Models {
+		data, ok := files[e.File]
+		if !ok {
+			return nil, fmt.Errorf("bundle: %s is listed in the manifest but missing", e.File)
+		}
+		if e.File != fmt.Sprintf("models/%s.json", e.ID) {
+			return nil, fmt.Errorf("bundle: manifest entry %s names the file %s", e.ID, e.File)
+		}
+		sum := sha256.Sum256(data)
+		if hex.EncodeToString(sum[:]) != e.SHA256 {
+			return nil, fmt.Errorf("bundle: %s does not match its hash in the manifest", e.File)
+		}
+		d, err := model.Parse(data)
+		if err != nil {
+			return nil, fmt.Errorf("bundle: %s: %w", e.File, err)
+		}
+		if issues := d.Validate(); len(issues) > 0 {
+			var parts []string
+			for _, is := range issues {
+				parts = append(parts, is.Code+" "+is.Path+": "+is.Message)
+			}
+			return nil, fmt.Errorf("bundle: rejected, invalid model %s: %s", e.File, strings.Join(parts, "; "))
+		}
+		if d.Name != e.ID || d.Version != e.Version {
+			return nil, fmt.Errorf("bundle: %s holds %s@%d", e.File, d.Name, d.Version)
+		}
+		l.models = append(l.models, d)
+	}
+	// The declarations travel in the bundle, so what the policies are
+	// checked against is what the bundle holds, whatever the caller set.
+	compile := opts.Compile
+	compile.Models = nil
+	if len(l.models) > 0 {
+		compile.Models = make(map[string]*model.Declaration, len(l.models))
+		for _, d := range l.models {
+			compile.Models[d.Name] = d
+		}
+	}
+	linker := &core.Linker{Engines: engines, Options: compile, Lookup: func(id string) (map[string]any, error) { return answering[id], nil }}
 	var problems []string
+	unbound := map[string]bool{}
 	for _, e := range entries {
 		p, issues := linker.Compile(e.doc)
 		if issues.HasErrors() {
+			for _, is := range issues {
+				if is.Code == "EVALUATOR_NOT_FOUND" {
+					if m := notBound.FindStringSubmatch(is.Message); m != nil {
+						unbound[m[1]] = true
+					}
+				}
+			}
 			problems = append(problems, fmt.Sprintf("%s@%d: %s", e.ID, e.Version, issues.Error()))
 			continue
 		}
@@ -362,7 +485,16 @@ func Load(raw []byte, engines engine.Resolver, opts LoadOptions) (*Loaded, error
 		l.count++
 	}
 	if len(problems) > 0 {
-		return nil, fmt.Errorf("bundle: rejected, %d invalid policies: %s", len(problems), strings.Join(problems, " | "))
+		err := fmt.Errorf("bundle: rejected, %d invalid policies: %s", len(problems), strings.Join(problems, " | "))
+		if len(unbound) > 0 {
+			names := make([]string, 0, len(unbound))
+			for n := range unbound {
+				names = append(names, n)
+			}
+			sort.Strings(names)
+			return nil, &UnboundError{Evaluators: names, err: err}
+		}
+		return nil, err
 	}
 	// The version that answers for a policy is its highest version that is
 	// not in shadow mode. Its shadow versions are evaluated next to it,
@@ -403,27 +535,50 @@ func answers(doc, cur map[string]any) bool {
 	return intOf(doc["version"]) > intOf(cur["version"])
 }
 
-// Sequence reads the sequence of a bundle from its manifest without
-// loading its policies. It is for the builder of the next bundle, which
-// trusts its own store; a runtime uses Load.
-func Sequence(raw []byte) (int64, error) {
+// ModelVersions reads the version of each model declaration a bundle
+// carries from its manifest, by name, without loading anything. It is for
+// the builder of the next bundle, which trusts its own store.
+func ModelVersions(raw []byte) (map[string]int, error) {
+	m, err := readManifest(raw)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]int, len(m.Models))
+	for _, e := range m.Models {
+		out[e.ID] = e.Version
+	}
+	return out, nil
+}
+
+func readManifest(raw []byte) (*Manifest, error) {
 	gz, err := gzip.NewReader(bytes.NewReader(raw))
 	if err != nil {
-		return 0, fmt.Errorf("bundle: not a gzip archive: %w", err)
+		return nil, fmt.Errorf("bundle: not a gzip archive: %w", err)
 	}
 	tr := tar.NewReader(gz)
 	for {
 		hdr, err := tr.Next()
 		if err != nil {
-			return 0, errors.New("bundle: manifest.json is missing")
+			return nil, errors.New("bundle: manifest.json is missing")
 		}
 		if hdr.Name != "manifest.json" {
 			continue
 		}
 		var m Manifest
 		if err := json.NewDecoder(io.LimitReader(tr, 16<<20)).Decode(&m); err != nil {
-			return 0, fmt.Errorf("bundle: manifest.json: %w", err)
+			return nil, fmt.Errorf("bundle: manifest.json: %w", err)
 		}
-		return m.Sequence, nil
+		return &m, nil
 	}
+}
+
+// Sequence reads the sequence of a bundle from its manifest without
+// loading its policies. It is for the builder of the next bundle, which
+// trusts its own store; a runtime uses Load.
+func Sequence(raw []byte) (int64, error) {
+	m, err := readManifest(raw)
+	if err != nil {
+		return 0, err
+	}
+	return m.Sequence, nil
 }

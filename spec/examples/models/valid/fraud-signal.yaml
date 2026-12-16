@@ -1,0 +1,26 @@
+# A system-one model (Jev, TypeSafe AI) declared for fraud signals. Studio
+# ships this declaration in the signed bundle; the node's binding (address,
+# bearer token) stays on the node.
+name: fraud-signal
+version: 3
+kind: system-one
+locality: external
+pinnedModel: jev-1.14.0
+questions:
+  - id: is-fraud
+    type: yes-no
+    instructions: Does the transaction show signs of fraud?
+  - id: channel
+    type: choice
+    instructions: Through which channel was the transaction made?
+    options: [web, mobile, branch]
+defaults:
+  timeout: 800ms
+  breaker: { failures: 5, cooldown: 30s }
+  onUnavailable: indeterminate
+# No externalApproval here: Studio refuses one in a request or a file. It
+# records the approval itself when a different person approves this external
+# model (POST /v1/models/fraud-signal/approve-external with the body
+# {"version": N}, the version they read), and a policy that
+# uses it is refused until then.
+notes: Hosted by TypeSafe AI. Data-handling terms are to be confirmed before approval.

@@ -269,9 +269,17 @@ func (r *Runtime) activate(raw []byte, signature, etag, origin string) error {
 		return errors.New("bundle signature cannot be verified: configure sync.trustedKeys, or explicitly set sync.allowUnsigned for local development")
 	}
 	loaded, err := bundle.Load(raw, r.engines, r.loadOptions)
+	var unbound *bundle.UnboundError
+	if errors.As(err, &unbound) {
+		// Which evaluators are missing is what the operator has to fix,
+		// so it is a metric label too; the names, nothing about them.
+		r.metrics.setOnly("verdict_bundle_unbound_evaluators", labels("evaluators", strings.Join(unbound.Evaluators, ",")), 1)
+		r.log.Warn("the bundle uses evaluators this Verdict has no binding for", "evaluators", unbound.Evaluators)
+	}
 	if err != nil {
 		return err
 	}
+	r.metrics.setOnly("verdict_bundle_unbound_evaluators", labels("evaluators", ""), 0)
 	// A bundle says which environment it was built for, and the signature
 	// covers that. A Verdict that knows its environment takes no other
 	// (ADR-020): a bundle of dev must not start deciding in prod because

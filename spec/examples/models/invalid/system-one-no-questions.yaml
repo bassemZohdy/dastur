@@ -1,0 +1,6 @@
+name: fraud-signal
+version: 3
+kind: system-one
+locality: internal
+pinnedModel: jev-1.14.0
+questions: []

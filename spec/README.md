@@ -11,6 +11,7 @@ validates; the components check their behaviour against it.
 | `output.schema.json` | The output contract |
 | `decide-request.schema.json` | The transport-neutral decide request |
 | `test-cases.schema.json` | Saved test cases of a policy: inputs with the parts of the output the author expects (FR-2.7) |
+| `model.schema.json`, `models.md`, `examples/models/` | A model declaration: kind, locality, pinned version, typed questions and defaults; the binding stays on the node (FEAT-021.2) |
 | `decide-batch-request.schema.json`, `decide-batch-response.schema.json` | The batch envelope: several requests in one call, one result each, in order (FR-4.6) |
 | `error.schema.json`, `error-model.yaml` | The one error model and its mapping to HTTP and gRPC |
 | `roles.yaml` | The roles of Studio and the permissions each holds; every operation of the Studio API names the permission it needs in `x-permission` (ADR-019) |

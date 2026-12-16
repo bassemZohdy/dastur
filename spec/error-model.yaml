@@ -78,6 +78,16 @@ errors:
     scope: studio
     http: 403
     grpc: PERMISSION_DENIED
+  - code: SELF_APPROVAL
+    situation: The caller stored the version of the model they are asked to approve, and nobody approves what they wrote
+    scope: studio
+    http: 403
+    grpc: PERMISSION_DENIED
+  - code: NOT_EXTERNAL
+    situation: An approval is asked for a model that is not external
+    scope: studio
+    http: 409
+    grpc: ABORTED
   - code: CONFLICT
     situation: The resource changed since it was read, or already exists
     scope: studio

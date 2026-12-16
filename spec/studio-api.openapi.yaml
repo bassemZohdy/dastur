@@ -1079,6 +1079,7 @@ paths:
                       - { id: transfer-fee, action: conflict, message: "policy 'transfer-fee' already exists; import with onExisting=skip or replace to go on", tests: 0, issues: [{ severity: error, code: CONFLICT, path: '', message: "policy 'transfer-fee' already exists; import with onExisting=skip or replace to go on" }] }
                     outcomeTypes: []
                     profiles: []
+                    models: []
                     warnings: ["namespace 'pricing' is in the file but not configured here: its policies are invalid here until the operator adds it"]
         '400': { $ref: '#/components/responses/MalformedRequest' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
@@ -1483,6 +1484,161 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+  /v1/models:
+    get:
+      tags: [profiles]
+      operationId: listModels
+      x-permission: read
+      summary: Declared models
+      description: |
+        The model declarations (FEAT-021, `spec/models.md`): the latest
+        version of each model, sorted by name. A declaration says what a
+        model is and what it is asked; where the model is and how to reach
+        it is the node's binding, which Studio never holds. A bundle carries
+        the declarations that the policies in it use.
+
+        The list needs `read` and is not narrowed by namespace: a model is
+        shared by every namespace, so a caller whose role is limited to a
+        namespace sees every declaration, as in `GET /v1/models/{id}`.
+      responses:
+        '200':
+          description: The latest version of every declaration.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [models]
+                properties:
+                  models:
+                    type: array
+                    items: { $ref: '#/components/schemas/Model' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/models/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: The name of the model, as the `evaluator` of a leaf names it.
+        schema: { type: string, pattern: '^[a-z][a-z0-9]*(-[a-z0-9]+)*$', maxLength: 63 }
+    get:
+      tags: [profiles]
+      operationId: getModel
+      x-permission: read
+      summary: The latest version of a declaration
+      responses:
+        '200':
+          description: The declaration.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Model' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [profiles]
+      operationId: putModel
+      x-permission: write
+      summary: Declare a model, as the next version
+      description: |
+        Stores the declaration under the name in the path as the next
+        version of the model (1 for a new one). The version in the body is
+        not used. A declaration that says what the latest version says
+        stores nothing and returns that version, so putting the same file
+        again changes nothing. A model is shared by every namespace, so the
+        caller needs `write` without a namespace limit. The declaration is
+        validated as `core/model` does (`MODEL_*` codes in the issues).
+        A new version reaches an environment with the next publish or
+        promotion that builds its bundle; a policy that uses a question the
+        declaration does not have, or an external model without the
+        approval of two people, is refused at publish with the Core code
+        (`MODEL_QUESTION`, `MODEL_EXTERNAL_APPROVAL`).
+
+        A declaration with `externalApproval` is refused (`EXTERNAL_APPROVAL`
+        at `/externalApproval`): Studio records the approval when a different
+        person approves, with `POST /v1/models/{id}/approve-external`. A
+        declaration that differs from the latest version is stored without
+        the approval, and is approved again.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ModelInput' }
+            examples:
+              fraud-signal:
+                value:
+                  kind: system-one
+                  locality: internal
+                  pinnedModel: jev-1.14.0
+                  questions:
+                    - { id: is-fraud, type: yes-no }
+                  defaults: { timeout: 800ms, onUnavailable: indeterminate }
+      responses:
+        '200':
+          description: The stored declaration, with its version.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Model' }
+        '400': { $ref: '#/components/responses/MalformedRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '413': { $ref: '#/components/responses/RequestTooLarge' }
+        '422': { $ref: '#/components/responses/InvalidPolicy' }
+  /v1/models/{id}/approve-external:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: The name of the model.
+        schema: { type: string, pattern: '^[a-z][a-z0-9]*(-[a-z0-9]+)*$', maxLength: 63 }
+    post:
+      tags: [profiles]
+      operationId: approveExternalModel
+      x-permission: review
+      summary: Approve an external model
+      description: |
+        Records the approval of an external model (ADR-033's pattern, as for
+        `agentEnforcement`): a new version is stored with
+        `externalApproval: {requestedBy, approvedBy}`, where `requestedBy` is
+        the identity that stored the latest version and `approvedBy` is the
+        caller. The caller needs `review` without a namespace limit and must
+        be a different person (`SELF_APPROVAL`, 403). A model that is not
+        external is refused (`NOT_EXTERNAL`, 409). Studio must tell people
+        apart (`studio.auth.mode` oidc), else 409. A model that already has
+        the approval is returned as it is.
+
+        The body names the version the approver read, `{"version": N}`
+        (required, a positive integer; else 422). If the latest stored
+        version is another one, because the author stored a change after
+        the review, the approval is refused (`CONFLICT`, 409, the message
+        names the latest version) and nothing is stored. The check is made
+        in the same transaction as the write.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [version]
+              properties:
+                version:
+                  type: integer
+                  minimum: 1
+                  description: The version of the model that is being approved.
+            example: { version: 1 }
+      responses:
+        '200':
+          description: The declaration with its approval.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Model' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/InvalidPolicy' }
   /v1/outcome-types:
     get:
       tags: [profiles]
@@ -2902,6 +3058,10 @@ components:
               name: { type: string, pattern: '^[a-z][a-z0-9]*(-[a-z0-9]+)*$', maxLength: 63 }
               description: { type: string, maxLength: 2000 }
               definition: { type: object, description: 'The definition as a policy document writes it: `kind`, and `values`, `closed`, `open` or `schema`.' }
+        models:
+          type: array
+          description: 'The model declarations (the latest version of each): all of them in an export of every policy, and in an export of named policies those their leaves name. Imported as the next version of each model when it differs. A reader that does not know the member ignores it.'
+          items: { $ref: '#/components/schemas/Model' }
         profiles:
           type: array
           description: The custom profiles (stored in the Registry), as `PUT /v1/profiles/{id}` takes them. Left out when there are none or they were not asked for. Imported only with `includeProfiles=true`.
@@ -2925,9 +3085,20 @@ components:
     ImportReport:
       type: object
       additionalProperties: false
-      required: [dryRun, applied, policies, outcomeTypes, profiles, warnings]
+      required: [dryRun, applied, policies, outcomeTypes, profiles, models, warnings]
       properties:
         dryRun: { type: boolean }
+        models:
+          type: array
+          description: What was done, or would be, to each declaration of the file. `created` is a new model, `replaced` the next version of one (with `onExisting=replace`), `unchanged` says the same as the latest version, `differs` was left alone (without `replace`). `forbidden` and `invalid` stop the import.
+          items:
+            type: object
+            additionalProperties: false
+            required: [name, action]
+            properties:
+              name: { type: string }
+              action: { enum: [created, replaced, unchanged, differs, forbidden, invalid] }
+              message: { type: string }
         profiles:
           type: array
           description: What was done, or would be, to each custom profile of the file; empty without `includeProfiles`. `forbidden` and `invalid` stop the import.
@@ -2966,6 +3137,49 @@ components:
               name: { type: string }
               action: { enum: [created, exists, differs, forbidden, invalid] }
               message: { type: string }
+    Model:
+      description: A model declaration, as stored (`spec/model.schema.json`).
+      $ref: 'model.schema.json'
+    ModelInput:
+      type: object
+      additionalProperties: false
+      required: [kind, locality, pinnedModel]
+      description: 'A model declaration as a request takes it. `name` may be left out (the path gives it; the route takes up to 63 characters) and `version` is not used (Studio assigns it); `externalApproval` is refused, Studio records it. The members are those of `spec/model.schema.json`.'
+      properties:
+        name: { type: string, pattern: '^[a-z][a-z0-9]*(-[a-z0-9]+)*$', maxLength: 64 }
+        version: { type: integer, minimum: 1 }
+        kind: { enum: [llm, system-one] }
+        locality: { enum: [internal, external] }
+        pinnedModel: { type: string, minLength: 1, maxLength: 64 }
+        questions:
+          type: array
+          maxItems: 64
+          description: Required, at least one, for system-one; an llm declares none.
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, type]
+            properties:
+              id: { type: string, pattern: '^[a-z][a-z0-9]*(-[a-z0-9]+)*$', maxLength: 64 }
+              type: { enum: [yes-no, choice, scale] }
+              instructions: { type: string, maxLength: 1000 }
+              options: { type: array, minItems: 2, maxItems: 32, uniqueItems: true, items: { type: string, minLength: 1, maxLength: 200 } }
+              levels: { type: array, minItems: 2, maxItems: 16, items: { type: string, minLength: 1, maxLength: 200 } }
+        defaults:
+          type: object
+          additionalProperties: false
+          properties:
+            timeout: { type: string, pattern: '^[0-9]+(ms|s)$' }
+            breaker:
+              type: object
+              additionalProperties: false
+              required: [failures]
+              properties:
+                failures: { type: integer, minimum: 1, maximum: 1000 }
+                cooldown: { type: string, pattern: '^[0-9]+(ms|s)$' }
+            onUnavailable: { enum: [indeterminate, skip, fixed, fallback] }
+        disabled: { type: boolean }
+        notes: { type: string, maxLength: 2000 }
     OutcomeType:
       type: object
       additionalProperties: false

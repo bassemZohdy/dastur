@@ -312,6 +312,12 @@ func (s *Service) compileTx(tx Tx, doc map[string]any) (*core.Policy, Validation
 	for name, o := range types {
 		opts.OutcomeTypes[name] = o.definition()
 	}
+	// A leaf is checked against the declarations the bundle will carry
+	// (FEAT-021.5): a question the declaration does not have, an external
+	// model without approval.
+	if opts.Models, _, err = s.declarations(tx); err != nil {
+		return nil, Validation{Issues: core.Issues{{Severity: "error", Code: "INTERNAL", Message: "the model declarations could not be read: " + err.Error()}}}
+	}
 	env := s.firstEnvironment()
 	var active map[string]int
 	linker := &core.Linker{Engines: s.Engines, Options: opts, Lookup: func(id string) (map[string]any, error) {

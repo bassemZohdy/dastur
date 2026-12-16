@@ -183,6 +183,16 @@ var migrations = []string{
 	);`,
 	// What an instance's adapters answer, as it reported it (JSON).
 	`ALTER TABLE dastur_runtimes ADD COLUMN adapters text NOT NULL DEFAULT '';`,
+	// Model declarations (FEAT-021.8): one row for each version of each
+	// model; a version is never changed.
+	`CREATE TABLE dastur_models (
+		name       text NOT NULL,
+		version    integer NOT NULL,
+		document   text NOT NULL,
+		author     text NOT NULL DEFAULT '',
+		created_at timestamptz NOT NULL DEFAULT now(),
+		PRIMARY KEY (name, version)
+	);`,
 }
 
 // advisoryLock serializes migrations and updates across Studio instances.
@@ -995,4 +1005,44 @@ func (t *pgTx) RetiredIDs() ([]string, error) {
 		out = append(out, id)
 	}
 	return out, rows.Err()
+}
+
+func (t *pgTx) Models() ([]json.RawMessage, error) {
+	rows, err := t.tx.QueryContext(t.ctx, `SELECT DISTINCT ON (name) document FROM dastur_models ORDER BY name, version DESC`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []json.RawMessage{}
+	for rows.Next() {
+		var doc string
+		if err := rows.Scan(&doc); err != nil {
+			return nil, err
+		}
+		out = append(out, json.RawMessage(doc))
+	}
+	return out, rows.Err()
+}
+
+func (t *pgTx) Model(name string) (json.RawMessage, error) {
+	var doc string
+	err := t.tx.QueryRowContext(t.ctx, `SELECT document FROM dastur_models WHERE name = $1 ORDER BY version DESC LIMIT 1`, name).Scan(&doc)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	return json.RawMessage(doc), err
+}
+
+func (t *pgTx) ModelAuthor(name string) (string, error) {
+	var author string
+	err := t.tx.QueryRowContext(t.ctx, `SELECT author FROM dastur_models WHERE name = $1 ORDER BY version DESC LIMIT 1`, name).Scan(&author)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	return author, err
+}
+
+func (t *pgTx) PutModel(name string, version int, author string, doc json.RawMessage) error {
+	_, err := t.tx.ExecContext(t.ctx, `INSERT INTO dastur_models (name, version, document, author) VALUES ($1, $2, $3, $4)`, name, version, string(doc), author)
+	return err
 }

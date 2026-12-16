@@ -38,6 +38,8 @@ const (
 	LanguageSchema      = "conformance/language-vector.schema.json"
 	// Saved test cases of a policy (FR-2.7).
 	TestCasesSchema = "test-cases.schema.json"
+	// A model declaration (FEAT-021.2).
+	ModelSchema = "model.schema.json"
 )
 
 var (

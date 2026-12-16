@@ -1,0 +1,9 @@
+# An LLM declared for an agent leaf. An llm declares no questions.
+name: support-llm
+version: 2
+kind: llm
+locality: internal
+pinnedModel: support-model-2026-06
+defaults:
+  timeout: 5s
+  onUnavailable: fixed

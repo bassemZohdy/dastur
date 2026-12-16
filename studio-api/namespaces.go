@@ -155,7 +155,11 @@ func (s *Service) namespaceIssues(doc map[string]any, p *core.Policy) core.Issue
 	mode, _ := doc["mode"].(string)
 	judge := func(l docLeaf, path, via string) {
 		if len(c.AllowedEvaluators) > 0 && !slices.Contains(c.AllowedEvaluators, l.name) {
-			out = append(out, fail("NAMESPACE_CONSTRAINT", path+"/evaluator", "namespace %s allows the evaluators %s, and this policy names %s%s", name, strings.Join(c.AllowedEvaluators, ", "), l.name, via))
+			where := path + "/evaluator"
+			if strings.HasSuffix(l.path, "/onUnavailable/fallback") {
+				where = l.path
+			}
+			out = append(out, fail("NAMESPACE_CONSTRAINT", where, "namespace %s allows the evaluators %s, and this policy names %s%s", name, strings.Join(c.AllowedEvaluators, ", "), l.name, via))
 		}
 		// An agent leaf of a referenced policy enforces when the policy
 		// that refers to it does: the referencing mode decides.
@@ -194,6 +198,14 @@ func (s *Service) namespaceIssues(doc map[string]any, p *core.Policy) core.Issue
 							out = append(out, fail("NAMESPACE_CONSTRAINT", "/body", "namespace %s requires that what cannot be evaluated answers %s, and the referenced policy %s answers %s for a child that cannot decide", name, oneOf(c.IndeterminateOutcome), ref.ID, show(o.value)))
 						}
 					}
+					for _, u := range unavailableAnswers(ref.Doc["body"], "/body") {
+						if len(c.IndeterminateOutcome) == 0 {
+							break
+						}
+						if msg := unavailableRefusal(c.IndeterminateOutcome, u); msg != "" {
+							out = append(out, fail("NAMESPACE_CONSTRAINT", "/body", "namespace %s %s, in the referenced policy %s", name, msg, ref.ID))
+						}
+					}
 					walk(ref.References())
 				}
 			}
@@ -217,6 +229,11 @@ func (s *Service) namespaceIssues(doc map[string]any, p *core.Policy) core.Issue
 		for _, o := range childIndeterminateOutcomes(doc["body"], "/body") {
 			if !containsValue(c.IndeterminateOutcome, o.value) {
 				out = append(out, fail("NAMESPACE_CONSTRAINT", o.path, "namespace %s requires that what cannot be evaluated answers %s, and this rule set answers %s for a child that cannot decide", name, oneOf(c.IndeterminateOutcome), show(o.value)))
+			}
+		}
+		for _, u := range unavailableAnswers(doc["body"], "/body") {
+			if msg := unavailableRefusal(c.IndeterminateOutcome, u); msg != "" {
+				out = append(out, fail("NAMESPACE_CONSTRAINT", u.path, "namespace %s %s", name, msg))
 			}
 		}
 		if got, has := p.IndeterminateOutcome(); !has {
@@ -243,6 +260,9 @@ func (s *Service) referrerNamespaceIssues(tx Tx, environment string, active map[
 	}
 	for name, o := range types {
 		opts.OutcomeTypes[name] = o.definition()
+	}
+	if opts.Models, _, err = s.declarations(tx); err != nil {
+		return nil, err
 	}
 	load := func(id string, version int) (map[string]any, error) {
 		if id == changed && replace != nil {
@@ -396,6 +416,62 @@ func childIndeterminateOutcomes(v any, path string) []childOutcome {
 	return out
 }
 
+// unavailableAnswer is the onUnavailable of an evaluator leaf that answers
+// in place of the evaluator: skip, or fixed with its outcome.
+type unavailableAnswer struct {
+	path  string
+	mode  string
+	value any
+}
+
+// unavailableAnswers finds the leaves whose onUnavailable gives an answer
+// by itself (skip and fixed). A leaf that is skipped or answers a fixed
+// outcome when its evaluator is down is not INDETERMINATE, so a namespace
+// that says what the undecidable answers must judge it too.
+func unavailableAnswers(v any, path string) []unavailableAnswer {
+	var out []unavailableAnswer
+	switch n := v.(type) {
+	case map[string]any:
+		if n["kind"] == "evaluator" {
+			if u, ok := n["onUnavailable"].(map[string]any); ok {
+				switch u["mode"] {
+				case "skip":
+					out = append(out, unavailableAnswer{path + "/onUnavailable", "skip", nil})
+				case "fixed":
+					out = append(out, unavailableAnswer{path + "/onUnavailable/outcome", "fixed", u["outcome"]})
+				}
+			}
+		}
+		keys := make([]string, 0, len(n))
+		for k := range n {
+			if k != "params" {
+				keys = append(keys, k)
+			}
+		}
+		slices.Sort(keys)
+		for _, k := range keys {
+			out = append(out, unavailableAnswers(n[k], path+"/"+k)...)
+		}
+	case []any:
+		for i, e := range n {
+			out = append(out, unavailableAnswers(e, fmt.Sprintf("%s/%d", path, i))...)
+		}
+	}
+	return out
+}
+
+// unavailableRefusal says why a namespace that sets indeterminateOutcome
+// refuses an onUnavailable answer, or "" when it accepts it.
+func unavailableRefusal(allowed []any, u unavailableAnswer) string {
+	switch {
+	case u.mode == "skip":
+		return fmt.Sprintf("requires that what cannot be evaluated answers %s, and a leaf with onUnavailable skip is passed over when its evaluator does not answer", oneOf(allowed))
+	case !containsValue(allowed, u.value):
+		return fmt.Sprintf("requires that what cannot be evaluated answers %s, and a leaf with onUnavailable fixed answers %s when its evaluator does not answer", oneOf(allowed), show(u.value))
+	}
+	return ""
+}
+
 // hasPolicyRef reports whether a body has a child that refers to a policy.
 func hasPolicyRef(v any) bool {
 	switch n := v.(type) {
@@ -428,6 +504,13 @@ func evaluatorLeaves(v any, path string) []docLeaf {
 			name, _ := n["evaluator"].(string)
 			typ, _ := n["type"].(string)
 			out = append(out, docLeaf{path, name, typ})
+			// The fallback of onUnavailable is asked when the evaluator
+			// does not answer: it is a leaf of the same type.
+			if u, ok := n["onUnavailable"].(map[string]any); ok && u["mode"] == "fallback" {
+				if fb, _ := u["fallback"].(string); fb != "" {
+					out = append(out, docLeaf{path + "/onUnavailable/fallback", fb, typ})
+				}
+			}
 		}
 		keys := make([]string, 0, len(n))
 		for k := range n {
