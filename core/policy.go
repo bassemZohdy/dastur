@@ -245,6 +245,8 @@ type leafEval struct {
 	cooldown time.Duration      // how long it stays open
 	unavail  *unavailable       // nil: the leaf is INDETERMINATE when it does not answer
 	disabled bool               // its model is declared disabled: it is not asked
+	decl     *model.Declaration // the declaration of its model; nil when it has none
+	declMap  map[string]any     // decl as plain JSON values, what Request.Declaration carries
 
 	mu        sync.Mutex
 	failed    int
