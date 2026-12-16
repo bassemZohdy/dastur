@@ -44,6 +44,9 @@ type Definition struct {
 	BearerTokenFile string `json:"bearerTokenFile,omitempty"`
 	Deterministic   bool   `json:"deterministic,omitempty"`
 	Version         string `json:"version,omitempty"`
+	// Model is the versioned model id a systemone evaluator is pinned to,
+	// when the bundle has no declaration that pins it.
+	Model string `json:"model,omitempty"`
 }
 
 // Load reads the evaluators file and returns its evaluators. An empty
@@ -140,6 +143,14 @@ func Build(defs []Definition, getenv func(string) string) (*evaluator.Registry, 
 			reg.Register(&opa{c})
 		case "dmn":
 			reg.Register(&dmn{c})
+		case "systemone":
+			if d.Type != evaluator.TypeClassifier {
+				return nil, fmt.Errorf("evaluator %s: a systemone evaluator is a classifier", d.Name)
+			}
+			if isAlias(d.Model) {
+				return nil, fmt.Errorf("evaluator %s: model must be a versioned id, not an alias", d.Name)
+			}
+			reg.Register(&systemOne{c})
 		default:
 			return nil, fmt.Errorf("evaluator %s: unknown protocol %s", d.Name, d.Protocol)
 		}

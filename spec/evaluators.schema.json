@@ -29,8 +29,8 @@
           "enum": ["engine", "classifier", "agent"]
         },
         "protocol": {
-          "description": "How it is asked: http is the evaluator protocol of spec/evaluator-protocol.md, opa is the Data API of an Open Policy Agent server, dmn is the decision evaluation of a Camunda 7 compatible REST API.",
-          "enum": ["http", "opa", "dmn"]
+          "description": "How it is asked: http is the evaluator protocol of spec/evaluator-protocol.md, opa is the Data API of an Open Policy Agent server, dmn is the decision evaluation of a Camunda 7 compatible REST API, systemone is the API of a System One model such as Jev (a classifier; POST /v1/systemone).",
+          "enum": ["http", "opa", "dmn", "systemone"]
         },
         "url": {
           "description": "For http, the address requests are posted to. For opa, the base address of the server (the path /v1/data/... is added). For dmn, the base address of the REST API (the path /decision-definition/key/.../evaluate is added).",
@@ -52,13 +52,21 @@
           "type": "boolean",
           "default": false
         },
+        "model": {
+          "description": "For systemone: the versioned model id to ask, when no declaration pins it, for example jev-1.14.0. An alias that moves (jev-latest, jev-preview) is refused.",
+          "type": "string",
+          "maxLength": 64,
+          "not": { "enum": ["jev-latest", "jev-preview"] }
+        },
         "version": {
           "description": "A label for what is deployed there, for people who read the runtime's status.",
           "type": "string",
           "maxLength": 64
         }
       },
-      "not": { "required": ["bearerTokenEnv", "bearerTokenFile"] }
+      "not": { "required": ["bearerTokenEnv", "bearerTokenFile"] },
+      "if": { "properties": { "protocol": { "const": "systemone" } }, "required": ["protocol"] },
+      "then": { "properties": { "type": { "const": "classifier" } } }
     }
   }
 }
