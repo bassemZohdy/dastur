@@ -29,13 +29,13 @@ import (
 	"golang.org/x/text/language"
 	"golang.org/x/text/message"
 
-	"github.com/dastur-dev/dastur/spec"
+	"github.com/bassemZohdy/dastur/spec"
 )
 
 //go:embed config.schema.json
 var schemaJSON []byte
 
-const schemaURL = "https://github.com/dastur-dev/dastur/config/config.schema.json"
+const schemaURL = "https://github.com/bassemZohdy/dastur/config/config.schema.json"
 
 // Components that have a section in the configuration.
 const (

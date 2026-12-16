@@ -23,7 +23,7 @@ import (
 //go:embed *.json *.yaml examples conformance third_party
 var Files embed.FS
 
-const schemaBase = "https://github.com/dastur-dev/dastur/spec/"
+const schemaBase = "https://github.com/bassemZohdy/dastur/spec/"
 
 // Schema names accepted by Schema.
 const (

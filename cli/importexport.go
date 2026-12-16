@@ -7,8 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/dastur-dev/dastur/core"
-	"github.com/dastur-dev/dastur/studioclient"
+	"github.com/bassemZohdy/dastur/core"
+	"github.com/bassemZohdy/dastur/studioclient"
 )
 
 // export writes the export file of some policies, or of all of them.

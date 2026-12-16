@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/dastur-dev/dastur/operator"
+	"github.com/bassemZohdy/dastur/operator"
 )
 
 // The names follow the project domain (ADR-039, ADR-045): a group under dastur.dev, and a

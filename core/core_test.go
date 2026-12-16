@@ -9,10 +9,10 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/dastur-dev/dastur/core"
-	"github.com/dastur-dev/dastur/core/engine"
-	"github.com/dastur-dev/dastur/core/engine/celgo"
-	"github.com/dastur-dev/dastur/spec"
+	"github.com/bassemZohdy/dastur/core"
+	"github.com/bassemZohdy/dastur/core/engine"
+	"github.com/bassemZohdy/dastur/core/engine/celgo"
+	"github.com/bassemZohdy/dastur/spec"
 )
 
 var cel = engine.Single{Engine: celgo.MustNew()}

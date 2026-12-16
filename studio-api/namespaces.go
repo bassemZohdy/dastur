@@ -9,8 +9,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/dastur-dev/dastur/core"
-	"github.com/dastur-dev/dastur/spec"
+	"github.com/bassemZohdy/dastur/core"
+	"github.com/bassemZohdy/dastur/spec"
 )
 
 // Namespace is a team or unit that owns policies, and what it requires of

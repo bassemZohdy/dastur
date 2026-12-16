@@ -10,9 +10,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/dastur-dev/dastur/cli"
-	"github.com/dastur-dev/dastur/config"
-	studio "github.com/dastur-dev/dastur/studio-api"
+	"github.com/bassemZohdy/dastur/cli"
+	"github.com/bassemZohdy/dastur/config"
+	studio "github.com/bassemZohdy/dastur/studio-api"
 )
 
 // ADR-038: --prune retires what the directory no longer has; a policy that

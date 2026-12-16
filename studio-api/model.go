@@ -9,8 +9,8 @@ import (
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
 
-	"github.com/dastur-dev/dastur/core"
-	"github.com/dastur-dev/dastur/spec"
+	"github.com/bassemZohdy/dastur/core"
+	"github.com/bassemZohdy/dastur/spec"
 )
 
 // ---- shared outcome types and references (FR-1.9, FR-1.10, ADR-028) --------

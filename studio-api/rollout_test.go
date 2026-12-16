@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/dastur-dev/dastur/core/bundle"
-	"github.com/dastur-dev/dastur/spec"
+	"github.com/bassemZohdy/dastur/core/bundle"
+	"github.com/bassemZohdy/dastur/spec"
 )
 
 func mustJSON(t *testing.T, v any) []byte {

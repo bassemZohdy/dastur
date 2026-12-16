@@ -8,7 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 
-	dastur "github.com/dastur-dev/dastur/sdk/go"
+	dastur "github.com/bassemZohdy/dastur/sdk/go"
 )
 
 // A stand-in for a Verdict, so that the example runs by itself.

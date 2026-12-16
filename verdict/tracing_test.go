@@ -14,8 +14,8 @@ import (
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/protobuf/types/known/structpb"
 
-	pb "github.com/dastur-dev/dastur/spec/decisionpb"
-	"github.com/dastur-dev/dastur/telemetry/telemetrytest"
+	pb "github.com/bassemZohdy/dastur/spec/decisionpb"
+	"github.com/bassemZohdy/dastur/telemetry/telemetrytest"
 )
 
 const (

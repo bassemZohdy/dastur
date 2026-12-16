@@ -28,9 +28,9 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/dastur-dev/dastur/config"
-	"github.com/dastur-dev/dastur/core"
-	"github.com/dastur-dev/dastur/studioclient"
+	"github.com/bassemZohdy/dastur/config"
+	"github.com/bassemZohdy/dastur/core"
+	"github.com/bassemZohdy/dastur/studioclient"
 )
 
 // The phases of a Policy object.

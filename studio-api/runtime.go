@@ -14,14 +14,14 @@ import (
 	"strings"
 	"time"
 
-	"github.com/dastur-dev/dastur/config"
-	"github.com/dastur-dev/dastur/core/authn"
-	"github.com/dastur-dev/dastur/core/engine"
-	"github.com/dastur-dev/dastur/core/evaluator"
-	"github.com/dastur-dev/dastur/core/registry"
-	"github.com/dastur-dev/dastur/core/sign"
-	"github.com/dastur-dev/dastur/evaluators"
-	"github.com/dastur-dev/dastur/telemetry"
+	"github.com/bassemZohdy/dastur/config"
+	"github.com/bassemZohdy/dastur/core/authn"
+	"github.com/bassemZohdy/dastur/core/engine"
+	"github.com/bassemZohdy/dastur/core/evaluator"
+	"github.com/bassemZohdy/dastur/core/registry"
+	"github.com/bassemZohdy/dastur/core/sign"
+	"github.com/bassemZohdy/dastur/evaluators"
+	"github.com/bassemZohdy/dastur/telemetry"
 )
 
 // Options are the ports of Studio (ADR-015). Zero values select the real

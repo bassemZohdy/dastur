@@ -162,13 +162,13 @@ Decided by the owner on 2026-12-16: **option B, rename to Dastur.** Dastur was s
 |---|---|
 | Product name | **Dastur** (Arabic دستور). In prose "Dastur", in identifiers `dastur`. It is always written with a descriptor where the reader may not know it ("Dastur, a policy platform"), because the name does not say "policy". A single policy stays "a policy"; Dastur names the platform, not one rule set. |
 | Component names | Unchanged in prose: Studio, Verdict, Core and Registry (ADR-014), read as Dastur Studio, Dastur Verdict and so on. |
-| Go module path | `github.com/dastur-dev/dastur`. The GitHub organisation `dastur-dev` has to exist and hold the repository before the first publish; the owner creates it. |
+| Go module path | `github.com/bassemZohdy/dastur`. The repository stays under the owner's GitHub account for now (decided by the owner on 2026-12-16), because the owner's GitHub Pro plan gives private repositories features that a free organisation lacks; the repository is renamed `dastur`. Moving it to an organisation later would change the module path. A vanity path under the owned domain (`dastur.dev/dastur`) would avoid that and was considered; the owner chose the plain GitHub path. |
 | Environment prefix | `DASTUR_` replaces `PM_`; `PM_` is not kept as a fallback because nothing is published. |
 | CLI binary | `dastur` replaces `pm`, with no alias. |
 | Domain | `dastur.dev`, registered by the owner at Cloudflare on 2026-12-16. |
 | CRD group | `dastur.dev` replaces `policymanager.bassem.dev`. |
 | Java package and Maven group | `dev.dastur`; Maven Central needs a proof of control of `dastur.dev`, which the owner can give through a DNS record. |
-| Artifact names | The `policy-manager-` prefix of ADR-014 becomes `dastur-` (for example `dastur-verdict`, `dastur-studio`). Images go to GHCR under the GitHub organisation (the Docker Hub user `dastur` is taken). The Python and TypeScript SDKs are published as `dastur`. |
+| Artifact names | The `policy-manager-` prefix of ADR-014 becomes `dastur-` (for example `dastur-verdict`, `dastur-studio`). Images go to GHCR under the owner's account (the Docker Hub user `dastur` is taken). The Python and TypeScript SDKs are published as `dastur`. |
 
 ## Consequences
 
@@ -176,7 +176,7 @@ Decided by the owner on 2026-12-16: **option B, rename to Dastur.** Dastur was s
 - ADR-014's `policy-manager-` prefix is superseded for artifact names by this record; its short component names stay. ADR-014 and the other accepted records keep the old name in their text and carry a note pointing here.
 - The name is not cleared as a trademark. Before the first publish the owner has to run the UAE and Saudi register searches (software classes 9 and 42, and the compliance class 45) and look again at Dastra (France, EU) and M.N. Dastur & Company (India, class 42). If either blocks use in a market the product is sold in, the name can still be changed at the cost listed above, but not after the first publish of the Go module, the Maven group and the CRD group.
 - `dastur.io` belongs to another product in an unrelated field (time tracking). Documentation and the README must always use `dastur.dev`, so that the two are not mixed up.
-- The GitHub user `dastur` and the Docker Hub user `dastur` belong to others; the project uses the organisation `dastur-dev` and GHCR.
+- The GitHub user `dastur` and the Docker Hub user `dastur` belong to others; the project uses the owner's GitHub account and GHCR.
 
 ## Alternatives considered
 
@@ -190,7 +190,7 @@ Answered by the owner on 2026-12-16:
 2. Which name: **Dastur**.
 3. The CLI binary: **`dastur`**. It was not checked for collisions on the `PATH` of common distributions.
 4. The env prefix: **`DASTUR_`**.
-5. The domain and the GitHub owner: the domain **`dastur.dev`** (registered) and the GitHub organisation **`dastur-dev`**, which the Go module path, the CRD group and the Maven group follow.
+5. The domain and the GitHub owner: the domain **`dastur.dev`** (registered) and the repository **`bassemZohdy/dastur`**, which the Go module path follows; the CRD group and the Maven group follow the domain.
 6. The registrar check is done (the domain is registered). The trademark checks are not and stay required before the first publish.
 
-Still the owner's to do: create the GitHub organisation `dastur-dev` and move the repository into it, add the DNS record Maven Central asks for when the Java SDK is first published, and run the trademark searches.
+Still the owner's to do: rename the GitHub repository `policy-manager` to `dastur`, add the DNS record Maven Central asks for when the Java SDK is first published, and run the trademark searches.

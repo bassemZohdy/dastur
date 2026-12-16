@@ -144,8 +144,8 @@ jobs:
           cat > dist/go/TAGS.txt <<TAGS
           The Go modules are released by tags, not by files. After the release is approved,
           on the commit that was released:
-            git tag v$VERSION            # github.com/dastur-dev/dastur
-            git tag sdk/go/v$VERSION     # github.com/dastur-dev/dastur/sdk/go
+            git tag v$VERSION            # github.com/bassemZohdy/dastur
+            git tag sdk/go/v$VERSION     # github.com/bassemZohdy/dastur/sdk/go
             git push origin v$VERSION sdk/go/v$VERSION
           TAGS
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

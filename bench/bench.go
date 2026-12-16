@@ -32,12 +32,12 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/protobuf/encoding/protojson"
 
-	"github.com/dastur-dev/dastur/config"
-	"github.com/dastur-dev/dastur/core/bundle"
-	"github.com/dastur-dev/dastur/core/registry"
-	"github.com/dastur-dev/dastur/core/service"
-	pb "github.com/dastur-dev/dastur/spec/decisionpb"
-	"github.com/dastur-dev/dastur/verdict"
+	"github.com/bassemZohdy/dastur/config"
+	"github.com/bassemZohdy/dastur/core/bundle"
+	"github.com/bassemZohdy/dastur/core/registry"
+	"github.com/bassemZohdy/dastur/core/service"
+	pb "github.com/bassemZohdy/dastur/spec/decisionpb"
+	"github.com/bassemZohdy/dastur/verdict"
 )
 
 // Options selects what to run.

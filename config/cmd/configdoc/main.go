@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/dastur-dev/dastur/config"
+	"github.com/bassemZohdy/dastur/config"
 )
 
 func main() {

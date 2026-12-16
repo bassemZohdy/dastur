@@ -13,10 +13,10 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/dastur-dev/dastur/core/conformance"
-	"github.com/dastur-dev/dastur/core/engine"
-	"github.com/dastur-dev/dastur/core/engine/celgo"
-	"github.com/dastur-dev/dastur/core/engine/scripted"
+	"github.com/bassemZohdy/dastur/core/conformance"
+	"github.com/bassemZohdy/dastur/core/engine"
+	"github.com/bassemZohdy/dastur/core/engine/celgo"
+	"github.com/bassemZohdy/dastur/core/engine/scripted"
 )
 
 // Registry maps languages to their registered implementations and to the

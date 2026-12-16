@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/dastur-dev/dastur/config"
-	studio "github.com/dastur-dev/dastur/studio-api"
+	"github.com/bassemZohdy/dastur/config"
+	studio "github.com/bassemZohdy/dastur/studio-api"
 )
 
 // AnalyticsOptions selects the analytics scenario.

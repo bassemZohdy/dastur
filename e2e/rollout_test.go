@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	studio "github.com/dastur-dev/dastur/studio-api"
-	"github.com/dastur-dev/dastur/verdict"
+	studio "github.com/bassemZohdy/dastur/studio-api"
+	"github.com/bassemZohdy/dastur/verdict"
 )
 
 // FR-3.6, ADR-027, NFR-4: a change reaches a share of an environment's

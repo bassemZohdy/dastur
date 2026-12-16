@@ -12,7 +12,7 @@ import (
 // that a binary starts to import and its Dockerfile does not copy breaks
 // the image build, and nothing else notices: no test here runs Docker.
 func TestDockerfilesCopyWhatTheBinariesImport(t *testing.T) {
-	const module = "github.com/dastur-dev/dastur/"
+	const module = "github.com/bassemZohdy/dastur/"
 	for dockerfile, command := range map[string]string{
 		"../verdict/Dockerfile":     "./verdict/cmd/verdict",
 		"../studio-api/Dockerfile":  "./studio-api/cmd/studio",

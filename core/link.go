@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/dastur-dev/dastur/core/engine"
+	"github.com/bassemZohdy/dastur/core/engine"
 )
 
 // Linker compiles policies that refer to each other (FR-1.10). It looks

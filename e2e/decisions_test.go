@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	studio "github.com/dastur-dev/dastur/studio-api"
-	"github.com/dastur-dev/dastur/verdict"
+	studio "github.com/bassemZohdy/dastur/studio-api"
+	"github.com/bassemZohdy/dastur/verdict"
 )
 
 // FR-5.4, FR-2.16, ADR-026, end to end: the decisions of a running

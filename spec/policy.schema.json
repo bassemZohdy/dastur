@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/dastur-dev/dastur/spec/policy.schema.json",
+  "$id": "https://github.com/bassemZohdy/dastur/spec/policy.schema.json",
   "title": "Policy",
   "description": "A policy document (README section 4, ADR-006, ADR-010, ADR-011, ADR-013). The rules this schema cannot express are listed in spec/policy.md and enforced by the Core validator.",
   "type": "object",

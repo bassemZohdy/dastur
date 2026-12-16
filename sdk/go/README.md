@@ -3,11 +3,11 @@
 A client of Verdict's HTTP decision interface. Standard library only, Go 1.21 or later.
 
 ```bash
-go get github.com/dastur-dev/dastur/sdk/go
+go get github.com/bassemZohdy/dastur/sdk/go
 ```
 
 ```go
-import dastur "github.com/dastur-dev/dastur/sdk/go"
+import dastur "github.com/bassemZohdy/dastur/sdk/go"
 
 verdict, err := dastur.New("https://verdict.internal:8181",
 	dastur.WithAPIKey(os.Getenv("VERDICT_API_KEY")))

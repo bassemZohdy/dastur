@@ -16,12 +16,12 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/dastur-dev/dastur/core"
-	"github.com/dastur-dev/dastur/core/bundle"
-	"github.com/dastur-dev/dastur/core/engine"
-	"github.com/dastur-dev/dastur/core/evaluator"
-	"github.com/dastur-dev/dastur/core/service"
-	"github.com/dastur-dev/dastur/spec"
+	"github.com/bassemZohdy/dastur/core"
+	"github.com/bassemZohdy/dastur/core/bundle"
+	"github.com/bassemZohdy/dastur/core/engine"
+	"github.com/bassemZohdy/dastur/core/evaluator"
+	"github.com/bassemZohdy/dastur/core/service"
+	"github.com/bassemZohdy/dastur/spec"
 )
 
 // Target is something that answers decide requests.

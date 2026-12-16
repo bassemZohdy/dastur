@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/dastur-dev/dastur/spec/test-cases.schema.json",
+  "$id": "https://github.com/bassemZohdy/dastur/spec/test-cases.schema.json",
   "title": "Saved test cases of a policy",
   "description": "Sample inputs with the output the author expects (FR-2.7). Studio runs them before every publish, and the CLI runs them in CI. They are stored beside the policy and never travel in a bundle.",
   "type": "object",

@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"reflect"
 
-	"github.com/dastur-dev/dastur/core/engine"
-	"github.com/dastur-dev/dastur/spec"
+	"github.com/bassemZohdy/dastur/core/engine"
+	"github.com/bassemZohdy/dastur/spec"
 )
 
 // Gate is the conformance gate of spec/engine-interface.md: an engine may

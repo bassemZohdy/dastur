@@ -5,7 +5,7 @@ package main
 import (
 	"os"
 
-	"github.com/dastur-dev/dastur/cli"
+	"github.com/bassemZohdy/dastur/cli"
 )
 
 func main() {

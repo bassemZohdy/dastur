@@ -1,4 +1,4 @@
-module github.com/dastur-dev/dastur
+module github.com/bassemZohdy/dastur
 
 go 1.26.0
 

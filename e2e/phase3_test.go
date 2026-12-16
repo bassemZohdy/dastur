@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/dastur-dev/dastur/core/authn/authntest"
-	studio "github.com/dastur-dev/dastur/studio-api"
-	"github.com/dastur-dev/dastur/verdict"
+	"github.com/bassemZohdy/dastur/core/authn/authntest"
+	studio "github.com/bassemZohdy/dastur/studio-api"
+	"github.com/bassemZohdy/dastur/verdict"
 )
 
 // The Phase 3 exit scenario, end to end, with people who can be told

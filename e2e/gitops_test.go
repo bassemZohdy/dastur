@@ -10,10 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/dastur-dev/dastur/cli"
-	"github.com/dastur-dev/dastur/core/authn/authntest"
-	"github.com/dastur-dev/dastur/spec"
-	"github.com/dastur-dev/dastur/verdict"
+	"github.com/bassemZohdy/dastur/cli"
+	"github.com/bassemZohdy/dastur/core/authn/authntest"
+	"github.com/bassemZohdy/dastur/spec"
+	"github.com/bassemZohdy/dastur/verdict"
 )
 
 // FR-6.7: a directory of policy files is brought into Studio by one

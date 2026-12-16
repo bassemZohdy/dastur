@@ -5,9 +5,9 @@ import (
 	"testing"
 	"time"
 
-	studio "github.com/dastur-dev/dastur/studio-api"
-	"github.com/dastur-dev/dastur/telemetry/telemetrytest"
-	"github.com/dastur-dev/dastur/verdict"
+	studio "github.com/bassemZohdy/dastur/studio-api"
+	"github.com/bassemZohdy/dastur/telemetry/telemetrytest"
+	"github.com/bassemZohdy/dastur/verdict"
 )
 
 // NFR-9: Verdict's pull of a bundle and its shipping of decisions carry the

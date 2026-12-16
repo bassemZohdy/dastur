@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/dastur-dev/dastur/core"
-	"github.com/dastur-dev/dastur/core/engine"
-	"github.com/dastur-dev/dastur/core/engine/celgo"
+	"github.com/bassemZohdy/dastur/core"
+	"github.com/bassemZohdy/dastur/core/engine"
+	"github.com/bassemZohdy/dastur/core/engine/celgo"
 )
 
 // BenchmarkDecide1000 decides a policy of 1,000 rules of the form

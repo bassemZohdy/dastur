@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/dastur-dev/dastur/core/authn/authntest"
+	"github.com/bassemZohdy/dastur/core/authn/authntest"
 )
 
 // decisionRecord is a record as Verdict ships it. The test clock of a

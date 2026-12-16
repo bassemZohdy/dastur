@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/dastur-dev/dastur/config"
-	"github.com/dastur-dev/dastur/core"
+	"github.com/bassemZohdy/dastur/config"
+	"github.com/bassemZohdy/dastur/core"
 )
 
 // Import and export of policies (TASK-031). The file is an envelope that

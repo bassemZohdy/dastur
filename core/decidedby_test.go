@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/dastur-dev/dastur/core"
+	"github.com/bassemZohdy/dastur/core"
 )
 
 // FR-5.6: an output names the rules its outcome comes from, so that the

@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/dastur-dev/dastur/config"
+	"github.com/bassemZohdy/dastur/config"
 )
 
 // A client that starts a request and never finishes it does not keep its

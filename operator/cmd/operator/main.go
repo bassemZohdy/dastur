@@ -13,8 +13,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/dastur-dev/dastur/config"
-	"github.com/dastur-dev/dastur/operator"
+	"github.com/bassemZohdy/dastur/config"
+	"github.com/bassemZohdy/dastur/operator"
 )
 
 func main() {

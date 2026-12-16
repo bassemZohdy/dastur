@@ -17,8 +17,8 @@ require (
 )
 
 require (
-	github.com/dastur-dev/dastur v0.0.0
+	github.com/bassemZohdy/dastur v0.0.0
 	github.com/cedar-policy/cedar-go v1.9.4
 )
 
-replace github.com/dastur-dev/dastur => ../..
+replace github.com/bassemZohdy/dastur => ../..

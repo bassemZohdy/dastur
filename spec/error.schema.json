@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/dastur-dev/dastur/spec/error.schema.json",
+  "$id": "https://github.com/bassemZohdy/dastur/spec/error.schema.json",
   "title": "Error",
   "description": "The one error model (ADR-016, decision 2). An error means the request could not be answered; it never reads as an allow (NFR-12). Codes and their transport mappings are in spec/error-model.yaml.",
   "type": "object",

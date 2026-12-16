@@ -2,7 +2,7 @@
 
 A generic, configurable policy platform. Authors build policies in a web control panel, the platform compiles them into immutable bundles, and a low-latency decision runtime applies them. The same model serves guardrails, authorization, business rules, routing and any other "input in, decision out" need.
 
-**Status: Phases 1 to 5 are built.** The [CI run on `main`](https://github.com/dastur-dev/dastur/actions/runs/49247882338) passed all nine jobs, including the operator as a pod in a kind cluster and the Studio browser tests.
+**Status: Phases 1 to 5 are built.** The [CI run on `main`](https://github.com/bassemZohdy/dastur/actions/runs/49247882338) passed all nine jobs, including the operator as a pod in a kind cluster and the Studio browser tests.
 
 - **Phase 1, the MVP:** Studio, its web UI and Verdict run, and one command starts them with three demo policies ([quickstart](deploy/README.md)). The first benchmark baseline is in [bench/BASELINE.md](bench/BASELINE.md).
 - **Phase 2, the production core:** offline start, batch decide, more combinators, decision tables, saved test cases, version diff and rollback, the audit log, log redaction, signed bundles, JWT and mTLS for the decision interfaces, OIDC sign-in with roles, environments with promotion, custom profiles, bundle notification over SSE, the fleet view, Unix socket listeners, static analysis warnings, the visual condition builder and decision table editor, a [security review](docs/security-review.md) with its fixes, and the [`dastur` command line](cli/README.md).
@@ -515,7 +515,7 @@ D1 to D7, D9 to D13, D15 to D32 and D34 are settled and their records in [docs/a
 | D38 | Kubernetes admission adapter | Proposed (2026-12-15), the owner decided the authentication, shadow and INDETERMINATE points on 2026-12-15; see [ADR-042](docs/adr/042-kubernetes-admission-adapter.md): which answer INDETERMINATE gets, shadow-only policies, and how the API server calls without a token. |
 | D39 | OPA-compatible decision endpoint | Proposed (2026-12-15), the owner decided the result shape and the failure default on 2026-12-15; see [ADR-043](docs/adr/043-opa-compatible-endpoint.md): the path table, non-boolean outcomes, and ESCALATE. |
 | D40 | Policy importers | Proposed (2026-12-15), the recommendation and its open points are in [ADR-044](docs/adr/044-policy-importers.md): a one-way importer for a written subset, drafts only. |
-| D41 | Project name | Accepted 2026-12-16: the project is renamed to **Dastur** (دستور), `dastur.dev`; module `github.com/dastur-dev/dastur`, prefix `DASTUR_`, command `dastur`. The options, the candidate names with their registry and DNS checks, the Dastur checks and the rename plan are in [ADR-045](docs/adr/045-project-name.md). The rename is applied by FEAT-019; trademark checks for the UAE and Saudi Arabia are still open. |
+| D41 | Project name | Accepted 2026-12-16: the project is renamed to **Dastur** (دستور), `dastur.dev`; module `github.com/bassemZohdy/dastur`, prefix `DASTUR_`, command `dastur`. The options, the candidate names with their registry and DNS checks, the Dastur checks and the rename plan are in [ADR-045](docs/adr/045-project-name.md). The rename is applied by FEAT-019; trademark checks for the UAE and Saudi Arabia are still open. |
 
 Where each decision is recorded:
 

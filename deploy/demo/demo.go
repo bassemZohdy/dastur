@@ -17,7 +17,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/dastur-dev/dastur/spec"
+	"github.com/bassemZohdy/dastur/spec"
 )
 
 // Client holds what both steps need.

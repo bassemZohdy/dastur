@@ -3,7 +3,7 @@ package studio
 import (
 	"testing"
 
-	"github.com/dastur-dev/dastur/core/bundle"
+	"github.com/bassemZohdy/dastur/core/bundle"
 )
 
 // ADR-022: every bundle of an environment has the next sequence, counted

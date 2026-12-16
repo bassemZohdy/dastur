@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/dastur-dev/dastur/core"
+	"github.com/bassemZohdy/dastur/core"
 )
 
 // exactRecords waits until the sink holds n records and returns them.

@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/dastur-dev/dastur/core/engine"
-	"github.com/dastur-dev/dastur/core/evaluator"
+	"github.com/bassemZohdy/dastur/core/engine"
+	"github.com/bassemZohdy/dastur/core/evaluator"
 
 	"golang.org/x/text/language"
 	"golang.org/x/text/message"

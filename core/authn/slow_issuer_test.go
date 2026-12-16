@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/dastur-dev/dastur/core/authn"
-	"github.com/dastur-dev/dastur/core/authn/authntest"
+	"github.com/bassemZohdy/dastur/core/authn"
+	"github.com/bassemZohdy/dastur/core/authn/authntest"
 )
 
 type gate struct {

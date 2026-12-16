@@ -11,7 +11,7 @@ import (
 	"math"
 	"os"
 
-	dastur "github.com/dastur-dev/dastur/sdk/go"
+	dastur "github.com/bassemZohdy/dastur/sdk/go"
 )
 
 func main() {

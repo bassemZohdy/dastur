@@ -19,11 +19,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/dastur-dev/dastur/config"
-	"github.com/dastur-dev/dastur/core/sign"
-	"github.com/dastur-dev/dastur/spec"
-	studio "github.com/dastur-dev/dastur/studio-api"
-	"github.com/dastur-dev/dastur/verdict"
+	"github.com/bassemZohdy/dastur/config"
+	"github.com/bassemZohdy/dastur/core/sign"
+	"github.com/bassemZohdy/dastur/spec"
+	studio "github.com/bassemZohdy/dastur/studio-api"
+	"github.com/bassemZohdy/dastur/verdict"
 )
 
 const (

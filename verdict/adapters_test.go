@@ -14,8 +14,8 @@ import (
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 
-	"github.com/dastur-dev/dastur/config"
-	"github.com/dastur-dev/dastur/core"
+	"github.com/bassemZohdy/dastur/config"
+	"github.com/bassemZohdy/dastur/core"
 )
 
 func adapterPolicy(t *testing.T, id, mode, rules string) map[string]any {

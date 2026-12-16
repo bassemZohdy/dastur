@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/dastur-dev/dastur/spec"
+	"github.com/bassemZohdy/dastur/spec"
 )
 
 // guard is a small guardrail policy with the given id and extra rules.

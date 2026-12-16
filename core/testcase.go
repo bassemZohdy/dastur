@@ -8,8 +8,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/dastur-dev/dastur/core/evaluator"
-	"github.com/dastur-dev/dastur/spec"
+	"github.com/bassemZohdy/dastur/core/evaluator"
+	"github.com/bassemZohdy/dastur/spec"
 )
 
 // TestCase is one saved test case of a policy (FR-2.7): an input and the

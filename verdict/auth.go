@@ -9,7 +9,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/dastur-dev/dastur/core/authn"
+	"github.com/bassemZohdy/dastur/core/authn"
 )
 
 // authenticator is the authentication mode of one decision interface

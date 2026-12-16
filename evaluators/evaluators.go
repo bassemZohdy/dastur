@@ -24,8 +24,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/dastur-dev/dastur/core/evaluator"
-	"github.com/dastur-dev/dastur/spec"
+	"github.com/bassemZohdy/dastur/core/evaluator"
+	"github.com/bassemZohdy/dastur/spec"
 )
 
 // Schema is the schema of the evaluators file.

@@ -23,10 +23,10 @@ import (
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/status"
 
-	"github.com/dastur-dev/dastur/config"
-	"github.com/dastur-dev/dastur/core/authn/authntest"
-	"github.com/dastur-dev/dastur/core/conformance"
-	pb "github.com/dastur-dev/dastur/spec/decisionpb"
+	"github.com/bassemZohdy/dastur/config"
+	"github.com/bassemZohdy/dastur/core/authn/authntest"
+	"github.com/bassemZohdy/dastur/core/conformance"
+	pb "github.com/bassemZohdy/dastur/spec/decisionpb"
 )
 
 // testCA is a certificate authority made for one test.

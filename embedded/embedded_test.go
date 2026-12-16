@@ -9,11 +9,11 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/dastur-dev/dastur/core"
-	"github.com/dastur-dev/dastur/core/bundle"
-	"github.com/dastur-dev/dastur/core/conformance"
-	"github.com/dastur-dev/dastur/core/sign"
-	"github.com/dastur-dev/dastur/embedded"
+	"github.com/bassemZohdy/dastur/core"
+	"github.com/bassemZohdy/dastur/core/bundle"
+	"github.com/bassemZohdy/dastur/core/conformance"
+	"github.com/bassemZohdy/dastur/core/sign"
+	"github.com/bassemZohdy/dastur/embedded"
 )
 
 // target runs the conformance vectors against the library, through its

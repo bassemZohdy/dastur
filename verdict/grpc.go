@@ -20,9 +20,9 @@ import (
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/structpb"
 
-	"github.com/dastur-dev/dastur/core"
-	"github.com/dastur-dev/dastur/core/service"
-	pb "github.com/dastur-dev/dastur/spec/decisionpb"
+	"github.com/bassemZohdy/dastur/core"
+	"github.com/bassemZohdy/dastur/core/service"
+	pb "github.com/bassemZohdy/dastur/spec/decisionpb"
 )
 
 // ErrorDomain is the domain of the google.rpc.ErrorInfo detail that

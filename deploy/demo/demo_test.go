@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/dastur-dev/dastur/config"
-	studio "github.com/dastur-dev/dastur/studio-api"
-	"github.com/dastur-dev/dastur/verdict"
+	"github.com/bassemZohdy/dastur/config"
+	studio "github.com/bassemZohdy/dastur/studio-api"
+	"github.com/bassemZohdy/dastur/verdict"
 )
 
 const (

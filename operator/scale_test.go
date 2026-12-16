@@ -17,9 +17,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/dastur-dev/dastur/config"
-	"github.com/dastur-dev/dastur/operator"
-	"github.com/dastur-dev/dastur/spec"
+	"github.com/bassemZohdy/dastur/config"
+	"github.com/bassemZohdy/dastur/operator"
+	"github.com/bassemZohdy/dastur/spec"
 )
 
 // How many Policy objects the scale tests create at once. DASTUR_TEST_SCALE

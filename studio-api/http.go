@@ -19,8 +19,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/dastur-dev/dastur/core/sign"
-	"github.com/dastur-dev/dastur/spec"
+	"github.com/bassemZohdy/dastur/core/sign"
+	"github.com/bassemZohdy/dastur/spec"
 )
 
 // httpStatus is spec/error-model.yaml: code -> HTTP status.

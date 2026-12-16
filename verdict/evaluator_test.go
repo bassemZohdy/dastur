@@ -14,9 +14,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/dastur-dev/dastur/config"
-	"github.com/dastur-dev/dastur/core"
-	"github.com/dastur-dev/dastur/core/bundle"
+	"github.com/bassemZohdy/dastur/config"
+	"github.com/bassemZohdy/dastur/core"
+	"github.com/bassemZohdy/dastur/core/bundle"
 )
 
 // A bundle that needs an evaluator this Verdict does not have is refused,

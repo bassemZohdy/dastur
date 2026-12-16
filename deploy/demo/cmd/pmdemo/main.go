@@ -21,7 +21,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/dastur-dev/dastur/deploy/demo"
+	"github.com/bassemZohdy/dastur/deploy/demo"
 )
 
 func main() {

@@ -20,12 +20,12 @@ import (
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
 
-	"github.com/dastur-dev/dastur/config"
-	"github.com/dastur-dev/dastur/core"
-	"github.com/dastur-dev/dastur/core/bundle"
-	"github.com/dastur-dev/dastur/core/conformance"
-	"github.com/dastur-dev/dastur/core/registry"
-	"github.com/dastur-dev/dastur/spec"
+	"github.com/bassemZohdy/dastur/config"
+	"github.com/bassemZohdy/dastur/core"
+	"github.com/bassemZohdy/dastur/core/bundle"
+	"github.com/bassemZohdy/dastur/core/conformance"
+	"github.com/bassemZohdy/dastur/core/registry"
+	"github.com/bassemZohdy/dastur/spec"
 )
 
 const testToken = "studio-token-0123456789abcdef"

@@ -18,10 +18,10 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 
-	"github.com/dastur-dev/dastur/config"
-	"github.com/dastur-dev/dastur/core/bundle"
-	"github.com/dastur-dev/dastur/core/conformance"
-	pb "github.com/dastur-dev/dastur/spec/decisionpb"
+	"github.com/bassemZohdy/dastur/config"
+	"github.com/bassemZohdy/dastur/core/bundle"
+	"github.com/bassemZohdy/dastur/core/conformance"
+	pb "github.com/bassemZohdy/dastur/spec/decisionpb"
 )
 
 // FR-8.12: the same contract through Unix domain sockets, for HTTP and for

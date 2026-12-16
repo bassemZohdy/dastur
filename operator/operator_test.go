@@ -17,11 +17,11 @@ import (
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
 
-	"github.com/dastur-dev/dastur/config"
-	"github.com/dastur-dev/dastur/core/authn/authntest"
-	"github.com/dastur-dev/dastur/operator"
-	"github.com/dastur-dev/dastur/spec"
-	studio "github.com/dastur-dev/dastur/studio-api"
+	"github.com/bassemZohdy/dastur/config"
+	"github.com/bassemZohdy/dastur/core/authn/authntest"
+	"github.com/bassemZohdy/dastur/operator"
+	"github.com/bassemZohdy/dastur/spec"
+	studio "github.com/bassemZohdy/dastur/studio-api"
 )
 
 const studioToken = "operator-test-token-0123456789abcdef"

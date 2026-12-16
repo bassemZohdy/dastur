@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/dastur-dev/dastur/core/authn/authntest"
-	"github.com/dastur-dev/dastur/verdict"
+	"github.com/bassemZohdy/dastur/core/authn/authntest"
+	"github.com/bassemZohdy/dastur/verdict"
 )
 
 // The Phase 4 exit scenario, end to end. A policy that decides with rules

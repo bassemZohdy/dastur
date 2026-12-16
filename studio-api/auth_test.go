@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/dastur-dev/dastur/core/authn/authntest"
-	"github.com/dastur-dev/dastur/spec"
+	"github.com/bassemZohdy/dastur/core/authn/authntest"
+	"github.com/bassemZohdy/dastur/spec"
 )
 
 const oidcAudience = "policy-studio"

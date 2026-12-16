@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/dastur-dev/dastur/config/config.schema.json",
+  "$id": "https://github.com/bassemZohdy/dastur/config/config.schema.json",
   "title": "Dastur operational configuration",
   "description": "Operational configuration of Verdict and Studio (ADR-007, ADR-016). It describes the effective configuration: built-in defaults, then the config file, then environment variables, then command-line flags. Nothing here can change a decision; settings that can live in the policy and travel in the bundle. Extension keywords: x-secret marks a secret (masked in logs, also readable from a file through the _FILE environment variable), x-phase marks an option whose feature arrives in a later phase (it is accepted with its default only), x-required marks an option with no default that must be supplied.",
   "type": "object",

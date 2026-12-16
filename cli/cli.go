@@ -17,11 +17,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/dastur-dev/dastur/core"
-	"github.com/dastur-dev/dastur/core/engine"
-	"github.com/dastur-dev/dastur/core/registry"
-	"github.com/dastur-dev/dastur/core/sign"
-	"github.com/dastur-dev/dastur/studioclient"
+	"github.com/bassemZohdy/dastur/core"
+	"github.com/bassemZohdy/dastur/core/engine"
+	"github.com/bassemZohdy/dastur/core/registry"
+	"github.com/bassemZohdy/dastur/core/sign"
+	"github.com/bassemZohdy/dastur/studioclient"
 )
 
 // Exit codes. They are part of the interface: CI scripts branch on them.

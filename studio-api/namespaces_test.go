@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/dastur-dev/dastur/spec"
+	"github.com/bassemZohdy/dastur/spec"
 )
 
 const namespacesFile = `

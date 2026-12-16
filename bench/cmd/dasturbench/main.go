@@ -19,7 +19,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/dastur-dev/dastur/bench"
+	"github.com/bassemZohdy/dastur/bench"
 )
 
 func main() {

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/dastur-dev/dastur/config"
+	"github.com/bassemZohdy/dastur/config"
 )
 
 const (

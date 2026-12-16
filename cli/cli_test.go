@@ -12,11 +12,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/dastur-dev/dastur/cli"
-	"github.com/dastur-dev/dastur/config"
-	"github.com/dastur-dev/dastur/core/sign"
-	"github.com/dastur-dev/dastur/spec"
-	studio "github.com/dastur-dev/dastur/studio-api"
+	"github.com/bassemZohdy/dastur/cli"
+	"github.com/bassemZohdy/dastur/config"
+	"github.com/bassemZohdy/dastur/core/sign"
+	"github.com/bassemZohdy/dastur/spec"
+	studio "github.com/bassemZohdy/dastur/studio-api"
 )
 
 const token = "cli-test-token-0123456789abcdef"

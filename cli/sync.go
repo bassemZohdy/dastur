@@ -13,8 +13,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/dastur-dev/dastur/core"
-	"github.com/dastur-dev/dastur/studioclient"
+	"github.com/bassemZohdy/dastur/core"
+	"github.com/bassemZohdy/dastur/studioclient"
 )
 
 // maxNote is what Studio accepts as the comment of a publish.

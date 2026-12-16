@@ -10,10 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/dastur-dev/dastur/config"
-	"github.com/dastur-dev/dastur/core/bundle"
-	"github.com/dastur-dev/dastur/core/registry"
-	"github.com/dastur-dev/dastur/spec"
+	"github.com/bassemZohdy/dastur/config"
+	"github.com/bassemZohdy/dastur/core/bundle"
+	"github.com/bassemZohdy/dastur/core/registry"
+	"github.com/bassemZohdy/dastur/spec"
 )
 
 // publishExample creates the example policy and publishes its first

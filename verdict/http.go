@@ -12,10 +12,10 @@ import (
 
 	"go.opentelemetry.io/otel/attribute"
 
-	"github.com/dastur-dev/dastur/core"
-	"github.com/dastur-dev/dastur/core/service"
-	"github.com/dastur-dev/dastur/spec"
-	"github.com/dastur-dev/dastur/telemetry"
+	"github.com/bassemZohdy/dastur/core"
+	"github.com/bassemZohdy/dastur/core/service"
+	"github.com/bassemZohdy/dastur/spec"
+	"github.com/bassemZohdy/dastur/telemetry"
 )
 
 // Error codes the adapters add to those of the service (spec/error-model.yaml).

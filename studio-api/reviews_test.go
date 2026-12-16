@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/dastur-dev/dastur/core/authn/authntest"
+	"github.com/bassemZohdy/dastur/core/authn/authntest"
 )
 
 // reviewStudio is a Studio where every publish and promotion needs a

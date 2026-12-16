@@ -30,7 +30,7 @@ import (
 	"google.golang.org/grpc/metadata"
 )
 
-const scope = "github.com/dastur-dev/dastur"
+const scope = "github.com/bassemZohdy/dastur"
 
 // Options say whether and where spans go.
 type Options struct {

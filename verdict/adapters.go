@@ -3,8 +3,8 @@ package verdict
 import (
 	"fmt"
 
-	"github.com/dastur-dev/dastur/core"
-	"github.com/dastur-dev/dastur/core/service"
+	"github.com/bassemZohdy/dastur/core"
+	"github.com/bassemZohdy/dastur/core/service"
 )
 
 // Adapter behavior (ADR-007 amendment, FEAT-017): how an adapter maps a

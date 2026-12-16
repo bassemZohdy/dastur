@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/dastur-dev/dastur/spec/namespaces.schema.json",
+  "$id": "https://github.com/bassemZohdy/dastur/spec/namespaces.schema.json",
   "title": "Namespaces",
   "description": "The namespaces of a Studio and what each requires of its policies (FR-2.17, FR-7.8, ADR-024). The file named by studio.namespaces.file has this form.",
   "type": "object",

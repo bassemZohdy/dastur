@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/dastur-dev/dastur/spec"
+	"github.com/bassemZohdy/dastur/spec"
 )
 
 const bundleKey = "bundle-key-0123456789abcdef"

@@ -17,7 +17,7 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/dastur-dev/dastur/core"
+	"github.com/bassemZohdy/dastur/core"
 )
 
 // Client calls one Studio.

@@ -17,8 +17,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/dastur-dev/dastur/core/evaluator"
-	"github.com/dastur-dev/dastur/spec"
+	"github.com/bassemZohdy/dastur/core/evaluator"
+	"github.com/bassemZohdy/dastur/spec"
 )
 
 // one builds a single evaluator of the protocol at the address.

@@ -20,9 +20,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/dastur-dev/dastur/config"
-	"github.com/dastur-dev/dastur/operator"
-	studio "github.com/dastur-dev/dastur/studio-api"
+	"github.com/bassemZohdy/dastur/config"
+	"github.com/bassemZohdy/dastur/operator"
+	studio "github.com/bassemZohdy/dastur/studio-api"
 )
 
 // cluster is a real kube-apiserver with a real etcd behind it, and

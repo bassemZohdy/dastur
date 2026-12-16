@@ -5,11 +5,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/dastur-dev/dastur/core"
-	"github.com/dastur-dev/dastur/core/authn/authntest"
-	"github.com/dastur-dev/dastur/core/bundle"
-	"github.com/dastur-dev/dastur/core/conformance"
-	"github.com/dastur-dev/dastur/core/registry"
+	"github.com/bassemZohdy/dastur/core"
+	"github.com/bassemZohdy/dastur/core/authn/authntest"
+	"github.com/bassemZohdy/dastur/core/bundle"
+	"github.com/bassemZohdy/dastur/core/conformance"
+	"github.com/bassemZohdy/dastur/core/registry"
 )
 
 // agentPolicy has a rule and, after it, an agent leaf answered by the

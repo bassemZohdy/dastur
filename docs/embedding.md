@@ -1,6 +1,6 @@
 # Embedding Dastur in a Go program
 
-Package `github.com/dastur-dev/dastur/embedded` is the decision
+Package `github.com/bassemZohdy/dastur/embedded` is the decision
 runtime as a library (FR-4.11, ADR-035). A program loads a bundle and asks
 for decisions with function calls. There is no Verdict process, no
 listener and no network hop.
