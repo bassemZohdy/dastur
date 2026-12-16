@@ -28,12 +28,12 @@ const (
 )
 
 type opa struct {
-	behavior AdapterBehavior
+	behavior adapterSetting
 	byPath   map[string]string // path -> policy
 	shapes   map[string]string // path -> resultShape
 }
 
-func newOPA(policies, shapes string, behavior AdapterBehavior) *opa {
+func newOPA(policies, shapes string, behavior adapterSetting) *opa {
 	o := &opa{behavior: behavior, byPath: map[string]string{}, shapes: map[string]string{}}
 	for table, list := range map[*map[string]string]string{&o.byPath: policies, &o.shapes: shapes} {
 		for _, entry := range strings.Split(list, ",") {
@@ -187,7 +187,7 @@ func (o *opa) handle(r *Runtime, w http.ResponseWriter, req *http.Request, auth 
 		writeOPA(w, req, status, opaError(ocode, got.perr.Message))
 		return
 	}
-	shape := o.behavior.ResultShape
+	shape := o.behavior.forPolicy(got.d.Policy).ResultShape
 	if s := o.shapes[path]; s != "" {
 		shape = s
 	}
@@ -205,7 +205,7 @@ func (o *opa) handle(r *Runtime, w http.ResponseWriter, req *http.Request, auth 
 // An undefined document is {}. The warning is set when the answer is yes
 // although the policy did not say yes.
 func (o *opa) answer(shape string, d service.Decision) (status int, body map[string]any, warning string) {
-	b := o.behavior
+	b := o.behavior.forPolicy(d.Policy)
 	// What a setting answers for a decision that has no value.
 	unanswered := func(setting string, errStatus int, code, msg string) (int, map[string]any) {
 		switch setting {

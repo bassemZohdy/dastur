@@ -147,3 +147,35 @@ func TestOPAValidate(t *testing.T) {
 		t.Error("undefined is not a value of the yes/no adapters")
 	}
 }
+
+// The bundle layer (FEAT-017.2) reaches the OPA endpoint: the `adapters.opa`
+// member of the policy that answered sets the answer for a shadow-only
+// policy, and platform configuration wins over it.
+func TestOPABundleLayer(t *testing.T) {
+	for _, c := range []struct {
+		name     string
+		member   map[string]any
+		platform []string
+		want     any
+	}{
+		{"default is no", nil, nil, false},
+		{"the bundle allows", map[string]any{"opa": map[string]any{"onShadowOnly": "allow"}}, nil, true},
+		{"platform overrides the bundle", map[string]any{"opa": map[string]any{"onShadowOnly": "allow"}}, []string{"DASTUR_VERDICT_INTERFACES_HTTP_OPA_BEHAVIOR_ON_SHADOW_ONLY=deny"}, false},
+		{"another adapter's member is not used", map[string]any{"guardrail": map[string]any{"onShadowOnly": "allow"}}, nil, false},
+	} {
+		env := append([]string{"DASTUR_VERDICT_INTERFACES_HTTP_ADAPTERS_OPA=true",
+			"DASTUR_VERDICT_INTERFACES_HTTP_OPA_POLICIES=shadow/x=only-shadow",
+			"DASTUR_VERDICT_INTERFACES_HTTP_AUTH_MODE=apiKey", "DASTUR_VERDICT_INTERFACES_HTTP_AUTH_API_KEY=" + opaKey}, c.platform...)
+		rt, src, _ := start(t, env...)
+		doc := behaviorPolicy(t, "only-shadow", "shadow", "error")
+		if c.member != nil {
+			doc["adapters"] = c.member
+		}
+		src.Set(buildBundle(t, doc))
+		rt.SyncOnce(context.Background())
+		s, m, _ := httpDo(t, "POST", "http://"+rt.Addr(InterfaceHTTP)+"/v1/data/shadow/x", opaKey, opaInput("bob", "alice", "read"))
+		if s != 200 || m["result"] != c.want {
+			t.Errorf("%s: %d %v, want result %v", c.name, s, m, c.want)
+		}
+	}
+}

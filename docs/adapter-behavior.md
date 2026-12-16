@@ -25,7 +25,7 @@ Each setting is resolved on its own, and the first layer that sets it wins:
 
 ## Defaults
 
-The defaults of the owner's decision are `onShadowOnly: allow` (allow and log what the policy would have said), `onIndeterminate: error`, `onEscalate: error` and `resultShape: value`. They are the defaults of adapters that are new, such as the admission and OPA-style adapters.
+The defaults of the owner's decision are `onShadowOnly: allow` (allow and log what the policy would have said), `onIndeterminate: error`, `onEscalate: error` and `resultShape: value`. They are the defaults of the admission adapter. The OPA-style endpoint has the same defaults except `onShadowOnly`, which is `deny` there: an OPA caller reads `{"result": true}` as a grant, so allowing a shadow-only policy is an explicit choice (2026-12-16).
 
 The adapters that existed before the settings keep the answers they always gave (ADR-029, ADR-034), so an upgrade changes nothing: AuthZEN, the guardrail webhook and ext_authz answer no (`false`, `block`, denied) for a shadow-only policy, INDETERMINATE and ESCALATE. To get the new defaults, set the options explicitly.
 

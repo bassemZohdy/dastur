@@ -126,7 +126,7 @@ Set it for the whole endpoint with `behavior.resultShape`, or per path with `res
 
 Three settings decide what the endpoint answers for cases where a policy gives no plain answer: `onShadowOnly`, `onIndeterminate` and `onEscalate`. Each is resolved on its own.
 
-**Where the value comes from.** The code resolves the endpoint's settings from the platform configuration, over the default. The `adapters.opa` member of a policy (the bundle layer that [adapter-behavior.md](adapter-behavior.md) describes) is not read by this endpoint (see "Not verified" below).
+**Where the value comes from.** Platform configuration, over the `adapters.opa` member of the policy that answered (the bundle layer that [adapter-behavior.md](adapter-behavior.md) describes), over the default.
 
 **Defaults:**
 
@@ -235,8 +235,6 @@ The listener's authentication applies (ADR-019). An OPA client sends its token a
 
 ## Not verified
 
-- **No OPA client conformance run.** The planned test that runs an OPA client against this endpoint (FEAT-012.3, `verdict/opaapi_test.go` and the external-engines job) is not in the repo. The tests in `verdict/opaapi_test.go` use a plain HTTP client. The `opa` binary is used only in `evaluators/evaluators_test.go` (`TestAgainstOPA`), which tests Dastur's OPA evaluator as a client of OPA, not this endpoint. So the claim that an OPA SDK works unchanged is not confirmed.
+- **The real `opa` client.** `verdict/opaapi_conformance_test.go` runs the `opa` binary as a client (it calls the endpoint with `http.send` from `opa eval`, since OPA has no client for a remote Data API); it was written without the binary at hand and has not yet run. An OPA SDK working unchanged is not confirmed.
 - **Advisory `advice` and OPA SDKs.** ADR-043 assumes OPA's SDKs ignore the top-level `advice` member. This is not tested.
-- **Bundle layer of the behavior settings.** [adapter-behavior.md](adapter-behavior.md) lists `opa` among the bundle's `adapters` members, but `verdict/opaapi.go` resolves the endpoint's settings from platform configuration and the default only, and `verdict/adapters.go` `forPolicy` is not called for this endpoint. Set the behavior in platform configuration until this is resolved.
-- **Shadow default.** `docs/configuration.md` and `verdict/opaapi.go` say `deny`. `docs/adapter-behavior.md` says the OPA-style adapter defaults to `allow`. The code and the configuration reference agree, and this guide follows them.
 - **Status.** ADR-043 is Proposed until the owner accepts it.

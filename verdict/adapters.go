@@ -163,10 +163,11 @@ var adapterSpecs = []adapterSpec{
 // opaDefault is the default of the OPA-style endpoint (see behaviorOfOPA).
 var opaDefault = AdapterBehavior{OnShadowOnly: BehaviorDeny, OnIndeterminate: BehaviorError, OnEscalate: BehaviorError, ResultShape: ShapeValue}
 
-// opaSetting is the setting of the OPA-style endpoint. It has no bundle
-// layer: its name matches no member of a policy.
+// opaSetting is the setting of the OPA-style endpoint: platform
+// configuration over the `adapters.opa` member of the policy that answered,
+// over the default.
 func (r *Runtime) opaSetting(prefix string) adapterSetting {
-	return adapterSetting{name: "", def: opaDefault, platform: &AdapterBehavior{
+	return adapterSetting{name: "opa", def: opaDefault, platform: &AdapterBehavior{
 		OnShadowOnly:    r.cfg.String(prefix + ".behavior.onShadowOnly"),
 		OnIndeterminate: r.cfg.String(prefix + ".behavior.onIndeterminate"),
 		OnEscalate:      r.cfg.String(prefix + ".behavior.onEscalate"),

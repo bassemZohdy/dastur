@@ -36,6 +36,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). There is no re
 - **FEAT-012.2** (feat): `POST /v1/data/{path}`, an OPA-compatible decision endpoint, off by default, a path table, a result shape per path and OPA's error envelope. A shadow-only policy answers no unless the platform allows it. No OPA client has run against it yet.
 - **FEAT-017.2** (feat): A policy or namespace can carry `adapters` settings for what each adapter answers its caller; they are signed with the policy, edited in Studio and overridden by platform configuration. A namespace default is copied into the version when it is published.
 - Changed: the operator's scale-ratio test now runs alone in CI (`DASTUR_TEST_SCALE_LINEAR=1`), because it failed now and then beside other test packages.
+- **FEAT-011.4** (test): About 70 request vectors for the admission adapter, every row of the mapping in `spec/admission.md`.
+- **FEAT-012** (feat): Includes FEAT-012.3 and FEAT-012.4. The OPA-compatible endpoint has 42 conformance vectors, a test that runs the `opa` binary against it (written without the binary at hand, not yet run) and a guide, `docs/opa-compatibility.md`. The `adapters.opa` setting of a policy reaches it.
+- **FEAT-017** (feat): Includes FEAT-017.3. Verdict logs which adapter settings come from platform configuration and warns when an override widens an answer, a decision record says which setting decided a shadow-only, INDETERMINATE or ESCALATE answer, and the fleet view shows each instance's adapter behavior.
 
 ### Proposed
 

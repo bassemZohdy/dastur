@@ -137,7 +137,7 @@ func (r *Runtime) decideHandler(auth *authenticator) http.Handler {
 	// The OPA-compatible endpoint (FEAT-012, ADR-043), served by opaapi.go.
 	var op *opa
 	if r.cfg.Bool(prefix + ".adapters.opa") {
-		op = newOPA(r.cfg.String(prefix+".opa.policies"), r.cfg.String(prefix+".opa.resultShapes"), r.behaviorOfOPA(prefix+".opa"))
+		op = newOPA(r.cfg.String(prefix+".opa.policies"), r.cfg.String(prefix+".opa.resultShapes"), r.opaSetting(prefix+".opa"))
 	}
 
 	var ad *admission

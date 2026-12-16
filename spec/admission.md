@@ -229,9 +229,9 @@ decide cleanly.
 
 | Setting | Applies to | Values | Default |
 |---|---|---|---|
-| `onShadowOnly` | A policy that has only a shadow version | `allow` (allowed, the answer it would have given is logged), `deny` | `allow` |
-| `onIndeterminate` | `INDETERMINATE` | `error` (an HTTP error, so `failurePolicy` decides), `deny` (`allowed: false`, 403), `allowWithWarning` (`allowed: true` with a warning) | `error` |
-| `onEscalate` | `ESCALATE` | `error`, `deny`, `allowWithWarning` | `error` |
+| `onShadowOnly` | A policy that has only a shadow version | `allow` (allowed, the answer it would have given is logged), `deny`, `error` (an HTTP 500, `INTERNAL`) | `allow` |
+| `onIndeterminate` | `INDETERMINATE` | `error` (an HTTP error, so `failurePolicy` decides), `deny` (`allowed: false`, 403), `allow-with-warning` (`allowed: true` with a warning) | `error` |
+| `onEscalate` | `ESCALATE` | `error`, `deny`, `allow-with-warning` | `error` |
 
 `onShadowOnly: allow` means the write is allowed and the answer the shadow
 version would have given is in the decision record. It is not in the
