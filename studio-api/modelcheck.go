@@ -155,10 +155,11 @@ func (s *Service) modelWarnings(ctx context.Context, tx Tx, environment string, 
 	}
 	var out []ModelWarning
 	if len(used) > 0 {
-		health, e := s.modelHealthWith(ctx, func(env string) *ModelCheck { return checkIn(tx, env) })
-		if e != nil {
-			return nil, nil, e
+		reports, ok := ctx.Value(reportsKey{}).([]runtimeModels)
+		if !ok {
+			return nil, nil, fmt.Errorf("the model reports were not read before the transaction")
 		}
+		health := s.modelHealthWith(reports, func(env string) *ModelCheck { return checkIn(tx, env) })
 		byModel := map[string]ModelHealth{}
 		for _, h := range health {
 			if h.Environment == environment {

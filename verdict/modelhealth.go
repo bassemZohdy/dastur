@@ -98,13 +98,13 @@ func (r *Runtime) noteProbe(token string) {
 // does not answer in time is a failed probe: the model is unreachable.
 func (r *Runtime) probeRound(token string) {
 	h := r.health
-	bound, _ := r.modelNames()
+	bound, _, disabled := r.modelNames()
 	reg, _ := r.loadOptions.Compile.Evaluators.(interface {
 		Evaluator(string) (evaluator.Evaluator, bool)
 	})
 	var wg sync.WaitGroup
 	for name, isBound := range bound {
-		if !isBound || reg == nil {
+		if !isBound || disabled[name] || reg == nil {
 			continue
 		}
 		e, ok := reg.Evaluator(name)
@@ -134,7 +134,7 @@ func (r *Runtime) probeRound(token string) {
 				m = &modelState{Breaker: "closed"}
 				h.by[name] = m
 			}
-			m.Probe = &probeResult{OK: err == nil, At: time.Now()}
+			m.Probe = &probeResult{OK: err == nil, At: r.clock()}
 			h.mu.Unlock()
 		}()
 	}
@@ -166,6 +166,8 @@ type modelState struct {
 	Identity  string // the model id the binding last reported
 	Pinned    string // the model the declaration pins
 	Probe     *probeResult
+	LastOK    time.Time // the last call that succeeded
+	Disabled  bool      // the declaration is switched off: no probe, no verdict on health
 
 	recent uint32 // the outcome of the last calls, one bit each, 1 is a failure
 	window int    // how many of them there are, at most healthWindow
@@ -174,6 +176,8 @@ type modelState struct {
 // state is the one place that decides what a record means.
 func (m *modelState) state() string {
 	switch {
+	case m.Disabled:
+		return stateUnknown // a switched off model is not in use; it is neither probed nor judged
 	case !m.Bound:
 		return stateUnbound
 	case m.Calls == 0 && m.Probe == nil:
@@ -186,6 +190,34 @@ func (m *modelState) state() string {
 		return stateDegraded
 	}
 	return stateHealthy
+}
+
+// settle drops a probe result that no longer counts: one that is older than
+// ttl, or a failed one that a call has succeeded after. A passive success
+// is newer evidence than the probe before it.
+func (m *modelState) settle(now time.Time, ttl time.Duration) {
+	if m.Probe == nil {
+		return
+	}
+	if now.Sub(m.Probe.At) > ttl || (!m.Probe.OK && m.LastOK.After(m.Probe.At)) {
+		m.Probe = nil
+	}
+}
+
+// probeTTL is how long a probe result counts: three poll intervals, or five
+// minutes when the interval is not known.
+func (r *Runtime) probeTTL() time.Duration {
+	if r.syncInterval > 0 {
+		return 3 * r.syncInterval
+	}
+	return 5 * time.Minute
+}
+
+func (r *Runtime) clock() time.Time {
+	if r.now != nil {
+		return r.now()
+	}
+	return time.Now()
 }
 
 func (m *modelState) failureRatio() float64 {
@@ -254,6 +286,7 @@ func (h *modelHealth) observe(name string, o evaluator.Outcome) {
 	m.recent <<= 1
 	m.recent &= 1<<healthWindow - 1
 	if o.OK {
+		m.LastOK = time.Now()
 		m.Breaker = "closed"
 		if o.Model != "" {
 			m.Identity = o.Model
@@ -313,8 +346,8 @@ func visible(s string) string {
 // modelNames lists the models this node knows of: the evaluators of the
 // registry and the evaluators the active policies name, with the model each
 // declaration pins.
-func (r *Runtime) modelNames() (bound map[string]bool, pinned map[string]string) {
-	bound, pinned = map[string]bool{}, map[string]string{}
+func (r *Runtime) modelNames() (bound map[string]bool, pinned map[string]string, disabled map[string]bool) {
+	bound, pinned, disabled = map[string]bool{}, map[string]string{}, map[string]bool{}
 	if n, ok := r.loadOptions.Compile.Evaluators.(interface{ Names() map[string]string }); ok {
 		for name := range n.Names() {
 			bound[name] = true
@@ -326,13 +359,16 @@ func (r *Runtime) modelNames() (bound map[string]bool, pinned map[string]string)
 				if _, ok := bound[l.Evaluator]; !ok {
 					bound[l.Evaluator] = false
 				}
+				if l.Disabled {
+					disabled[l.Evaluator] = true
+				}
 				if l.Pinned != "" {
 					pinned[l.Evaluator] = l.Pinned
 				}
 			}
 		}
 	}
-	return bound, pinned
+	return bound, pinned, disabled
 }
 
 // modelReport is the compact JSON of the health of each model, or nil when
@@ -343,7 +379,7 @@ func (r *Runtime) modelReport() []byte {
 	if r.health == nil {
 		return nil
 	}
-	bound, pinned := r.modelNames()
+	bound, pinned, disabled := r.modelNames()
 	if len(bound) == 0 {
 		return nil
 	}
@@ -354,10 +390,11 @@ func (r *Runtime) modelReport() []byte {
 	items := make([]item, 0, len(bound))
 	for name, isBound := range bound {
 		m := r.health.snapshot(name)
-		m.Bound, m.Pinned = isBound, pinned[name]
+		m.Bound, m.Pinned, m.Disabled = isBound, pinned[name], disabled[name]
+		m.settle(r.clock(), r.probeTTL())
 		st := m.state()
 		probe := "none"
-		if m.Probe != nil {
+		if m.Probe != nil && !m.Disabled {
 			probe = "fail"
 			if m.Probe.OK {
 				probe = "ok"

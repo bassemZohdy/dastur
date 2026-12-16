@@ -171,6 +171,10 @@ func (s *Service) RequestPublish(ctx context.Context, id string, revision *int, 
 		return nil, e
 	}
 	out := &ReviewOutcome{}
+	ctx, e := s.withModelReports(ctx)
+	if e != nil {
+		return nil, e
+	}
 	err := s.Store.Update(ctx, func(tx Tx) error {
 		ns, _, err := policyNamespace(tx, id)
 		if err != nil {
@@ -239,6 +243,10 @@ func (s *Service) RequestPromote(ctx context.Context, id string, version int, en
 		return nil, e
 	}
 	out := &ReviewOutcome{}
+	ctx, e := s.withModelReports(ctx)
+	if e != nil {
+		return nil, e
+	}
 	err := s.Store.Update(ctx, func(tx Tx) error {
 		ns, _, err := policyNamespace(tx, id)
 		if err != nil {
@@ -320,6 +328,10 @@ func (s *Service) ApproveReview(ctx context.Context, id int64, reason string) (*
 	}
 	out := &ReviewOutcome{}
 	var retired map[string]string
+	ctx, e := s.withModelReports(ctx)
+	if e != nil {
+		return nil, e
+	}
 	err := s.Store.Update(ctx, func(tx Tx) error {
 		r, err := pending(tx, id)
 		if err != nil {

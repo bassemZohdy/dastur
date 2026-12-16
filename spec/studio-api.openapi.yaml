@@ -400,7 +400,9 @@ paths:
         With `studio.modelCheck` set to `block` for the environment, a model in
         one of the first four states refuses the change with `MODEL_UNHEALTHY`
         (409, the message names the model) and nothing changes; `unknown`
-        never blocks. A rollback is never refused for model health.
+        never blocks. An environment rollback (`POST /v1/environments/{environment}/rollback`,
+        which restores the previous bundle) is never refused for model health;
+        publishing an older version again is a publish and is checked.
       requestBody:
         required: false
         content:
@@ -1551,6 +1553,8 @@ paths:
         a policy of a namespace it can read uses (a draft or a version);
         for any other model the answer is `404`, as for a model that does
         not exist. A declared model that no node reports gives an empty list.
+        At most 500 entries are returned, the unhealthiest first; `truncated`
+        is how many were left out.
       responses:
         '200':
           description: One entry for each environment in which a node reports the model.
@@ -1559,8 +1563,9 @@ paths:
               schema:
                 type: object
                 additionalProperties: false
-                required: [model, environments]
+                required: [model, environments, truncated]
                 properties:
+                  truncated: { type: integer, minimum: 0, description: How many entries beyond the 500 returned were left out. }
                   model: { type: string }
                   environments:
                     type: array
@@ -1583,7 +1588,9 @@ paths:
         The health of every model that a node of the environment reports,
         sorted by name, aggregated as in `GET /v1/models/{name}/health`. A
         caller whose role is limited to a namespace sees only the models
-        that policies of the namespaces it can read use.
+        that policies of the namespaces it can read use. At most 500 models
+        are returned, the unhealthiest first (then by name); `truncated` is
+        how many were left out.
       responses:
         '200':
           description: One entry for each model.
@@ -1592,8 +1599,9 @@ paths:
               schema:
                 type: object
                 additionalProperties: false
-                required: [environment, models]
+                required: [environment, models, truncated]
                 properties:
+                  truncated: { type: integer, minimum: 0, description: How many models beyond the 500 returned were left out. }
                   environment: { type: string }
                   models:
                     type: array
@@ -1629,7 +1637,9 @@ paths:
         Needs `write` without a namespace limit, as it concerns the whole
         environment. At most one request for each environment every ten
         seconds; another gets `429` `RATE_LIMITED` with
-        `details.retryAfterSeconds`.
+        `details.retryAfterSeconds`. A request that is stored writes an audit
+        entry `model.check` with the environment and the first 8 characters
+        of the token.
       responses:
         '202':
           description: The request is stored; nodes see it at their next poll.
@@ -2102,7 +2112,9 @@ paths:
         With `studio.modelCheck` set to `block` for the environment, a model in
         one of the first four states refuses the change with `MODEL_UNHEALTHY`
         (409, the message names the model) and nothing changes; `unknown`
-        never blocks. A rollback is never refused for model health.
+        never blocks. An environment rollback (`POST /v1/environments/{environment}/rollback`,
+        which restores the previous bundle) is never refused for model health;
+        publishing an older version again is a publish and is checked.
       requestBody:
         required: true
         content:
@@ -2739,7 +2751,7 @@ components:
         seq: { type: integer, minimum: 1, description: Ascending, in the order the changes were made. }
         time: { type: string, format: date-time }
         actor: { type: string }
-        action: { enum: [policy.create, policy.import, draft.save, outcome-type.save, outcome-type.delete, draft.discard, policy.publish, policy.promote, policy.rollback, policy.retire, policy.unretire, tests.replace, profile.save, profile.delete, environment.initialize] }
+        action: { enum: [policy.create, policy.import, draft.save, outcome-type.save, outcome-type.delete, model.check, draft.discard, policy.publish, policy.promote, policy.rollback, policy.retire, policy.unretire, tests.replace, profile.save, profile.delete, environment.initialize] }
         policy: { type: string }
         details: { type: object, description: 'What changed: the revision, the version, the bundle, the number of test cases.' }
     Diff:
@@ -2884,7 +2896,7 @@ components:
         policies: { type: integer, minimum: 0, description: How many policies are active in the environment. }
         bundle: { type: string, pattern: '^sha256:[0-9a-f]{64}$' }
         updatedAt: { type: string, format: date-time }
-        modelCheck: { enum: [warn, block], description: 'What a publish or promotion into this environment does when a model its policy uses is not healthy here (`studio.modelCheck`): warn (default) or block with `MODEL_UNHEALTHY`. A rollback is never refused.' }
+        modelCheck: { enum: [warn, block], description: 'What a publish or promotion into this environment does when a model its policy uses is not healthy here (`studio.modelCheck`): warn (default) or block with `MODEL_UNHEALTHY`. An environment rollback (restoring the previous bundle) is never refused; publishing an older version is a publish and is checked.' }
         initialShare: { type: integer, minimum: 1, maximum: 99, description: 'A change to this environment first reaches this percent of its runtimes (`studio.distribution.rollout.initialShare`). Absent when it reaches all at once.' }
         rollout:
           type: object
@@ -3116,7 +3128,7 @@ components:
           description: The instances whose model is not the pinned one.
           items: { type: string }
         reported: { type: string, format: date-time, description: The latest report of any node. }
-        checked: { type: boolean, description: 'A node answered the latest check request of the environment (POST /v1/environments/{environment}/models/check).' }
+        checked: { type: boolean, description: 'A node answered the latest check request of the environment (POST /v1/environments/{environment}/models/check) with a probe result for this model; an entry with probe none (an agent, or a protocol that has no probe) is never checked.' }
         checkedAt: { type: string, format: date-time, description: When that request was made; present when `checked`. }
         checkedNodes: { type: integer, minimum: 1, description: How many nodes answered it. }
     RuntimeList:

@@ -299,6 +299,10 @@ func (s *Service) modelChanges(tx Tx, environment string, raw []byte) ([]string,
 // tried in the environment before it.
 func (s *Service) Promote(ctx context.Context, id string, version int, environment string) (*PromotionView, *Error) {
 	var out *PromotionView
+	ctx, e := s.withModelReports(ctx)
+	if e != nil {
+		return nil, e
+	}
 	err := s.Store.Update(ctx, func(tx Tx) (err error) {
 		out, err = s.promoteTx(ctx, tx, id, version, environment, false, nil)
 		return err

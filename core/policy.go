@@ -272,6 +272,8 @@ type Leaf struct {
 	// Pinned is the model the declaration pins, "" when the leaf has no
 	// declaration or it pins none.
 	Pinned string `json:"-"`
+	// Disabled is true when the declaration of the model is switched off.
+	Disabled bool `json:"-"`
 }
 
 // Leaves are the evaluator leaves of the policy, in document order.
@@ -705,11 +707,11 @@ func Compile(doc map[string]any, engines engine.Resolver, opts Options) (*Policy
 				}
 			}
 			n.leaf = l
-			p.leaves = append(p.leaves, Leaf{Node: n.id, Evaluator: l.name, Type: l.typ, Params: l.params, Pinned: l.pinned()})
+			p.leaves = append(p.leaves, Leaf{Node: n.id, Evaluator: l.name, Type: l.typ, Params: l.params, Pinned: l.pinned(), Disabled: l.disabled})
 			// The fallback of onUnavailable is asked when the evaluator
 			// does not answer, so it is a leaf of the policy too.
 			if l.unavail != nil && l.unavail.fallback != nil {
-				p.leaves = append(p.leaves, Leaf{Node: n.id, Evaluator: l.unavail.fallback.name, Type: l.typ, Params: l.params, Pinned: l.unavail.fallback.pinned()})
+				p.leaves = append(p.leaves, Leaf{Node: n.id, Evaluator: l.unavail.fallback.name, Type: l.typ, Params: l.params, Pinned: l.unavail.fallback.pinned(), Disabled: l.unavail.fallback.disabled})
 			}
 			return n
 		}

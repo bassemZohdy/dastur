@@ -183,18 +183,21 @@ var migrations = []string{
 	);`,
 	// What an instance's adapters answer, as it reported it (JSON).
 	`ALTER TABLE dastur_runtimes ADD COLUMN adapters text NOT NULL DEFAULT '';`,
-	// The health of an instance's models, as it reported it (JSON).
-	`ALTER TABLE dastur_runtimes ADD COLUMN models text NOT NULL DEFAULT '';`,
 	// Model declarations (FEAT-021.8): one row for each version of each
 	// model; a version is never changed.
 	`CREATE TABLE dastur_models (
 		name       text NOT NULL,
 		version    integer NOT NULL,
 		document   text NOT NULL,
-		author     text NOT NULL DEFAULT '',
 		created_at timestamptz NOT NULL DEFAULT now(),
 		PRIMARY KEY (name, version)
 	);`,
+	// The health of an instance's models, as it reported it (JSON).
+	`ALTER TABLE dastur_runtimes ADD COLUMN models text NOT NULL DEFAULT '';`,
+	// Who wrote a version of a model declaration. It was first added by
+	// editing the migration above after it had shipped, which a database that
+	// already had it never saw.
+	`ALTER TABLE dastur_models ADD COLUMN author text NOT NULL DEFAULT '';`,
 }
 
 // advisoryLock serializes migrations and updates across Studio instances.

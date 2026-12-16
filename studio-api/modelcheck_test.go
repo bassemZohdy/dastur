@@ -295,8 +295,12 @@ func TestGapIsAWarningNeverABlock(t *testing.T) {
 	active := map[string]int{"gone": 1, "inner": 1}
 	check := func() ([]ModelWarning, []ModelWarning, error) {
 		var shown, full []ModelWarning
+		ctx, e := rt.svc.withModelReports(adminCtx())
+		if e != nil {
+			t.Fatal(e)
+		}
 		err := rt.svc.Store.View(context.Background(), func(tx Tx) (err error) {
-			shown, full, err = rt.svc.modelWarnings(adminCtx(), tx, "dev", active, refBody("gone", "inner"))
+			shown, full, err = rt.svc.modelWarnings(ctx, tx, "dev", active, refBody("gone", "inner"))
 			return err
 		})
 		return shown, full, err

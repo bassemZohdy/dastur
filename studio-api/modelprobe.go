@@ -19,6 +19,10 @@ import (
 // the header.
 
 // HeaderProbe is the header of the bundle answer that asks for a probe.
+// ActionModelCheck is the audit action of a request to check the models of
+// an environment.
+const ActionModelCheck = "model.check"
+
 const HeaderProbe = "X-Dastur-Probe"
 
 const (
@@ -82,7 +86,10 @@ func (s *Service) CheckModels(ctx context.Context, env string) (*ModelCheck, *Er
 			wait = checkEvery - now.Sub(prev.At)
 			return nil
 		}
-		return tx.PutSetting(checkSetting(env), check.Token+" "+strconv.FormatInt(now.UnixNano(), 10))
+		if err := tx.PutSetting(checkSetting(env), check.Token+" "+strconv.FormatInt(now.UnixNano(), 10)); err != nil {
+			return err
+		}
+		return s.audit(ctx, tx, ActionModelCheck, "", map[string]any{"environment": env, "token": check.Token[:8]})
 	})
 	if err != nil {
 		return nil, internal(err)

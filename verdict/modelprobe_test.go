@@ -3,6 +3,9 @@ package verdict
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"github.com/bassemZohdy/dastur/core/bundle"
+	"path/filepath"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -156,5 +159,92 @@ func TestProbeInterval(t *testing.T) {
 	}
 	if tok, _ := reportOf(t, r); tok != "" {
 		t.Errorf("a periodic probe echoes no token: %q", tok)
+	}
+}
+
+// A failed probe is older evidence than a call that succeeded after it.
+func TestProbeFailureIsSupersededByLaterSuccess(t *testing.T) {
+	r, _ := probeRuntime(func(context.Context) error { return errors.New("down") })
+	r.noteProbe(tokA)
+	idle(t, r)
+	if _, p := reportOf(t, r); p["jev"] != "fail" {
+		t.Fatalf("probes %v", p)
+	}
+	time.Sleep(2 * time.Millisecond)
+	r.health.observe("jev", evaluator.Outcome{OK: true, Model: "m-1"})
+	var rep struct{ M []struct{ N, S, P string } }
+	if err := json.Unmarshal(r.modelReport(), &rep); err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range rep.M {
+		if m.N == "jev" && m.S != stateHealthy {
+			t.Errorf("a later success must supersede the failed probe: %+v", m)
+		}
+	}
+}
+
+// A probe result counts for three poll intervals, five minutes when the
+// interval is not known.
+func TestProbeResultExpires(t *testing.T) {
+	for _, c := range []struct {
+		interval time.Duration
+		ttl      time.Duration
+	}{{0, 5 * time.Minute}, {time.Minute, 3 * time.Minute}} {
+		r, _ := probeRuntime(func(context.Context) error { return errors.New("down") })
+		r.syncInterval = c.interval
+		clock := time.Now()
+		r.now = func() time.Time { return clock }
+		r.noteProbe(tokA)
+		idle(t, r)
+		clock = clock.Add(c.ttl - time.Second)
+		if _, p := reportOf(t, r); p["jev"] != "fail" {
+			t.Errorf("interval %v: inside the ttl: %v", c.interval, p)
+		}
+		clock = clock.Add(2 * time.Second)
+		if _, p := reportOf(t, r); p["jev"] != "none" {
+			t.Errorf("interval %v: past the ttl the result is gone: %v", c.interval, p)
+		}
+	}
+}
+
+// A model whose declaration is disabled is neither probed nor judged.
+func TestDisabledModelIsNotProbedAndIsUnknown(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "evaluators.yaml")
+	writeEvaluators(t, file, "evaluators:\n  - {name: other, type: engine, protocol: http, url: \"http://x.invalid\"}\n")
+	rt, src := startWithEvaluators(t, file)
+	n := &atomic.Int32{}
+	reg := rt.loadOptions.Compile.Evaluators.(*evaluator.Registry)
+	reg.Register(probed{Scripted: evaluator.Scripted{Name: "jev", Type: evaluator.TypeAgent}, n: n, probe: func(context.Context) error { return errors.New("down") }})
+	pol := leafPolicy(t, "with-model", `{kind: evaluator, id: risk, evaluator: jev, type: agent, timeout: 2s}`)
+	pol["mode"] = "advisory"
+	decl := map[string]any{"name": "jev", "version": 1, "kind": "llm", "locality": "internal", "pinnedModel": "jev-latest", "disabled": true}
+	raw, _, err := bundle.BuildFull("test", 1, []map[string]any{pol}, []map[string]any{decl})
+	if err != nil {
+		t.Fatal(err)
+	}
+	src.Set(raw)
+	if r, err := rt.SyncOnce(context.Background()); r != "updated" || err != nil {
+		t.Fatalf("sync: %s %v", r, err)
+	}
+	rt.noteProbe(tokA)
+	idle(t, rt)
+	if n.Load() != 0 {
+		t.Errorf("a disabled model was probed %d times", n.Load())
+	}
+	var rep struct{ M []struct{ N, S, P string } }
+	if err := json.Unmarshal(rt.modelReport(), &rep); err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, m := range rep.M {
+		if m.N == "jev" {
+			found = true
+			if m.S != stateUnknown || m.P != "none" {
+				t.Errorf("disabled model: %+v", m)
+			}
+		}
+	}
+	if !found {
+		t.Errorf("the disabled model is still listed: %s", rt.modelReport())
 	}
 }

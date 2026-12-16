@@ -79,8 +79,8 @@ func TestParseModelsHeaderDropsHostileInput(t *testing.T) {
 	if _, ok := byName["neg"]; ok {
 		t.Error("a negative count is malformed")
 	}
-	if len(got) != 3 {
-		t.Errorf("kept: %+v", got)
+	if len(got) != 2 {
+		t.Errorf("kept (a name that cleaning changes is dropped): %+v", got)
 	}
 	for _, r := range got {
 		if r.State == "degraded" && (r.Probe != "none" || r.LatencyMs != 0) {
@@ -253,5 +253,42 @@ func TestHealthEndpointsNeedReadPermission(t *testing.T) {
 	}
 	if s, _, _, _ := security.do("GET", "/v1/models/scripted-classifier/health", nil); s != 404 {
 		t.Errorf("not visible: %d", s)
+	}
+}
+
+// Names, identities and the token keep visible ASCII only. An entry whose
+// name cleaning would change is dropped, not renamed into another model.
+func TestParseModelsHeaderKeepsVisibleASCIIOnly(t *testing.T) {
+	tok := strings.Repeat("ab", 16)
+	got := parseModelsHeader(`{"t":"` + tok + `","m":[
+		{"n":"jev","s":"healthy","i":"id\u202e-1\u200b","p":"ok"},
+		{"n":"bidi\u202eevil","s":"healthy"},
+		{"n":"zero\u200bwidth","s":"healthy"},
+		{"n":"j\u0435v","s":"healthy"},
+		{"n":"\u0435\u0435","s":"healthy"},
+		{"n":"has space","s":"healthy"},
+		{"n":"\u00e9","s":"healthy"}
+	]}`)
+	if len(got) != 1 || got[0].Name != "jev" || got[0].Identity != "id-1" {
+		t.Fatalf("only the clean name stays, with a clean identity: %+v", got)
+	}
+}
+
+// An entry that carries no probe result (p none) has not answered a check,
+// whatever token the report holds.
+func TestCheckedNeedsAProbeResult(t *testing.T) {
+	tok := strings.Repeat("cd", 16)
+	got := parseModelsHeader(`{"t":"` + tok + `","m":[{"n":"agent","s":"unknown","p":"none"},{"n":"jev","s":"healthy","p":"ok"},{"n":"bad","s":"unreachable","p":"fail"}]}`)
+	by := map[string]ModelReport{}
+	for _, r := range got {
+		by[r.Name] = r
+	}
+	if by["agent"].Token != "" || by["jev"].Token != tok || by["bad"].Token != tok {
+		t.Fatalf("tokens: %+v", got)
+	}
+	now := time.Now()
+	h := aggregate([]runtimeModels{rm("n1", "dev", now, got...)}, now, 60)
+	if find(t, h, "agent", "dev").tokens[tok] != 0 || find(t, h, "jev", "dev").tokens[tok] != 1 {
+		t.Errorf("only models with a probe result count as checked: %+v", h)
 	}
 }

@@ -7,8 +7,6 @@ import (
 	"sort"
 	"strings"
 	"time"
-	"unicode"
-	"unicode/utf8"
 
 	"github.com/bassemZohdy/dastur/core"
 )
@@ -97,11 +95,11 @@ func parseModelsHeader(header string) []ModelReport {
 			continue
 		}
 		name := cleanText(e.N)
-		if name == "" || seen[name] || (e.C != nil && *e.C < 0) || (e.F != nil && *e.F < 0) {
+		if name == "" || name != cutText(e.N) || seen[name] || (e.C != nil && *e.C < 0) || (e.F != nil && *e.F < 0) {
 			continue
 		}
 		seen[name] = true
-		r := ModelReport{Name: name, State: e.S, Identity: cleanText(e.I), Probe: "none", Token: in.T}
+		r := ModelReport{Name: name, State: e.S, Identity: cleanText(e.I), Probe: "none"}
 		if e.C != nil {
 			r.Calls = uint64(*e.C)
 		}
@@ -113,27 +111,29 @@ func parseModelsHeader(header string) []ModelReport {
 		}
 		if e.P == "ok" || e.P == "fail" {
 			r.Probe = e.P
+			r.Token = in.T // only an entry that carries a probe result answers a check
 		}
 		out = append(out, r)
 	}
 	return out
 }
 
-// cleanText drops control characters and invalid UTF-8 and cuts the text
-// to maxModelText bytes at a character boundary.
+// cleanText keeps visible ASCII only (0x21 to 0x7e, as Verdict's header
+// does) and cuts the text to maxModelText bytes. Bidirectional overrides,
+// zero-width characters, spaces and look-alike letters are all dropped.
 func cleanText(s string) string {
-	s = strings.Map(func(c rune) rune {
-		if unicode.IsControl(c) || c == utf8.RuneError || c == ' ' || c == ' ' {
+	return cutText(strings.Map(func(c rune) rune {
+		if c < 0x21 || c > 0x7e {
 			return -1
 		}
 		return c
-	}, s)
-	s = strings.TrimSpace(s)
+	}, s))
+}
+
+// cutText is s cut to maxModelText bytes.
+func cutText(s string) string {
 	if len(s) > maxModelText {
-		s = s[:maxModelText]
-		for !utf8.ValidString(s) {
-			s = s[:len(s)-1]
-		}
+		return s[:maxModelText]
 	}
 	return s
 }
@@ -231,16 +231,24 @@ func aggregate(reports []runtimeModels, now time.Time, pollSeconds int) []ModelH
 // the retention of the fleet view. Reports of instances that stopped are
 // forgotten as the fleet view forgets them.
 func (s *Service) modelHealth(ctx context.Context) ([]ModelHealth, *Error) {
-	return s.modelHealthWith(ctx, func(env string) *ModelCheck { return s.latestCheck(ctx, env) })
+	reports, e := s.modelReports(ctx, true)
+	if e != nil {
+		return nil, e
+	}
+	return s.modelHealthWith(reports, func(env string) *ModelCheck { return s.latestCheck(ctx, env) }), nil
 }
 
-// modelHealthWith is modelHealth with the way the latest check request of
-// an environment is read: inside a transaction that is already open it must
-// be read through that transaction, since a second one would wait for it.
-func (s *Service) modelHealthWith(ctx context.Context, latest func(env string) *ModelCheck) ([]ModelHealth, *Error) {
+// modelReports reads what the instances reported. It runs outside any
+// transaction (a second connection would wait for the first). With forget
+// the old reports are removed from the store; without, they are only left
+// out, so that a dry run writes nothing.
+func (s *Service) modelReports(ctx context.Context, forget bool) ([]runtimeModels, *Error) {
 	now := s.now()
-	if err := s.Store.ForgetRuntimes(ctx, now.Add(-fleetRetention)); err != nil {
-		return nil, internal(err)
+	cutoff := now.Add(-fleetRetention)
+	if forget {
+		if err := s.Store.ForgetRuntimes(ctx, cutoff); err != nil {
+			return nil, internal(err)
+		}
 	}
 	all, err := s.Store.Runtimes(ctx)
 	if err != nil {
@@ -248,11 +256,31 @@ func (s *Service) modelHealthWith(ctx context.Context, latest func(env string) *
 	}
 	reports := make([]runtimeModels, 0, len(all))
 	for _, r := range all {
-		if len(r.Models) > 0 {
+		if len(r.Models) > 0 && !r.LastSeen.Before(cutoff) {
 			reports = append(reports, runtimeModels{Instance: r.ID, Environment: r.Environment, Reported: r.LastSeen, PollSeconds: r.PollSeconds, Models: r.Models})
 		}
 	}
-	out := aggregate(reports, now, 0)
+	return reports, nil
+}
+
+type reportsKey struct{}
+
+// withModelReports reads the reports before a transaction is opened and
+// carries them in the context, for the check of a publish or a promotion.
+func (s *Service) withModelReports(ctx context.Context) (context.Context, *Error) {
+	reports, e := s.modelReports(ctx, false)
+	if e != nil {
+		return ctx, e
+	}
+	return context.WithValue(ctx, reportsKey{}, reports), nil
+}
+
+// modelHealthWith is modelHealth over reports already read, with the way
+// the latest check request of an environment is read: inside a transaction
+// that is already open it must be read through that transaction, since a
+// second one would wait for it.
+func (s *Service) modelHealthWith(reports []runtimeModels, latest func(env string) *ModelCheck) []ModelHealth {
+	out := aggregate(reports, s.now(), 0)
 	checks := map[string]*ModelCheck{}
 	for i := range out {
 		env := out[i].Environment
@@ -266,7 +294,28 @@ func (s *Service) modelHealthWith(ctx context.Context, latest func(env string) *
 			out[i].Checked, out[i].CheckedAt, out[i].CheckedNodes = true, &at, out[i].tokens[c.Token]
 		}
 	}
-	return out, nil
+	return out
+}
+
+// maxModelEntries bounds a response of model health.
+const maxModelEntries = 500
+
+// boundHealth keeps at most maxModelEntries, the unhealthiest first (then by
+// name and environment), and says how many were left out.
+func boundHealth(list []ModelHealth) ([]ModelHealth, int) {
+	if len(list) <= maxModelEntries {
+		return list, 0
+	}
+	sort.SliceStable(list, func(i, j int) bool {
+		if a, b := modelSeverity[list[i].State], modelSeverity[list[j].State]; a != b {
+			return a > b
+		}
+		if list[i].Name != list[j].Name {
+			return list[i].Name < list[j].Name
+		}
+		return list[i].Environment < list[j].Environment
+	})
+	return list[:maxModelEntries], len(list) - maxModelEntries
 }
 
 // visibleModels is the set of models the caller may see the health of, or
@@ -344,14 +393,14 @@ func visibleModelsOf(tx Tx, id Identity) (map[string]bool, error) {
 // ModelHealthOf is the health of one model in every environment that
 // reports it. A model the caller may not see is as one that does not
 // exist.
-func (s *Service) ModelHealthOf(ctx context.Context, name string) ([]ModelHealth, *Error) {
+func (s *Service) ModelHealthOf(ctx context.Context, name string) ([]ModelHealth, int, *Error) {
 	all, e := s.modelHealth(ctx)
 	if e != nil {
-		return nil, e
+		return nil, 0, e
 	}
 	visible, e := s.visibleModels(ctx, identityOf(ctx))
 	if e != nil {
-		return nil, e
+		return nil, 0, e
 	}
 	out := []ModelHealth{}
 	for _, h := range all {
@@ -362,31 +411,32 @@ func (s *Service) ModelHealthOf(ctx context.Context, name string) ([]ModelHealth
 	allowed := visible == nil || visible[name]
 	if allowed && len(out) == 0 {
 		if _, e := s.GetModel(ctx, name); e != nil {
-			return nil, e
+			return nil, 0, e
 		}
 	}
 	if !allowed {
-		return nil, errf(CodeNotFound, "there is no model '%s'", name)
+		return nil, 0, errf(CodeNotFound, "there is no model '%s'", name)
 	}
-	return out, nil
+	list, cut := boundHealth(out)
+	return list, cut, nil
 }
 
 // EnvironmentModels is the health of the models in one environment.
-func (s *Service) EnvironmentModels(ctx context.Context, env string) ([]ModelHealth, *Error) {
+func (s *Service) EnvironmentModels(ctx context.Context, env string) ([]ModelHealth, int, *Error) {
 	found := false
 	for _, e := range s.environments() {
 		found = found || e == env
 	}
 	if !found {
-		return nil, errf(CodeNotFound, "'%s' is not an environment of this Studio", env)
+		return nil, 0, errf(CodeNotFound, "'%s' is not an environment of this Studio", env)
 	}
 	all, e := s.modelHealth(ctx)
 	if e != nil {
-		return nil, e
+		return nil, 0, e
 	}
 	visible, e := s.visibleModels(ctx, identityOf(ctx))
 	if e != nil {
-		return nil, e
+		return nil, 0, e
 	}
 	out := []ModelHealth{}
 	for _, h := range all {
@@ -394,7 +444,8 @@ func (s *Service) EnvironmentModels(ctx context.Context, env string) ([]ModelHea
 			out = append(out, h)
 		}
 	}
-	return out, nil
+	list, cut := boundHealth(out)
+	return list, cut, nil
 }
 
 func (s *Service) modelHealthRoutes(api func(string, string, func(http.ResponseWriter, *http.Request) (int, any, *Error))) {
@@ -404,12 +455,12 @@ func (s *Service) modelHealthRoutes(api func(string, string, func(http.ResponseW
 		if !validID(name) {
 			return 0, nil, errf(CodeNotFound, "there is no model '%s'", name)
 		}
-		list, e := s.ModelHealthOf(r.Context(), name)
-		return 200, map[string]any{"model": name, "environments": list}, e
+		list, cut, e := s.ModelHealthOf(r.Context(), name)
+		return 200, map[string]any{"model": name, "environments": list, "truncated": cut}, e
 	})
 	api("GET /v1/environments/{environment}/models", PermRead, func(_ http.ResponseWriter, r *http.Request) (int, any, *Error) {
 		env := r.PathValue("environment")
-		list, e := s.EnvironmentModels(r.Context(), env)
-		return 200, map[string]any{"environment": env, "models": list}, e
+		list, cut, e := s.EnvironmentModels(r.Context(), env)
+		return 200, map[string]any{"environment": env, "models": list, "truncated": cut}, e
 	})
 }

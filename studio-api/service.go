@@ -584,6 +584,10 @@ func (s *Service) DeleteDraft(ctx context.Context, id string) *Error {
 // transaction.
 func (s *Service) Publish(ctx context.Context, id string, revision *int) (*VersionSummary, *Error) {
 	var out *VersionSummary
+	ctx, e := s.withModelReports(ctx)
+	if e != nil {
+		return nil, e
+	}
 	err := s.Store.Update(ctx, func(tx Tx) (err error) {
 		out, err = s.publishTx(ctx, tx, id, revision, false, nil)
 		return err
