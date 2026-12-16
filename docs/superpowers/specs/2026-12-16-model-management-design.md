@@ -81,7 +81,7 @@ questions:                # for system-one; an llm declares `output` (a schema)
     options: [web, mobile, branch]
 defaults:                      # copied into a leaf when it is added; the leaf's own value wins
   timeout: 800ms
-  breaker: { failures: 5, window: 30s }
+  breaker: { failures: 5, cooldown: 10s }
   onUnavailable: indeterminate # indeterminate | skip | fixed | fallback
 ```
 
