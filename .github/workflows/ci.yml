@@ -93,6 +93,20 @@ jobs:
           docker logs dmn-engine
           echo "the DMN engine did not come up" >&2
           exit 1
+      - name: Probe which DMN namespace the engine accepts
+        continue-on-error: true
+        run: |
+          f=evaluators/testdata/dmn/transfer-approval.dmn
+          try() {
+            sed "s#https://www.omg.org/spec/DMN/20191111/MODEL/#$2#" "$f" > "$RUNNER_TEMP/probe.dmn"
+            printf '%s: ' "$1"
+            curl --silent --show-error --max-time 30 --write-out ' [HTTP %{http_code}]\n' \
+              --form "deployment-name=probe-$1" --form "data=@$RUNNER_TEMP/probe.dmn;filename=probe-$1.dmn" \
+              http://127.0.0.1:8080/engine-rest/deployment/create | cut -c1-300
+          }
+          try dmn13 'https://www.omg.org/spec/DMN/20191111/MODEL/'
+          try dmn12 'http://www.omg.org/spec/DMN/20180521/MODEL/'
+          try dmn11 'http://www.omg.org/spec/DMN/20151101/dmn.xsd'
       - name: Leaves answered by a DMN engine and a classifier process
         run: DASTUR_TEST_DMN=http://127.0.0.1:8080/engine-rest go test -count=1 -v ./evaluators/...
       - name: Engine log on failure
