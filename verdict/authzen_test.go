@@ -44,9 +44,9 @@ func authzenRequest(subject, resourceType, owner, action string) map[string]any 
 // boolean of the mapped policy, and what the boolean cannot say is in
 // the context.
 func TestAuthZENEvaluation(t *testing.T) {
-	rt, src, sink := start(t, "PM_VERDICT_INTERFACES_HTTP_ADAPTERS_AUTHZEN=true",
-		"PM_VERDICT_INTERFACES_HTTP_AUTHZEN_POLICY=account-access", "PM_VERDICT_INTERFACES_HTTP_AUTHZEN_POLICIES=document=document-access, ghost=not-there",
-		"PM_VERDICT_INTERFACES_HTTP_AUTH_MODE=apiKey", "PM_VERDICT_INTERFACES_HTTP_AUTH_API_KEY=authzen-key-0123456789")
+	rt, src, sink := start(t, "DASTUR_VERDICT_INTERFACES_HTTP_ADAPTERS_AUTHZEN=true",
+		"DASTUR_VERDICT_INTERFACES_HTTP_AUTHZEN_POLICY=account-access", "DASTUR_VERDICT_INTERFACES_HTTP_AUTHZEN_POLICIES=document=document-access, ghost=not-there",
+		"DASTUR_VERDICT_INTERFACES_HTTP_AUTH_MODE=apiKey", "DASTUR_VERDICT_INTERFACES_HTTP_AUTH_API_KEY=authzen-key-0123456789")
 	src.Set(buildBundle(t, authzenPolicies()...))
 	rt.SyncOnce(context.Background())
 	url := "http://" + rt.Addr(InterfaceHTTP) + authzenEvaluation
@@ -123,8 +123,8 @@ func TestAuthZENEvaluation(t *testing.T) {
 }
 
 func TestAuthZENEvaluations(t *testing.T) {
-	rt, src, _ := start(t, "PM_VERDICT_INTERFACES_HTTP_ADAPTERS_AUTHZEN=true", "PM_VERDICT_INTERFACES_HTTP_ENDPOINTS_BATCH=true",
-		"PM_VERDICT_INTERFACES_HTTP_AUTHZEN_POLICY=account-access", "PM_VERDICT_INTERFACES_HTTP_AUTHZEN_POLICIES=ghost=not-there", "PM_VERDICT_LIMITS_MAX_BATCH_ITEMS=4")
+	rt, src, _ := start(t, "DASTUR_VERDICT_INTERFACES_HTTP_ADAPTERS_AUTHZEN=true", "DASTUR_VERDICT_INTERFACES_HTTP_ENDPOINTS_BATCH=true",
+		"DASTUR_VERDICT_INTERFACES_HTTP_AUTHZEN_POLICY=account-access", "DASTUR_VERDICT_INTERFACES_HTTP_AUTHZEN_POLICIES=ghost=not-there", "DASTUR_VERDICT_LIMITS_MAX_BATCH_ITEMS=4")
 	src.Set(buildBundle(t, authzenPolicies()...))
 	rt.SyncOnce(context.Background())
 	url := "http://" + rt.Addr(InterfaceHTTP) + authzenEvaluations
@@ -203,7 +203,7 @@ func TestAuthZENIsOffByDefault(t *testing.T) {
 			t.Errorf("%s with the adapter off: %d %v", path, s, m)
 		}
 	}
-	on, src2, _ := start(t, "PM_VERDICT_INTERFACES_HTTP_ADAPTERS_AUTHZEN=true", "PM_VERDICT_INTERFACES_HTTP_AUTHZEN_POLICY=account-access")
+	on, src2, _ := start(t, "DASTUR_VERDICT_INTERFACES_HTTP_ADAPTERS_AUTHZEN=true", "DASTUR_VERDICT_INTERFACES_HTTP_AUTHZEN_POLICY=account-access")
 	src2.Set(buildBundle(t, authzenPolicies()...))
 	on.SyncOnce(context.Background())
 	if s, m, _ := httpDo(t, "POST", "http://"+on.Addr(InterfaceHTTP)+authzenEvaluations, "", authzenRequest("alice", "account", "alice", "read")); s != 404 || errCode(m) != "ENDPOINT_DISABLED" {
@@ -214,7 +214,7 @@ func TestAuthZENIsOffByDefault(t *testing.T) {
 // ADR-034: an advisory policy does not bind, so through the adapter it is
 // never a no. What it would have said is in the context.
 func TestAuthZENAdvisoryPolicyNeverDenies(t *testing.T) {
-	rt, src, _ := start(t, "PM_VERDICT_INTERFACES_HTTP_ADAPTERS_AUTHZEN=true", "PM_VERDICT_INTERFACES_HTTP_AUTHZEN_POLICY=new-rules")
+	rt, src, _ := start(t, "DASTUR_VERDICT_INTERFACES_HTTP_ADAPTERS_AUTHZEN=true", "DASTUR_VERDICT_INTERFACES_HTTP_AUTHZEN_POLICY=new-rules")
 	src.Set(buildBundle(t, adapterPolicy(t, "new-rules", "advisory", `    - {id: alice, when: 'input.subject.id == "alice"', then: {outcome: ALLOW}}`)))
 	rt.SyncOnce(context.Background())
 	url := "http://" + rt.Addr(InterfaceHTTP) + "/access/v1/evaluation"

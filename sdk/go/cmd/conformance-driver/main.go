@@ -11,7 +11,7 @@ import (
 	"math"
 	"os"
 
-	policymanager "github.com/bassemZohdy/policy-manager/sdk/go"
+	dastur "github.com/dastur-dev/dastur/sdk/go"
 )
 
 func main() {
@@ -37,7 +37,7 @@ func main() {
 // typed turns the request of a vector into the SDK's request. ok is false
 // for a request the typed API cannot say: such a request never leaves a
 // program that uses the SDK.
-func typed(request any) (r policymanager.Request, ok bool) {
+func typed(request any) (r dastur.Request, ok bool) {
 	m, isObject := request.(map[string]any)
 	if !isObject {
 		return r, false
@@ -65,12 +65,12 @@ func typed(request any) (r policymanager.Request, ok bool) {
 
 func answer(op string, request any, key, base string) map[string]any {
 	if key == "" {
-		key = os.Getenv("PM_SDK_API_KEY")
+		key = os.Getenv("DASTUR_SDK_API_KEY")
 	}
 	if base == "" {
-		base = os.Getenv("PM_SDK_BASE_URL")
+		base = os.Getenv("DASTUR_SDK_BASE_URL")
 	}
-	client, err := policymanager.New(base, policymanager.WithAPIKey(key))
+	client, err := dastur.New(base, dastur.WithAPIKey(key))
 	if err != nil {
 		return map[string]any{"error": map[string]any{"code": "DRIVER", "message": err.Error()}}
 	}
@@ -79,20 +79,20 @@ func answer(op string, request any, key, base string) map[string]any {
 		return map[string]any{"notExpressible": true}
 	}
 	failed := func(err error) map[string]any {
-		var e *policymanager.Error
+		var e *dastur.Error
 		if !errors.As(err, &e) {
 			return map[string]any{"error": map[string]any{"code": "DRIVER", "message": "the SDK returned an error that is not *Error: " + err.Error()}}
 		}
 		return map[string]any{"error": map[string]any{"code": e.Code, "message": e.Message}}
 	}
-	var d *policymanager.Decision
+	var d *dastur.Decision
 	switch op {
 	case "decide":
 		if d, err = client.Decide(context.Background(), r); err != nil {
 			return failed(err)
 		}
 	case "batch":
-		results, err := client.DecideBatch(context.Background(), []policymanager.Request{r})
+		results, err := client.DecideBatch(context.Background(), []dastur.Request{r})
 		if err != nil {
 			return failed(err)
 		}

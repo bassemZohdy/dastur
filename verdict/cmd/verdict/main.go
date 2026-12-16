@@ -1,5 +1,5 @@
 // Command verdict is the decision runtime. It is configured entirely from
-// outside: defaults, then a config file, then PM_VERDICT_* environment
+// outside: defaults, then a config file, then DASTUR_VERDICT_* environment
 // variables, then flags (ADR-007). See docs/configuration.md.
 package main
 
@@ -11,8 +11,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/bassemZohdy/policy-manager/config"
-	"github.com/bassemZohdy/policy-manager/verdict"
+	"github.com/dastur-dev/dastur/config"
+	"github.com/dastur-dev/dastur/verdict"
 )
 
 func main() {

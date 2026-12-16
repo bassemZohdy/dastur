@@ -5,14 +5,14 @@ kind: Deployment
 metadata:
   name: studio
   namespace: policies
-  labels: { app.kubernetes.io/name: studio, app.kubernetes.io/part-of: policy-manager }
+  labels: { app.kubernetes.io/name: studio, app.kubernetes.io/part-of: dastur }
 spec:
   replicas: 1
   selector:
     matchLabels: { app.kubernetes.io/name: studio }
   template:
     metadata:
-      labels: { app.kubernetes.io/name: studio, app.kubernetes.io/part-of: policy-manager }
+      labels: { app.kubernetes.io/name: studio, app.kubernetes.io/part-of: dastur }
     spec:
       securityContext:
         runAsNonRoot: true
@@ -21,14 +21,14 @@ spec:
         seccompProfile: { type: RuntimeDefault }
       containers:
         - name: studio
-          image: policy-manager/studio:ci
+          image: dastur/studio:ci
           imagePullPolicy: IfNotPresent
           env:
-            - { name: PM_STUDIO_REGISTRY_STORE, value: memory }
-            - { name: PM_STUDIO_AUTH_MODE, value: token }
-            - { name: PM_STUDIO_AUTH_TOKEN, value: ci-only-studio-token }
-            - { name: PM_STUDIO_INTERFACES_BUNDLES_API_KEY, value: ci-only-bundle-key }
-            - { name: PM_STUDIO_INTERFACES_LISTEN, value: "0.0.0.0:8081" }
+            - { name: DASTUR_STUDIO_REGISTRY_STORE, value: memory }
+            - { name: DASTUR_STUDIO_AUTH_MODE, value: token }
+            - { name: DASTUR_STUDIO_AUTH_TOKEN, value: ci-only-studio-token }
+            - { name: DASTUR_STUDIO_INTERFACES_BUNDLES_API_KEY, value: ci-only-bundle-key }
+            - { name: DASTUR_STUDIO_INTERFACES_LISTEN, value: "0.0.0.0:8081" }
           ports:
             - { name: http, containerPort: 8081 }
           readinessProbe:

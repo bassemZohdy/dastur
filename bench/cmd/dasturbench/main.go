@@ -1,10 +1,10 @@
-// Command pmbench runs the benchmark of README section 5.10 and prints the
+// Command dasturbench runs the benchmark of README section 5.10 and prints the
 // measured tables as Markdown:
 //
-//	go run ./bench/cmd/pmbench -duration 10s -hardware "4 vCPU, 16 GB" > tables.md
+//	go run ./bench/cmd/dasturbench -duration 10s -hardware "4 vCPU, 16 GB" > tables.md
 //
 // Two more scenarios are chosen with -scenario: analytics (the analytics
-// report over a large decision store; PostgreSQL when PM_BENCH_DATABASE_URL is
+// report over a large decision store; PostgreSQL when DASTUR_BENCH_DATABASE_URL is
 // set, else the memory store) and examples (the example policies with and
 // without the rule index, scaled to many rules).
 //
@@ -19,7 +19,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bassemZohdy/policy-manager/bench"
+	"github.com/dastur-dev/dastur/bench"
 )
 
 func main() {
@@ -30,7 +30,7 @@ func main() {
 	reload := flag.Duration("reload", 500*time.Millisecond, "bundle reload period in the load runs")
 	profiles := flag.String("profiles", "", "directory for CPU profiles of cases that miss a p99 target")
 	hardware := flag.String("hardware", "Hardware not named", "one line naming the machine")
-	scenario := flag.String("scenario", "load", "what to run: load (the tables of README 5.10), analytics (GET /v1/policies/{id}/analytics over a large decision store; PM_BENCH_DATABASE_URL selects PostgreSQL, else the memory store) or examples (the policies of examples/ with and without the rule index, scaled by cloning rules)")
+	scenario := flag.String("scenario", "load", "what to run: load (the tables of README 5.10), analytics (GET /v1/policies/{id}/analytics over a large decision store; DASTUR_BENCH_DATABASE_URL selects PostgreSQL, else the memory store) or examples (the policies of examples/ with and without the rule index, scaled by cloning rules)")
 	records := flag.Int("records", 1000000, "analytics: decision records to seed (the memory store keeps at most 100,000)")
 	reps := flag.Int("reps", 30, "analytics: requests per window")
 	exDir := flag.String("examples-dir", "examples", "examples: folder of *.policy.json and *.policy.tests.json")
@@ -40,9 +40,9 @@ func main() {
 	switch *scenario {
 	case "load":
 	case "analytics":
-		rep, err := bench.RunAnalytics(bench.AnalyticsOptions{Records: *records, Reps: *reps, DatabaseURL: os.Getenv("PM_BENCH_DATABASE_URL"), Progress: os.Stderr})
+		rep, err := bench.RunAnalytics(bench.AnalyticsOptions{Records: *records, Reps: *reps, DatabaseURL: os.Getenv("DASTUR_BENCH_DATABASE_URL"), Progress: os.Stderr})
 		if err != nil {
-			fmt.Fprintln(os.Stderr, "pmbench:", err)
+			fmt.Fprintln(os.Stderr, "dasturbench:", err)
 			os.Exit(2)
 		}
 		fmt.Print(rep.Markdown(*hardware))
@@ -52,14 +52,14 @@ func main() {
 		for _, s := range strings.Split(*exSizes, ",") {
 			n, err := strconv.Atoi(strings.TrimSpace(s))
 			if err != nil || n < 1 {
-				fmt.Fprintf(os.Stderr, "pmbench: -examples-rules: %q is not a positive number\n", s)
+				fmt.Fprintf(os.Stderr, "dasturbench: -examples-rules: %q is not a positive number\n", s)
 				os.Exit(2)
 			}
 			sizes = append(sizes, n)
 		}
 		rep, err := bench.RunExamples(bench.ExamplesOptions{Dir: *exDir, Sizes: sizes, Time: *exTime, Progress: os.Stderr})
 		if err != nil {
-			fmt.Fprintln(os.Stderr, "pmbench:", err)
+			fmt.Fprintln(os.Stderr, "dasturbench:", err)
 			os.Exit(2)
 		}
 		fmt.Print(rep.Markdown(*hardware))
@@ -72,21 +72,21 @@ func main() {
 		}
 		return
 	default:
-		fmt.Fprintf(os.Stderr, "pmbench: -scenario: %q is not load, analytics or examples\n", *scenario)
+		fmt.Fprintf(os.Stderr, "dasturbench: -scenario: %q is not load, analytics or examples\n", *scenario)
 		os.Exit(2)
 	}
 	o := bench.Options{Duration: *duration, Warmup: *warmup, Concurrency: *callers, Reload: *reload, ProfileDir: *profiles, Progress: os.Stderr}
 	for _, s := range strings.Split(*sizes, ",") {
 		n, err := strconv.Atoi(strings.TrimSpace(s))
 		if err != nil || n < 1 {
-			fmt.Fprintf(os.Stderr, "pmbench: -rules: %q is not a positive number\n", s)
+			fmt.Fprintf(os.Stderr, "dasturbench: -rules: %q is not a positive number\n", s)
 			os.Exit(2)
 		}
 		o.Sizes = append(o.Sizes, n)
 	}
 	rep, err := bench.Run(o)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "pmbench:", err)
+		fmt.Fprintln(os.Stderr, "dasturbench:", err)
 		os.Exit(2)
 	}
 	fmt.Print(rep.Markdown(*hardware))

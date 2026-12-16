@@ -1,4 +1,4 @@
-# Policy Manager SDK for Python
+# Dastur SDK for Python
 
 A client of Verdict's HTTP decision interface. Standard library only, Python 3.9 or later.
 
@@ -10,13 +10,13 @@ pip install ./sdk/python
 
 ```python
 import os
-from policy_manager import Client, PolicyManagerError
+from dastur import Client, DasturError
 
-pm = Client("https://verdict.internal:8181", api_key=os.environ["VERDICT_API_KEY"])
+client = Client("https://verdict.internal:8181", api_key=os.environ["VERDICT_API_KEY"])
 
 try:
-    d = pm.decide("refund-approval", {"amount": 40})
-except PolicyManagerError as e:
+    d = client.decide("refund-approval", {"amount": 40})
+except DasturError as e:
     # No decision. Do not refund.
     raise
 
@@ -26,7 +26,7 @@ if d.is_outcome("APPROVE") and not d.advisory:
 
 ## Errors are never decisions
 
-`decide` returns a `Decision` or raises `PolicyManagerError`. A failed connection, a timeout, a refused key, an unknown policy and an answer that is not a decision all raise. The error has `code` (a code of the runtime's error model, or `TRANSPORT` or `BAD_RESPONSE`), `message`, and `status` (the HTTP status, 0 when there was no answer).
+`decide` returns a `Decision` or raises `DasturError`. A failed connection, a timeout, a refused key, an unknown policy and an answer that is not a decision all raise. The error has `code` (a code of the runtime's error model, or `TRANSPORT` or `BAD_RESPONSE`), `message`, and `status` (the HTTP status, 0 when there was no answer).
 
 A decision is not always a yes. `d.status` is `FIRED`, `NOT_APPLICABLE`, `INDETERMINATE` or `ESCALATE`; `d.outcome` is `None` unless it is `FIRED`. `d.is_outcome(v)` is true only for a fired decision with that outcome, and tells `True` from `1`. `if d:` raises `TypeError`, because it would be true for a denial: write the comparison.
 
@@ -35,16 +35,16 @@ Other fields: `d.reason`, `d.obligations`, `d.trace` (the whole trace), and `d.p
 ## Batches
 
 ```python
-results = pm.decide_batch([
+results = client.decide_batch([
     {"policy": "refund-approval", "input": {"amount": 40}},
     {"policy": "refund-approval", "input": {"amount": 4000}, "version": 3},
 ])
 for r in results:
-    if isinstance(r, PolicyManagerError):
+    if isinstance(r, DasturError):
         ...
 ```
 
-The call raises when the whole request failed. Otherwise each entry is a `Decision` or a `PolicyManagerError`, in the order of the requests. The runtime must have its batch endpoint enabled.
+The call raises when the whole request failed. Otherwise each entry is a `Decision` or a `DasturError`, in the order of the requests. The runtime must have its batch endpoint enabled.
 
 ## Options
 

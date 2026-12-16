@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bassemZohdy/policy-manager/core/authn/authntest"
-	"github.com/bassemZohdy/policy-manager/spec"
+	"github.com/dastur-dev/dastur/core/authn/authntest"
+	"github.com/dastur-dev/dastur/spec"
 )
 
 const oidcAudience = "policy-studio"
@@ -23,7 +23,7 @@ func newOIDCStudio(t *testing.T, env ...string) (*authntest.Issuer, client) {
 	iss := authntest.New(oidcAudience)
 	t.Cleanup(iss.Close)
 	_, c := newStudio(t, NewMemoryStore(), append([]string{
-		"PM_STUDIO_AUTH_MODE=oidc", "PM_STUDIO_AUTH_OIDC_ISSUER=" + iss.URL, "PM_STUDIO_AUTH_OIDC_AUDIENCE=" + oidcAudience,
+		"DASTUR_STUDIO_AUTH_MODE=oidc", "DASTUR_STUDIO_AUTH_OIDC_ISSUER=" + iss.URL, "DASTUR_STUDIO_AUTH_OIDC_AUDIENCE=" + oidcAudience,
 	}, env...)...)
 	c.token = ""
 	return iss, c
@@ -179,7 +179,7 @@ func TestRolesInTheAuthoringLoop(t *testing.T) {
 }
 
 func TestOIDCCredentials(t *testing.T) {
-	iss, c := newOIDCStudio(t, "PM_STUDIO_AUTH_OIDC_ROLES_CLAIM=realm_access.roles", "PM_STUDIO_AUTH_OIDC_ACTOR_CLAIM=preferred_username")
+	iss, c := newOIDCStudio(t, "DASTUR_STUDIO_AUTH_OIDC_ROLES_CLAIM=realm_access.roles", "DASTUR_STUDIO_AUTH_OIDC_ACTOR_CLAIM=preferred_username")
 	other := authntest.New(oidcAudience)
 	defer other.Close()
 	nested := map[string]any{"realm_access": map[string]any{"roles": []any{"viewer", "offline_access"}}}
@@ -235,7 +235,7 @@ func TestSharedTokenAndNoneActAsAdmin(t *testing.T) {
 	if s, m, _, _ := c.do("POST", "/v1/auth/token", map[string]any{"code": "c", "codeVerifier": "v", "redirectUri": "http://x/", "nonce": "n"}); s != 404 || code(m) != "ENDPOINT_DISABLED" {
 		t.Errorf("code exchange without oidc: %d %v", s, m)
 	}
-	_, open := newStudio(t, NewMemoryStore(), "PM_STUDIO_AUTH_MODE=none")
+	_, open := newStudio(t, NewMemoryStore(), "DASTUR_STUDIO_AUTH_MODE=none")
 	open.token = ""
 	if s, m, _, _ := open.do("GET", "/v1/session", nil); s != 200 || m["actor"] != "anonymous" || fmt.Sprint(m["roles"]) != "[admin]" {
 		t.Errorf("mode none: %d %v", s, m)
@@ -248,7 +248,7 @@ func TestSharedTokenAndNoneActAsAdmin(t *testing.T) {
 // The sign-in of the UI: Studio redeems the authorization code with the
 // PKCE verifier and hands back the ID token.
 func TestSignInThroughStudio(t *testing.T) {
-	iss, c := newOIDCStudio(t, "PM_STUDIO_AUTH_OIDC_CLIENT_ID="+oidcAudience)
+	iss, c := newOIDCStudio(t, "DASTUR_STUDIO_AUTH_OIDC_CLIENT_ID="+oidcAudience)
 	s, m, _, raw := c.do("GET", "/v1/auth", nil)
 	signIn, _ := m["signIn"].(map[string]any)
 	if s != 200 || signIn["authorizationEndpoint"] != iss.URL+"/authorize" || signIn["clientId"] != oidcAudience || signIn["scopes"] != "openid profile" {
@@ -295,7 +295,7 @@ func TestSignInThroughStudio(t *testing.T) {
 	}
 
 	// The provider being away: no sign-in is offered, and nothing breaks.
-	iss2, c2 := newOIDCStudio(t, "PM_STUDIO_AUTH_OIDC_CLIENT_ID="+oidcAudience)
+	iss2, c2 := newOIDCStudio(t, "DASTUR_STUDIO_AUTH_OIDC_CLIENT_ID="+oidcAudience)
 	iss2.SetDown(true)
 	if s, m, _, _ := c2.do("GET", "/v1/auth", nil); s != 200 || m["mode"] != "oidc" || m["signIn"] != nil {
 		t.Errorf("auth info while the provider is down: %d %v", s, m)

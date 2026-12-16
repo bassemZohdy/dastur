@@ -26,7 +26,7 @@ const (
 )
 
 const (
-	context   = "pm-bundle-v1:"
+	context   = "dastur-bundle-v1:"
 	algorithm = "ed25519"
 )
 

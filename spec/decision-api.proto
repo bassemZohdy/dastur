@@ -7,23 +7,23 @@
 // A decision of any status is an OK response. Requests that cannot be
 // answered are gRPC errors, mapped in spec/error-model.yaml; the status
 // carries a google.rpc.ErrorInfo detail whose reason is the error code of
-// that file and whose domain is "policy-manager".
+// that file and whose domain is "dastur".
 //
 // Numbers: google.protobuf.Value carries every number as a double. The
 // decision does not depend on that, because the input value model of
 // spec/policy.md is defined on values, not on the transport.
 //
 // Regenerate spec/decisionpb with:
-//   protoc -I spec --go_out=. --go_opt=module=github.com/bassemZohdy/policy-manager \
-//          --go-grpc_out=. --go-grpc_opt=module=github.com/bassemZohdy/policy-manager \
+//   protoc -I spec --go_out=. --go_opt=module=github.com/dastur-dev/dastur \
+//          --go-grpc_out=. --go-grpc_opt=module=github.com/dastur-dev/dastur \
 //          spec/decision-api.proto
 syntax = "proto3";
 
-package policymanager.decision.v1;
+package dastur.decision.v1;
 
 import "google/protobuf/struct.proto";
 
-option go_package = "github.com/bassemZohdy/policy-manager/spec/decisionpb;decisionpb";
+option go_package = "github.com/dastur-dev/dastur/spec/decisionpb;decisionpb";
 
 service DecisionService {
   // Decide evaluates one policy against one input.

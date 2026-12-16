@@ -23,10 +23,10 @@ import (
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/status"
 
-	"github.com/bassemZohdy/policy-manager/config"
-	"github.com/bassemZohdy/policy-manager/core/authn/authntest"
-	"github.com/bassemZohdy/policy-manager/core/conformance"
-	pb "github.com/bassemZohdy/policy-manager/spec/decisionpb"
+	"github.com/dastur-dev/dastur/config"
+	"github.com/dastur-dev/dastur/core/authn/authntest"
+	"github.com/dastur-dev/dastur/core/conformance"
+	pb "github.com/dastur-dev/dastur/spec/decisionpb"
 )
 
 // testCA is a certificate authority made for one test.
@@ -99,9 +99,9 @@ func (ca *testCA) pool() *x509.CertPool {
 // clientCA.
 func mtlsEnv(serverCA, clientCA *testCA) []string {
 	cert, key, _ := serverCA.issue("verdict", true)
-	env := []string{"PM_VERDICT_INTERFACES_GRPC_ENABLED=true"}
+	env := []string{"DASTUR_VERDICT_INTERFACES_GRPC_ENABLED=true"}
 	for _, i := range []string{"HTTP", "GRPC"} {
-		p := "PM_VERDICT_INTERFACES_" + i
+		p := "DASTUR_VERDICT_INTERFACES_" + i
 		env = append(env, p+"_TLS_ENABLED=true", p+"_TLS_CERT_FILE="+cert, p+"_TLS_KEY_FILE="+key,
 			p+"_AUTH_MODE=mtls", p+"_AUTH_MTLS_CLIENT_CA_FILE="+clientCA.File)
 	}
@@ -138,9 +138,9 @@ func TestInterfaceConformanceJWTAndMTLS(t *testing.T) {
 	t.Run("jwt", func(t *testing.T) {
 		iss := authntest.New("verdict-test")
 		defer iss.Close()
-		env := []string{"PM_VERDICT_INTERFACES_GRPC_ENABLED=true"}
+		env := []string{"DASTUR_VERDICT_INTERFACES_GRPC_ENABLED=true"}
 		for _, i := range []string{"HTTP", "GRPC"} {
-			p := "PM_VERDICT_INTERFACES_" + i + "_AUTH_"
+			p := "DASTUR_VERDICT_INTERFACES_" + i + "_AUTH_"
 			env = append(env, p+"MODE=jwt", p+"JWT_ISSUER="+iss.URL, p+"JWT_AUDIENCE="+iss.Audience)
 		}
 		rt, src, _ := start(t, env...)
@@ -163,10 +163,10 @@ func TestJWTAuthentication(t *testing.T) {
 	jwks := filepath.Join(t.TempDir(), "jwks.json")
 	os.WriteFile(jwks, iss.JWKS(), 0o600)
 	// HTTP finds the keys through discovery, gRPC reads them from a file.
-	rt, src, sink := start(t, "PM_VERDICT_INTERFACES_GRPC_ENABLED=true",
-		"PM_VERDICT_INTERFACES_HTTP_AUTH_MODE=jwt", "PM_VERDICT_INTERFACES_HTTP_AUTH_JWT_ISSUER="+iss.URL, "PM_VERDICT_INTERFACES_HTTP_AUTH_JWT_AUDIENCE=verdict-test",
-		"PM_VERDICT_INTERFACES_GRPC_AUTH_MODE=jwt", "PM_VERDICT_INTERFACES_GRPC_AUTH_JWT_ISSUER="+iss.URL, "PM_VERDICT_INTERFACES_GRPC_AUTH_JWT_AUDIENCE=verdict-test",
-		"PM_VERDICT_INTERFACES_GRPC_AUTH_JWT_JWKS_FILE="+jwks)
+	rt, src, sink := start(t, "DASTUR_VERDICT_INTERFACES_GRPC_ENABLED=true",
+		"DASTUR_VERDICT_INTERFACES_HTTP_AUTH_MODE=jwt", "DASTUR_VERDICT_INTERFACES_HTTP_AUTH_JWT_ISSUER="+iss.URL, "DASTUR_VERDICT_INTERFACES_HTTP_AUTH_JWT_AUDIENCE=verdict-test",
+		"DASTUR_VERDICT_INTERFACES_GRPC_AUTH_MODE=jwt", "DASTUR_VERDICT_INTERFACES_GRPC_AUTH_JWT_ISSUER="+iss.URL, "DASTUR_VERDICT_INTERFACES_GRPC_AUTH_JWT_AUDIENCE=verdict-test",
+		"DASTUR_VERDICT_INTERFACES_GRPC_AUTH_JWT_JWKS_FILE="+jwks)
 	src.Set(buildBundle(t, examplePolicy(t, "guardrail-agent-tool.yaml", 1)))
 	rt.SyncOnce(context.Background())
 	req := map[string]any{"policy": "agent-tool-guardrail", "input": map[string]any{"tool": "search"}}
@@ -222,7 +222,7 @@ func TestJWTIssuerUnreachable(t *testing.T) {
 	iss := authntest.New("verdict-test")
 	defer iss.Close()
 	iss.SetDown(true)
-	rt, src, _ := start(t, "PM_VERDICT_INTERFACES_HTTP_AUTH_MODE=jwt", "PM_VERDICT_INTERFACES_HTTP_AUTH_JWT_ISSUER="+iss.URL, "PM_VERDICT_INTERFACES_HTTP_AUTH_JWT_AUDIENCE=verdict-test")
+	rt, src, _ := start(t, "DASTUR_VERDICT_INTERFACES_HTTP_AUTH_MODE=jwt", "DASTUR_VERDICT_INTERFACES_HTTP_AUTH_JWT_ISSUER="+iss.URL, "DASTUR_VERDICT_INTERFACES_HTTP_AUTH_JWT_AUDIENCE=verdict-test")
 	src.Set(buildBundle(t, examplePolicy(t, "guardrail-agent-tool.yaml", 1)))
 	rt.SyncOnce(context.Background())
 	h := &httpTarget{t: t, rt: rt, src: src, key: iss.Token("svc", nil)}
@@ -293,19 +293,19 @@ func TestAuthenticationStartupRules(t *testing.T) {
 	empty := filepath.Join(t.TempDir(), "empty.pem")
 	os.WriteFile(empty, []byte("not a certificate"), 0o600)
 	base := []string{
-		"PM_VERDICT_SYNC_URL=http://unused.invalid/v1/bundles/latest", "PM_VERDICT_INTERFACES_HTTP_LISTEN=127.0.0.1:0",
-		"PM_VERDICT_INTERFACES_MANAGEMENT_LISTEN=127.0.0.1:0", "PM_VERDICT_SYNC_INTERVAL=1h",
+		"DASTUR_VERDICT_SYNC_URL=http://unused.invalid/v1/bundles/latest", "DASTUR_VERDICT_INTERFACES_HTTP_LISTEN=127.0.0.1:0",
+		"DASTUR_VERDICT_INTERFACES_MANAGEMENT_LISTEN=127.0.0.1:0", "DASTUR_VERDICT_SYNC_INTERVAL=1h",
 	}
-	tlsOn := []string{"PM_VERDICT_INTERFACES_HTTP_TLS_ENABLED=true", "PM_VERDICT_INTERFACES_HTTP_TLS_CERT_FILE=" + cert, "PM_VERDICT_INTERFACES_HTTP_TLS_KEY_FILE=" + key}
+	tlsOn := []string{"DASTUR_VERDICT_INTERFACES_HTTP_TLS_ENABLED=true", "DASTUR_VERDICT_INTERFACES_HTTP_TLS_CERT_FILE=" + cert, "DASTUR_VERDICT_INTERFACES_HTTP_TLS_KEY_FILE=" + key}
 	for name, c := range map[string]struct {
 		env  []string
 		want string
 	}{
-		"mtls without TLS":       {[]string{"PM_VERDICT_INTERFACES_HTTP_AUTH_MODE=mtls", "PM_VERDICT_INTERFACES_HTTP_AUTH_MTLS_CLIENT_CA_FILE=" + ca.File}, "mtls needs TLS"},
-		"mtls without a CA":      {append([]string{"PM_VERDICT_INTERFACES_HTTP_AUTH_MODE=mtls"}, tlsOn...), "clientCaFile is required"},
-		"mtls with a bad CA":     {append([]string{"PM_VERDICT_INTERFACES_HTTP_AUTH_MODE=mtls", "PM_VERDICT_INTERFACES_HTTP_AUTH_MTLS_CLIENT_CA_FILE=" + empty}, tlsOn...), "no PEM certificate"},
-		"jwt without audience":   {[]string{"PM_VERDICT_INTERFACES_HTTP_AUTH_MODE=jwt", "PM_VERDICT_INTERFACES_HTTP_AUTH_JWT_ISSUER=https://id.example.com"}, "audience is required"},
-		"jwt with a bad key set": {[]string{"PM_VERDICT_INTERFACES_HTTP_AUTH_MODE=jwt", "PM_VERDICT_INTERFACES_HTTP_AUTH_JWT_ISSUER=https://id.example.com", "PM_VERDICT_INTERFACES_HTTP_AUTH_JWT_AUDIENCE=v", "PM_VERDICT_INTERFACES_HTTP_AUTH_JWT_JWKS_FILE=" + empty}, "jwksFile"},
+		"mtls without TLS":       {[]string{"DASTUR_VERDICT_INTERFACES_HTTP_AUTH_MODE=mtls", "DASTUR_VERDICT_INTERFACES_HTTP_AUTH_MTLS_CLIENT_CA_FILE=" + ca.File}, "mtls needs TLS"},
+		"mtls without a CA":      {append([]string{"DASTUR_VERDICT_INTERFACES_HTTP_AUTH_MODE=mtls"}, tlsOn...), "clientCaFile is required"},
+		"mtls with a bad CA":     {append([]string{"DASTUR_VERDICT_INTERFACES_HTTP_AUTH_MODE=mtls", "DASTUR_VERDICT_INTERFACES_HTTP_AUTH_MTLS_CLIENT_CA_FILE=" + empty}, tlsOn...), "no PEM certificate"},
+		"jwt without audience":   {[]string{"DASTUR_VERDICT_INTERFACES_HTTP_AUTH_MODE=jwt", "DASTUR_VERDICT_INTERFACES_HTTP_AUTH_JWT_ISSUER=https://id.example.com"}, "audience is required"},
+		"jwt with a bad key set": {[]string{"DASTUR_VERDICT_INTERFACES_HTTP_AUTH_MODE=jwt", "DASTUR_VERDICT_INTERFACES_HTTP_AUTH_JWT_ISSUER=https://id.example.com", "DASTUR_VERDICT_INTERFACES_HTTP_AUTH_JWT_AUDIENCE=v", "DASTUR_VERDICT_INTERFACES_HTTP_AUTH_JWT_JWKS_FILE=" + empty}, "jwksFile"},
 	} {
 		err := func() error {
 			cfg, err := config.Load(config.Verdict, config.Source{Env: append(append([]string{}, base...), c.env...)})

@@ -1,11 +1,11 @@
-# Policy Manager
+# Dastur
 
 A generic, configurable policy platform. Authors build policies in a web control panel, the platform compiles them into immutable bundles, and a low-latency decision runtime applies them. The same model serves guardrails, authorization, business rules, routing and any other "input in, decision out" need.
 
-**Status: Phases 1 to 5 are built.** The [CI run on `main`](https://github.com/bassemZohdy/policy-manager/actions/runs/49247882338) passed all nine jobs, including the operator as a pod in a kind cluster and the Studio browser tests.
+**Status: Phases 1 to 5 are built.** The [CI run on `main`](https://github.com/dastur-dev/dastur/actions/runs/49247882338) passed all nine jobs, including the operator as a pod in a kind cluster and the Studio browser tests.
 
 - **Phase 1, the MVP:** Studio, its web UI and Verdict run, and one command starts them with three demo policies ([quickstart](deploy/README.md)). The first benchmark baseline is in [bench/BASELINE.md](bench/BASELINE.md).
-- **Phase 2, the production core:** offline start, batch decide, more combinators, decision tables, saved test cases, version diff and rollback, the audit log, log redaction, signed bundles, JWT and mTLS for the decision interfaces, OIDC sign-in with roles, environments with promotion, custom profiles, bundle notification over SSE, the fleet view, Unix socket listeners, static analysis warnings, the visual condition builder and decision table editor, a [security review](docs/security-review.md) with its fixes, and the [`pm` command line](cli/README.md).
+- **Phase 2, the production core:** offline start, batch decide, more combinators, decision tables, saved test cases, version diff and rollback, the audit log, log redaction, signed bundles, JWT and mTLS for the decision interfaces, OIDC sign-in with roles, environments with promotion, custom profiles, bundle notification over SSE, the fleet view, Unix socket listeners, static analysis warnings, the visual condition builder and decision table editor, a [security review](docs/security-review.md) with its fixes, and the [`dastur` command line](cli/README.md).
 - **Phases 3 to 5:** governance and lifecycle, pluggable evaluators, and the ecosystem around Studio and Verdict: a bundle mirror, client SDKs, GitOps, a Kubernetes operator and feedback analytics ([docs/ecosystem.md](docs/ecosystem.md), which also lists what remains unverified).
 - **Since then:** OpenTelemetry tracing ([docs/tracing.md](docs/tracing.md)), rule indexing, namespace limits on evaluators, review per environment, retiring policies, the decision id in answers, import and export ([docs/import-export.md](docs/import-export.md)), an overview page in Studio, and a folder of [ready-made examples](examples/README.md).
 
@@ -19,7 +19,7 @@ Tests: `bash .todo/check.sh` (backlog lint, Go tests, spec validation)
 
 Policies end up scattered: `if` statements in services, rules in a gateway, a separate engine for authorization, another for business rules. Each has its own authoring model, deployment path and audit story.
 
-Policy Manager gives one definition of a policy and one way to author, deploy, apply and audit it, with the purpose expressed through configuration, not through a different kind of system.
+Dastur gives one definition of a policy and one way to author, deploy, apply and audit it, with the purpose expressed through configuration, not through a different kind of system.
 
 **Goals**
 - One policy model reusable across purposes (guardrails, authorization, business rules, routing, scoring).
@@ -70,7 +70,7 @@ Two planes, kept strictly separate: a control plane for authoring and distributi
 | **Core** | The evaluation library shared by Studio (for validation and the test console) and Verdict. One implementation guarantees that what you test is what runs. |
 | **Registry** | Storage for policies, versions, bundles and the audit log. |
 
-The short names are used in prose; published artifacts carry the `policy-manager-` prefix (ADR-014, accepted 2026-12-09, names verified free on the registries checked that day).
+The short names are used in prose; published artifacts carry the `dastur-` prefix (ADR-014, accepted 2026-12-09, names verified free on the registries checked that day).
 
 **Architecture principles**
 - **Verdict is independent of Studio at decision time.** It starts from its last-known-good bundle (or a local bundle file) and keeps serving if Studio is unreachable.
@@ -327,7 +327,7 @@ Each requirement has the phase in which it is planned. Phases are described in s
 | FR-6.4 | Agent leaf, shadow or advisory only. Promotion to enforce is reviewed. Deterministic leaves run first so the agent is called only when they have not already decided. An agent leaf is last in a first-match rule set; a version enforces only with the record of the review that approved it, which Studio requires for such a publish even where review is otherwise off (ADR-033). | 4 |
 | FR-6.5 | Adapters: Envoy ext_authz and an agent-gateway guardrail webhook. Each is a mapping on the decision service behind its own flag; an advisory policy never blocks through an adapter ([spec/ext-authz.md](spec/ext-authz.md), [spec/guardrail-webhook.md](spec/guardrail-webhook.md), ADR-034). | 4 |
 | FR-6.6 | SDKs for common languages. Thin clients of the HTTP decision interface for Go, Python, TypeScript and Java, with one rule (only a decision is a decision) and one harness that runs the conformance vectors through each ([sdk/README.md](sdk/README.md), ADR-037). | 5 |
-| FR-6.7 | GitOps: policies as code synchronised from Git. `pm sync DIRECTORY` validates and tests every policy file of a checkout, shows what differs from Studio, and publishes what differs through Studio's API, with the commit as the note; run again, it changes nothing ([docs/gitops.md](docs/gitops.md), ADR-038). | 5 |
+| FR-6.7 | GitOps: policies as code synchronised from Git. `dastur sync DIRECTORY` validates and tests every policy file of a checkout, shows what differs from Studio, and publishes what differs through Studio's API, with the commit as the note; run again, it changes nothing ([docs/gitops.md](docs/gitops.md), ADR-038). | 5 |
 | FR-6.8 | Kubernetes CRD and operator. A `Policy` custom resource and an operator that asks Studio to publish what each object says, through Studio's API and gates, and writes the result to the object's status ([docs/kubernetes.md](docs/kubernetes.md), ADR-039). | 5 |
 | FR-6.9 | Condition engines implement a documented engine interface: compile once, evaluate thread-safely and without side effects, return errors as values, report capabilities. | 1 |
 | FR-6.10 | Conformance gate: an implementation is registered for a language version only if it passes that language's conformance vectors (policy vectors and language vectors). | 1 |
@@ -336,7 +336,7 @@ Each requirement has the phase in which it is planned. Phases are described in s
 | FR-6.13 | Every external dependency (input validator, bundle source, decision sink, Registry repository, evaluator) sits behind a port that has an in-memory or test implementation. | 1 |
 | FR-6.14 | A differential runner executes the same policies and inputs through two implementations and reports any difference in output or trace. | 1 |
 | FR-6.15 | A scripted test engine returns preset results for named conditions, so combinators, defaults and INDETERMINATE can be tested without a real language. | 1 |
-| FR-6.16 | Import and export. Policies with their saved test cases, and the shared outcome types they name, move between Studios and files as JSON (`policy-manager.export/v1`); the rules of a policy move as `policy-manager.rules/v1`. In Studio's API, the UI and `pm export`, `pm import` and `pm rules`. An import creates drafts, never versions, and is checked like an edit ([docs/import-export.md](docs/import-export.md)). Ready-made examples are in [examples/](examples/README.md). | 5 |
+| FR-6.16 | Import and export. Policies with their saved test cases, and the shared outcome types they name, move between Studios and files as JSON (`dastur.export/v1`); the rules of a policy move as `dastur.rules/v1`. In Studio's API, the UI and `dastur export`, `dastur import` and `dastur rules`. An import creates drafts, never versions, and is checked like an edit ([docs/import-export.md](docs/import-export.md)). Ready-made examples are in [examples/](examples/README.md). | 5 |
 
 ### 5.7 Configuration
 
@@ -484,7 +484,7 @@ D1 to D7, D9 to D13, D15 to D32 and D34 are settled and their records in [docs/a
 | D7 | Nested policies | Accepted 2026-12-09: two levels in Phase 1 (one level of combinator over leaf rules; node schema admits deeper trees additively), composition by reference from Phase 3 ([ADR-013](docs/adr/013-nesting-depth.md)). |
 | D8 | Authoring layer per purpose | The core model stays generic, but business users may need decision tables or domain-specific views compiled down to it. |
 | D9 | Outcome-type registry | Inline types in phase 1, shared registry in phase 3. Accepted 2026-12-13 with D24 ([ADR-028](docs/adr/028-shared-outcome-types-references-and-escalate.md)): a policy names a shared type and may keep an inline one, so nothing has to migrate. |
-| D10 | Component names | Accepted 2026-12-09: Studio, Verdict, Core and Registry in prose; `policy-manager-` prefix on every published artifact, names checked free on the probed registries 2026-12-09, re-check before first publish ([ADR-014](docs/adr/014-component-names.md)). The artifact prefix is superseded by `dastur-` (D41, [ADR-045](docs/adr/045-project-name.md)). |
+| D10 | Component names | Accepted 2026-12-09: Studio, Verdict, Core and Registry in prose; a common prefix on every published artifact, names checked free on the probed registries 2026-12-09, re-check before first publish ([ADR-014](docs/adr/014-component-names.md)). The prefix is now `dastur-` (D41, [ADR-045](docs/adr/045-project-name.md)). |
 | D11 | Engine and port abstraction | Accepted 2026-12-09: two plug points (condition engine, evaluator leaf) in one registry; language declared in the policy, implementation chosen operationally behind a two-layer conformance gate; differential runner; ports with test implementations ([ADR-015](docs/adr/015-pluggable-engines-and-ports.md)). |
 | D12 | Interfaces and interface feature flags | Accepted 2026-12-09 and amended: HTTP/JSON reference and optional gRPC unary in Phase 1, gRPC batch and Unix sockets Phase 2, AuthZEN Phase 3, Envoy ext_authz Phase 4, SSE notification Phase 2; externally configured flags and minimal defaults ([ADR-016](docs/adr/016-decision-interfaces-and-feature-flags.md)). |
 | D13 | Runtime flavors and performance budget | Accepted 2026-12-13: one Verdict runtime; no Cedar evaluator planned, and if one is added it is an evaluator leaf for authorization-shaped policies; a second runtime only if the profile of a missed p99 target points at the runtime itself, or a decision-path capability cannot be met inside it. Neither holds as of the first baseline ([ADR-017](docs/adr/017-runtime-flavors-and-performance-budget.md)). |
@@ -572,7 +572,7 @@ Per D1 (ADR-008); created by TASK-002.1.
 /studio-api    control-plane backend: management API, Registry, bundle endpoint, import and export; serves the built UI
 /studio-ui     web interface sources (built into studio-api/ui/dist)
 /studioclient  the client of Studio's API that the command line and the operator use
-/cli           the pm command line: validate, test, diff, publish, sync, export, import, rules
+/cli           the dastur command line: validate, test, diff, publish, sync, export, import, rules
 /mirror        bundle mirror for regions (docs/mirror.md)
 /operator      Kubernetes operator for the Policy resource (docs/kubernetes.md)
 /evaluators    HTTP evaluator leaves: http, OPA and DMN protocols

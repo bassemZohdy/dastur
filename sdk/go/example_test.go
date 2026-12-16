@@ -1,4 +1,4 @@
-package policymanager_test
+package dastur_test
 
 import (
 	"context"
@@ -8,7 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 
-	policymanager "github.com/bassemZohdy/policy-manager/sdk/go"
+	dastur "github.com/dastur-dev/dastur/sdk/go"
 )
 
 // A stand-in for a Verdict, so that the example runs by itself.
@@ -30,11 +30,11 @@ func Example() {
 	srv := runtime()
 	defer srv.Close()
 
-	pm, err := policymanager.New(srv.URL, policymanager.WithAPIKey("the key of the runtime"))
+	verdict, err := dastur.New(srv.URL, dastur.WithAPIKey("the key of the runtime"))
 	if err != nil {
 		panic(err)
 	}
-	d, err := pm.Decide(context.Background(), policymanager.Request{Policy: "refund-approval", Input: map[string]any{"amount": 40}})
+	d, err := verdict.Decide(context.Background(), dastur.Request{Policy: "refund-approval", Input: map[string]any{"amount": 40}})
 	if err != nil {
 		fmt.Println("no decision, so no refund:", err)
 		return
@@ -42,8 +42,8 @@ func Example() {
 	fmt.Println(d.Status, d.Outcome, d.Is("APPROVE"), d.Reason)
 
 	// An error is never a decision.
-	_, err = pm.Decide(context.Background(), policymanager.Request{Policy: "nope"})
-	var e *policymanager.Error
+	_, err = verdict.Decide(context.Background(), dastur.Request{Policy: "nope"})
+	var e *dastur.Error
 	if errors.As(err, &e) {
 		fmt.Println(e.Code)
 	}

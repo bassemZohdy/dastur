@@ -1,16 +1,16 @@
 /**
- * TypeScript client of Verdict, the decision runtime of Policy Manager.
+ * TypeScript client of Verdict, the decision runtime of Dastur.
  *
- *     const pm = new Client("http://127.0.0.1:8080", { apiKey });
+ *     const client = new Client("http://127.0.0.1:8080", { apiKey });
  *     try {
- *       const d = await pm.decide({ policy: "refund-approval", input: { amount: 40 } });
+ *       const d = await client.decide({ policy: "refund-approval", input: { amount: 40 } });
  *       if (d.is("APPROVE") && !d.advisory) { ... }
  *     } catch (e) {
  *       // no decision: never treat this as a yes
  *     }
  *
  * A call resolves to a Decision only when the runtime sent one. Everything
- * else rejects with PolicyManagerError: a refused request, a timeout, a
+ * else rejects with DasturError: a refused request, a timeout, a
  * connection that failed, an answer that is not a decision.
  *
  * Only web-standard APIs are used (fetch, AbortController, URL), so the
@@ -46,13 +46,13 @@ export type Json = null | boolean | number | string | Json[] | { [key: string]: 
  * UNAUTHENTICATED, POLICY_NOT_FOUND, ...), or TRANSPORT or BAD_RESPONSE.
  * status is the HTTP status, 0 when there was no answer.
  */
-export class PolicyManagerError extends Error {
+export class DasturError extends Error {
   readonly code: string;
   readonly status: number;
 
   constructor(code: string, message: string, status = 0, options?: { cause?: unknown }) {
     super(status ? `${code} (HTTP ${status}): ${message}` : `${code}: ${message}`, options);
-    this.name = "PolicyManagerError";
+    this.name = "DasturError";
     this.code = code;
     this.status = status;
   }
@@ -103,7 +103,7 @@ export class Decision {
   /** Builds a Decision from a document of the output contract, or throws BAD_RESPONSE. */
   constructor(document: unknown, httpStatus = 200) {
     const bad = (what: string) =>
-      new PolicyManagerError(BAD_RESPONSE, "the answer is not a decision: " + what, httpStatus);
+      new DasturError(BAD_RESPONSE, "the answer is not a decision: " + what, httpStatus);
     if (!isObject(document)) throw bad("not an object");
     if (typeof document.status !== "string" || !STATUSES.includes(document.status)) throw bad("unknown status");
     this.status = document.status as Status;
@@ -229,7 +229,7 @@ export class Client {
     try {
       data = JSON.stringify(body);
     } catch (e) {
-      throw new PolicyManagerError(BAD_RESPONSE, "the request cannot be written as JSON: " + String(e), 0, { cause: e });
+      throw new DasturError(BAD_RESPONSE, "the request cannot be written as JSON: " + String(e), 0, { cause: e });
     }
     const headers: { [key: string]: string } = { "Content-Type": "application/json", Accept: "application/json" };
     if (this.#key) headers.Authorization = "Bearer " + this.#key;
@@ -249,9 +249,9 @@ export class Client {
       status = response.status;
       raw = await Client.#read(response, status);
     } catch (e) {
-      if (e instanceof PolicyManagerError) throw e;
+      if (e instanceof DasturError) throw e;
       const why = abort.signal.aborted ? "timeout" : e instanceof Error ? describe(e) : String(e);
-      throw new PolicyManagerError(TRANSPORT, "the runtime did not answer: " + why, status, { cause: e });
+      throw new DasturError(TRANSPORT, "the runtime did not answer: " + why, status, { cause: e });
     } finally {
       clearTimeout(timer);
     }
@@ -265,21 +265,21 @@ export class Client {
     if (status !== 200) {
       const error = isObject(document) ? document.error : undefined;
       if (isObject(error) && typeof error.code === "string" && error.code !== "") {
-        throw new PolicyManagerError(error.code, typeof error.message === "string" ? error.message : "", status);
+        throw new DasturError(error.code, typeof error.message === "string" ? error.message : "", status);
       }
-      throw new PolicyManagerError(
+      throw new DasturError(
         BAD_RESPONSE,
         "the answer is not an error of the runtime; is this the address of a Verdict?",
         status,
       );
     }
-    if (!isObject(document)) throw new PolicyManagerError(BAD_RESPONSE, "the answer is not a JSON object", status);
+    if (!isObject(document)) throw new DasturError(BAD_RESPONSE, "the answer is not a JSON object", status);
     return { status, document };
   }
 
   // Reads the body, and gives up when it is larger than the limit.
   static async #read(response: Response, status: number): Promise<string> {
-    const tooLarge = () => new PolicyManagerError(BAD_RESPONSE, "the answer is larger than 16 MiB", status);
+    const tooLarge = () => new DasturError(BAD_RESPONSE, "the answer is larger than 16 MiB", status);
     if (!response.body) {
       const text = await response.text();
       if (text.length > MAX_RESPONSE_BYTES) throw tooLarge();
@@ -303,7 +303,7 @@ export class Client {
   }
 
   /**
-   * One decision. Rejects with PolicyManagerError when there is no
+   * One decision. Rejects with DasturError when there is no
    * decision, and with TypeError when the request is not one.
    */
   async decide(request: DecideRequest): Promise<Decision> {
@@ -316,32 +316,32 @@ export class Client {
    * runtime needs interfaces.http.endpoints.batch.
    *
    * The result has one entry per request, in order: a Decision, or the
-   * PolicyManagerError a single request would have been rejected with. It
+   * DasturError a single request would have been rejected with. It
    * is returned, not thrown, so check each entry. An error of the call as
    * a whole rejects.
    */
-  async decideBatch(requests: readonly DecideRequest[]): Promise<Array<Decision | PolicyManagerError>> {
+  async decideBatch(requests: readonly DecideRequest[]): Promise<Array<Decision | DasturError>> {
     if (!Array.isArray(requests)) throw new TypeError("requests must be an array");
     const wire = requests.map((r) => Client.#wire(r));
     const { status, document } = await this.#post("/v1/decide/batch", { requests: wire });
     const results = document.results;
     if (!Array.isArray(results) || results.length !== wire.length) {
-      throw new PolicyManagerError(BAD_RESPONSE, "the answer does not have one result for each request", status);
+      throw new DasturError(BAD_RESPONSE, "the answer does not have one result for each request", status);
     }
     return results.map((entry: unknown) => {
       if (isObject(entry) && entry.output !== undefined && entry.output !== null) {
         try {
           return new Decision(entry.output, status);
         } catch (e) {
-          if (e instanceof PolicyManagerError) return e;
+          if (e instanceof DasturError) return e;
           throw e;
         }
       }
       const error = isObject(entry) ? entry.error : undefined;
       if (isObject(error) && typeof error.code === "string" && error.code !== "") {
-        return new PolicyManagerError(error.code, typeof error.message === "string" ? error.message : "");
+        return new DasturError(error.code, typeof error.message === "string" ? error.message : "");
       }
-      return new PolicyManagerError(BAD_RESPONSE, "a result that is neither an output nor an error", status);
+      return new DasturError(BAD_RESPONSE, "a result that is neither an output nor an error", status);
     });
   }
 }

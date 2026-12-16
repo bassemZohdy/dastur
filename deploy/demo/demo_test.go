@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bassemZohdy/policy-manager/config"
-	studio "github.com/bassemZohdy/policy-manager/studio-api"
-	"github.com/bassemZohdy/policy-manager/verdict"
+	"github.com/dastur-dev/dastur/config"
+	studio "github.com/dastur-dev/dastur/studio-api"
+	"github.com/dastur-dev/dastur/verdict"
 )
 
 const (
@@ -26,8 +26,8 @@ const (
 func TestDemo(t *testing.T) {
 	ctx := context.Background()
 	scfg, err := config.Load(config.Studio, config.Source{Env: []string{
-		"PM_STUDIO_REGISTRY_STORE=memory", "PM_STUDIO_AUTH_TOKEN=" + token,
-		"PM_STUDIO_INTERFACES_BUNDLES_API_KEY=" + bundleKey, "PM_STUDIO_INTERFACES_LISTEN=127.0.0.1:0",
+		"DASTUR_STUDIO_REGISTRY_STORE=memory", "DASTUR_STUDIO_AUTH_TOKEN=" + token,
+		"DASTUR_STUDIO_INTERFACES_BUNDLES_API_KEY=" + bundleKey, "DASTUR_STUDIO_INTERFACES_LISTEN=127.0.0.1:0",
 	}})
 	if err != nil {
 		t.Fatal(err)
@@ -40,11 +40,11 @@ func TestDemo(t *testing.T) {
 		t.Fatal(err)
 	}
 	vcfg, err := config.Load(config.Verdict, config.Source{Env: []string{
-		"PM_VERDICT_SYNC_URL=http://" + st.Addr() + "/v1/bundles/latest", "PM_VERDICT_SYNC_API_KEY=" + bundleKey,
-		"PM_VERDICT_SYNC_ALLOW_UNSIGNED=true",
-		"PM_VERDICT_SYNC_INTERVAL=100ms", "PM_VERDICT_INTERFACES_HTTP_LISTEN=127.0.0.1:0",
-		"PM_VERDICT_INTERFACES_HTTP_AUTH_MODE=apiKey", "PM_VERDICT_INTERFACES_HTTP_AUTH_API_KEY=" + verdictKey,
-		"PM_VERDICT_INTERFACES_MANAGEMENT_LISTEN=127.0.0.1:0", "PM_VERDICT_DECISION_LOG_SINK=discard",
+		"DASTUR_VERDICT_SYNC_URL=http://" + st.Addr() + "/v1/bundles/latest", "DASTUR_VERDICT_SYNC_API_KEY=" + bundleKey,
+		"DASTUR_VERDICT_SYNC_ALLOW_UNSIGNED=true",
+		"DASTUR_VERDICT_SYNC_INTERVAL=100ms", "DASTUR_VERDICT_INTERFACES_HTTP_LISTEN=127.0.0.1:0",
+		"DASTUR_VERDICT_INTERFACES_HTTP_AUTH_MODE=apiKey", "DASTUR_VERDICT_INTERFACES_HTTP_AUTH_API_KEY=" + verdictKey,
+		"DASTUR_VERDICT_INTERFACES_MANAGEMENT_LISTEN=127.0.0.1:0", "DASTUR_VERDICT_DECISION_LOG_SINK=discard",
 	}})
 	if err != nil {
 		t.Fatal(err)

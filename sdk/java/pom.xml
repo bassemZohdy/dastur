@@ -4,14 +4,14 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
 
-  <groupId>dev.bassem.policymanager</groupId>
-  <artifactId>policy-manager</artifactId>
+  <groupId>dev.dastur</groupId>
+  <artifactId>dastur</artifactId>
   <version>0.1.0</version>
   <packaging>jar</packaging>
 
-  <name>Policy Manager SDK for Java</name>
-  <description>Client of Verdict, the decision runtime of Policy Manager</description>
-  <url>https://github.com/bassemZohdy/policy-manager</url>
+  <name>Dastur SDK for Java</name>
+  <description>Client of Verdict, the decision runtime of Dastur</description>
+  <url>https://github.com/dastur-dev/dastur</url>
   <licenses>
     <license>
       <name>MIT License</name>

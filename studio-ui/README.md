@@ -1,6 +1,6 @@
 # Studio UI
 
-The web UI of Policy Manager Studio: a form-based policy editor with live
+The web UI of Dastur Studio: a form-based policy editor with live
 validation, a test panel, and version history. It talks only to the Studio API
 (`spec/studio-api.openapi.yaml`) and is served by the Studio binary itself.
 

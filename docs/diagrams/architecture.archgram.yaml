@@ -1,5 +1,5 @@
 archgram: 1
-title: Policy Manager, two planes
+title: Dastur, two planes
 description: >-
   Authors work in Studio (the control plane); Studio builds bundles that
   Verdict (the data plane) pulls, and Verdict answers callers from memory.

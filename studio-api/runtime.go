@@ -14,14 +14,14 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bassemZohdy/policy-manager/config"
-	"github.com/bassemZohdy/policy-manager/core/authn"
-	"github.com/bassemZohdy/policy-manager/core/engine"
-	"github.com/bassemZohdy/policy-manager/core/evaluator"
-	"github.com/bassemZohdy/policy-manager/core/registry"
-	"github.com/bassemZohdy/policy-manager/core/sign"
-	"github.com/bassemZohdy/policy-manager/evaluators"
-	"github.com/bassemZohdy/policy-manager/telemetry"
+	"github.com/dastur-dev/dastur/config"
+	"github.com/dastur-dev/dastur/core/authn"
+	"github.com/dastur-dev/dastur/core/engine"
+	"github.com/dastur-dev/dastur/core/evaluator"
+	"github.com/dastur-dev/dastur/core/registry"
+	"github.com/dastur-dev/dastur/core/sign"
+	"github.com/dastur-dev/dastur/evaluators"
+	"github.com/dastur-dev/dastur/telemetry"
 )
 
 // Options are the ports of Studio (ADR-015). Zero values select the real
@@ -94,7 +94,7 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Runtime, error
 	r := &Runtime{cfg: cfg, log: slog.New(h).With("component", "studio"), serveErr: make(chan error, 1)}
 	tracer, err := telemetry.New(telemetry.Options{
 		Enabled: cfg.Bool("tracing.enabled"), Endpoint: cfg.String("tracing.endpoint"), Protocol: cfg.String("tracing.protocol"),
-		Timeout: cfg.Duration("tracing.timeout"), Service: "policy-manager-studio",
+		Timeout: cfg.Duration("tracing.timeout"), Service: "dastur-studio",
 	})
 	if err != nil {
 		return nil, fmt.Errorf("tracing: %w", err)

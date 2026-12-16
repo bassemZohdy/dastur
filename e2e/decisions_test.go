@@ -4,21 +4,21 @@ import (
 	"context"
 	"testing"
 
-	studio "github.com/bassemZohdy/policy-manager/studio-api"
-	"github.com/bassemZohdy/policy-manager/verdict"
+	studio "github.com/dastur-dev/dastur/studio-api"
+	"github.com/dastur-dev/dastur/verdict"
 )
 
 // FR-5.4, FR-2.16, ADR-026, end to end: the decisions of a running
 // Verdict reach Studio's decision store, where they are found by policy
 // and outcome and one of them shows its input and trace.
 func TestDecisionsReachTheStore(t *testing.T) {
-	st := startStudio(t, studio.NewMemoryStore(), "PM_STUDIO_DECISIONS_ENABLED=true")
+	st := startStudio(t, studio.NewMemoryStore(), "DASTUR_STUDIO_DECISIONS_ENABLED=true")
 	defer st.Shutdown(context.Background())
 	studioURL := "http://" + st.Addr()
 	publish(t, studioURL, example(t, "guardrail-agent-tool.yaml"))
 
-	vd := startVerdict(t, studioURL+"/v1/bundles/latest", "PM_VERDICT_DECISION_LOG_SHIP_ENABLED=true", "PM_VERDICT_DECISION_LOG_SHIP_INTERVAL=100ms",
-		"PM_VERDICT_SYNC_REPORT_INSTANCE_ID=verdict-e2e")
+	vd := startVerdict(t, studioURL+"/v1/bundles/latest", "DASTUR_VERDICT_DECISION_LOG_SHIP_ENABLED=true", "DASTUR_VERDICT_DECISION_LOG_SHIP_INTERVAL=100ms",
+		"DASTUR_VERDICT_SYNC_REPORT_INSTANCE_ID=verdict-e2e")
 	eventually(t, "the bundle", func() bool {
 		s, _ := call(t, "GET", "http://"+vd.Addr(verdict.InterfaceManagement)+"/readyz", "", nil)
 		return s == 200

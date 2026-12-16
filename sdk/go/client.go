@@ -1,9 +1,9 @@
-// Package policymanager is the Go client of Verdict, the decision runtime
-// of Policy Manager (FR-6.6). It speaks the HTTP decision interface and
+// Package dastur is the Go client of Verdict, the decision runtime
+// of Dastur (FR-6.6). It speaks the HTTP decision interface and
 // has no dependencies outside the standard library.
 //
-//	pm, err := policymanager.New("http://127.0.0.1:8080", policymanager.WithAPIKey(key))
-//	d, err := pm.Decide(ctx, policymanager.Request{Policy: "refund-approval", Input: input})
+//	verdict, err := dastur.New("http://127.0.0.1:8080", dastur.WithAPIKey(key))
+//	d, err := verdict.Decide(ctx, dastur.Request{Policy: "refund-approval", Input: input})
 //	if err != nil {
 //		// No decision. Never treat this as a yes.
 //		return deny(err)
@@ -17,7 +17,7 @@
 //
 // For decisions inside a Go process without a runtime next to it, see
 // package embedded of the main module.
-package policymanager
+package dastur
 
 import (
 	"bytes"

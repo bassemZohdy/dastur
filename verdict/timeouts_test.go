@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bassemZohdy/policy-manager/config"
+	"github.com/dastur-dev/dastur/config"
 )
 
 // A client that starts a request and never finishes it does not keep its
@@ -17,7 +17,7 @@ import (
 // hold connections open at no cost (review finding 4).
 func TestStalledRequestIsCutOff(t *testing.T) {
 	t.Parallel()
-	rt, _, _ := start(t, "PM_VERDICT_INTERFACES_HTTP_REQUEST_TIMEOUT=100ms")
+	rt, _, _ := start(t, "DASTUR_VERDICT_INTERFACES_HTTP_REQUEST_TIMEOUT=100ms")
 	conn, err := net.Dial("tcp", rt.Addr(InterfaceHTTP))
 	if err != nil {
 		t.Fatal(err)
@@ -45,7 +45,7 @@ func TestLogLevelFollowsAReload(t *testing.T) {
 	if rt.Log().Enabled(ctx, slog.LevelDebug) {
 		t.Fatal("debug is off by default")
 	}
-	if _, err := rt.cfg.Reload(config.Source{Env: []string{"PM_VERDICT_SYNC_URL=http://unused.invalid/v1/bundles/latest", "PM_VERDICT_LOG_LEVEL=debug"}}, rt.Log()); err != nil {
+	if _, err := rt.cfg.Reload(config.Source{Env: []string{"DASTUR_VERDICT_SYNC_URL=http://unused.invalid/v1/bundles/latest", "DASTUR_VERDICT_LOG_LEVEL=debug"}}, rt.Log()); err != nil {
 		t.Fatal(err)
 	}
 	if !rt.Log().Enabled(ctx, slog.LevelDebug) {

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/bassemZohdy/policy-manager/spec/decide-request.schema.json",
+  "$id": "https://github.com/dastur-dev/dastur/spec/decide-request.schema.json",
   "title": "Decide request",
   "description": "The transport-neutral decision request (FR-4.1). Unknown fields are a malformed request.",
   "type": "object",

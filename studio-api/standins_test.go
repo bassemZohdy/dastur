@@ -9,7 +9,7 @@ import (
 // evaluator: a test run, a saved test case and a replay name the answer the
 // leaf gives (ADR-030, TASK-016).
 func TestStandInsForEvaluatorLeaves(t *testing.T) {
-	rt, err := newStudioErr(t, "PM_STUDIO_DECISIONS_ENABLED=true", "PM_STUDIO_INTERFACES_BUNDLES_API_KEY="+bundleKey)
+	rt, err := newStudioErr(t, "DASTUR_STUDIO_DECISIONS_ENABLED=true", "DASTUR_STUDIO_INTERFACES_BUNDLES_API_KEY="+bundleKey)
 	if err != nil {
 		t.Fatal(err)
 	}

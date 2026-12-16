@@ -15,9 +15,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bassemZohdy/policy-manager/config"
-	"github.com/bassemZohdy/policy-manager/core/bundle"
-	"github.com/bassemZohdy/policy-manager/core/sign"
+	"github.com/dastur-dev/dastur/config"
+	"github.com/dastur-dev/dastur/core/bundle"
+	"github.com/dastur-dev/dastur/core/sign"
 )
 
 const (
@@ -102,8 +102,8 @@ func testBundle(t *testing.T, n int) []byte {
 func start(t *testing.T, upstream string, env ...string) (*Runtime, string) {
 	t.Helper()
 	cfg, err := config.Load(config.Mirror, config.Source{Env: append([]string{
-		"PM_MIRROR_UPSTREAM_URL=" + upstream, "PM_MIRROR_UPSTREAM_API_KEY=" + upstreamKey, "PM_MIRROR_UPSTREAM_INTERVAL=100ms", "PM_MIRROR_UPSTREAM_TIMEOUT=1s",
-		"PM_MIRROR_INTERFACES_LISTEN=127.0.0.1:0", "PM_MIRROR_INTERFACES_API_KEY=" + regionKey, "PM_MIRROR_ENVIRONMENTS=prod", "PM_MIRROR_INTERFACES_EVENTS_KEEP_ALIVE=1s",
+		"DASTUR_MIRROR_UPSTREAM_URL=" + upstream, "DASTUR_MIRROR_UPSTREAM_API_KEY=" + upstreamKey, "DASTUR_MIRROR_UPSTREAM_INTERVAL=100ms", "DASTUR_MIRROR_UPSTREAM_TIMEOUT=1s",
+		"DASTUR_MIRROR_INTERFACES_LISTEN=127.0.0.1:0", "DASTUR_MIRROR_INTERFACES_API_KEY=" + regionKey, "DASTUR_MIRROR_ENVIRONMENTS=prod", "DASTUR_MIRROR_INTERFACES_EVENTS_KEEP_ALIVE=1s",
 	}, env...)})
 	if err != nil {
 		t.Fatal(err)
@@ -233,7 +233,7 @@ func TestKeepsOnlyWhatIsSigned(t *testing.T) {
 	good, bad := testBundle(t, 1), testBundle(t, 2)
 	up.set(func() { up.stable = good; up.signature = signer.Sign })
 	dir := t.TempDir()
-	_, base := start(t, up.srv.URL, "PM_MIRROR_UPSTREAM_TRUSTED_KEYS="+public, "PM_MIRROR_CACHE_DIR="+dir)
+	_, base := start(t, up.srv.URL, "DASTUR_MIRROR_UPSTREAM_TRUSTED_KEYS="+public, "DASTUR_MIRROR_CACHE_DIR="+dir)
 	latest := base + pathLatest + "?environment=prod"
 	eventually(t, "the signed bundle", ready(t, base))
 	resp, body := get(t, latest, regionKey)
@@ -257,14 +257,14 @@ func TestKeepsOnlyWhatIsSigned(t *testing.T) {
 		return err == nil
 	})
 	up.set(func() { up.down = true })
-	_, second := start(t, up.srv.URL, "PM_MIRROR_UPSTREAM_TRUSTED_KEYS="+public, "PM_MIRROR_CACHE_DIR="+dir)
+	_, second := start(t, up.srv.URL, "DASTUR_MIRROR_UPSTREAM_TRUSTED_KEYS="+public, "DASTUR_MIRROR_CACHE_DIR="+dir)
 	if resp, body := get(t, second+pathLatest+"?environment=prod", regionKey); resp.StatusCode != 200 || string(body) != string(good) || resp.Header.Get(sign.Header) != signer.Sign(good) {
 		t.Fatalf("the saved bundle after a restart: %d", resp.StatusCode)
 	}
 	other := t.TempDir()
 	mustWrite(t, other+"/prod.bundle.tar.gz", bad)
 	mustWrite(t, other+"/prod.bundle.tar.gz.sig", []byte(signer.Sign(good)))
-	_, third := start(t, up.srv.URL, "PM_MIRROR_UPSTREAM_TRUSTED_KEYS="+public, "PM_MIRROR_CACHE_DIR="+other)
+	_, third := start(t, up.srv.URL, "DASTUR_MIRROR_UPSTREAM_TRUSTED_KEYS="+public, "DASTUR_MIRROR_CACHE_DIR="+other)
 	if resp, _ := get(t, third+pathLatest+"?environment=prod", regionKey); resp.StatusCode != 503 {
 		t.Fatalf("a saved bundle with a wrong signature is not served: %d", resp.StatusCode)
 	}
@@ -283,7 +283,7 @@ func TestEventsAndDecisions(t *testing.T) {
 	up := newUpstream(t)
 	first, second := testBundle(t, 1), testBundle(t, 2)
 	up.set(func() { up.stable = first })
-	_, base := start(t, up.srv.URL, "PM_MIRROR_INTERFACES_EVENTS_MAX_STREAMS=1")
+	_, base := start(t, up.srv.URL, "DASTUR_MIRROR_INTERFACES_EVENTS_MAX_STREAMS=1")
 	eventually(t, "the first bundle", ready(t, base))
 
 	req, _ := http.NewRequest("GET", base+pathEvents+"?environment=prod", nil)
@@ -366,8 +366,8 @@ func TestKeysAndConfiguration(t *testing.T) {
 	up := newUpstream(t)
 	up.set(func() { up.stable = testBundle(t, 1) })
 	prodKey, stagingKey := "prod-key-0123456789abcdef", "staging-key-0123456789abcd"
-	_, base := start(t, up.srv.URL, "PM_MIRROR_ENVIRONMENTS=prod,staging", "PM_MIRROR_INTERFACES_API_KEY=",
-		"PM_MIRROR_INTERFACES_ENVIRONMENT_KEYS=prod="+prodKey+",staging="+stagingKey)
+	_, base := start(t, up.srv.URL, "DASTUR_MIRROR_ENVIRONMENTS=prod,staging", "DASTUR_MIRROR_INTERFACES_API_KEY=",
+		"DASTUR_MIRROR_INTERFACES_ENVIRONMENT_KEYS=prod="+prodKey+",staging="+stagingKey)
 	for name, c := range map[string]struct {
 		environment, key string
 		status           int
@@ -383,12 +383,12 @@ func TestKeysAndConfiguration(t *testing.T) {
 		}
 	}
 	for name, env := range map[string][]string{
-		"a key for an environment the mirror does not serve": {"PM_MIRROR_INTERFACES_ENVIRONMENT_KEYS=dev=" + prodKey},
-		"a short environment key":                            {"PM_MIRROR_INTERFACES_ENVIRONMENT_KEYS=prod=short"},
-		"an environment without any key":                     {"PM_MIRROR_ENVIRONMENTS=prod,staging", "PM_MIRROR_INTERFACES_API_KEY=", "PM_MIRROR_INTERFACES_ENVIRONMENT_KEYS=prod=" + prodKey},
-		"trusted keys that are not keys":                     {"PM_MIRROR_UPSTREAM_TRUSTED_KEYS=nonsense"},
+		"a key for an environment the mirror does not serve": {"DASTUR_MIRROR_INTERFACES_ENVIRONMENT_KEYS=dev=" + prodKey},
+		"a short environment key":                            {"DASTUR_MIRROR_INTERFACES_ENVIRONMENT_KEYS=prod=short"},
+		"an environment without any key":                     {"DASTUR_MIRROR_ENVIRONMENTS=prod,staging", "DASTUR_MIRROR_INTERFACES_API_KEY=", "DASTUR_MIRROR_INTERFACES_ENVIRONMENT_KEYS=prod=" + prodKey},
+		"trusted keys that are not keys":                     {"DASTUR_MIRROR_UPSTREAM_TRUSTED_KEYS=nonsense"},
 	} {
-		cfg, err := config.Load(config.Mirror, config.Source{Env: append([]string{"PM_MIRROR_UPSTREAM_URL=" + up.srv.URL, "PM_MIRROR_ENVIRONMENTS=prod", "PM_MIRROR_INTERFACES_API_KEY=" + regionKey}, env...)})
+		cfg, err := config.Load(config.Mirror, config.Source{Env: append([]string{"DASTUR_MIRROR_UPSTREAM_URL=" + up.srv.URL, "DASTUR_MIRROR_ENVIRONMENTS=prod", "DASTUR_MIRROR_INTERFACES_API_KEY=" + regionKey}, env...)})
 		if err != nil {
 			t.Errorf("%s: the configuration itself is valid: %v", name, err)
 			continue

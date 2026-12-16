@@ -33,9 +33,9 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/bassemZohdy/policy-manager/config"
-	"github.com/bassemZohdy/policy-manager/core/bundle"
-	"github.com/bassemZohdy/policy-manager/core/sign"
+	"github.com/dastur-dev/dastur/config"
+	"github.com/dastur-dev/dastur/core/bundle"
+	"github.com/dastur-dev/dastur/core/sign"
 )
 
 const (
@@ -720,7 +720,7 @@ func (r *Runtime) send(w http.ResponseWriter, k *kept, stale bool) {
 		h.Set(HeaderStale, "stale")
 	}
 	h.Set("X-Bundle-Hash", k.hash)
-	h.Set("Content-Type", "application/vnd.policy-manager.bundle+gzip")
+	h.Set("Content-Type", "application/vnd.dastur.bundle+gzip")
 	h.Set("Content-Length", fmt.Sprint(len(k.raw)))
 	h.Set("Cache-Control", "no-cache")
 	w.Write(k.raw)

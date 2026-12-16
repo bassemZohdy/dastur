@@ -12,11 +12,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/bassemZohdy/policy-manager/cli"
-	"github.com/bassemZohdy/policy-manager/config"
-	"github.com/bassemZohdy/policy-manager/core/sign"
-	"github.com/bassemZohdy/policy-manager/spec"
-	studio "github.com/bassemZohdy/policy-manager/studio-api"
+	"github.com/dastur-dev/dastur/cli"
+	"github.com/dastur-dev/dastur/config"
+	"github.com/dastur-dev/dastur/core/sign"
+	"github.com/dastur-dev/dastur/spec"
+	studio "github.com/dastur-dev/dastur/studio-api"
 )
 
 const token = "cli-test-token-0123456789abcdef"
@@ -177,7 +177,7 @@ func TestDiffFiles(t *testing.T) {
 }
 
 func TestPublish(t *testing.T) {
-	cfg, err := config.Load(config.Studio, config.Source{Env: []string{"PM_STUDIO_REGISTRY_STORE=memory", "PM_STUDIO_AUTH_TOKEN=" + token, "PM_STUDIO_INTERFACES_LISTEN=127.0.0.1:0"}})
+	cfg, err := config.Load(config.Studio, config.Source{Env: []string{"DASTUR_STUDIO_REGISTRY_STORE=memory", "DASTUR_STUDIO_AUTH_TOKEN=" + token, "DASTUR_STUDIO_INTERFACES_LISTEN=127.0.0.1:0"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -244,7 +244,7 @@ func TestKeygen(t *testing.T) {
 	dir := t.TempDir()
 	file := filepath.Join(dir, "signing.pem")
 	code, out, errOut := run(t, nil, "keygen", "--out", file)
-	if code != cli.ExitOK || !strings.Contains(out, "PM_VERDICT_SYNC_TRUSTED_KEYS=ed25519:") {
+	if code != cli.ExitOK || !strings.Contains(out, "DASTUR_VERDICT_SYNC_TRUSTED_KEYS=ed25519:") {
 		t.Fatalf("keygen: %d %s %s", code, out, errOut)
 	}
 	raw, err := os.ReadFile(file)
@@ -263,7 +263,7 @@ func TestKeygen(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	public := strings.TrimSpace(out[strings.Index(out, "PM_VERDICT_SYNC_TRUSTED_KEYS=")+len("PM_VERDICT_SYNC_TRUSTED_KEYS="):])
+	public := strings.TrimSpace(out[strings.Index(out, "DASTUR_VERDICT_SYNC_TRUSTED_KEYS=")+len("DASTUR_VERDICT_SYNC_TRUSTED_KEYS="):])
 	verifier, err := sign.ParseTrustedKeys(public)
 	if err != nil {
 		t.Fatal(err)
@@ -281,7 +281,7 @@ func TestKeygen(t *testing.T) {
 }
 
 func TestPromote(t *testing.T) {
-	cfg, err := config.Load(config.Studio, config.Source{Env: []string{"PM_STUDIO_REGISTRY_STORE=memory", "PM_STUDIO_AUTH_TOKEN=" + token, "PM_STUDIO_INTERFACES_LISTEN=127.0.0.1:0", "PM_STUDIO_ENVIRONMENTS=dev,staging,prod"}})
+	cfg, err := config.Load(config.Studio, config.Source{Env: []string{"DASTUR_STUDIO_REGISTRY_STORE=memory", "DASTUR_STUDIO_AUTH_TOKEN=" + token, "DASTUR_STUDIO_INTERFACES_LISTEN=127.0.0.1:0", "DASTUR_STUDIO_ENVIRONMENTS=dev,staging,prod"}})
 	if err != nil {
 		t.Fatal(err)
 	}

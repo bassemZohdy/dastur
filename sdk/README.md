@@ -27,7 +27,7 @@ What the caller does with an error is the caller's choice, and the safe choice i
 go test -count=1 -v ./sdk/
 ```
 
-An SDK whose toolchain is not installed is skipped, and the test output says so. Set `PM_SDK_REQUIRE` to a list of SDK names (`go,python,typescript,java`) or to `all` to make a missing toolchain a failure; CI does.
+An SDK whose toolchain is not installed is skipped, and the test output says so. Set `DASTUR_SDK_REQUIRE` to a list of SDK names (`go,python,typescript,java`) or to `all` to make a missing toolchain a failure; CI does.
 
 `bash sdk/check.sh` runs each SDK's own tests, and is part of `.todo/check.sh`. The harness and the tests of the TypeScript SDK need Node.js 22.18 or later, because they run the TypeScript source directly.
 
@@ -35,7 +35,7 @@ An SDK whose toolchain is not installed is skipped, and the test output says so.
 
 Each SDK has a driver: a small program that the harness starts, and that uses the SDK the way a caller would.
 
-- The harness sets `PM_SDK_BASE_URL` and `PM_SDK_API_KEY` in the driver's environment.
+- The harness sets `DASTUR_SDK_BASE_URL` and `DASTUR_SDK_API_KEY` in the driver's environment.
 - The driver writes one line when it is ready: `{"ready":true,"sdk":"<name>"}`.
 - The harness writes one JSON document per line to the driver's standard input:
   `{"op":"decide","request":{...}}` or `{"op":"batch","request":{...}}`, where `request` is the request of a vector (`policy`, `input`, and `version` when the vector has one). `apiKey` and `baseUrl` may be present and replace the values of the environment for that one request.
@@ -51,7 +51,7 @@ Each SDK has a driver: a small program that the harness starts, and that uses th
 1. Write the client. It must follow the one rule above, must not follow redirects, and must bound the size of an answer.
 2. Write a driver for the protocol above.
 3. Add the SDK to the `sdks` list in `harness_test.go`, with the command that starts the driver and the program that must be installed for it.
-4. Add its own tests to `check.sh`, and its name to `PM_SDK_REQUIRE` in the CI workflow.
+4. Add its own tests to `check.sh`, and its name to `DASTUR_SDK_REQUIRE` in the CI workflow.
 
 ## Versions
 

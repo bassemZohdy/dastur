@@ -21,16 +21,16 @@ import (
 
 	"google.golang.org/grpc"
 
-	"github.com/bassemZohdy/policy-manager/config"
-	"github.com/bassemZohdy/policy-manager/core"
-	"github.com/bassemZohdy/policy-manager/core/bundle"
-	"github.com/bassemZohdy/policy-manager/core/engine"
-	"github.com/bassemZohdy/policy-manager/core/evaluator"
-	"github.com/bassemZohdy/policy-manager/core/registry"
-	"github.com/bassemZohdy/policy-manager/core/service"
-	"github.com/bassemZohdy/policy-manager/core/sign"
-	"github.com/bassemZohdy/policy-manager/evaluators"
-	"github.com/bassemZohdy/policy-manager/telemetry"
+	"github.com/dastur-dev/dastur/config"
+	"github.com/dastur-dev/dastur/core"
+	"github.com/dastur-dev/dastur/core/bundle"
+	"github.com/dastur-dev/dastur/core/engine"
+	"github.com/dastur-dev/dastur/core/evaluator"
+	"github.com/dastur-dev/dastur/core/registry"
+	"github.com/dastur-dev/dastur/core/service"
+	"github.com/dastur-dev/dastur/core/sign"
+	"github.com/dastur-dev/dastur/evaluators"
+	"github.com/dastur-dev/dastur/telemetry"
 )
 
 // Interface names, as they appear in metrics and decision records (FR-8.9).
@@ -136,7 +136,7 @@ func New(cfg *config.Config, opts Options) (*Runtime, error) {
 	r.log = r.log.With("component", "verdict")
 	tracer, err := telemetry.New(telemetry.Options{
 		Enabled: cfg.Bool("tracing.enabled"), Endpoint: cfg.String("tracing.endpoint"), Protocol: cfg.String("tracing.protocol"),
-		Timeout: cfg.Duration("tracing.timeout"), Service: "policy-manager-verdict",
+		Timeout: cfg.Duration("tracing.timeout"), Service: "dastur-verdict",
 	})
 	if err != nil {
 		return nil, fmt.Errorf("tracing: %w", err)

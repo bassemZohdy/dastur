@@ -42,7 +42,7 @@ func TestOperatorSurvivesAnAPIServerOutage(t *testing.T) {
 		{"the watch is told its version is too old and everything is listed again", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			w := start(t, []string{"PM_STUDIO_AUTH_TOKEN=" + studioToken}, studioToken)
+			w := start(t, []string{"DASTUR_STUDIO_AUTH_TOKEN=" + studioToken}, studioToken)
 			const n = 20
 			for i := 0; i < n; i++ {
 				w.apply("policies", scaleName(i), window(scaleName(i), 22))

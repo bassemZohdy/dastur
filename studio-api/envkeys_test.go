@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/bassemZohdy/policy-manager/config"
+	"github.com/dastur-dev/dastur/config"
 )
 
 const (
@@ -22,8 +22,8 @@ const (
 // nor the fleet reports of prod.
 func TestBundleKeyPerEnvironment(t *testing.T) {
 	eachStore(t, func(t *testing.T, store Store) {
-		rt, c := newStudio(t, store, "PM_STUDIO_ENVIRONMENTS=dev,staging,prod", "PM_STUDIO_INTERFACES_BUNDLES_API_KEY="+bundleKey,
-			"PM_STUDIO_INTERFACES_BUNDLES_ENVIRONMENT_KEYS=dev="+devKey+", prod="+prodKey+"\nprod="+prodKey2, "PM_STUDIO_DISTRIBUTION_PUSH_SSE_ENABLED=true")
+		rt, c := newStudio(t, store, "DASTUR_STUDIO_ENVIRONMENTS=dev,staging,prod", "DASTUR_STUDIO_INTERFACES_BUNDLES_API_KEY="+bundleKey,
+			"DASTUR_STUDIO_INTERFACES_BUNDLES_ENVIRONMENT_KEYS=dev="+devKey+", prod="+prodKey+"\nprod="+prodKey2, "DASTUR_STUDIO_DISTRIBUTION_PUSH_SSE_ENABLED=true")
 		id := publishExample(t, c, "guardrail-agent-tool.yaml")
 		for _, env := range []string{"staging", "prod"} {
 			if s, m, _, _ := c.do("POST", "/v1/policies/"+id+"/promote", map[string]any{"version": 1, "environment": env}); s != 200 {
@@ -92,7 +92,7 @@ func TestBundleKeyPerEnvironment(t *testing.T) {
 // With no general key every environment has its own, and a holder of any
 // of them is told about a wrong environment; nobody else is.
 func TestEnvironmentKeysWithoutAGeneralKey(t *testing.T) {
-	rt, _ := newStudio(t, NewMemoryStore(), "PM_STUDIO_ENVIRONMENTS=dev,prod", "PM_STUDIO_INTERFACES_BUNDLES_ENVIRONMENT_KEYS=dev="+devKey+",prod="+prodKey)
+	rt, _ := newStudio(t, NewMemoryStore(), "DASTUR_STUDIO_ENVIRONMENTS=dev,prod", "DASTUR_STUDIO_INTERFACES_BUNDLES_ENVIRONMENT_KEYS=dev="+devKey+",prod="+prodKey)
 	get := func(path, key string) int {
 		req := httptest.NewRequest("GET", path, nil)
 		req.Host = "localhost"
@@ -125,8 +125,8 @@ func TestEnvironmentKeysAreChecked(t *testing.T) {
 		"=" + devKey:    "environment=key",
 		"dev=" + devKey + ",prod=" + prodKey + ",": "",
 	} {
-		cfg, err := config.Load(config.Studio, config.Source{Env: []string{"PM_STUDIO_REGISTRY_STORE=memory", "PM_STUDIO_AUTH_TOKEN=" + testToken,
-			"PM_STUDIO_INTERFACES_LISTEN=127.0.0.1:0", "PM_STUDIO_ENVIRONMENTS=dev,prod", "PM_STUDIO_INTERFACES_BUNDLES_ENVIRONMENT_KEYS=" + setting}})
+		cfg, err := config.Load(config.Studio, config.Source{Env: []string{"DASTUR_STUDIO_REGISTRY_STORE=memory", "DASTUR_STUDIO_AUTH_TOKEN=" + testToken,
+			"DASTUR_STUDIO_INTERFACES_LISTEN=127.0.0.1:0", "DASTUR_STUDIO_ENVIRONMENTS=dev,prod", "DASTUR_STUDIO_INTERFACES_BUNDLES_ENVIRONMENT_KEYS=" + setting}})
 		if err != nil {
 			t.Fatal(err)
 		}

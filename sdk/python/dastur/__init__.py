@@ -1,17 +1,17 @@
-"""Python client of Verdict, the decision runtime of Policy Manager.
+"""Python client of Verdict, the decision runtime of Dastur.
 
-    from policy_manager import Client, PolicyManagerError
+    from dastur import Client, DasturError
 
-    pm = Client("http://127.0.0.1:8080", api_key=key)
+    client = Client("http://127.0.0.1:8080", api_key=key)
     try:
-        d = pm.decide("refund-approval", {"amount": 40})
-    except PolicyManagerError as e:
+        d = client.decide("refund-approval", {"amount": 40})
+    except DasturError as e:
         ...  # no decision: never treat this as a yes
     if d.is_outcome("APPROVE"):
         ...
 
 A call returns a Decision only when the runtime sent one. Everything else
-raises PolicyManagerError: a refused request, a timeout, a connection that
+raises DasturError: a refused request, a timeout, a connection that
 failed, an answer that is not a decision.
 """
 
@@ -24,13 +24,13 @@ from .client import (
     TRANSPORT,
     Client,
     Decision,
-    PolicyManagerError,
+    DasturError,
 )
 
 __all__ = [
     "Client",
     "Decision",
-    "PolicyManagerError",
+    "DasturError",
     "FIRED",
     "NOT_APPLICABLE",
     "INDETERMINATE",

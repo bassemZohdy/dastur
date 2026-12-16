@@ -5,13 +5,13 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/bassemZohdy/policy-manager/core/bundle"
+	"github.com/dastur-dev/dastur/core/bundle"
 )
 
 // ADR-020: a Verdict that knows its environment takes no bundle built for
 // another one, and keeps the bundle it has.
 func TestBundleOfAnotherEnvironmentIsRejected(t *testing.T) {
-	rt, src, _ := start(t, "PM_VERDICT_SYNC_ENVIRONMENT=prod")
+	rt, src, _ := start(t, "DASTUR_VERDICT_SYNC_ENVIRONMENT=prod")
 	build := func(env string, version int) []byte {
 		raw, _, err := bundle.Build(env, []map[string]any{examplePolicy(t, "guardrail-agent-tool.yaml", version)})
 		if err != nil {

@@ -27,8 +27,8 @@ mirror:
 ```
 
 with the keys from the environment or from files:
-`PM_MIRROR_UPSTREAM_API_KEY` is the key of Studio's bundle endpoint,
-`PM_MIRROR_INTERFACES_API_KEY` is the key the runtimes of the region use.
+`DASTUR_MIRROR_UPSTREAM_API_KEY` is the key of Studio's bundle endpoint,
+`DASTUR_MIRROR_INTERFACES_API_KEY` is the key the runtimes of the region use.
 They should differ: a runtime then holds no key of Studio.
 
 A Verdict of the region:
@@ -48,7 +48,7 @@ verdict:
       url: http://mirror.region-a:8083/v1/decisions
 ```
 
-with the mirror's key as `PM_VERDICT_SYNC_API_KEY`. Every option is in
+with the mirror's key as `DASTUR_VERDICT_SYNC_API_KEY`. Every option is in
 [configuration.md](configuration.md#mirror).
 
 ## What a mirror does with a request

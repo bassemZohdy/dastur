@@ -6,7 +6,7 @@ description: >-
   and decision records flow back.
 direction: down
 nodes:
-  - { id: git, kind: file, label: Git, note: pm sync, variant: external, source: "../../docs/ecosystem.md#A directory of policies in Git is published by the pipeline" }
+  - { id: git, kind: file, label: Git, note: dastur sync, variant: external, source: "../../docs/ecosystem.md#A directory of policies in Git is published by the pipeline" }
   - { id: operator, kind: service, label: Policy object, note: Kubernetes operator, variant: external, source: "../../docs/ecosystem.md#Kubernetes operator" }
   - { id: editor, kind: browser, label: Editor (UI), source: "../../docs/ecosystem.md#A policy reaches Studio from the editor, from Git, or from a Kubernetes object" }
   - { id: studio, kind: service, label: Studio API, note: "validation, tests, constraints, review", source: "../../docs/ecosystem.md#each change is validated" }
@@ -18,7 +18,7 @@ nodes:
 frames:
   - { id: region, label: Another region }
 edges:
-  - { from: git, to: studio, label: pm sync, source: "../../docs/ecosystem.md#A policy reaches Studio from the editor, from Git, or from a Kubernetes object" }
+  - { from: git, to: studio, label: dastur sync, source: "../../docs/ecosystem.md#A policy reaches Studio from the editor, from Git, or from a Kubernetes object" }
   - { from: operator, to: studio, source: "../../docs/ecosystem.md#A policy reaches Studio from the editor, from Git, or from a Kubernetes object" }
   - { from: editor, to: studio, source: "../../docs/ecosystem.md#A policy reaches Studio from the editor, from Git, or from a Kubernetes object" }
   - { from: studio, to: verdict, label: signed bundle, source: "../../docs/ecosystem.md#A Verdict syncs from Studio, or from a mirror that syncs from Studio" }

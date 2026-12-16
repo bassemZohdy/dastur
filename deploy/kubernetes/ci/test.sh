@@ -12,14 +12,14 @@
 # NODE_IMAGE is the kind node image, and so the Kubernetes version, for
 # example kindest/node:v1.36.1@sha256:... (the CI job runs one per version);
 # unset, the default image of the kind in use.
-# SKIP_BUILD=1 uses images already tagged policy-manager/studio:ci and policy-manager/operator:ci.
+# SKIP_BUILD=1 uses images already tagged dastur/studio:ci and dastur/operator:ci.
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
 
 CLUSTER=${CLUSTER:-pm-operator-ci}
 NS=policies
-STUDIO_IMAGE=policy-manager/studio:ci
-OPERATOR_IMAGE=policy-manager/operator:ci
+STUDIO_IMAGE=dastur/studio:ci
+OPERATOR_IMAGE=dastur/operator:ci
 TOKEN=ci-only-studio-token
 TIMEOUT=${TIMEOUT:-180s}
 K="kubectl --context kind-$CLUSTER"
@@ -51,7 +51,7 @@ kind load docker-image --name "$CLUSTER" "$STUDIO_IMAGE" "$OPERATOR_IMAGE"
 
 $K version | sed "s/^/kubernetes: /" || true
 $K apply -f deploy/kubernetes/crd.yaml
-$K wait --for=condition=Established crd/policies.policymanager.bassem.dev --timeout="$TIMEOUT"
+$K wait --for=condition=Established crd/policies.dastur.dev --timeout="$TIMEOUT"
 $K create namespace "$NS"
 $K -n "$NS" create secret generic policy-studio --from-literal=token="$TOKEN"
 $K apply -f deploy/kubernetes/ci/studio.yaml
@@ -61,7 +61,7 @@ $K -n "$NS" rollout status deploy/studio --timeout="$TIMEOUT"
 $K apply -f deploy/kubernetes/operator-patch-policy.yaml
 
 # The manifest as it is, with the image built here and Studio in the cluster.
-sed -e "s#image: policy-manager/operator:latest.*#image: $OPERATOR_IMAGE\n          imagePullPolicy: IfNotPresent#" \
+sed -e "s#image: dastur/operator:latest.*#image: $OPERATOR_IMAGE\n          imagePullPolicy: IfNotPresent#" \
     -e "s#value: \"https://studio.example.com:8080\".*#value: \"http://studio.$NS.svc:8081\" }#" \
     deploy/kubernetes/operator.yaml | $K apply -f -
 $K -n "$NS" rollout status deploy/policy-operator --timeout="$TIMEOUT"
@@ -84,7 +84,7 @@ $K -n "$NS" get policy "$name"
 # (a) With the admission policy in place the operator still adds its finalizer.
 finalizers=$($K -n "$NS" get policy "$name" -o jsonpath='{.metadata.finalizers}')
 case "$finalizers" in
-  *policymanager.bassem.dev/retire-policy*) ;;
+  *dastur.dev/retire-policy*) ;;
   *) echo "Policy $name has no operator finalizer: '$finalizers'" >&2; exit 1 ;;
 esac
 
@@ -108,5 +108,5 @@ case "$refused" in
 esac
 # ... and a finalizer-only patch with that identity is allowed.
 $K --as="$as" -n "$NS" patch policy "$name" --type=merge --dry-run=server \
-  -p '{"metadata":{"finalizers":["policymanager.bassem.dev/retire-policy"]}}'
+  -p '{"metadata":{"finalizers":["dastur.dev/retire-policy"]}}'
 echo "OK: Policy $name is Published by the operator running as a pod, limited to finalizers"

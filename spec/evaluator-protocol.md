@@ -186,7 +186,7 @@ Tests against a real engine: `TestAgainstCamunda`
 (`evaluators/evaluators_test.go`) deploys the tables of
 `evaluators/testdata/dmn/` (one with the hit policy UNIQUE, one with
 COLLECT) through `POST /deployment/create` and asks them through this
-protocol, when `PM_TEST_DMN` names the base URL of the REST API. It is
+protocol, when `DASTUR_TEST_DMN` names the base URL of the REST API. It is
 written to run in the CI job `external-engines-dmn`, against Operaton (the
 open fork of Camunda 7, with the same `/engine-rest` API), because the
 image `camunda/camunda-bpm-platform` is no longer on Docker Hub. Status:

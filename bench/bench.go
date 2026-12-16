@@ -32,12 +32,12 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/protobuf/encoding/protojson"
 
-	"github.com/bassemZohdy/policy-manager/config"
-	"github.com/bassemZohdy/policy-manager/core/bundle"
-	"github.com/bassemZohdy/policy-manager/core/registry"
-	"github.com/bassemZohdy/policy-manager/core/service"
-	pb "github.com/bassemZohdy/policy-manager/spec/decisionpb"
-	"github.com/bassemZohdy/policy-manager/verdict"
+	"github.com/dastur-dev/dastur/config"
+	"github.com/dastur-dev/dastur/core/bundle"
+	"github.com/dastur-dev/dastur/core/registry"
+	"github.com/dastur-dev/dastur/core/service"
+	pb "github.com/dastur-dev/dastur/spec/decisionpb"
+	"github.com/dastur-dev/dastur/verdict"
 )
 
 // Options selects what to run.
@@ -293,10 +293,10 @@ func runEndpoint(iface string, n, callers int, reload bool, o Options) (Endpoint
 	const lang = "cel@1"
 	res := Endpoint{Interface: iface, Rules: n, Concurrency: callers}
 	cfg, err := config.Load(config.Verdict, config.Source{Env: []string{
-		"PM_VERDICT_SYNC_URL=http://unused.invalid/v1/bundles/latest", "PM_VERDICT_SYNC_INTERVAL=1h",
-		"PM_VERDICT_SYNC_ALLOW_UNSIGNED=true",
-		"PM_VERDICT_INTERFACES_HTTP_LISTEN=127.0.0.1:0", "PM_VERDICT_INTERFACES_GRPC_ENABLED=true",
-		"PM_VERDICT_INTERFACES_GRPC_LISTEN=127.0.0.1:0", "PM_VERDICT_INTERFACES_MANAGEMENT_LISTEN=127.0.0.1:0",
+		"DASTUR_VERDICT_SYNC_URL=http://unused.invalid/v1/bundles/latest", "DASTUR_VERDICT_SYNC_INTERVAL=1h",
+		"DASTUR_VERDICT_SYNC_ALLOW_UNSIGNED=true",
+		"DASTUR_VERDICT_INTERFACES_HTTP_LISTEN=127.0.0.1:0", "DASTUR_VERDICT_INTERFACES_GRPC_ENABLED=true",
+		"DASTUR_VERDICT_INTERFACES_GRPC_LISTEN=127.0.0.1:0", "DASTUR_VERDICT_INTERFACES_MANAGEMENT_LISTEN=127.0.0.1:0",
 	}})
 	if err != nil {
 		return res, err

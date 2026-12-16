@@ -1,3 +1,3 @@
-module github.com/bassemZohdy/policy-manager/sdk/go
+module github.com/dastur-dev/dastur/sdk/go
 
 go 1.21

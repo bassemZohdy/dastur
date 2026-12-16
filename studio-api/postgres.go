@@ -16,7 +16,7 @@ import (
 // migrations are applied in order, once each. Never edit one that has
 // shipped; add a new one.
 var migrations = []string{
-	`CREATE TABLE pm_drafts (
+	`CREATE TABLE dastur_drafts (
 		policy_id        text PRIMARY KEY,
 		revision         integer NOT NULL,
 		based_on_version integer NOT NULL DEFAULT 0,
@@ -24,7 +24,7 @@ var migrations = []string{
 		valid            boolean NOT NULL,
 		updated_at       timestamptz NOT NULL
 	);
-	CREATE TABLE pm_versions (
+	CREATE TABLE dastur_versions (
 		policy_id    text NOT NULL,
 		version      integer NOT NULL CHECK (version > 0),
 		document     text NOT NULL,
@@ -32,24 +32,24 @@ var migrations = []string{
 		bundle_hash  text NOT NULL,
 		PRIMARY KEY (policy_id, version)
 	);
-	CREATE TABLE pm_bundles (
+	CREATE TABLE dastur_bundles (
 		seq        bigserial PRIMARY KEY,
 		hash       text NOT NULL,
 		content    bytea NOT NULL,
 		created_at timestamptz NOT NULL
 	);
-	CREATE FUNCTION pm_versions_immutable() RETURNS trigger LANGUAGE plpgsql AS $$
+	CREATE FUNCTION dastur_versions_immutable() RETURNS trigger LANGUAGE plpgsql AS $$
 	BEGIN
 		RAISE EXCEPTION 'published policy versions are immutable';
 	END $$;
-	CREATE TRIGGER pm_versions_no_change BEFORE UPDATE OR DELETE ON pm_versions
-		FOR EACH ROW EXECUTE FUNCTION pm_versions_immutable();`,
-	`CREATE TABLE pm_tests (
+	CREATE TRIGGER dastur_versions_no_change BEFORE UPDATE OR DELETE ON dastur_versions
+		FOR EACH ROW EXECUTE FUNCTION dastur_versions_immutable();`,
+	`CREATE TABLE dastur_tests (
 		policy_id  text PRIMARY KEY,
 		document   text NOT NULL,
 		updated_at timestamptz NOT NULL DEFAULT now()
 	);`,
-	`CREATE TABLE pm_audit (
+	`CREATE TABLE dastur_audit (
 		seq       bigserial PRIMARY KEY,
 		at        timestamptz NOT NULL,
 		actor     text NOT NULL,
@@ -57,41 +57,41 @@ var migrations = []string{
 		policy_id text NOT NULL,
 		details   text NOT NULL
 	);
-	CREATE INDEX pm_audit_policy ON pm_audit (policy_id, seq);
-	CREATE FUNCTION pm_audit_immutable() RETURNS trigger LANGUAGE plpgsql AS $$
+	CREATE INDEX dastur_audit_policy ON dastur_audit (policy_id, seq);
+	CREATE FUNCTION dastur_audit_immutable() RETURNS trigger LANGUAGE plpgsql AS $$
 	BEGIN
 		RAISE EXCEPTION 'audit entries are immutable';
 	END $$;
-	CREATE TRIGGER pm_audit_no_change BEFORE UPDATE OR DELETE ON pm_audit
-		FOR EACH ROW EXECUTE FUNCTION pm_audit_immutable();`,
+	CREATE TRIGGER dastur_audit_no_change BEFORE UPDATE OR DELETE ON dastur_audit
+		FOR EACH ROW EXECUTE FUNCTION dastur_audit_immutable();`,
 	// Environments (ADR-020). Bundles built before environments existed
 	// keep an empty environment and are never served again: Studio
 	// deploys the latest versions into its first environment at the next
 	// start and builds that environment's bundle.
-	`ALTER TABLE pm_bundles ADD COLUMN environment text NOT NULL DEFAULT '';
-	CREATE INDEX pm_bundles_environment ON pm_bundles (environment, seq);
-	CREATE TABLE pm_deployments (
+	`ALTER TABLE dastur_bundles ADD COLUMN environment text NOT NULL DEFAULT '';
+	CREATE INDEX dastur_bundles_environment ON dastur_bundles (environment, seq);
+	CREATE TABLE dastur_deployments (
 		seq         bigserial PRIMARY KEY,
 		environment text NOT NULL,
 		policy_id   text NOT NULL,
 		version     integer NOT NULL,
 		at          timestamptz NOT NULL,
-		FOREIGN KEY (policy_id, version) REFERENCES pm_versions (policy_id, version)
+		FOREIGN KEY (policy_id, version) REFERENCES dastur_versions (policy_id, version)
 	);
-	CREATE INDEX pm_deployments_lookup ON pm_deployments (environment, policy_id, seq);
-	CREATE FUNCTION pm_deployments_immutable() RETURNS trigger LANGUAGE plpgsql AS $$
+	CREATE INDEX dastur_deployments_lookup ON dastur_deployments (environment, policy_id, seq);
+	CREATE FUNCTION dastur_deployments_immutable() RETURNS trigger LANGUAGE plpgsql AS $$
 	BEGIN
 		RAISE EXCEPTION 'deployments are immutable';
 	END $$;
-	CREATE TRIGGER pm_deployments_no_change BEFORE UPDATE OR DELETE ON pm_deployments
-		FOR EACH ROW EXECUTE FUNCTION pm_deployments_immutable();
-	CREATE TABLE pm_profiles (
+	CREATE TRIGGER dastur_deployments_no_change BEFORE UPDATE OR DELETE ON dastur_deployments
+		FOR EACH ROW EXECUTE FUNCTION dastur_deployments_immutable();
+	CREATE TABLE dastur_profiles (
 		profile_id text PRIMARY KEY,
 		document   text NOT NULL,
 		updated_at timestamptz NOT NULL DEFAULT now()
 	);`,
 	// The fleet (ADR-021): the last report of every runtime instance.
-	`CREATE TABLE pm_runtimes (
+	`CREATE TABLE dastur_runtimes (
 		instance_id  text PRIMARY KEY,
 		environment  text NOT NULL,
 		bundle       text NOT NULL,
@@ -103,17 +103,17 @@ var migrations = []string{
 	);`,
 	// Reviews (ADR-025). A review changes once, from pending to its
 	// outcome; the audit log keeps the steps.
-	`CREATE TABLE pm_reviews (
+	`CREATE TABLE dastur_reviews (
 		id        bigserial PRIMARY KEY,
 		policy_id text NOT NULL,
 		status    text NOT NULL,
 		document  text NOT NULL
 	);
-	CREATE INDEX pm_reviews_policy ON pm_reviews (policy_id, id);
-	CREATE INDEX pm_reviews_status ON pm_reviews (status, id);`,
+	CREATE INDEX dastur_reviews_policy ON dastur_reviews (policy_id, id);
+	CREATE INDEX dastur_reviews_status ON dastur_reviews (status, id);`,
 	// The decision store (ADR-026): one row per decision record, removed
 	// when older than the retention.
-	`CREATE TABLE pm_decisions (
+	`CREATE TABLE dastur_decisions (
 		id          text PRIMARY KEY,
 		time        timestamptz NOT NULL,
 		received_at timestamptz NOT NULL,
@@ -131,53 +131,53 @@ var migrations = []string{
 		latency_us  bigint NOT NULL,
 		document    text NOT NULL
 	);
-	CREATE INDEX pm_decisions_time ON pm_decisions (time DESC, id DESC);
-	CREATE INDEX pm_decisions_policy ON pm_decisions (policy_id, time DESC, id DESC);`,
+	CREATE INDEX dastur_decisions_time ON dastur_decisions (time DESC, id DESC);
+	CREATE INDEX dastur_decisions_policy ON dastur_decisions (policy_id, time DESC, id DESC);`,
 	// Gradual rollout and rollback (ADR-027). A rollback can take a policy
 	// out of an environment again: a deployment that says so. The rollout
 	// in progress of an environment is one row, replaced and removed.
-	`ALTER TABLE pm_deployments ADD COLUMN removed boolean NOT NULL DEFAULT false;
-	CREATE INDEX pm_bundles_hash ON pm_bundles (environment, hash);
-	CREATE TABLE pm_rollouts (
+	`ALTER TABLE dastur_deployments ADD COLUMN removed boolean NOT NULL DEFAULT false;
+	CREATE INDEX dastur_bundles_hash ON dastur_bundles (environment, hash);
+	CREATE TABLE dastur_rollouts (
 		environment text PRIMARY KEY,
 		document    text NOT NULL
 	);`,
 	// Shared outcome types (FR-1.9, ADR-028).
-	`CREATE TABLE pm_outcome_types (
+	`CREATE TABLE dastur_outcome_types (
 		name       text PRIMARY KEY,
 		document   text NOT NULL,
 		updated_at timestamptz NOT NULL DEFAULT now()
 	);`,
 	// Overrides (FR-5.6, ADR-040): a note on a stored decision, removed
 	// with it.
-	`CREATE TABLE pm_overrides (
+	`CREATE TABLE dastur_overrides (
 		decision_id   text PRIMARY KEY,
 		decision_time timestamptz NOT NULL,
 		policy_id     text NOT NULL,
 		environment   text NOT NULL,
 		document      text NOT NULL
 	);
-	CREATE INDEX pm_overrides_policy ON pm_overrides (policy_id, decision_time DESC, decision_id DESC);`,
+	CREATE INDEX dastur_overrides_policy ON dastur_overrides (policy_id, decision_time DESC, decision_id DESC);`,
 	// Saved test cases belong to a version (ADR-041): the draft has its
 	// own, and a published version keeps the ones it was published with.
 	// What was saved for a policy so far goes to its draft and its latest
 	// version; older versions never had cases of their own.
-	`ALTER TABLE pm_drafts ADD COLUMN tests text;
-	ALTER TABLE pm_versions ADD COLUMN tests text;
-	UPDATE pm_drafts d SET tests = t.document FROM pm_tests t WHERE t.policy_id = d.policy_id;
-	ALTER TABLE pm_versions DISABLE TRIGGER pm_versions_no_change;
-	UPDATE pm_versions v SET tests = t.document FROM pm_tests t
-		WHERE t.policy_id = v.policy_id AND v.version = (SELECT MAX(version) FROM pm_versions m WHERE m.policy_id = v.policy_id);
-	ALTER TABLE pm_versions ENABLE TRIGGER pm_versions_no_change;
-	DROP TABLE pm_tests;`,
+	`ALTER TABLE dastur_drafts ADD COLUMN tests text;
+	ALTER TABLE dastur_versions ADD COLUMN tests text;
+	UPDATE dastur_drafts d SET tests = t.document FROM dastur_tests t WHERE t.policy_id = d.policy_id;
+	ALTER TABLE dastur_versions DISABLE TRIGGER dastur_versions_no_change;
+	UPDATE dastur_versions v SET tests = t.document FROM dastur_tests t
+		WHERE t.policy_id = v.policy_id AND v.version = (SELECT MAX(version) FROM dastur_versions m WHERE m.policy_id = v.policy_id);
+	ALTER TABLE dastur_versions ENABLE TRIGGER dastur_versions_no_change;
+	DROP TABLE dastur_tests;`,
 	// Retired policies (ADR-038): a flag; versions, drafts and audit stay.
-	`CREATE TABLE pm_retired (
+	`CREATE TABLE dastur_retired (
 		policy_id  text PRIMARY KEY,
 		retired_at timestamptz NOT NULL DEFAULT now()
 	);`,
 	// Settings Studio keeps about itself (the review state of the last
 	// start, FEAT-010.2).
-	`CREATE TABLE pm_settings (
+	`CREATE TABLE dastur_settings (
 		name  text PRIMARY KEY,
 		value text NOT NULL
 	);`,
@@ -216,11 +216,11 @@ func (s *PostgresStore) migrate(ctx context.Context) error {
 	if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock($1)`, advisoryLock); err != nil {
 		return err
 	}
-	if _, err := tx.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS pm_schema_migrations (version integer PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())`); err != nil {
+	if _, err := tx.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS dastur_schema_migrations (version integer PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())`); err != nil {
 		return err
 	}
 	var done int
-	if err := tx.QueryRowContext(ctx, `SELECT COALESCE(MAX(version), 0) FROM pm_schema_migrations`).Scan(&done); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT COALESCE(MAX(version), 0) FROM dastur_schema_migrations`).Scan(&done); err != nil {
 		return err
 	}
 	if done > len(migrations) {
@@ -230,7 +230,7 @@ func (s *PostgresStore) migrate(ctx context.Context) error {
 		if _, err := tx.ExecContext(ctx, migrations[i]); err != nil {
 			return fmt.Errorf("migration %d: %w", i+1, err)
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO pm_schema_migrations (version) VALUES ($1)`, i+1); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO dastur_schema_migrations (version) VALUES ($1)`, i+1); err != nil {
 			return err
 		}
 	}
@@ -276,13 +276,13 @@ func (s *PostgresStore) ReportRuntime(ctx context.Context, r RuntimeStatus) erro
 	// A full fleet gives the place of its oldest record to a new instance.
 	// Two reports at once can leave the table one over the bound for a
 	// moment; the next new instance brings it back.
-	if _, err := s.db.ExecContext(ctx, `DELETE FROM pm_runtimes WHERE instance_id IN (
-			SELECT instance_id FROM pm_runtimes ORDER BY last_seen, instance_id
-			LIMIT greatest((SELECT count(*) FROM pm_runtimes) - $2 + 1, 0))
-		AND NOT EXISTS (SELECT 1 FROM pm_runtimes WHERE instance_id = $1)`, r.ID, MaxRuntimes); err != nil {
+	if _, err := s.db.ExecContext(ctx, `DELETE FROM dastur_runtimes WHERE instance_id IN (
+			SELECT instance_id FROM dastur_runtimes ORDER BY last_seen, instance_id
+			LIMIT greatest((SELECT count(*) FROM dastur_runtimes) - $2 + 1, 0))
+		AND NOT EXISTS (SELECT 1 FROM dastur_runtimes WHERE instance_id = $1)`, r.ID, MaxRuntimes); err != nil {
 		return err
 	}
-	_, err := s.db.ExecContext(ctx, `INSERT INTO pm_runtimes (instance_id, environment, bundle, last_error, push, started_at, poll_seconds, last_seen)
+	_, err := s.db.ExecContext(ctx, `INSERT INTO dastur_runtimes (instance_id, environment, bundle, last_error, push, started_at, poll_seconds, last_seen)
 		VALUES ($1, $2, $3, $4, $5, $6::timestamptz, $7, $8)
 		ON CONFLICT (instance_id) DO UPDATE SET environment = EXCLUDED.environment, bundle = EXCLUDED.bundle, last_error = EXCLUDED.last_error,
 			push = EXCLUDED.push, started_at = EXCLUDED.started_at, poll_seconds = EXCLUDED.poll_seconds, last_seen = EXCLUDED.last_seen`,
@@ -307,7 +307,7 @@ func (s *PostgresStore) AddDecisions(ctx context.Context, records []StoredDecisi
 		return 0, err
 	}
 	defer tx.Rollback()
-	stmt, err := tx.PrepareContext(ctx, `INSERT INTO pm_decisions (`+decisionColumns+`, received_at, document)
+	stmt, err := tx.PrepareContext(ctx, `INSERT INTO dastur_decisions (`+decisionColumns+`, received_at, document)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16) ON CONFLICT (id) DO NOTHING`)
 	if err != nil {
 		return 0, err
@@ -370,14 +370,14 @@ func (s *PostgresStore) decisions(ctx context.Context, f DecisionFilter, records
 		add("time < ?", f.To)
 	}
 	if f.Before != "" {
-		add("(time, id) < (SELECT time, id FROM pm_decisions WHERE id = ?)", f.Before)
+		add("(time, id) < (SELECT time, id FROM dastur_decisions WHERE id = ?)", f.Before)
 	}
 	args = append(args, f.Limit)
 	columns := decisionColumns + `, received_at, ''`
 	if records {
 		columns = decisionColumns + `, received_at, document`
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT `+columns+` FROM pm_decisions WHERE `+strings.Join(where, " AND ")+
+	rows, err := s.db.QueryContext(ctx, `SELECT `+columns+` FROM dastur_decisions WHERE `+strings.Join(where, " AND ")+
 		` ORDER BY time DESC, id DESC LIMIT $`+strconv.Itoa(len(args)), args...)
 	if err != nil {
 		return nil, err
@@ -401,7 +401,7 @@ func (s *PostgresStore) decisions(ctx context.Context, f DecisionFilter, records
 func (s *PostgresStore) Decision(ctx context.Context, id string) (*StoredDecision, error) {
 	var d StoredDecision
 	var doc string
-	err := scanDecision(s.db.QueryRowContext(ctx, `SELECT `+decisionColumns+`, received_at, document FROM pm_decisions WHERE id = $1`, id), &d.DecisionSummary, &d.ReceivedAt, &doc)
+	err := scanDecision(s.db.QueryRowContext(ctx, `SELECT `+decisionColumns+`, received_at, document FROM dastur_decisions WHERE id = $1`, id), &d.DecisionSummary, &d.ReceivedAt, &doc)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -413,11 +413,11 @@ func (s *PostgresStore) Decision(ctx context.Context, id string) (*StoredDecisio
 }
 
 func (s *PostgresStore) PurgeDecisions(ctx context.Context, before time.Time) (int, error) {
-	res, err := s.db.ExecContext(ctx, `DELETE FROM pm_decisions WHERE time < $1`, before)
+	res, err := s.db.ExecContext(ctx, `DELETE FROM dastur_decisions WHERE time < $1`, before)
 	if err != nil {
 		return 0, err
 	}
-	if _, err := s.db.ExecContext(ctx, `DELETE FROM pm_overrides WHERE decision_time < $1`, before); err != nil {
+	if _, err := s.db.ExecContext(ctx, `DELETE FROM dastur_overrides WHERE decision_time < $1`, before); err != nil {
 		return 0, err
 	}
 	n, err := res.RowsAffected()
@@ -429,14 +429,14 @@ func (s *PostgresStore) PutOverride(ctx context.Context, o Override) error {
 	if err != nil {
 		return err
 	}
-	_, err = s.db.ExecContext(ctx, `INSERT INTO pm_overrides (decision_id, decision_time, policy_id, environment, document) VALUES ($1, $2, $3, $4, $5)
+	_, err = s.db.ExecContext(ctx, `INSERT INTO dastur_overrides (decision_id, decision_time, policy_id, environment, document) VALUES ($1, $2, $3, $4, $5)
 		ON CONFLICT (decision_id) DO UPDATE SET decision_time = EXCLUDED.decision_time, policy_id = EXCLUDED.policy_id, environment = EXCLUDED.environment, document = EXCLUDED.document`,
 		o.Decision, o.DecisionTime, o.Policy, o.Environment, string(doc))
 	return err
 }
 
 func (s *PostgresStore) DeleteOverride(ctx context.Context, decision string) (bool, error) {
-	res, err := s.db.ExecContext(ctx, `DELETE FROM pm_overrides WHERE decision_id = $1`, decision)
+	res, err := s.db.ExecContext(ctx, `DELETE FROM dastur_overrides WHERE decision_id = $1`, decision)
 	if err != nil {
 		return false, err
 	}
@@ -446,7 +446,7 @@ func (s *PostgresStore) DeleteOverride(ctx context.Context, decision string) (bo
 
 func (s *PostgresStore) Override(ctx context.Context, decision string) (*Override, error) {
 	var doc string
-	err := s.db.QueryRowContext(ctx, `SELECT document FROM pm_overrides WHERE decision_id = $1`, decision).Scan(&doc)
+	err := s.db.QueryRowContext(ctx, `SELECT document FROM dastur_overrides WHERE decision_id = $1`, decision).Scan(&doc)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -475,7 +475,7 @@ func (s *PostgresStore) Overrides(ctx context.Context, f OverrideFilter) ([]Over
 	if !f.To.IsZero() {
 		add("decision_time < ?", f.To)
 	}
-	query := `SELECT document FROM pm_overrides WHERE ` + strings.Join(where, " AND ") + ` ORDER BY decision_time DESC, decision_id DESC`
+	query := `SELECT document FROM dastur_overrides WHERE ` + strings.Join(where, " AND ") + ` ORDER BY decision_time DESC, decision_id DESC`
 	if f.Limit > 0 {
 		args = append(args, f.Limit)
 		query += ` LIMIT $` + strconv.Itoa(len(args))
@@ -501,7 +501,7 @@ func (s *PostgresStore) Overrides(ctx context.Context, f OverrideFilter) ([]Over
 }
 
 func (s *PostgresStore) Runtimes(ctx context.Context) ([]RuntimeStatus, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT instance_id, environment, bundle, last_error, push, started_at, poll_seconds, last_seen FROM pm_runtimes ORDER BY instance_id`)
+	rows, err := s.db.QueryContext(ctx, `SELECT instance_id, environment, bundle, last_error, push, started_at, poll_seconds, last_seen FROM dastur_runtimes ORDER BY instance_id`)
 	if err != nil {
 		return nil, err
 	}
@@ -523,7 +523,7 @@ func (s *PostgresStore) Runtimes(ctx context.Context) ([]RuntimeStatus, error) {
 }
 
 func (s *PostgresStore) ForgetRuntimes(ctx context.Context, before time.Time) error {
-	_, err := s.db.ExecContext(ctx, `DELETE FROM pm_runtimes WHERE last_seen < $1`, before)
+	_, err := s.db.ExecContext(ctx, `DELETE FROM dastur_runtimes WHERE last_seen < $1`, before)
 	return err
 }
 
@@ -533,7 +533,7 @@ type pgTx struct {
 }
 
 func (t *pgTx) PolicyIDs() ([]string, error) {
-	rows, err := t.tx.QueryContext(t.ctx, `SELECT policy_id FROM pm_drafts UNION SELECT policy_id FROM pm_versions ORDER BY 1`)
+	rows, err := t.tx.QueryContext(t.ctx, `SELECT policy_id FROM dastur_drafts UNION SELECT policy_id FROM dastur_versions ORDER BY 1`)
 	if err != nil {
 		return nil, err
 	}
@@ -553,7 +553,7 @@ func (t *pgTx) Draft(id string) (*Draft, error) {
 	d := Draft{PolicyID: id}
 	var doc string
 	var tests sql.NullString
-	err := t.tx.QueryRowContext(t.ctx, `SELECT revision, based_on_version, document, tests, valid, updated_at FROM pm_drafts WHERE policy_id = $1`, id).
+	err := t.tx.QueryRowContext(t.ctx, `SELECT revision, based_on_version, document, tests, valid, updated_at FROM dastur_drafts WHERE policy_id = $1`, id).
 		Scan(&d.Revision, &d.BasedOnVersion, &doc, &tests, &d.Valid, &d.UpdatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
@@ -567,14 +567,14 @@ func (t *pgTx) Draft(id string) (*Draft, error) {
 }
 
 func (t *pgTx) PutDraft(d Draft) error {
-	_, err := t.tx.ExecContext(t.ctx, `INSERT INTO pm_drafts (policy_id, revision, based_on_version, document, tests, valid, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $7)
+	_, err := t.tx.ExecContext(t.ctx, `INSERT INTO dastur_drafts (policy_id, revision, based_on_version, document, tests, valid, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $7)
 		ON CONFLICT (policy_id) DO UPDATE SET revision = EXCLUDED.revision, based_on_version = EXCLUDED.based_on_version, document = EXCLUDED.document, tests = EXCLUDED.tests, valid = EXCLUDED.valid, updated_at = EXCLUDED.updated_at`,
 		d.PolicyID, d.Revision, d.BasedOnVersion, string(d.Document), nullString(d.Tests), d.Valid, d.UpdatedAt)
 	return err
 }
 
 func (t *pgTx) DeleteDraft(id string) error {
-	_, err := t.tx.ExecContext(t.ctx, `DELETE FROM pm_drafts WHERE policy_id = $1`, id)
+	_, err := t.tx.ExecContext(t.ctx, `DELETE FROM dastur_drafts WHERE policy_id = $1`, id)
 	return err
 }
 
@@ -601,11 +601,11 @@ func (t *pgTx) scanVersions(query string, args ...any) ([]Version, error) {
 const versionColumns = `policy_id, version, document, published_at, bundle_hash, tests`
 
 func (t *pgTx) Versions(id string) ([]Version, error) {
-	return t.scanVersions(`SELECT `+versionColumns+` FROM pm_versions WHERE policy_id = $1 ORDER BY version DESC`, id)
+	return t.scanVersions(`SELECT `+versionColumns+` FROM dastur_versions WHERE policy_id = $1 ORDER BY version DESC`, id)
 }
 
 func (t *pgTx) Version(id string, version int) (*Version, error) {
-	vs, err := t.scanVersions(`SELECT `+versionColumns+` FROM pm_versions WHERE policy_id = $1 AND version = $2`, id, version)
+	vs, err := t.scanVersions(`SELECT `+versionColumns+` FROM dastur_versions WHERE policy_id = $1 AND version = $2`, id, version)
 	if err != nil || len(vs) == 0 {
 		return nil, err
 	}
@@ -613,24 +613,24 @@ func (t *pgTx) Version(id string, version int) (*Version, error) {
 }
 
 func (t *pgTx) LatestVersions() ([]Version, error) {
-	return t.scanVersions(`SELECT DISTINCT ON (policy_id) ` + versionColumns + ` FROM pm_versions ORDER BY policy_id, version DESC`)
+	return t.scanVersions(`SELECT DISTINCT ON (policy_id) ` + versionColumns + ` FROM dastur_versions ORDER BY policy_id, version DESC`)
 }
 
 func (t *pgTx) AddVersion(v Version) error {
 	var max int
-	if err := t.tx.QueryRowContext(t.ctx, `SELECT COALESCE(MAX(version), 0) FROM pm_versions WHERE policy_id = $1`, v.PolicyID).Scan(&max); err != nil {
+	if err := t.tx.QueryRowContext(t.ctx, `SELECT COALESCE(MAX(version), 0) FROM dastur_versions WHERE policy_id = $1`, v.PolicyID).Scan(&max); err != nil {
 		return err
 	}
 	if v.Version <= max {
 		return ErrImmutable
 	}
-	_, err := t.tx.ExecContext(t.ctx, `INSERT INTO pm_versions (`+versionColumns+`) VALUES ($1, $2, $3, $4, $5, $6)`,
+	_, err := t.tx.ExecContext(t.ctx, `INSERT INTO dastur_versions (`+versionColumns+`) VALUES ($1, $2, $3, $4, $5, $6)`,
 		v.PolicyID, v.Version, string(v.Document), v.PublishedAt, v.BundleHash, nullString(v.Tests))
 	return err
 }
 
 func (t *pgTx) PutBundle(b Bundle) error {
-	_, err := t.tx.ExecContext(t.ctx, `INSERT INTO pm_bundles (environment, hash, content, created_at) VALUES ($1, $2, $3, $4)`, b.Environment, b.Hash, b.Raw, b.CreatedAt)
+	_, err := t.tx.ExecContext(t.ctx, `INSERT INTO dastur_bundles (environment, hash, content, created_at) VALUES ($1, $2, $3, $4)`, b.Environment, b.Hash, b.Raw, b.CreatedAt)
 	return err
 }
 
@@ -650,13 +650,13 @@ func (t *pgTx) AddAudit(e AuditEntry) error {
 	if err != nil {
 		return err
 	}
-	_, err = t.tx.ExecContext(t.ctx, `INSERT INTO pm_audit (at, actor, action, policy_id, details) VALUES ($1, $2, $3, $4, $5)`,
+	_, err = t.tx.ExecContext(t.ctx, `INSERT INTO dastur_audit (at, actor, action, policy_id, details) VALUES ($1, $2, $3, $4, $5)`,
 		e.Time, e.Actor, e.Action, e.PolicyID, string(details))
 	return err
 }
 
 func (t *pgTx) Audit(policyID string, before int64, limit int) ([]AuditEntry, error) {
-	rows, err := t.tx.QueryContext(t.ctx, `SELECT seq, at, actor, action, policy_id, details FROM pm_audit
+	rows, err := t.tx.QueryContext(t.ctx, `SELECT seq, at, actor, action, policy_id, details FROM dastur_audit
 		WHERE ($1 = '' OR policy_id = $1) AND ($2 <= 0 OR seq < $2) ORDER BY seq DESC LIMIT $3`, policyID, before, limit)
 	if err != nil {
 		return nil, err
@@ -680,7 +680,7 @@ func (t *pgTx) Audit(policyID string, before int64, limit int) ([]AuditEntry, er
 
 func (t *pgTx) CurrentBundle(environment string) (*Bundle, error) {
 	b := Bundle{Environment: environment}
-	err := t.tx.QueryRowContext(t.ctx, `SELECT hash, content, created_at FROM pm_bundles WHERE environment = $1 ORDER BY seq DESC LIMIT 1`, environment).Scan(&b.Hash, &b.Raw, &b.CreatedAt)
+	err := t.tx.QueryRowContext(t.ctx, `SELECT hash, content, created_at FROM dastur_bundles WHERE environment = $1 ORDER BY seq DESC LIMIT 1`, environment).Scan(&b.Hash, &b.Raw, &b.CreatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -693,7 +693,7 @@ func (t *pgTx) CurrentBundle(environment string) (*Bundle, error) {
 
 func (t *pgTx) BundleHash(environment string) (string, error) {
 	var hash string
-	err := t.tx.QueryRowContext(t.ctx, `SELECT hash FROM pm_bundles WHERE environment = $1 ORDER BY seq DESC LIMIT 1`, environment).Scan(&hash)
+	err := t.tx.QueryRowContext(t.ctx, `SELECT hash FROM dastur_bundles WHERE environment = $1 ORDER BY seq DESC LIMIT 1`, environment).Scan(&hash)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", nil
 	}
@@ -701,13 +701,13 @@ func (t *pgTx) BundleHash(environment string) (string, error) {
 }
 
 func (t *pgTx) AddDeployment(d Deployment) error {
-	_, err := t.tx.ExecContext(t.ctx, `INSERT INTO pm_deployments (environment, policy_id, version, at, removed) VALUES ($1, $2, $3, $4, $5)`, d.Environment, d.PolicyID, d.Version, d.At, d.Removed)
+	_, err := t.tx.ExecContext(t.ctx, `INSERT INTO dastur_deployments (environment, policy_id, version, at, removed) VALUES ($1, $2, $3, $4, $5)`, d.Environment, d.PolicyID, d.Version, d.At, d.Removed)
 	return err
 }
 
 func (t *pgTx) LastDeployment(environment string) (*Deployment, error) {
 	d := Deployment{Environment: environment}
-	err := t.tx.QueryRowContext(t.ctx, `SELECT policy_id, version, at, removed FROM pm_deployments WHERE environment = $1 ORDER BY seq DESC LIMIT 1`, environment).Scan(&d.PolicyID, &d.Version, &d.At, &d.Removed)
+	err := t.tx.QueryRowContext(t.ctx, `SELECT policy_id, version, at, removed FROM dastur_deployments WHERE environment = $1 ORDER BY seq DESC LIMIT 1`, environment).Scan(&d.PolicyID, &d.Version, &d.At, &d.Removed)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -720,7 +720,7 @@ func (t *pgTx) LastDeployment(environment string) (*Deployment, error) {
 
 func (t *pgTx) Bundle(environment, hash string) (*Bundle, error) {
 	b := Bundle{Environment: environment, Hash: hash}
-	err := t.tx.QueryRowContext(t.ctx, `SELECT content, created_at FROM pm_bundles WHERE environment = $1 AND hash = $2 ORDER BY seq DESC LIMIT 1`, environment, hash).Scan(&b.Raw, &b.CreatedAt)
+	err := t.tx.QueryRowContext(t.ctx, `SELECT content, created_at FROM dastur_bundles WHERE environment = $1 AND hash = $2 ORDER BY seq DESC LIMIT 1`, environment, hash).Scan(&b.Raw, &b.CreatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -733,7 +733,7 @@ func (t *pgTx) Bundle(environment, hash string) (*Bundle, error) {
 
 func (t *pgTx) Rollout(environment string) (*Rollout, error) {
 	var doc string
-	err := t.tx.QueryRowContext(t.ctx, `SELECT document FROM pm_rollouts WHERE environment = $1`, environment).Scan(&doc)
+	err := t.tx.QueryRowContext(t.ctx, `SELECT document FROM dastur_rollouts WHERE environment = $1`, environment).Scan(&doc)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -752,19 +752,19 @@ func (t *pgTx) PutRollout(r Rollout) error {
 	if err != nil {
 		return err
 	}
-	_, err = t.tx.ExecContext(t.ctx, `INSERT INTO pm_rollouts (environment, document) VALUES ($1, $2)
+	_, err = t.tx.ExecContext(t.ctx, `INSERT INTO dastur_rollouts (environment, document) VALUES ($1, $2)
 		ON CONFLICT (environment) DO UPDATE SET document = EXCLUDED.document`, r.Environment, string(doc))
 	return err
 }
 
 func (t *pgTx) DeleteRollout(environment string) error {
-	_, err := t.tx.ExecContext(t.ctx, `DELETE FROM pm_rollouts WHERE environment = $1`, environment)
+	_, err := t.tx.ExecContext(t.ctx, `DELETE FROM dastur_rollouts WHERE environment = $1`, environment)
 	return err
 }
 
 func (t *pgTx) Active(environment string) (map[string]int, error) {
 	rows, err := t.tx.QueryContext(t.ctx, `SELECT policy_id, version FROM (
-			SELECT DISTINCT ON (policy_id) policy_id, version, removed FROM pm_deployments
+			SELECT DISTINCT ON (policy_id) policy_id, version, removed FROM dastur_deployments
 			WHERE environment = $1 ORDER BY policy_id, seq DESC) latest
 		WHERE NOT removed`, environment)
 	if err != nil {
@@ -785,12 +785,12 @@ func (t *pgTx) Active(environment string) (map[string]int, error) {
 
 func (t *pgTx) Deployed(environment, id string, version int) (bool, error) {
 	var found bool
-	err := t.tx.QueryRowContext(t.ctx, `SELECT EXISTS (SELECT 1 FROM pm_deployments WHERE environment = $1 AND policy_id = $2 AND version = $3 AND NOT removed)`, environment, id, version).Scan(&found)
+	err := t.tx.QueryRowContext(t.ctx, `SELECT EXISTS (SELECT 1 FROM dastur_deployments WHERE environment = $1 AND policy_id = $2 AND version = $3 AND NOT removed)`, environment, id, version).Scan(&found)
 	return found, err
 }
 
 func (t *pgTx) History(environment, id string) ([]int, error) {
-	rows, err := t.tx.QueryContext(t.ctx, `SELECT version, removed FROM pm_deployments
+	rows, err := t.tx.QueryContext(t.ctx, `SELECT version, removed FROM dastur_deployments
 		WHERE environment = $1 AND policy_id = $2 ORDER BY seq DESC`, environment, id)
 	if err != nil {
 		return nil, err
@@ -813,7 +813,7 @@ func (t *pgTx) History(environment, id string) ([]int, error) {
 
 func (t *pgTx) AddReview(r Review) (int64, error) {
 	var id int64
-	if err := t.tx.QueryRowContext(t.ctx, `INSERT INTO pm_reviews (policy_id, status, document) VALUES ($1, $2, '') RETURNING id`, r.PolicyID, r.Status).Scan(&id); err != nil {
+	if err := t.tx.QueryRowContext(t.ctx, `INSERT INTO dastur_reviews (policy_id, status, document) VALUES ($1, $2, '') RETURNING id`, r.PolicyID, r.Status).Scan(&id); err != nil {
 		return 0, err
 	}
 	r.ID = id
@@ -825,7 +825,7 @@ func (t *pgTx) UpdateReview(r Review) error {
 	if err != nil {
 		return err
 	}
-	res, err := t.tx.ExecContext(t.ctx, `UPDATE pm_reviews SET status = $2, document = $3 WHERE id = $1`, r.ID, r.Status, string(doc))
+	res, err := t.tx.ExecContext(t.ctx, `UPDATE dastur_reviews SET status = $2, document = $3 WHERE id = $1`, r.ID, r.Status, string(doc))
 	if err != nil {
 		return err
 	}
@@ -837,7 +837,7 @@ func (t *pgTx) UpdateReview(r Review) error {
 
 func (t *pgTx) Review(id int64) (*Review, error) {
 	var doc string
-	err := t.tx.QueryRowContext(t.ctx, `SELECT document FROM pm_reviews WHERE id = $1`, id).Scan(&doc)
+	err := t.tx.QueryRowContext(t.ctx, `SELECT document FROM dastur_reviews WHERE id = $1`, id).Scan(&doc)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -852,7 +852,7 @@ func (t *pgTx) Review(id int64) (*Review, error) {
 }
 
 func (t *pgTx) Reviews(policyID, status string, limit int) ([]Review, error) {
-	rows, err := t.tx.QueryContext(t.ctx, `SELECT document FROM pm_reviews
+	rows, err := t.tx.QueryContext(t.ctx, `SELECT document FROM dastur_reviews
 		WHERE ($1 = '' OR policy_id = $1) AND ($2 = '' OR status = $2) ORDER BY id DESC LIMIT $3`, policyID, status, limit)
 	if err != nil {
 		return nil, err
@@ -875,12 +875,12 @@ func (t *pgTx) Reviews(policyID, status string, limit int) ([]Review, error) {
 
 func (t *pgTx) AnyDeployment() (bool, error) {
 	var found bool
-	err := t.tx.QueryRowContext(t.ctx, `SELECT EXISTS (SELECT 1 FROM pm_deployments)`).Scan(&found)
+	err := t.tx.QueryRowContext(t.ctx, `SELECT EXISTS (SELECT 1 FROM dastur_deployments)`).Scan(&found)
 	return found, err
 }
 
 func (t *pgTx) Profiles() (map[string]json.RawMessage, error) {
-	rows, err := t.tx.QueryContext(t.ctx, `SELECT profile_id, document FROM pm_profiles`)
+	rows, err := t.tx.QueryContext(t.ctx, `SELECT profile_id, document FROM dastur_profiles`)
 	if err != nil {
 		return nil, err
 	}
@@ -897,19 +897,19 @@ func (t *pgTx) Profiles() (map[string]json.RawMessage, error) {
 }
 
 func (t *pgTx) PutProfile(id string, doc json.RawMessage) error {
-	_, err := t.tx.ExecContext(t.ctx, `INSERT INTO pm_profiles (profile_id, document, updated_at) VALUES ($1, $2, now())
+	_, err := t.tx.ExecContext(t.ctx, `INSERT INTO dastur_profiles (profile_id, document, updated_at) VALUES ($1, $2, now())
 		ON CONFLICT (profile_id) DO UPDATE SET document = EXCLUDED.document, updated_at = EXCLUDED.updated_at`, id, string(doc))
 	return err
 }
 
 func (t *pgTx) DeleteProfile(id string) error {
-	_, err := t.tx.ExecContext(t.ctx, `DELETE FROM pm_profiles WHERE profile_id = $1`, id)
+	_, err := t.tx.ExecContext(t.ctx, `DELETE FROM dastur_profiles WHERE profile_id = $1`, id)
 	return err
 }
 
 func (t *pgTx) Setting(name string) (string, bool, error) {
 	var v string
-	err := t.tx.QueryRowContext(t.ctx, `SELECT value FROM pm_settings WHERE name = $1`, name).Scan(&v)
+	err := t.tx.QueryRowContext(t.ctx, `SELECT value FROM dastur_settings WHERE name = $1`, name).Scan(&v)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", false, nil
 	}
@@ -917,13 +917,13 @@ func (t *pgTx) Setting(name string) (string, bool, error) {
 }
 
 func (t *pgTx) PutSetting(name, value string) error {
-	_, err := t.tx.ExecContext(t.ctx, `INSERT INTO pm_settings (name, value) VALUES ($1, $2)
+	_, err := t.tx.ExecContext(t.ctx, `INSERT INTO dastur_settings (name, value) VALUES ($1, $2)
 		ON CONFLICT (name) DO UPDATE SET value = EXCLUDED.value`, name, value)
 	return err
 }
 
 func (t *pgTx) OutcomeTypes() (map[string]json.RawMessage, error) {
-	rows, err := t.tx.QueryContext(t.ctx, `SELECT name, document FROM pm_outcome_types`)
+	rows, err := t.tx.QueryContext(t.ctx, `SELECT name, document FROM dastur_outcome_types`)
 	if err != nil {
 		return nil, err
 	}
@@ -940,19 +940,19 @@ func (t *pgTx) OutcomeTypes() (map[string]json.RawMessage, error) {
 }
 
 func (t *pgTx) PutOutcomeType(name string, doc json.RawMessage) error {
-	_, err := t.tx.ExecContext(t.ctx, `INSERT INTO pm_outcome_types (name, document, updated_at) VALUES ($1, $2, now())
+	_, err := t.tx.ExecContext(t.ctx, `INSERT INTO dastur_outcome_types (name, document, updated_at) VALUES ($1, $2, now())
 		ON CONFLICT (name) DO UPDATE SET document = EXCLUDED.document, updated_at = EXCLUDED.updated_at`, name, string(doc))
 	return err
 }
 
 func (t *pgTx) DeleteOutcomeType(name string) error {
-	_, err := t.tx.ExecContext(t.ctx, `DELETE FROM pm_outcome_types WHERE name = $1`, name)
+	_, err := t.tx.ExecContext(t.ctx, `DELETE FROM dastur_outcome_types WHERE name = $1`, name)
 	return err
 }
 
 func (t *pgTx) Retired(id string) (bool, error) {
 	var one int
-	err := t.tx.QueryRowContext(t.ctx, `SELECT 1 FROM pm_retired WHERE policy_id = $1`, id).Scan(&one)
+	err := t.tx.QueryRowContext(t.ctx, `SELECT 1 FROM dastur_retired WHERE policy_id = $1`, id).Scan(&one)
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, nil
 	}
@@ -962,15 +962,15 @@ func (t *pgTx) Retired(id string) (bool, error) {
 func (t *pgTx) SetRetired(id string, retired bool) error {
 	var err error
 	if retired {
-		_, err = t.tx.ExecContext(t.ctx, `INSERT INTO pm_retired (policy_id) VALUES ($1) ON CONFLICT (policy_id) DO NOTHING`, id)
+		_, err = t.tx.ExecContext(t.ctx, `INSERT INTO dastur_retired (policy_id) VALUES ($1) ON CONFLICT (policy_id) DO NOTHING`, id)
 	} else {
-		_, err = t.tx.ExecContext(t.ctx, `DELETE FROM pm_retired WHERE policy_id = $1`, id)
+		_, err = t.tx.ExecContext(t.ctx, `DELETE FROM dastur_retired WHERE policy_id = $1`, id)
 	}
 	return err
 }
 
 func (t *pgTx) RetiredIDs() ([]string, error) {
-	rows, err := t.tx.QueryContext(t.ctx, `SELECT policy_id FROM pm_retired ORDER BY policy_id`)
+	rows, err := t.tx.QueryContext(t.ctx, `SELECT policy_id FROM dastur_retired ORDER BY policy_id`)
 	if err != nil {
 		return nil, err
 	}

@@ -14,8 +14,8 @@ import (
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/protobuf/types/known/structpb"
 
-	pb "github.com/bassemZohdy/policy-manager/spec/decisionpb"
-	"github.com/bassemZohdy/policy-manager/telemetry/telemetrytest"
+	pb "github.com/dastur-dev/dastur/spec/decisionpb"
+	"github.com/dastur-dev/dastur/telemetry/telemetrytest"
 )
 
 const (
@@ -37,7 +37,7 @@ func tracedVerdictWith(t *testing.T, c *telemetrytest.Collector, on bool, env ..
 	if on {
 		enabled = "true"
 	}
-	rt, src, _ := start(t, append([]string{"PM_VERDICT_TRACING_ENABLED=" + enabled, "PM_VERDICT_TRACING_ENDPOINT=" + c.URL}, env...)...)
+	rt, src, _ := start(t, append([]string{"DASTUR_VERDICT_TRACING_ENABLED=" + enabled, "DASTUR_VERDICT_TRACING_ENDPOINT=" + c.URL}, env...)...)
 	src.Set(buildBundle(t, examplePolicy(t, "guardrail-agent-tool.yaml", 1)))
 	if _, err := rt.SyncOnce(t.Context()); err != nil {
 		t.Fatal(err)
@@ -79,7 +79,7 @@ func TestDecisionSpanContinuesTheCallersTrace(t *testing.T) {
 	}
 	stop(t, rt) // sends what is queued
 	span := c.Find(t, "POST /v1/decide")
-	if span.TraceID != callerTrace || span.ParentSpanID != callerSpan || span.Service != "policy-manager-verdict" {
+	if span.TraceID != callerTrace || span.ParentSpanID != callerSpan || span.Service != "dastur-verdict" {
 		t.Errorf("the span must continue the caller's trace: %+v", span)
 	}
 	if span.Attrs["verdict.policy"] != "agent-tool-guardrail" || span.Attrs["verdict.status"] != "FIRED" || span.Attrs["http.response.status_code"] != int64(200) {
@@ -95,7 +95,7 @@ func TestDecisionSpanContinuesTheCallersTrace(t *testing.T) {
 // The same for the gRPC interface, from the metadata of the call.
 func TestGRPCDecisionSpanContinuesTheCallersTrace(t *testing.T) {
 	c := telemetrytest.New(t)
-	rt := tracedVerdictWith(t, c, true, "PM_VERDICT_INTERFACES_GRPC_ENABLED=true")
+	rt := tracedVerdictWith(t, c, true, "DASTUR_VERDICT_INTERFACES_GRPC_ENABLED=true")
 	conn, err := grpc.NewClient(rt.Addr(InterfaceGRPC), grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
 		t.Fatal(err)
@@ -108,7 +108,7 @@ func TestGRPCDecisionSpanContinuesTheCallersTrace(t *testing.T) {
 		t.Fatalf("decide: %v %v", out, err)
 	}
 	stop(t, rt)
-	span := c.Find(t, "/policymanager.decision.v1.DecisionService/Decide")
+	span := c.Find(t, "/dastur.decision.v1.DecisionService/Decide")
 	if span.TraceID != callerTrace || span.ParentSpanID != callerSpan || span.Attrs["verdict.policy"] != "agent-tool-guardrail" || span.Attrs["rpc.grpc.status_code"] != "OK" {
 		t.Errorf("span: %+v", span)
 	}

@@ -14,7 +14,7 @@
     - Links: Ref: tier=strong; files=verdict/authzen.go,verdict/extauthz.go,verdict/guardrail.go; docs=spec/authzen.md,spec/ext-authz.md,spec/guardrail-webhook.md
     - State: next: decompose
   - [ ] **FEAT-009.6** · mid · Verify the DMN wire format once, in CI only, against Operaton (the open fork of Camunda 7); no BPM engine is needed locally
-    - Done when: `go test ./evaluators/...` passes with PM_TEST_DMN set and the external-engines-dmn CI job is green on main
+    - Done when: `go test ./evaluators/...` passes with DASTUR_TEST_DMN set and the external-engines-dmn CI job is green on main
     - Links: Ref: tier=mid; files=evaluators/dmn.go,.github/workflows/ci.yml; docs=spec/evaluator-protocol.md
   - [ ] **FEAT-009.8** · low · Run bench/run-round3.sh on a dedicated Linux runner with PostgreSQL on its own host, and decide a latency target for the analytics report
     - Done when: `bash bench/run-round3.sh` writes both tables and bench/BASELINE.md has the figures with the runner described
@@ -82,5 +82,5 @@
 - [ ] **FEAT-019** · P1 · mid · Apply the project name Dastur before anything is published (decided in ADR-045 on 2026-12-16): module path, DASTUR_ prefix, dastur command, CRD and Maven groups, artifact names, SDK names, prose
   - Done when: `bash .todo/check.sh` passes and `grep -rIlE "policy-manager|policymanager|dev[.]bassem|bassem[.]dev" . --exclude-dir=.git --exclude-dir=adr --exclude=CHANGELOG.md` prints nothing
   - Links: Ref: tier=mid; files=docs/adr/045-project-name.md,go.mod,cli/cmd,deploy,sdk · Lane: release
-  - State: in progress: branch rename-dastur, not yet merged; needs the GitHub organisation dastur-dev first
+  - State: in progress: branch rename-dastur pushed with the rename applied; waits for CI (the Go build was not run before the push) and the GitHub organisation dastur-dev
 

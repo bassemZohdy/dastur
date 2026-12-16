@@ -1,29 +1,29 @@
-# pm, the command line
+# dastur, the command line
 
-`pm` validates, tests, compares and publishes policy files (FR-6.1). It uses
+`dastur` validates, tests, compares and publishes policy files (FR-6.1). It uses
 the same Core as Studio and Verdict, so a file that passes here passes there.
 It is made for CI: every command reports through its exit code.
 
 ```
-go build -o pm ./cli/cmd/pm
+go build -o dastur ./cli/cmd/dastur
 ```
 
 ## Commands
 
 | Command | What it does | Needs Studio |
 |---|---|---|
-| `pm validate [--json] FILE...` | Checks each file against the schema and the semantic rules, and compiles every expression. Reports every file, then fails if any is invalid. A reference to another policy is looked up among the policy files in the same directory; a shared outcome type needs its definition written next to the name, because the registry is in Studio. | no |
-| `pm test [--json] [--tests FILE] POLICY` | Validates the policy, then runs its test cases. | no |
-| `pm diff [--json] OLD NEW` | Lists the differences between two policy documents. | only for `studio:` references |
-| `pm publish [--tests FILE] [--note TEXT] [--studio URL] POLICY` | Validates and tests locally, then saves the draft and the test cases in Studio and publishes. | yes |
-| `pm sync [--dry-run] [--prune] [--note TEXT] [--json] [--studio URL] DIRECTORY` | Brings every policy file under DIRECTORY into Studio: validates and tests them all, shows what differs, publishes what differs; with `--prune` retires the policies DIRECTORY no longer has. See [docs/gitops.md](../docs/gitops.md). | yes |
-| `pm promote --policy ID --version N --to ENVIRONMENT [--studio URL]` | Makes a published version active in an environment (ADR-020). `publish` already makes a new version active in the first environment. | yes |
-| `pm export [-o FILE] [--profiles] [--studio URL] [ID...]` | Writes the policies of Studio (every policy the token may read without IDs), with their test cases and the shared outcome types they name, as an export file. The file also lists Studio's namespaces and environments, for comparison, and the custom profiles (always with no IDs; `--profiles` with IDs). See [docs/import-export.md](../docs/import-export.md). | yes |
-| `pm import [--on-existing fail\|skip\|replace] [--profiles] [--dry-run] [--json] [--studio URL] FILE` | Imports an export file, a policy document (JSON or YAML) or an array of them as **drafts**; never publishes. All or nothing: prints the report per policy and exits 1 if a policy conflicts or is invalid. `--profiles` also creates or replaces the custom profiles of the file (needs `configure`). Namespaces and environments are never imported; when the file's differ from Studio's, a `warning:` line names each difference (exit code unchanged). | yes |
-| `pm rules export [-o FILE] [--studio URL] POLICY` | Writes the rules of the policy's top level rule set (`policy-manager.rules/v1`), from its draft or latest version. | yes |
-| `pm rules import [--replace] [--studio URL] POLICY FILE` | Adds the rules of the file to the end of the policy's draft, or replaces its rules; a clashing rule id gets a numeric suffix. Starts a draft from the latest version when there is none; lists errors of the saved draft; never publishes. | yes |
-| `pm keygen --out FILE` | Makes an Ed25519 key pair for signing bundles (ADR-018). The private key is written to FILE, readable only by its owner; the public key is printed. | no |
-| `pm version` | Prints the version of the command line. | no |
+| `dastur validate [--json] FILE...` | Checks each file against the schema and the semantic rules, and compiles every expression. Reports every file, then fails if any is invalid. A reference to another policy is looked up among the policy files in the same directory; a shared outcome type needs its definition written next to the name, because the registry is in Studio. | no |
+| `dastur test [--json] [--tests FILE] POLICY` | Validates the policy, then runs its test cases. | no |
+| `dastur diff [--json] OLD NEW` | Lists the differences between two policy documents. | only for `studio:` references |
+| `dastur publish [--tests FILE] [--note TEXT] [--studio URL] POLICY` | Validates and tests locally, then saves the draft and the test cases in Studio and publishes. | yes |
+| `dastur sync [--dry-run] [--prune] [--note TEXT] [--json] [--studio URL] DIRECTORY` | Brings every policy file under DIRECTORY into Studio: validates and tests them all, shows what differs, publishes what differs; with `--prune` retires the policies DIRECTORY no longer has. See [docs/gitops.md](../docs/gitops.md). | yes |
+| `dastur promote --policy ID --version N --to ENVIRONMENT [--studio URL]` | Makes a published version active in an environment (ADR-020). `publish` already makes a new version active in the first environment. | yes |
+| `dastur export [-o FILE] [--profiles] [--studio URL] [ID...]` | Writes the policies of Studio (every policy the token may read without IDs), with their test cases and the shared outcome types they name, as an export file. The file also lists Studio's namespaces and environments, for comparison, and the custom profiles (always with no IDs; `--profiles` with IDs). See [docs/import-export.md](../docs/import-export.md). | yes |
+| `dastur import [--on-existing fail\|skip\|replace] [--profiles] [--dry-run] [--json] [--studio URL] FILE` | Imports an export file, a policy document (JSON or YAML) or an array of them as **drafts**; never publishes. All or nothing: prints the report per policy and exits 1 if a policy conflicts or is invalid. `--profiles` also creates or replaces the custom profiles of the file (needs `configure`). Namespaces and environments are never imported; when the file's differ from Studio's, a `warning:` line names each difference (exit code unchanged). | yes |
+| `dastur rules export [-o FILE] [--studio URL] POLICY` | Writes the rules of the policy's top level rule set (`dastur.rules/v1`), from its draft or latest version. | yes |
+| `dastur rules import [--replace] [--studio URL] POLICY FILE` | Adds the rules of the file to the end of the policy's draft, or replaces its rules; a clashing rule id gets a numeric suffix. Starts a draft from the latest version when there is none; lists errors of the saved draft; never publishes. | yes |
+| `dastur keygen --out FILE` | Makes an Ed25519 key pair for signing bundles (ADR-018). The private key is written to FILE, readable only by its owner; the public key is printed. | no |
+| `dastur version` | Prints the version of the command line. | no |
 
 Flags come before file names. A policy file is YAML or JSON.
 
@@ -56,7 +56,7 @@ out is not checked. The parts are `status`, `outcome`, `reason`,
 `obligations`, `defaultApplied`, `onIndeterminateApplied`, and `rule` (a rule
 or table row that must have fired). Numbers compare by value.
 
-A policy without test cases passes `pm test`: there is nothing to fail.
+A policy without test cases passes `dastur test`: there is nothing to fail.
 
 ## Diff
 
@@ -64,7 +64,7 @@ A policy without test cases passes `pm test`: there is nothing to fail.
 published version 3 of the policy, `studio:ID@draft` is its draft.
 
 ```
-pm diff policies/fee.yaml studio:transfer-fee@draft
+dastur diff policies/fee.yaml studio:transfer-fee@draft
 ~ /body/rules/large/when: "input.amount > 10000" -> "input.amount > 5000"
 + /body/rules/vip: {"id":"vip","then":{"outcome":0},"when":"input.tier == \"vip\""}
 ```
@@ -76,7 +76,7 @@ another is inserted before it; a rule whose position changed is `moved`.
 
 ## Publish
 
-`pm publish` needs the address of Studio, from `--studio` or the environment
+`dastur publish` needs the address of Studio, from `--studio` or the environment
 variable `POLICY_STUDIO_URL`, and reads the token from `POLICY_STUDIO_TOKEN`.
 The token has no flag, so it does not show in process lists.
 
@@ -104,10 +104,10 @@ one source of truth per policy: the repository or the Studio editor.
 ## In CI
 
 ```yaml
-- run: go build -o pm ./cli/cmd/pm
-- run: ./pm validate policies/*.yaml
-- run: for f in policies/*.yaml; do case "$f" in *.tests.yaml) ;; *) ./pm test "$f" || exit 1 ;; esac; done
-- run: ./pm sync policies/          # every policy of the directory; see docs/gitops.md
+- run: go build -o dastur ./cli/cmd/dastur
+- run: ./dastur validate policies/*.yaml
+- run: for f in policies/*.yaml; do case "$f" in *.tests.yaml) ;; *) ./dastur test "$f" || exit 1 ;; esac; done
+- run: ./dastur sync policies/          # every policy of the directory; see docs/gitops.md
   if: github.ref == 'refs/heads/main'
   env:
     POLICY_STUDIO_URL: ${{ vars.POLICY_STUDIO_URL }}

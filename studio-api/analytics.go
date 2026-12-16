@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bassemZohdy/policy-manager/core"
+	"github.com/dastur-dev/dastur/core"
 )
 
 // ---- feedback analytics (FR-5.6, ADR-040) ----------------------------------

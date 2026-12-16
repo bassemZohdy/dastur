@@ -24,7 +24,7 @@ BAD_RESPONSE = "BAD_RESPONSE"  # an answer that is neither a decision nor an err
 _MAX_RESPONSE_BYTES = 16 << 20
 
 
-class PolicyManagerError(Exception):
+class DasturError(Exception):
     """A request that got no decision.
 
     code is a code of the runtime's error model, or TRANSPORT or
@@ -51,8 +51,8 @@ class Decision:
     __slots__ = ("status", "outcome", "reason", "obligations", "trace")
 
     def __init__(self, document: Mapping[str, Any], status: int = 200):
-        def bad(what: str) -> PolicyManagerError:
-            return PolicyManagerError(BAD_RESPONSE, "the answer is not a decision: " + what, status)
+        def bad(what: str) -> DasturError:
+            return DasturError(BAD_RESPONSE, "the answer is not a decision: " + what, status)
 
         if not isinstance(document, dict):
             raise bad("not an object")
@@ -171,7 +171,7 @@ class Client:
         try:
             data = json.dumps(body, allow_nan=False).encode("utf-8")
         except (TypeError, ValueError) as e:
-            raise PolicyManagerError(BAD_RESPONSE, f"the request cannot be written as JSON: {e}") from e
+            raise DasturError(BAD_RESPONSE, f"the request cannot be written as JSON: {e}") from e
         headers = {"Content-Type": "application/json", "Accept": "application/json"}
         if self._key:
             headers["Authorization"] = "Bearer " + self._key
@@ -187,13 +187,13 @@ class Client:
             status = response.status
             raw = response.read(_MAX_RESPONSE_BYTES + 1)
         except socket.timeout as e:
-            raise PolicyManagerError(TRANSPORT, "the runtime did not answer: timeout") from e
+            raise DasturError(TRANSPORT, "the runtime did not answer: timeout") from e
         except (OSError, http.client.HTTPException) as e:
-            raise PolicyManagerError(TRANSPORT, f"the runtime did not answer: {e.__class__.__name__}: {e}") from e
+            raise DasturError(TRANSPORT, f"the runtime did not answer: {e.__class__.__name__}: {e}") from e
         finally:
             conn.close()
         if len(raw) > _MAX_RESPONSE_BYTES:
-            raise PolicyManagerError(BAD_RESPONSE, "the answer is larger than 16 MiB", status)
+            raise DasturError(BAD_RESPONSE, "the answer is larger than 16 MiB", status)
         try:
             document = json.loads(raw.decode("utf-8"))
         except (ValueError, UnicodeDecodeError):
@@ -202,30 +202,30 @@ class Client:
             error = document.get("error") if isinstance(document, dict) else None
             if isinstance(error, dict) and isinstance(error.get("code"), str) and error["code"]:
                 message = error.get("message")
-                raise PolicyManagerError(error["code"], message if isinstance(message, str) else "", status)
-            raise PolicyManagerError(
+                raise DasturError(error["code"], message if isinstance(message, str) else "", status)
+            raise DasturError(
                 BAD_RESPONSE, "the answer is not an error of the runtime; is this the address of a Verdict?", status
             )
         if not isinstance(document, dict):
-            raise PolicyManagerError(BAD_RESPONSE, "the answer is not a JSON object", status)
+            raise DasturError(BAD_RESPONSE, "the answer is not a JSON object", status)
         return status, document
 
     def decide(self, policy: str, input: Mapping[str, Any], version: Optional[int] = None) -> Decision:
         """One decision. version None asks the active version.
 
-        Raises PolicyManagerError when there is no decision.
+        Raises DasturError when there is no decision.
         """
         status, document = self._post("/v1/decide", self._wire(policy, input, version))
         return Decision(document, status)
 
-    def decide_batch(self, requests: Iterable[Mapping[str, Any]]) -> List[Union[Decision, PolicyManagerError]]:
+    def decide_batch(self, requests: Iterable[Mapping[str, Any]]) -> List[Union[Decision, DasturError]]:
         """Several decisions in one call, all against the same bundle.
 
         Each request is a mapping with "policy", "input" and optionally
         "version". The runtime needs interfaces.http.endpoints.batch.
 
         The result has one entry per request, in order: a Decision, or the
-        PolicyManagerError a single request would have raised. It is
+        DasturError a single request would have raised. It is
         returned, not raised, so check each entry. An error of the call as
         a whole is raised.
         """
@@ -237,17 +237,17 @@ class Client:
         status, document = self._post("/v1/decide/batch", {"requests": wire})
         results = document.get("results")
         if not isinstance(results, list) or len(results) != len(wire):
-            raise PolicyManagerError(BAD_RESPONSE, "the answer does not have one result for each request", status)
-        out: List[Union[Decision, PolicyManagerError]] = []
+            raise DasturError(BAD_RESPONSE, "the answer does not have one result for each request", status)
+        out: List[Union[Decision, DasturError]] = []
         for entry in results:
             if isinstance(entry, dict) and entry.get("output") is not None:
                 try:
                     out.append(Decision(entry["output"], status))
-                except PolicyManagerError as e:
+                except DasturError as e:
                     out.append(e)
             elif isinstance(entry, dict) and isinstance(entry.get("error"), dict) and isinstance(entry["error"].get("code"), str) and entry["error"]["code"]:
                 message = entry["error"].get("message")
-                out.append(PolicyManagerError(entry["error"]["code"], message if isinstance(message, str) else ""))
+                out.append(DasturError(entry["error"]["code"], message if isinstance(message, str) else ""))
             else:
-                out.append(PolicyManagerError(BAD_RESPONSE, "a result that is neither an output nor an error", status))
+                out.append(DasturError(BAD_RESPONSE, "a result that is neither an output nor an error", status))
         return out

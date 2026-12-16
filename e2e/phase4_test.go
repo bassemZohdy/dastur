@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bassemZohdy/policy-manager/core/authn/authntest"
-	"github.com/bassemZohdy/policy-manager/verdict"
+	"github.com/dastur-dev/dastur/core/authn/authntest"
+	"github.com/dastur-dev/dastur/verdict"
 )
 
 // The Phase 4 exit scenario, end to end. A policy that decides with rules
@@ -56,8 +56,8 @@ func TestPhase4Exit(t *testing.T) {
 	const audience = "policy-studio"
 	iss := authntest.New(audience)
 	defer iss.Close()
-	st := startStudio(t, nil, "PM_STUDIO_AUTH_MODE=oidc", "PM_STUDIO_AUTH_OIDC_ISSUER="+iss.URL, "PM_STUDIO_AUTH_OIDC_AUDIENCE="+audience,
-		"PM_STUDIO_DECISIONS_ENABLED=true", "PM_STUDIO_EVALUATORS_FILE="+evaluators)
+	st := startStudio(t, nil, "DASTUR_STUDIO_AUTH_MODE=oidc", "DASTUR_STUDIO_AUTH_OIDC_ISSUER="+iss.URL, "DASTUR_STUDIO_AUTH_OIDC_AUDIENCE="+audience,
+		"DASTUR_STUDIO_DECISIONS_ENABLED=true", "DASTUR_STUDIO_EVALUATORS_FILE="+evaluators)
 	defer func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
@@ -112,8 +112,8 @@ func TestPhase4Exit(t *testing.T) {
 	if s, m := dana("POST", "/v1/policies/"+id+"/publish", nil); s != 201 {
 		t.Fatalf("publish version 1: %d %v", s, m)
 	}
-	vd := startVerdict(t, studioURL+"/v1/bundles/latest", "PM_VERDICT_EVALUATORS_FILE="+evaluators,
-		"PM_VERDICT_DECISION_LOG_SHIP_ENABLED=true", "PM_VERDICT_DECISION_LOG_SHIP_INTERVAL=100ms", "PM_VERDICT_SYNC_REPORT_INSTANCE_ID=phase4")
+	vd := startVerdict(t, studioURL+"/v1/bundles/latest", "DASTUR_VERDICT_EVALUATORS_FILE="+evaluators,
+		"DASTUR_VERDICT_DECISION_LOG_SHIP_ENABLED=true", "DASTUR_VERDICT_DECISION_LOG_SHIP_INTERVAL=100ms", "DASTUR_VERDICT_SYNC_REPORT_INSTANCE_ID=phase4")
 	decide := func(input map[string]any) map[string]any {
 		t.Helper()
 		s, m := call(t, "POST", "http://"+vd.Addr(verdict.InterfaceHTTP)+"/v1/decide", "", map[string]any{"policy": id, "input": input})

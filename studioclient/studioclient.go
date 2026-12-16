@@ -17,7 +17,7 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/bassemZohdy/policy-manager/core"
+	"github.com/dastur-dev/dastur/core"
 )
 
 // Client calls one Studio.

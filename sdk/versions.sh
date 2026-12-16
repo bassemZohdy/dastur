@@ -16,7 +16,7 @@ check() { # file, declared
 }
 check sdk/typescript/package.json "$(sed -n 's/^  "version": "\(.*\)",$/\1/p' "$root/sdk/typescript/package.json" | head -1)"
 check sdk/python/pyproject.toml "$(sed -n 's/^version = "\(.*\)"$/\1/p' "$root/sdk/python/pyproject.toml" | head -1)"
-check sdk/python/policy_manager/__init__.py "$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' "$root/sdk/python/policy_manager/__init__.py" | head -1)"
+check sdk/python/dastur/__init__.py "$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' "$root/sdk/python/dastur/__init__.py" | head -1)"
 # The project's own version: a line of two spaces, which no dependency has.
 check sdk/java/pom.xml "$(sed -n 's/^  <version>\(.*\)<\/version>$/\1/p' "$root/sdk/java/pom.xml" | head -1)"
 [ "$bad" = 0 ] || exit 1

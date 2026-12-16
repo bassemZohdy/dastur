@@ -4,7 +4,7 @@
 import { api } from './api';
 import type { Session, SignIn } from './api';
 
-const KEY = 'pm.studio.signin';
+const KEY = 'dastur.studio.signin';
 
 interface Pending { verifier: string; state: string; nonce: string; returnTo: string }
 

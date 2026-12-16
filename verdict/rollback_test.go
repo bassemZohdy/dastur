@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bassemZohdy/policy-manager/config"
-	"github.com/bassemZohdy/policy-manager/core/bundle"
-	"github.com/bassemZohdy/policy-manager/core/sign"
+	"github.com/dastur-dev/dastur/config"
+	"github.com/dastur-dev/dastur/core/bundle"
+	"github.com/dastur-dev/dastur/core/sign"
 )
 
 // ADR-022: a bundle that was signed once stays validly signed for ever, so
@@ -39,8 +39,8 @@ func TestOlderBundleIsRefused(t *testing.T) {
 
 	run := func(src *MemorySource, env ...string) *Runtime {
 		t.Helper()
-		base := []string{"PM_VERDICT_INTERFACES_HTTP_LISTEN=127.0.0.1:0", "PM_VERDICT_INTERFACES_MANAGEMENT_LISTEN=127.0.0.1:0", "PM_VERDICT_SYNC_INTERVAL=1h",
-			"PM_VERDICT_SYNC_URL=http://unused.invalid/v1/bundles/latest", "PM_VERDICT_SYNC_BUNDLE_FILE=" + file, "PM_VERDICT_SYNC_SAVE_BUNDLE=true"}
+		base := []string{"DASTUR_VERDICT_INTERFACES_HTTP_LISTEN=127.0.0.1:0", "DASTUR_VERDICT_INTERFACES_MANAGEMENT_LISTEN=127.0.0.1:0", "DASTUR_VERDICT_SYNC_INTERVAL=1h",
+			"DASTUR_VERDICT_SYNC_URL=http://unused.invalid/v1/bundles/latest", "DASTUR_VERDICT_SYNC_BUNDLE_FILE=" + file, "DASTUR_VERDICT_SYNC_SAVE_BUNDLE=true"}
 		cfg, err := config.Load(config.Verdict, config.Source{Env: append(base, env...)})
 		if err != nil {
 			t.Fatal(err)
@@ -65,7 +65,7 @@ func TestOlderBundleIsRefused(t *testing.T) {
 		src.SetSigned(raw, signer.Sign(raw))
 		return rt.SyncOnce(context.Background())
 	}
-	trust := "PM_VERDICT_SYNC_TRUSTED_KEYS=" + public
+	trust := "DASTUR_VERDICT_SYNC_TRUSTED_KEYS=" + public
 
 	src := &MemorySource{}
 	src.SetSigned(second, signer.Sign(second))
@@ -111,7 +111,7 @@ func TestOlderBundleIsRefused(t *testing.T) {
 	// The way out after the Registry was restored from a backup.
 	src = &MemorySource{}
 	src.SetSigned(first, signer.Sign(first))
-	if recovered := run(src, trust, "PM_VERDICT_SYNC_ACCEPT_OLDER_BUNDLES=true"); serving(recovered) != 1 {
+	if recovered := run(src, trust, "DASTUR_VERDICT_SYNC_ACCEPT_OLDER_BUNDLES=true"); serving(recovered) != 1 {
 		t.Errorf("with sync.acceptOlderBundles: serving sequence %d, want 1", serving(recovered))
 	}
 

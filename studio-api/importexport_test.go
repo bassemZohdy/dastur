@@ -71,7 +71,7 @@ func TestExportAndImportRoundTrip(t *testing.T) {
 			t.Fatalf("export: %d %s", s, raw)
 		}
 		conforms(t, "export", api+"ExportEnvelope", raw)
-		if env["format"] != "policy-manager.export/v1" || env["exportedAt"] == nil {
+		if env["format"] != "dastur.export/v1" || env["exportedAt"] == nil {
 			t.Fatalf("envelope: %s", raw)
 		}
 		if cd := h.Get("Content-Disposition"); !strings.HasPrefix(cd, "attachment") || !strings.Contains(cd, "policies.export.json") {
@@ -260,7 +260,7 @@ func TestImportForms(t *testing.T) {
 			t.Fatalf("bare: %d %s", s, raw)
 		}
 		for name, body := range map[string]any{
-			"another format":    map[string]any{"format": "policy-manager.export/v2", "policies": []any{}},
+			"another format":    map[string]any{"format": "dastur.export/v2", "policies": []any{}},
 			"no policies":       map[string]any{"format": FormatExport},
 			"neither":           map[string]any{"hello": "world"},
 			"a string":          "hello",
@@ -424,7 +424,7 @@ func TestImportRespectsRolesAndNamespaces(t *testing.T) {
 }
 
 func TestImportBodyIsLimited(t *testing.T) {
-	_, c := newStudio(t, NewMemoryStore(), "PM_STUDIO_INTERFACES_MAX_REQUEST_BYTES=2048")
+	_, c := newStudio(t, NewMemoryStore(), "DASTUR_STUDIO_INTERFACES_MAX_REQUEST_BYTES=2048")
 	big := guard(t, "big", func(d map[string]any) { d["description"] = strings.Repeat("x", 4000) })
 	if s, m, _, _ := c.do("POST", "/v1/import", big); s != 413 || code(m) != "REQUEST_TOO_LARGE" {
 		t.Errorf("%d %v", s, m)
@@ -457,8 +457,8 @@ func warningsOf(m map[string]any) string {
 // warns when they differ without writing them.
 func TestExportImportProfilesBetweenStudios(t *testing.T) {
 	eachStore(t, func(t *testing.T, store Store) {
-		_, a := newStudio(t, store, withNamespaces(t), "PM_STUDIO_ENVIRONMENTS=dev,prod")
-		_, b := newStudio(t, NewMemoryStore(), "PM_STUDIO_ENVIRONMENTS=dev,staging,prod")
+		_, a := newStudio(t, store, withNamespaces(t), "DASTUR_STUDIO_ENVIRONMENTS=dev,prod")
+		_, b := newStudio(t, NewMemoryStore(), "DASTUR_STUDIO_ENVIRONMENTS=dev,staging,prod")
 		seedExportable(t, a)
 		if s, _, _, raw := a.do("PUT", "/v1/profiles/routing", routingProfile); s != 200 {
 			t.Fatalf("profile: %d %s", s, raw)

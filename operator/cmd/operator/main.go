@@ -1,7 +1,7 @@
 // Command operator is the Kubernetes operator: it brings the Policy
 // objects of a cluster into Studio (FR-6.8, ADR-039). It is configured
 // from outside like the other components: defaults, then a config file,
-// then PM_OPERATOR_* environment variables, then flags. See
+// then DASTUR_OPERATOR_* environment variables, then flags. See
 // docs/configuration.md and docs/kubernetes.md.
 package main
 
@@ -13,8 +13,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/bassemZohdy/policy-manager/config"
-	"github.com/bassemZohdy/policy-manager/operator"
+	"github.com/dastur-dev/dastur/config"
+	"github.com/dastur-dev/dastur/operator"
 )
 
 func main() {

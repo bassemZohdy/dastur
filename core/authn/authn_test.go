@@ -16,8 +16,8 @@ import (
 
 	"github.com/golang-jwt/jwt/v5"
 
-	"github.com/bassemZohdy/policy-manager/core/authn"
-	"github.com/bassemZohdy/policy-manager/core/authn/authntest"
+	"github.com/dastur-dev/dastur/core/authn"
+	"github.com/dastur-dev/dastur/core/authn/authntest"
 )
 
 func verifier(t *testing.T, iss *authntest.Issuer, mod func(*authn.Config)) *authn.Verifier {

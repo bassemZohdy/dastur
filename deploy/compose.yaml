@@ -1,33 +1,33 @@
-# Policy Manager on one machine: Studio (API + UI), Verdict, the Registry
+# Dastur on one machine: Studio (API + UI), Verdict, the Registry
 # database, and a one-shot loader for the three demo policies.
 #
 #   cd deploy && docker compose up -d --build     # start
 #   docker compose run --rm demo try              # send the demo requests
 #   docker compose down                           # stop (add -v to delete the data)
 #
-# Every value comes from outside through ${PM_...:-default} (ADR-007). The
+# Every value comes from outside through ${DASTUR_...:-default} (ADR-007). The
 # defaults are for a developer machine only: see README.md before using this
 # anywhere else. Host variables here are names for this file; the components
-# read only the PM_STUDIO_* / PM_VERDICT_* variables set below.
+# read only the DASTUR_STUDIO_* / DASTUR_VERDICT_* variables set below.
 
-name: policy-manager
+name: dastur
 
 x-hardening: &hardening
   read_only: true
   cap_drop: [ALL]
   security_opt: ["no-new-privileges:true"]
   restart: unless-stopped
-  networks: [pm]
+  networks: [dastur]
 
 services:
   registry-db:
     image: postgres:16-alpine
     environment:
-      POSTGRES_USER: ${PM_REGISTRY_DB_USER:-policy_manager}
-      POSTGRES_PASSWORD: ${PM_REGISTRY_DB_PASSWORD:-dev-only-registry-db-password}
-      POSTGRES_DB: ${PM_REGISTRY_DB_NAME:-policy_manager}
+      POSTGRES_USER: ${DASTUR_REGISTRY_DB_USER:-dastur}
+      POSTGRES_PASSWORD: ${DASTUR_REGISTRY_DB_PASSWORD:-dev-only-registry-db-password}
+      POSTGRES_DB: ${DASTUR_REGISTRY_DB_NAME:-dastur}
     ports:
-      - "${PM_DEV_BIND_ADDRESS:-127.0.0.1}:${PM_REGISTRY_DB_PORT:-5432}:5432"
+      - "${DASTUR_DEV_BIND_ADDRESS:-127.0.0.1}:${DASTUR_REGISTRY_DB_PORT:-5432}:5432"
     volumes:
       - registry-db-data:/var/lib/postgresql/data
     healthcheck:
@@ -38,24 +38,24 @@ services:
       retries: 10
       start_period: 5s
     restart: unless-stopped
-    networks: [pm]
+    networks: [dastur]
 
   # Studio: management API, web UI and the bundle endpoint, on one port.
   studio:
     build: { context: .., dockerfile: studio-api/Dockerfile }
-    image: policy-manager/studio:dev
+    image: dastur/studio:dev
     <<: *hardening
     environment:
-      PM_STUDIO_REGISTRY_STORE: postgres
+      DASTUR_STUDIO_REGISTRY_STORE: postgres
       # The password is part of a URL: keep it to letters, digits, - and _.
-      PM_STUDIO_REGISTRY_DATABASE_URL: postgres://${PM_REGISTRY_DB_USER:-policy_manager}:${PM_REGISTRY_DB_PASSWORD:-dev-only-registry-db-password}@registry-db:5432/${PM_REGISTRY_DB_NAME:-policy_manager}?sslmode=disable
-      PM_STUDIO_AUTH_TOKEN: ${PM_DEMO_STUDIO_TOKEN:-dev-only-studio-token}
-      PM_STUDIO_INTERFACES_BUNDLES_API_KEY: ${PM_DEMO_BUNDLE_KEY:-dev-only-bundle-key}
+      DASTUR_STUDIO_REGISTRY_DATABASE_URL: postgres://${DASTUR_REGISTRY_DB_USER:-dastur}:${DASTUR_REGISTRY_DB_PASSWORD:-dev-only-registry-db-password}@registry-db:5432/${DASTUR_REGISTRY_DB_NAME:-dastur}?sslmode=disable
+      DASTUR_STUDIO_AUTH_TOKEN: ${DASTUR_DEMO_STUDIO_TOKEN:-dev-only-studio-token}
+      DASTUR_STUDIO_INTERFACES_BUNDLES_API_KEY: ${DASTUR_DEMO_BUNDLE_KEY:-dev-only-bundle-key}
       # Keep the decisions Verdict ships, for the Decisions page of the UI.
-      PM_STUDIO_DECISIONS_ENABLED: "true"
-      PM_STUDIO_DECISIONS_RETENTION: ${PM_DEMO_DECISION_RETENTION:-168h}
+      DASTUR_STUDIO_DECISIONS_ENABLED: "true"
+      DASTUR_STUDIO_DECISIONS_RETENTION: ${DASTUR_DEMO_DECISION_RETENTION:-168h}
     ports:
-      - "${PM_DEV_BIND_ADDRESS:-127.0.0.1}:${PM_STUDIO_HTTP_PORT:-8081}:8081"
+      - "${DASTUR_DEV_BIND_ADDRESS:-127.0.0.1}:${DASTUR_STUDIO_HTTP_PORT:-8081}:8081"
     depends_on:
       registry-db: { condition: service_healthy }
 
@@ -63,25 +63,25 @@ services:
   # answering from the last good bundle while Studio is down.
   verdict:
     build: { context: .., dockerfile: verdict/Dockerfile }
-    image: policy-manager/verdict:dev
+    image: dastur/verdict:dev
     <<: *hardening
     environment:
-      PM_VERDICT_SYNC_URL: http://studio:8081/v1/bundles/latest
+      DASTUR_VERDICT_SYNC_URL: http://studio:8081/v1/bundles/latest
       # The local demo has no signing key. Leave this off in real deployments.
-      PM_VERDICT_SYNC_ALLOW_UNSIGNED: "true"
-      PM_VERDICT_SYNC_API_KEY: ${PM_DEMO_BUNDLE_KEY:-dev-only-bundle-key}
-      PM_VERDICT_SYNC_INTERVAL: ${PM_DEMO_SYNC_INTERVAL:-2s}
+      DASTUR_VERDICT_SYNC_ALLOW_UNSIGNED: "true"
+      DASTUR_VERDICT_SYNC_API_KEY: ${DASTUR_DEMO_BUNDLE_KEY:-dev-only-bundle-key}
+      DASTUR_VERDICT_SYNC_INTERVAL: ${DASTUR_DEMO_SYNC_INTERVAL:-2s}
       # Send every decision record to Studio as well as to stdout.
-      PM_VERDICT_DECISION_LOG_SHIP_ENABLED: "true"
+      DASTUR_VERDICT_DECISION_LOG_SHIP_ENABLED: "true"
       # Probes and metrics have no authentication; the port is published to
-      # PM_DEV_BIND_ADDRESS (loopback by default). ADR-041.
-      PM_VERDICT_INTERFACES_MANAGEMENT_ALLOW_UNAUTHENTICATED_NON_LOOPBACK: "true"
-      PM_VERDICT_INTERFACES_HTTP_AUTH_MODE: apiKey
-      PM_VERDICT_INTERFACES_HTTP_AUTH_API_KEY: ${PM_DEMO_VERDICT_API_KEY:-dev-only-verdict-api-key}
+      # DASTUR_DEV_BIND_ADDRESS (loopback by default). ADR-041.
+      DASTUR_VERDICT_INTERFACES_MANAGEMENT_ALLOW_UNAUTHENTICATED_NON_LOOPBACK: "true"
+      DASTUR_VERDICT_INTERFACES_HTTP_AUTH_MODE: apiKey
+      DASTUR_VERDICT_INTERFACES_HTTP_AUTH_API_KEY: ${DASTUR_DEMO_VERDICT_API_KEY:-dev-only-verdict-api-key}
     ports:
-      - "${PM_DEV_BIND_ADDRESS:-127.0.0.1}:${PM_VERDICT_HTTP_PORT:-8080}:8080"
+      - "${DASTUR_DEV_BIND_ADDRESS:-127.0.0.1}:${DASTUR_VERDICT_HTTP_PORT:-8080}:8080"
       # Health, readiness and metrics.
-      - "${PM_DEV_BIND_ADDRESS:-127.0.0.1}:${PM_VERDICT_MANAGEMENT_PORT:-9090}:9090"
+      - "${DASTUR_DEV_BIND_ADDRESS:-127.0.0.1}:${DASTUR_VERDICT_MANAGEMENT_PORT:-9090}:9090"
     depends_on:
       studio: { condition: service_started }
 
@@ -89,26 +89,26 @@ services:
   # exits. Policies that already exist are left alone.
   seed:
     build: { context: .., dockerfile: deploy/demo/Dockerfile }
-    image: policy-manager/demo:dev
+    image: dastur/demo:dev
     <<: *hardening
     restart: "no"
     command: ["seed"]
     environment:
       DEMO_STUDIO_URL: http://studio:8081
-      DEMO_STUDIO_TOKEN: ${PM_DEMO_STUDIO_TOKEN:-dev-only-studio-token}
+      DEMO_STUDIO_TOKEN: ${DASTUR_DEMO_STUDIO_TOKEN:-dev-only-studio-token}
     depends_on:
       studio: { condition: service_started }
 
   # Not started by `up`. `docker compose run --rm demo try` sends the demo
   # requests to Verdict and prints each decision.
   demo:
-    image: policy-manager/demo:dev
+    image: dastur/demo:dev
     <<: *hardening
     restart: "no"
     profiles: [demo]
     command: ["try"]
     environment:
-      DEMO_VERDICT_API_KEY: ${PM_DEMO_VERDICT_API_KEY:-dev-only-verdict-api-key}
+      DEMO_VERDICT_API_KEY: ${DASTUR_DEMO_VERDICT_API_KEY:-dev-only-verdict-api-key}
       DEMO_VERDICT_URL: http://verdict:8080
     depends_on:
       seed: { condition: service_completed_successfully }
@@ -117,5 +117,5 @@ volumes:
   registry-db-data:
 
 networks:
-  pm:
+  dastur:
     driver: bridge

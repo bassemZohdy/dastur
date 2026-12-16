@@ -1,4 +1,4 @@
-package dev.bassem.policymanager;
+package dev.dastur;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -27,7 +27,7 @@ public final class Decision {
     private final long version;
 
     @SuppressWarnings("unchecked")
-    Decision(Object document, int httpStatus) throws PolicyManagerException {
+    Decision(Object document, int httpStatus) throws DasturException {
         if (!(document instanceof Map)) {
             throw bad("not an object", httpStatus);
         }
@@ -70,8 +70,8 @@ public final class Decision {
         version = (Long) t.get("version");
     }
 
-    private static PolicyManagerException bad(String what, int httpStatus) {
-        return new PolicyManagerException(PolicyManagerException.BAD_RESPONSE, "the answer is not a decision: " + what, httpStatus);
+    private static DasturException bad(String what, int httpStatus) {
+        return new DasturException(DasturException.BAD_RESPONSE, "the answer is not a decision: " + what, httpStatus);
     }
 
     public Status status() {

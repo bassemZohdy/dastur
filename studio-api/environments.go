@@ -12,9 +12,9 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/bassemZohdy/policy-manager/config"
-	"github.com/bassemZohdy/policy-manager/core"
-	"github.com/bassemZohdy/policy-manager/core/bundle"
+	"github.com/dastur-dev/dastur/config"
+	"github.com/dastur-dev/dastur/core"
+	"github.com/dastur-dev/dastur/core/bundle"
 )
 
 // Environments and promotion (FR-2.11, ADR-020). Studio has an ordered

@@ -4,9 +4,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/bassemZohdy/policy-manager/core/conformance"
-	"github.com/bassemZohdy/policy-manager/core/engine"
-	"github.com/bassemZohdy/policy-manager/core/engine/celgo"
+	"github.com/dastur-dev/dastur/core/conformance"
+	"github.com/dastur-dev/dastur/core/engine"
+	"github.com/dastur-dev/dastur/core/engine/celgo"
 )
 
 // failOpen is a deliberately broken implementation of cel@1: it turns an

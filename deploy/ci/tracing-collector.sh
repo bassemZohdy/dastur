@@ -63,22 +63,22 @@ verdictkey=ci-only-verdict-api-key-0123456789
 
 wait_for "the collector" bash -c 'exec 3<>/dev/tcp/127.0.0.1/4318'
 
-PM_STUDIO_REGISTRY_STORE=memory PM_STUDIO_AUTH_TOKEN=$token \
-  PM_STUDIO_INTERFACES_BUNDLES_API_KEY=$bundlekey PM_STUDIO_INTERFACES_LISTEN=$studio \
-  PM_STUDIO_DECISIONS_ENABLED=true \
-  PM_STUDIO_TRACING_ENABLED=true PM_STUDIO_TRACING_ENDPOINT=http://127.0.0.1:4318 \
+DASTUR_STUDIO_REGISTRY_STORE=memory DASTUR_STUDIO_AUTH_TOKEN=$token \
+  DASTUR_STUDIO_INTERFACES_BUNDLES_API_KEY=$bundlekey DASTUR_STUDIO_INTERFACES_LISTEN=$studio \
+  DASTUR_STUDIO_DECISIONS_ENABLED=true \
+  DASTUR_STUDIO_TRACING_ENABLED=true DASTUR_STUDIO_TRACING_ENDPOINT=http://127.0.0.1:4318 \
   "$work/studio" >"$work/studio.log" 2>&1 &
 studio_pid=$!
 pids+=("$studio_pid")
 wait_for "Studio" curl -sf "http://$studio/healthz"
 
-PM_VERDICT_SYNC_URL=http://$studio/v1/bundles/latest PM_VERDICT_SYNC_API_KEY=$bundlekey \
-  PM_VERDICT_SYNC_ALLOW_UNSIGNED=true PM_VERDICT_SYNC_INTERVAL=1s \
-  PM_VERDICT_INTERFACES_HTTP_LISTEN=$verdict PM_VERDICT_INTERFACES_MANAGEMENT_LISTEN=127.0.0.1:19090 \
-  PM_VERDICT_INTERFACES_HTTP_AUTH_MODE=apiKey PM_VERDICT_INTERFACES_HTTP_AUTH_API_KEY=$verdictkey \
-  PM_VERDICT_DECISION_LOG_SINK=discard \
-  PM_VERDICT_DECISION_LOG_SHIP_ENABLED=true PM_VERDICT_DECISION_LOG_SHIP_INTERVAL=500ms \
-  PM_VERDICT_TRACING_ENABLED=true PM_VERDICT_TRACING_PROTOCOL=grpc PM_VERDICT_TRACING_ENDPOINT=http://127.0.0.1:4317 \
+DASTUR_VERDICT_SYNC_URL=http://$studio/v1/bundles/latest DASTUR_VERDICT_SYNC_API_KEY=$bundlekey \
+  DASTUR_VERDICT_SYNC_ALLOW_UNSIGNED=true DASTUR_VERDICT_SYNC_INTERVAL=1s \
+  DASTUR_VERDICT_INTERFACES_HTTP_LISTEN=$verdict DASTUR_VERDICT_INTERFACES_MANAGEMENT_LISTEN=127.0.0.1:19090 \
+  DASTUR_VERDICT_INTERFACES_HTTP_AUTH_MODE=apiKey DASTUR_VERDICT_INTERFACES_HTTP_AUTH_API_KEY=$verdictkey \
+  DASTUR_VERDICT_DECISION_LOG_SINK=discard \
+  DASTUR_VERDICT_DECISION_LOG_SHIP_ENABLED=true DASTUR_VERDICT_DECISION_LOG_SHIP_INTERVAL=500ms \
+  DASTUR_VERDICT_TRACING_ENABLED=true DASTUR_VERDICT_TRACING_PROTOCOL=grpc DASTUR_VERDICT_TRACING_ENDPOINT=http://127.0.0.1:4317 \
   "$work/verdict" >"$work/verdict.log" 2>&1 &
 verdict_pid=$!
 pids+=("$verdict_pid")
@@ -114,16 +114,16 @@ jq -r '.resourceSpans[] | (.resource.attributes[] | select(.key=="service.name")
 cat "$work/spans.tsv"
 
 has() { awk -F'\t' -v s="$1" -v n="$2" -v t="$3" '$1==s && $2==n && $3==t {f=1} END {exit !f}' "$work/spans.tsv"; }
-has policy-manager-studio "POST /v1/policies/{id}/publish" "$trace" || { echo "no Studio publish span in trace $trace" >&2; exit 1; }
-has policy-manager-verdict "POST /v1/decide" "$trace" || { echo "no Verdict decide span in trace $trace" >&2; exit 1; }
+has dastur-studio "POST /v1/policies/{id}/publish" "$trace" || { echo "no Studio publish span in trace $trace" >&2; exit 1; }
+has dastur-verdict "POST /v1/decide" "$trace" || { echo "no Verdict decide span in trace $trace" >&2; exit 1; }
 
 # Studio's request span is the child of Verdict's client span.
 # The client span may be written after its child: read the spans twice.
 linked2() { cat "$work/spans.tsv" "$work/spans.tsv" | linked_stdin "$1" "$2"; }
 linked_stdin() {
   awk -F'\t' -v c="$1" -v s="$2" '
-    $1=="policy-manager-verdict" && $2==c {cli[$3 SUBSEP $4]=1}
-    $1=="policy-manager-studio" && $2==s && (($3 SUBSEP $5) in cli) {f=1}
+    $1=="dastur-verdict" && $2==c {cli[$3 SUBSEP $4]=1}
+    $1=="dastur-studio" && $2==s && (($3 SUBSEP $5) in cli) {f=1}
     END {exit !f}'
 }
 linked2 bundle.sync "GET /v1/bundles/latest" || { echo "no Studio bundle span is a child of a Verdict bundle.sync span" >&2; exit 1; }

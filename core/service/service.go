@@ -16,9 +16,9 @@ import (
 	"golang.org/x/text/language"
 	"golang.org/x/text/message"
 
-	"github.com/bassemZohdy/policy-manager/core"
-	"github.com/bassemZohdy/policy-manager/core/bundle"
-	"github.com/bassemZohdy/policy-manager/spec"
+	"github.com/dastur-dev/dastur/core"
+	"github.com/dastur-dev/dastur/core/bundle"
+	"github.com/dastur-dev/dastur/spec"
 )
 
 // Error codes of the decision scope (spec/error-model.yaml).

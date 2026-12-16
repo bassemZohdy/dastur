@@ -1,6 +1,6 @@
 openapi: 3.1.0
 info:
-  title: Policy Manager Studio API
+  title: Dastur Studio API
   version: 1.0.0
   summary: The management API of Studio and the bundle endpoint that Verdict pulls from.
   description: |
@@ -828,7 +828,7 @@ paths:
         It cannot be promoted while it is retired; publishing it again, or
         `unretirePolicy` followed by a promotion, brings it back. Retiring a
         retired policy changes and records nothing. The audit log gets one
-        `policy.retire` entry. `pm sync --prune` and the deletion of a
+        `policy.retire` entry. `dastur sync --prune` and the deletion of a
         Kubernetes `Policy` object use this operation.
 
         A policy that other active policies still refer to cannot be
@@ -943,7 +943,7 @@ paths:
       x-permission: read
       summary: Export one policy
       description: |
-        The policy as an export file (`policy-manager.export/v1`), sent as an
+        The policy as an export file (`dastur.export/v1`), sent as an
         attachment named `<id>.policy.json`. See `exportPolicies`.
       responses:
         '200':
@@ -1002,7 +1002,7 @@ paths:
               examples:
                 one:
                   value:
-                    format: policy-manager.export/v1
+                    format: dastur.export/v1
                     exportedAt: '2026-12-14T09:00:00Z'
                     policies:
                       - source: draft
@@ -1913,14 +1913,14 @@ paths:
             X-Bundle-Signature:
               description: |
                 Present when Studio has a signing key (ADR-018). A detached
-                Ed25519 signature over the bytes `pm-bundle-v1:` followed by
+                Ed25519 signature over the bytes `dastur-bundle-v1:` followed by
                 the bundle hash, as `ed25519:<key id>:<base64 signature>`.
                 The key id is the first 16 hex characters of the SHA-256 of
                 the public key.
               required: false
               schema: { type: string, pattern: '^ed25519:[0-9a-f]{16}:[A-Za-z0-9+/]{86}==$' }
           content:
-            application/vnd.policy-manager.bundle+gzip:
+            application/vnd.dastur.bundle+gzip:
               schema: { type: string, contentEncoding: binary }
         '304':
           description: The caller's bundle is current. No body.
@@ -2841,7 +2841,7 @@ components:
       required: [format, exportedAt, policies, outcomeTypes, namespaces, environments]
       description: An export file. Policies, shared outcome types and custom profiles; no history, audit or runtime state. A reader ignores members it does not know, so a file without `profiles`, `namespaces` and `environments` (written before they existed) is valid too.
       properties:
-        format: { const: policy-manager.export/v1 }
+        format: { const: dastur.export/v1 }
         exportedAt: { type: string, format: date-time }
         policies:
           type: array

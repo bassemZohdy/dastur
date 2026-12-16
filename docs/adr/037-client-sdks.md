@@ -1,6 +1,6 @@
 # ADR-037: Client SDKs are thin HTTP clients, held to one rule by a shared harness
 
-- Status: Accepted (written 2026-12-11 under FEAT-008.2; decided by the owner on 2026-12-13; accepted when TASK-020 landed)
+- Status: Accepted (written 2026-12-11 under FEAT-008.2; decided by the owner on 2026-12-13; accepted when TASK-020 landed; the Java group and package are renamed `dev.dastur` by ADR-045 on 2026-12-16)
 - Date: 2026-12-11
 - Decision ID: D33
 - Related: ADR-003, ADR-012, ADR-016, ADR-018, ADR-035, FR-4.1, FR-6.6, NFR-1

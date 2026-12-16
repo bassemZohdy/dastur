@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1006 396.8" width="1006" height="396.8" role="img" aria-labelledby="title desc">
-  <title id="title">Policy Manager, two planes</title>
+  <title id="title">Dastur, two planes</title>
   <desc id="desc">Authors work in Studio (the control plane); Studio builds bundles that Verdict (the data plane) pulls, and Verdict answers callers from memory. publish: Studio UI → Studio API → Verdict. decide: Caller → Verdict.</desc>
   <style>
     :root { --badge: #f1f1f1; --canvas: #fbfbfb; --card: #ffffff; --card-edge: #d4d4d4; --connector: #8f8f8f; --frame: #8f8f8f; --icon-ai: #1f1f1f; --icon-build: #1f1f1f; --icon-client: #1f1f1f; --icon-core: #1f1f1f; --signal-core: #ffffff; --signal-pass: #45a378; --signal-refusal: #880d1e; --text: #1f1f1f; --text-muted: #646464; }

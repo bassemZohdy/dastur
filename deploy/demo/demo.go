@@ -17,7 +17,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bassemZohdy/policy-manager/spec"
+	"github.com/dastur-dev/dastur/spec"
 )
 
 // Client holds what both steps need.

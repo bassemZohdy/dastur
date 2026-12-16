@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/bassemZohdy/policy-manager/spec/evaluators.schema.json",
+  "$id": "https://github.com/dastur-dev/dastur/spec/evaluators.schema.json",
   "title": "Evaluators file",
   "description": "The evaluators a runtime can ask for the evaluator leaves of its policies (FR-1.11, FR-6.2, ADR-030, ADR-031). It says where each evaluator is and how it is reached. It cannot change a decision: which evaluator a leaf asks, with which parameters and how long it waits are in the policy.",
   "type": "object",

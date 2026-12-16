@@ -14,7 +14,7 @@ import (
 	"fmt"
 	"regexp"
 
-	"github.com/bassemZohdy/policy-manager/core/engine"
+	"github.com/dastur-dev/dastur/core/engine"
 )
 
 // Language is the language this engine implements.

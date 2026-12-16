@@ -2,7 +2,7 @@
 
 Verdict can answer the access evaluation API of the OpenID AuthZEN
 Authorization API 1.0, so that an enforcement point that speaks AuthZEN can
-use a policy without code written for Policy Manager (FR-8.14, ADR-029).
+use a policy without code written for Dastur (FR-8.14, ADR-029).
 The adapter is a mapping on top of the decision service (ADR-016). It adds
 no way to decide: the same policy, asked through `/v1/decide` with the same
 input, gives the output the adapter's answer is made from.

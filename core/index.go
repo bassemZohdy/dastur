@@ -4,7 +4,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/bassemZohdy/policy-manager/core/engine"
+	"github.com/dastur-dev/dastur/core/engine"
 )
 
 // Rule indexing (TASK-015, NFR-1, NFR-2).

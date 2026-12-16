@@ -37,17 +37,17 @@ jobs:
       postgres:
         image: postgres:16-alpine
         env:
-          POSTGRES_USER: pm
+          POSTGRES_USER: dastur
           POSTGRES_PASSWORD: ci-only-password
-          POSTGRES_DB: pmtest
+          POSTGRES_DB: dasturtest
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U pm -d pmtest"
+          --health-cmd "pg_isready -U dastur -d dasturtest"
           --health-interval 5s --health-timeout 3s --health-retries 10
     env:
-      PM_TEST_DATABASE_URL: postgres://pm:ci-only-password@127.0.0.1:5432/pmtest?sslmode=disable
-      PM_SDK_REQUIRE: all
+      DASTUR_TEST_DATABASE_URL: postgres://dastur:ci-only-password@127.0.0.1:5432/dasturtest?sslmode=disable
+      DASTUR_SDK_REQUIRE: all
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: The input equals the VERSION file
@@ -96,11 +96,11 @@ jobs:
           sbom: true
           provenance: mode=max
           push: false
-          outputs: type=oci,dest=${{ runner.temp }}/policy-manager-${{ matrix.name }}-${{ inputs.version }}.oci.tar
+          outputs: type=oci,dest=${{ runner.temp }}/dastur-${{ matrix.name }}-${{ inputs.version }}.oci.tar
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: image-${{ matrix.name }}
-          path: ${{ runner.temp }}/policy-manager-${{ matrix.name }}-${{ inputs.version }}.oci.tar
+          path: ${{ runner.temp }}/dastur-${{ matrix.name }}-${{ inputs.version }}.oci.tar
           if-no-files-found: error
 
   # 2b. The SDK packages. The Go SDK is a module: it is released by tags only.
@@ -137,15 +137,15 @@ jobs:
         run: |
           bash build.sh
           mkdir -p "$GITHUB_WORKSPACE/dist/java"
-          jar --create --file "$GITHUB_WORKSPACE/dist/java/policy-manager-$VERSION.jar" -C build/classes .
+          jar --create --file "$GITHUB_WORKSPACE/dist/java/dastur-$VERSION.jar" -C build/classes .
       - name: Go module tags (instructions only)
         run: |
           mkdir -p dist/go
           cat > dist/go/TAGS.txt <<TAGS
           The Go modules are released by tags, not by files. After the release is approved,
           on the commit that was released:
-            git tag v$VERSION            # github.com/bassemZohdy/policy-manager
-            git tag sdk/go/v$VERSION     # github.com/bassemZohdy/policy-manager/sdk/go
+            git tag v$VERSION            # github.com/dastur-dev/dastur
+            git tag sdk/go/v$VERSION     # github.com/dastur-dev/dastur/sdk/go
             git push origin v$VERSION sdk/go/v$VERSION
           TAGS
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -210,16 +210,6 @@ jobs:
         with:
           name: sdk-packages
           path: dist
-      - name: The npm name is free
-        run: |
-          name="$(node -p "require('./sdk/typescript/package.json').name")"
-          if [ "$name" = "policy-manager" ]; then
-            echo "npm name 'policy-manager' is taken by another project (ADR-014 re-check, docs/releasing.md)." >&2
-            echo "Rename the package in sdk/typescript/package.json first." >&2
-            exit 1
-          fi
-          echo "npm name: $name"
-
       - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
@@ -235,7 +225,7 @@ jobs:
           owner="${OWNER,,}"
           for pair in verdict:verdict/Dockerfile studio:studio-api/Dockerfile mirror:mirror/Dockerfile operator:operator/Dockerfile; do
             name="${pair%%:*}"; file="${pair#*:}"
-            ref="ghcr.io/$owner/policy-manager-$name"
+            ref="ghcr.io/$owner/dastur-$name"
             docker buildx build --file "$file" --platform linux/amd64,linux/arm64 \
               --sbom=true --provenance=mode=max \
               --tag "$ref:$VERSION" --metadata-file "$RUNNER_TEMP/$name.json" --push .
@@ -265,8 +255,8 @@ jobs:
 
       # TODO(owner): Maven Central. Not expressed here because it needs things
       # that cannot be created from this repository:
-      #   1. The group dev.bassem.policymanager verified in the Central Portal
-      #      (proof of control of bassem.dev).
+      #   1. The group dev.dastur verified in the Central Portal
+      #      (proof of control of dastur.dev).
       #   2. A portal user token as the secrets MAVEN_CENTRAL_USERNAME and
       #      MAVEN_CENTRAL_PASSWORD, and a GPG key as MAVEN_GPG_PRIVATE_KEY and
       #      MAVEN_GPG_PASSPHRASE (all in the environment `release`).

@@ -5,7 +5,7 @@
 // It imports the TypeScript source directly, which Node.js does from
 // version 22.18 on.
 import { createInterface } from "node:readline";
-import { Client, Decision, PolicyManagerError } from "./src/index.ts";
+import { Client, Decision, DasturError } from "./src/index.ts";
 
 // Whether the typed API can say this request at all.
 function expressible(request) {
@@ -17,8 +17,8 @@ function expressible(request) {
 }
 
 async function answer(message) {
-  const client = new Client(message.baseUrl || process.env.PM_SDK_BASE_URL, {
-    apiKey: message.apiKey || process.env.PM_SDK_API_KEY,
+  const client = new Client(message.baseUrl || process.env.DASTUR_SDK_BASE_URL, {
+    apiKey: message.apiKey || process.env.DASTUR_SDK_API_KEY,
   });
   const request = message.request;
   if (!expressible(request)) return { notExpressible: true };
@@ -28,10 +28,10 @@ async function answer(message) {
     else if (message.op === "batch") result = (await client.decideBatch([request]))[0];
     else return { error: { code: "DRIVER", message: "unknown op" } };
   } catch (e) {
-    if (!(e instanceof PolicyManagerError)) throw e;
+    if (!(e instanceof DasturError)) throw e;
     result = e;
   }
-  if (result instanceof PolicyManagerError) return { error: { code: result.code, message: result.message } };
+  if (result instanceof DasturError) return { error: { code: result.code, message: result.message } };
   if (!(result instanceof Decision)) throw new Error("the SDK returned neither a decision nor an error");
   // The output is written from what a program reads, so that a field the
   // SDK got wrong fails a vector.

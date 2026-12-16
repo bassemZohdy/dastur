@@ -25,8 +25,8 @@ import (
 
 	cedar "github.com/cedar-policy/cedar-go"
 
-	core "github.com/bassemZohdy/policy-manager/core"
-	"github.com/bassemZohdy/policy-manager/core/registry"
+	core "github.com/dastur-dev/dastur/core"
+	"github.com/dastur-dev/dastur/core/registry"
 )
 
 // The records-access example policy (spec/examples/valid) in both languages.

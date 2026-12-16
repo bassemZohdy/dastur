@@ -7,8 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/bassemZohdy/policy-manager/core"
-	"github.com/bassemZohdy/policy-manager/studioclient"
+	"github.com/dastur-dev/dastur/core"
+	"github.com/dastur-dev/dastur/studioclient"
 )
 
 // export writes the export file of some policies, or of all of them.
@@ -106,7 +106,7 @@ func (a *app) importCmd(args []string) error {
 				n++
 			}
 		}
-		fmt.Fprintf(a.out, "Imported %d draft(s). Nothing is published; review and publish them in Studio or with pm publish.\n", n)
+		fmt.Fprintf(a.out, "Imported %d draft(s). Nothing is published; review and publish them in Studio or with dastur publish.\n", n)
 	}
 	return nil
 }
@@ -153,7 +153,7 @@ func (a *app) rulesExport(args []string) error {
 		return usageError{err.Error()}
 	}
 	if fs.NArg() != 1 {
-		return usageError{"name the policy: pm rules export POLICY"}
+		return usageError{"name the policy: dastur rules export POLICY"}
 	}
 	studio := a.studio(*studioURL)
 	if err := ready(studio); err != nil {
@@ -187,7 +187,7 @@ func (a *app) rulesImport(args []string) error {
 		return usageError{err.Error()}
 	}
 	if fs.NArg() != 2 {
-		return usageError{"name the policy and the file: pm rules import POLICY FILE"}
+		return usageError{"name the policy and the file: dastur rules import POLICY FILE"}
 	}
 	raw, err := os.ReadFile(fs.Arg(1))
 	if err != nil {

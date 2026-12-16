@@ -1,4 +1,4 @@
-package dev.bassem.policymanager;
+package dev.dastur;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;

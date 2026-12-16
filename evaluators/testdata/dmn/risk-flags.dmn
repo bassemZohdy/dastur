@@ -2,7 +2,7 @@
 <definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/"
              id="risk-flags-definitions"
              name="Risk flags"
-             namespace="https://policy-manager.example/test/risk-flags">
+             namespace="https://dastur.example/test/risk-flags">
   <!-- Hit policy COLLECT: every rule that matches gives a result, so an
        amount of 5000 or more gives two, which a leaf refuses. -->
   <decision id="risk-flags" name="Risk flags">

@@ -9,7 +9,7 @@ import (
 
 	"go.opentelemetry.io/otel/attribute"
 
-	"github.com/bassemZohdy/policy-manager/telemetry/telemetrytest"
+	"github.com/dastur-dev/dastur/telemetry/telemetrytest"
 )
 
 const (

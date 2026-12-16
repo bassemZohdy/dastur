@@ -6,10 +6,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/bassemZohdy/policy-manager/core"
-	"github.com/bassemZohdy/policy-manager/core/engine"
-	"github.com/bassemZohdy/policy-manager/core/engine/celgo"
-	"github.com/bassemZohdy/policy-manager/spec"
+	"github.com/dastur-dev/dastur/core"
+	"github.com/dastur-dev/dastur/core/engine"
+	"github.com/dastur-dev/dastur/core/engine/celgo"
+	"github.com/dastur-dev/dastur/spec"
 )
 
 func analyze(t *testing.T, yaml string) core.Issues {

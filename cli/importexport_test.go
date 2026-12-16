@@ -10,14 +10,14 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/bassemZohdy/policy-manager/cli"
-	"github.com/bassemZohdy/policy-manager/config"
-	studio "github.com/bassemZohdy/policy-manager/studio-api"
+	"github.com/dastur-dev/dastur/cli"
+	"github.com/dastur-dev/dastur/config"
+	studio "github.com/dastur-dev/dastur/studio-api"
 )
 
 func newStudio(t *testing.T) map[string]string {
 	t.Helper()
-	cfg, err := config.Load(config.Studio, config.Source{Env: []string{"PM_STUDIO_REGISTRY_STORE=memory", "PM_STUDIO_AUTH_TOKEN=" + token, "PM_STUDIO_INTERFACES_LISTEN=127.0.0.1:0"}})
+	cfg, err := config.Load(config.Studio, config.Source{Env: []string{"DASTUR_STUDIO_REGISTRY_STORE=memory", "DASTUR_STUDIO_AUTH_TOKEN=" + token, "DASTUR_STUDIO_INTERFACES_LISTEN=127.0.0.1:0"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,10 +57,10 @@ func TestExportAndImport(t *testing.T) {
 		t.Fatalf("export: %d %s %s", code, out, errOut)
 	}
 	env := readJSON(t, file)
-	if env["format"] != "policy-manager.export/v1" || len(env["policies"].([]any)) != 1 {
+	if env["format"] != "dastur.export/v1" || len(env["policies"].([]any)) != 1 {
 		t.Fatalf("envelope: %v", env)
 	}
-	if code, out, _ := run(t, from, "export", "maintenance-window"); code != cli.ExitOK || !strings.Contains(out, `"format": "policy-manager.export/v1"`) {
+	if code, out, _ := run(t, from, "export", "maintenance-window"); code != cli.ExitOK || !strings.Contains(out, `"format": "dastur.export/v1"`) {
 		t.Errorf("export to standard output: %d %s", code, out)
 	}
 	if code, _, errOut := run(t, from, "export", "no-such-policy"); code != cli.ExitError || !strings.Contains(errOut, "NOT_FOUND") {
@@ -155,7 +155,7 @@ mode: enforce
 		t.Fatalf("rules export: %d %s %s", code, out, errOut)
 	}
 	rf := readJSON(t, file)
-	if rf["format"] != "policy-manager.rules/v1" || rf["combinator"] != "first-match" || len(rf["rules"].([]any)) != 2 {
+	if rf["format"] != "dastur.rules/v1" || rf["combinator"] != "first-match" || len(rf["rules"].([]any)) != 2 {
 		t.Fatalf("rules file: %v", rf)
 	}
 	if code, _, errOut := run(t, env, "rules", "export", "nothing"); code != cli.ExitError || !strings.Contains(errOut, "NOT_FOUND") {
@@ -187,9 +187,9 @@ mode: enforce
 	// Mistakes.
 	for name, content := range map[string]string{
 		"format":  `{"format":"other","rules":[{"id":"a"}]}`,
-		"empty":   `{"format":"policy-manager.rules/v1","rules":[]}`,
-		"no id":   `{"format":"policy-manager.rules/v1","rules":[{"when":"true"}]}`,
-		"unknown": `{"format":"policy-manager.rules/v1","rules":[{"id":"a"}],"extra":1}`,
+		"empty":   `{"format":"dastur.rules/v1","rules":[]}`,
+		"no id":   `{"format":"dastur.rules/v1","rules":[{"when":"true"}]}`,
+		"unknown": `{"format":"dastur.rules/v1","rules":[{"id":"a"}],"extra":1}`,
 		"text":    `nonsense`,
 	} {
 		if code, _, errOut := run(t, env, "rules", "import", "gate", write(t, dir, "bad-"+strings.ReplaceAll(name, " ", "-")+".json", content)); code != cli.ExitError || errOut == "" {
@@ -197,7 +197,7 @@ mode: enforce
 		}
 	}
 	// A rule that does not validate is saved into the draft and reported.
-	broken := write(t, dir, "broken.json", `{"format":"policy-manager.rules/v1","rules":[{"id":"oops","when":"input.nothing >","then":{"outcome":"HOLD"}}]}`)
+	broken := write(t, dir, "broken.json", `{"format":"dastur.rules/v1","rules":[{"id":"oops","when":"input.nothing >","then":{"outcome":"HOLD"}}]}`)
 	if code, out, _ := run(t, env, "rules", "import", "gate", broken); code != cli.ExitOK || !strings.Contains(out, "draft error:") {
 		t.Errorf("an invalid rule: %d %s", code, out)
 	}
@@ -226,7 +226,7 @@ func TestImportProfilesAndWarnings(t *testing.T) {
 		},
 		"authorMustSet": []any{map[string]any{"field": "default", "hint": "The queue.", "example": map[string]any{"outcome": "general"}}},
 	}
-	raw, _ := json.Marshal(map[string]any{"format": "policy-manager.export/v1", "policies": []any{}, "outcomeTypes": []any{},
+	raw, _ := json.Marshal(map[string]any{"format": "dastur.export/v1", "policies": []any{}, "outcomeTypes": []any{},
 		"profiles": []any{profile}, "namespaces": []any{map[string]any{"id": "pricing"}}, "environments": []any{"dev", "prod"}})
 	file := filepath.Join(dir, "f.json")
 	if err := os.WriteFile(file, raw, 0o600); err != nil {

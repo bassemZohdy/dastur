@@ -20,9 +20,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bassemZohdy/policy-manager/config"
-	"github.com/bassemZohdy/policy-manager/operator"
-	studio "github.com/bassemZohdy/policy-manager/studio-api"
+	"github.com/dastur-dev/dastur/config"
+	"github.com/dastur-dev/dastur/operator"
+	studio "github.com/dastur-dev/dastur/studio-api"
 )
 
 // cluster is a real kube-apiserver with a real etcd behind it, and
@@ -209,11 +209,11 @@ func (c *cluster) eventually(what, namespace, name string, ok func(operator.Poli
 // The operator and the manifests against Kubernetes itself. It runs where
 // the two binaries are named:
 //
-//	PM_TEST_KUBE_APISERVER=/path/to/kube-apiserver PM_TEST_ETCD=/path/to/etcd go test ./operator/ -run TestAgainstKubernetes
+//	DASTUR_TEST_KUBE_APISERVER=/path/to/kube-apiserver DASTUR_TEST_ETCD=/path/to/etcd go test ./operator/ -run TestAgainstKubernetes
 func TestAgainstKubernetes(t *testing.T) {
-	apiserver, etcd := os.Getenv("PM_TEST_KUBE_APISERVER"), os.Getenv("PM_TEST_ETCD")
+	apiserver, etcd := os.Getenv("DASTUR_TEST_KUBE_APISERVER"), os.Getenv("DASTUR_TEST_ETCD")
 	if apiserver == "" || etcd == "" {
-		t.Skip("PM_TEST_KUBE_APISERVER and PM_TEST_ETCD are not set: the operator is NOT tested against a real API server")
+		t.Skip("DASTUR_TEST_KUBE_APISERVER and DASTUR_TEST_ETCD are not set: the operator is NOT tested against a real API server")
 	}
 	c := startCluster(t, apiserver, etcd)
 
@@ -234,7 +234,7 @@ func TestAgainstKubernetes(t *testing.T) {
 	}
 
 	// The operator, as its service account, with the role of the manifest.
-	cfg, err := config.Load(config.Studio, config.Source{Env: []string{"PM_STUDIO_REGISTRY_STORE=memory", "PM_STUDIO_AUTH_TOKEN=" + studioToken, "PM_STUDIO_INTERFACES_LISTEN=127.0.0.1:0"}})
+	cfg, err := config.Load(config.Studio, config.Source{Env: []string{"DASTUR_STUDIO_REGISTRY_STORE=memory", "DASTUR_STUDIO_AUTH_TOKEN=" + studioToken, "DASTUR_STUDIO_INTERFACES_LISTEN=127.0.0.1:0"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -250,9 +250,9 @@ func TestAgainstKubernetes(t *testing.T) {
 	os.WriteFile(tokenFile, []byte(operatorToken), 0o600)
 	var logs bytes.Buffer
 	ocfg, err := config.Load(config.Operator, config.Source{Env: []string{
-		"PM_OPERATOR_STUDIO_URL=http://" + st.Addr(), "PM_OPERATOR_STUDIO_TOKEN=" + studioToken,
-		"PM_OPERATOR_KUBERNETES_API_SERVER=" + c.url, "PM_OPERATOR_KUBERNETES_TOKEN_FILE=" + tokenFile, "PM_OPERATOR_KUBERNETES_CA_FILE=" + c.ca,
-		"PM_OPERATOR_KUBERNETES_NAMESPACE=policies", "PM_OPERATOR_RESYNC=1s", "PM_OPERATOR_INTERFACES_LISTEN=127.0.0.1:0",
+		"DASTUR_OPERATOR_STUDIO_URL=http://" + st.Addr(), "DASTUR_OPERATOR_STUDIO_TOKEN=" + studioToken,
+		"DASTUR_OPERATOR_KUBERNETES_API_SERVER=" + c.url, "DASTUR_OPERATOR_KUBERNETES_TOKEN_FILE=" + tokenFile, "DASTUR_OPERATOR_KUBERNETES_CA_FILE=" + c.ca,
+		"DASTUR_OPERATOR_KUBERNETES_NAMESPACE=policies", "DASTUR_OPERATOR_RESYNC=1s", "DASTUR_OPERATOR_INTERFACES_LISTEN=127.0.0.1:0",
 	}})
 	if err != nil {
 		t.Fatal(err)

@@ -20,14 +20,14 @@ import (
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/structpb"
 
-	"github.com/bassemZohdy/policy-manager/core"
-	"github.com/bassemZohdy/policy-manager/core/service"
-	pb "github.com/bassemZohdy/policy-manager/spec/decisionpb"
+	"github.com/dastur-dev/dastur/core"
+	"github.com/dastur-dev/dastur/core/service"
+	pb "github.com/dastur-dev/dastur/spec/decisionpb"
 )
 
 // ErrorDomain is the domain of the google.rpc.ErrorInfo detail that
 // carries the error code of spec/error-model.yaml.
-const ErrorDomain = "policy-manager"
+const ErrorDomain = "dastur"
 
 var grpcCodes = map[string]codes.Code{
 	"INVALID_ARGUMENT": codes.InvalidArgument, "UNAUTHENTICATED": codes.Unauthenticated, "NOT_FOUND": codes.NotFound,

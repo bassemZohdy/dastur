@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bassemZohdy/policy-manager/config"
-	"github.com/bassemZohdy/policy-manager/core"
+	"github.com/dastur-dev/dastur/config"
+	"github.com/dastur-dev/dastur/core"
 )
 
 // Import and export of policies (TASK-031). The file is an envelope that
@@ -23,7 +23,7 @@ import (
 // drafts, which the usual validation, review and publish steps then take.
 
 // FormatExport is the value of "format" in an export file.
-const FormatExport = "policy-manager.export/v1"
+const FormatExport = "dastur.export/v1"
 
 // ActionImport is the audit action of a draft that an import created or
 // replaced.

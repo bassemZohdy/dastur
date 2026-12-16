@@ -17,11 +17,11 @@ import (
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
 
-	"github.com/bassemZohdy/policy-manager/config"
-	"github.com/bassemZohdy/policy-manager/core/authn/authntest"
-	"github.com/bassemZohdy/policy-manager/operator"
-	"github.com/bassemZohdy/policy-manager/spec"
-	studio "github.com/bassemZohdy/policy-manager/studio-api"
+	"github.com/dastur-dev/dastur/config"
+	"github.com/dastur-dev/dastur/core/authn/authntest"
+	"github.com/dastur-dev/dastur/operator"
+	"github.com/dastur-dev/dastur/spec"
+	studio "github.com/dastur-dev/dastur/studio-api"
 )
 
 const studioToken = "operator-test-token-0123456789abcdef"
@@ -74,7 +74,7 @@ type world struct {
 
 func start(t *testing.T, studioEnv []string, bearer string, operatorEnv ...string) *world {
 	t.Helper()
-	cfg, err := config.Load(config.Studio, config.Source{Env: append([]string{"PM_STUDIO_REGISTRY_STORE=memory", "PM_STUDIO_INTERFACES_LISTEN=127.0.0.1:0"}, studioEnv...)})
+	cfg, err := config.Load(config.Studio, config.Source{Env: append([]string{"DASTUR_STUDIO_REGISTRY_STORE=memory", "DASTUR_STUDIO_INTERFACES_LISTEN=127.0.0.1:0"}, studioEnv...)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,9 +107,9 @@ func startWith(t *testing.T, handler http.Handler, bearer string, operatorEnv ..
 		t.Fatal(err)
 	}
 	ocfg, err := config.Load(config.Operator, config.Source{Env: append([]string{
-		"PM_OPERATOR_STUDIO_URL=" + door.URL, "PM_OPERATOR_STUDIO_TOKEN=" + bearer,
-		"PM_OPERATOR_KUBERNETES_API_SERVER=" + w.api.srv.URL, "PM_OPERATOR_KUBERNETES_TOKEN_FILE=" + w.tokens, "PM_OPERATOR_KUBERNETES_CA_FILE=",
-		"PM_OPERATOR_RESYNC=1s", "PM_OPERATOR_INTERFACES_LISTEN=127.0.0.1:0",
+		"DASTUR_OPERATOR_STUDIO_URL=" + door.URL, "DASTUR_OPERATOR_STUDIO_TOKEN=" + bearer,
+		"DASTUR_OPERATOR_KUBERNETES_API_SERVER=" + w.api.srv.URL, "DASTUR_OPERATOR_KUBERNETES_TOKEN_FILE=" + w.tokens, "DASTUR_OPERATOR_KUBERNETES_CA_FILE=",
+		"DASTUR_OPERATOR_RESYNC=1s", "DASTUR_OPERATOR_INTERFACES_LISTEN=127.0.0.1:0",
 	}, operatorEnv...)})
 	if err != nil {
 		t.Fatal(err)
@@ -196,7 +196,7 @@ func ready(st operator.Status) string {
 }
 
 func TestOperator(t *testing.T) {
-	w := start(t, []string{"PM_STUDIO_AUTH_TOKEN=" + studioToken}, studioToken)
+	w := start(t, []string{"DASTUR_STUDIO_AUTH_TOKEN=" + studioToken}, studioToken)
 	audit := func() []any { return w.get("/v1/audit")["entries"].([]any) }
 
 	// The health listener: ready once the objects were listed.
@@ -394,7 +394,7 @@ func (w *world) eventuallyGone(namespace, name string) {
 
 // Objects that cannot be published at all are refused without asking Studio.
 func TestOperatorRefusesWhatIsNotAPolicy(t *testing.T) {
-	w := start(t, []string{"PM_STUDIO_AUTH_TOKEN=" + studioToken}, studioToken)
+	w := start(t, []string{"DASTUR_STUDIO_AUTH_TOKEN=" + studioToken}, studioToken)
 	// The CRD refuses these before the operator sees them.
 	for name, bad := range map[string]string{
 		"no document":         "tests: []\n",
@@ -430,8 +430,8 @@ func TestOperatorGoesThroughReview(t *testing.T) {
 	defer iss.Close()
 	bot := iss.Token("policy-operator", map[string]any{"roles": []any{"author", "publisher", "viewer"}})
 	reviewer := iss.Token("rae", map[string]any{"roles": []any{"reviewer"}})
-	w := start(t, []string{"PM_STUDIO_AUTH_MODE=oidc", "PM_STUDIO_AUTH_OIDC_ISSUER=" + iss.URL, "PM_STUDIO_AUTH_OIDC_AUDIENCE=" + audience, "PM_STUDIO_REVIEW_REQUIRED=true"}, bot,
-		"PM_OPERATOR_KUBERNETES_NAMESPACE=policies")
+	w := start(t, []string{"DASTUR_STUDIO_AUTH_MODE=oidc", "DASTUR_STUDIO_AUTH_OIDC_ISSUER=" + iss.URL, "DASTUR_STUDIO_AUTH_OIDC_AUDIENCE=" + audience, "DASTUR_STUDIO_REVIEW_REQUIRED=true"}, bot,
+		"DASTUR_OPERATOR_KUBERNETES_NAMESPACE=policies")
 
 	// An object outside the watched namespace is not the operator's business.
 	w.apply("elsewhere", "window", window("not-watched", 22))
@@ -664,7 +664,7 @@ func decode(t *testing.T, file string) []map[string]any {
 // policy that refers to one that is not there yet is refused, and a later
 // pass publishes it.
 func TestOperatorPublishesAReferenceOnceItsTargetExists(t *testing.T) {
-	w := start(t, []string{"PM_STUDIO_AUTH_TOKEN=" + studioToken}, studioToken)
+	w := start(t, []string{"DASTUR_STUDIO_AUTH_TOKEN=" + studioToken}, studioToken)
 	gate := `document:
   id: release-gate
   scope: { kind: deployment }

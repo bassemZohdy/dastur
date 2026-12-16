@@ -1,4 +1,4 @@
-package dev.bassem.policymanager;
+package dev.dastur;
 
 import java.io.ByteArrayOutputStream;
 import java.net.URI;
@@ -24,21 +24,21 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
 /**
- * Calls one Verdict, the decision runtime of Policy Manager, over its HTTP
+ * Calls one Verdict, the decision runtime of Dastur, over its HTTP
  * decision interface.
  *
  * <pre>{@code
- * Client pm = Client.builder("https://verdict.internal:8181").apiKey(key).build();
+ * Client client = Client.builder("https://verdict.internal:8181").apiKey(key).build();
  * try {
- *     Decision d = pm.decide("refund-approval", Map.of("amount", 40));
+ *     Decision d = client.decide("refund-approval", Map.of("amount", 40));
  *     if (d.is("APPROVE") && !d.advisory()) { ... }
- * } catch (PolicyManagerException e) {
+ * } catch (DasturException e) {
  *     // no decision: never treat this as a yes
  * }
  * }</pre>
  *
  * <p>A call returns a {@link Decision} only when the runtime sent one.
- * Everything else throws {@link PolicyManagerException}. Nothing is
+ * Everything else throws {@link DasturException}. Nothing is
  * retried, redirects are not followed, and by default no proxy is used:
  * the key and the input go to the address given and nowhere else.
  *
@@ -132,12 +132,12 @@ public final class Client {
     }
 
     /** One decision by the active version of the policy. */
-    public Decision decide(String policy, Map<String, ?> input) throws PolicyManagerException {
+    public Decision decide(String policy, Map<String, ?> input) throws DasturException {
         return decide(DecideRequest.of(policy, input));
     }
 
     /** One decision. Throws when there is none. */
-    public Decision decide(DecideRequest request) throws PolicyManagerException {
+    public Decision decide(DecideRequest request) throws DasturException {
         Objects.requireNonNull(request, "request");
         Answer a = post("/v1/decide", request.wire());
         return new Decision(a.document, a.status);
@@ -150,7 +150,7 @@ public final class Client {
      * <p>The result has one entry per request, in order. An entry holds a
      * decision or an error; an error of the call as a whole is thrown.
      */
-    public List<BatchResult> decideBatch(List<DecideRequest> requests) throws PolicyManagerException {
+    public List<BatchResult> decideBatch(List<DecideRequest> requests) throws DasturException {
         Objects.requireNonNull(requests, "requests");
         List<Object> wire = new ArrayList<>();
         for (DecideRequest r : requests) {
@@ -161,7 +161,7 @@ public final class Client {
         Answer a = post("/v1/decide/batch", body);
         Object results = a.document.get("results");
         if (!(results instanceof List) || ((List<?>) results).size() != wire.size()) {
-            throw new PolicyManagerException(PolicyManagerException.BAD_RESPONSE, "the answer does not have one result for each request", a.status);
+            throw new DasturException(DasturException.BAD_RESPONSE, "the answer does not have one result for each request", a.status);
         }
         List<BatchResult> out = new ArrayList<>();
         for (Object entry : (List<?>) results) {
@@ -170,14 +170,14 @@ public final class Client {
             if (output != null) {
                 try {
                     out.add(new BatchResult(new Decision(output, a.status), null));
-                } catch (PolicyManagerException e) {
+                } catch (DasturException e) {
                     out.add(new BatchResult(null, e));
                 }
             } else if (runtimeError(error) != null) {
-                out.add(new BatchResult(null, new PolicyManagerException(runtimeError(error), message(error), 0)));
+                out.add(new BatchResult(null, new DasturException(runtimeError(error), message(error), 0)));
             } else {
-                out.add(new BatchResult(null, new PolicyManagerException(
-                        PolicyManagerException.BAD_RESPONSE, "a result that is neither an output nor an error", a.status)));
+                out.add(new BatchResult(null, new DasturException(
+                        DasturException.BAD_RESPONSE, "a result that is neither an output nor an error", a.status)));
             }
         }
         return out;
@@ -204,12 +204,12 @@ public final class Client {
     }
 
     @SuppressWarnings("unchecked")
-    private Answer post(String path, Object body) throws PolicyManagerException {
+    private Answer post(String path, Object body) throws DasturException {
         String data;
         try {
             data = Json.write(body);
         } catch (Json.JsonException | ClassCastException e) {
-            throw new PolicyManagerException(PolicyManagerException.BAD_RESPONSE, "the request cannot be written as JSON: " + e.getMessage(), 0, e);
+            throw new DasturException(DasturException.BAD_RESPONSE, "the request cannot be written as JSON: " + e.getMessage(), 0, e);
         }
         HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(base + path))
                 .timeout(timeout)
@@ -226,19 +226,19 @@ public final class Client {
             response = pending.get(timeout.toNanos(), TimeUnit.NANOSECONDS);
         } catch (TimeoutException e) {
             pending.cancel(true);
-            throw new PolicyManagerException(PolicyManagerException.TRANSPORT, "the runtime did not answer: timeout", 0, e);
+            throw new DasturException(DasturException.TRANSPORT, "the runtime did not answer: timeout", 0, e);
         } catch (InterruptedException e) {
             pending.cancel(true);
             Thread.currentThread().interrupt();
-            throw new PolicyManagerException(PolicyManagerException.TRANSPORT, "the runtime did not answer: interrupted", 0, e);
+            throw new DasturException(DasturException.TRANSPORT, "the runtime did not answer: interrupted", 0, e);
         } catch (ExecutionException e) {
             Throwable cause = e.getCause() == null ? e : e.getCause();
             if (cause instanceof TooLarge) {
-                throw new PolicyManagerException(PolicyManagerException.BAD_RESPONSE, "the answer is larger than 16 MiB", ((TooLarge) cause).status, cause);
+                throw new DasturException(DasturException.BAD_RESPONSE, "the answer is larger than 16 MiB", ((TooLarge) cause).status, cause);
             }
             String why = cause instanceof java.net.http.HttpTimeoutException ? "timeout"
                     : cause.getClass().getSimpleName() + (cause.getMessage() == null ? "" : ": " + cause.getMessage());
-            throw new PolicyManagerException(PolicyManagerException.TRANSPORT, "the runtime did not answer: " + why, 0, cause);
+            throw new DasturException(DasturException.TRANSPORT, "the runtime did not answer: " + why, 0, cause);
         }
 
         int status = response.statusCode();
@@ -256,13 +256,13 @@ public final class Client {
         if (status != 200) {
             Object error = document instanceof Map ? ((Map<?, ?>) document).get("error") : null;
             if (runtimeError(error) != null) {
-                throw new PolicyManagerException(runtimeError(error), message(error), status);
+                throw new DasturException(runtimeError(error), message(error), status);
             }
-            throw new PolicyManagerException(PolicyManagerException.BAD_RESPONSE,
+            throw new DasturException(DasturException.BAD_RESPONSE,
                     "the answer is not an error of the runtime; is this the address of a Verdict?", status);
         }
         if (!(document instanceof Map)) {
-            throw new PolicyManagerException(PolicyManagerException.BAD_RESPONSE, "the answer is not a JSON object", status);
+            throw new DasturException(DasturException.BAD_RESPONSE, "the answer is not a JSON object", status);
         }
         return new Answer(status, (Map<String, Object>) document);
     }

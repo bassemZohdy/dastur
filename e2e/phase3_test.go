@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bassemZohdy/policy-manager/core/authn/authntest"
-	studio "github.com/bassemZohdy/policy-manager/studio-api"
-	"github.com/bassemZohdy/policy-manager/verdict"
+	"github.com/dastur-dev/dastur/core/authn/authntest"
+	studio "github.com/dastur-dev/dastur/studio-api"
+	"github.com/dastur-dev/dastur/verdict"
 )
 
 // The Phase 3 exit scenario, end to end, with people who can be told
@@ -29,9 +29,9 @@ func TestPhase3Exit(t *testing.T) {
 		t.Fatal(err)
 	}
 	st := startStudio(t, nil,
-		"PM_STUDIO_AUTH_MODE=oidc", "PM_STUDIO_AUTH_OIDC_ISSUER="+iss.URL, "PM_STUDIO_AUTH_OIDC_AUDIENCE="+audience,
-		"PM_STUDIO_ENVIRONMENTS=staging,prod", "PM_STUDIO_NAMESPACES_FILE="+namespaces, "PM_STUDIO_REVIEW_REQUIRED=true",
-		"PM_STUDIO_DECISIONS_ENABLED=true", "PM_STUDIO_DISTRIBUTION_ROLLOUT_INITIAL_SHARE=prod=50")
+		"DASTUR_STUDIO_AUTH_MODE=oidc", "DASTUR_STUDIO_AUTH_OIDC_ISSUER="+iss.URL, "DASTUR_STUDIO_AUTH_OIDC_AUDIENCE="+audience,
+		"DASTUR_STUDIO_ENVIRONMENTS=staging,prod", "DASTUR_STUDIO_NAMESPACES_FILE="+namespaces, "DASTUR_STUDIO_REVIEW_REQUIRED=true",
+		"DASTUR_STUDIO_DECISIONS_ENABLED=true", "DASTUR_STUDIO_DISTRIBUTION_ROLLOUT_INITIAL_SHARE=prod=50")
 	defer func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
@@ -108,8 +108,8 @@ func TestPhase3Exit(t *testing.T) {
 	reviewed("promoting version 1", "/v1/policies/"+id+"/promote", map[string]any{"version": 1, "environment": "prod"})
 
 	runtime := func(environment, instance string) *verdict.Runtime {
-		return startVerdict(t, studioURL+"/v1/bundles/latest", "PM_VERDICT_SYNC_ENVIRONMENT="+environment, "PM_VERDICT_SYNC_REPORT_INSTANCE_ID="+instance,
-			"PM_VERDICT_DECISION_LOG_SHIP_ENABLED=true", "PM_VERDICT_DECISION_LOG_SHIP_INTERVAL=100ms")
+		return startVerdict(t, studioURL+"/v1/bundles/latest", "DASTUR_VERDICT_SYNC_ENVIRONMENT="+environment, "DASTUR_VERDICT_SYNC_REPORT_INSTANCE_ID="+instance,
+			"DASTUR_VERDICT_DECISION_LOG_SHIP_ENABLED=true", "DASTUR_VERDICT_DECISION_LOG_SHIP_INTERVAL=100ms")
 	}
 	instance := func(from, to int) string {
 		for n := 0; ; n++ {

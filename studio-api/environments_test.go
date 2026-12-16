@@ -10,10 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bassemZohdy/policy-manager/config"
-	"github.com/bassemZohdy/policy-manager/core/bundle"
-	"github.com/bassemZohdy/policy-manager/core/registry"
-	"github.com/bassemZohdy/policy-manager/spec"
+	"github.com/dastur-dev/dastur/config"
+	"github.com/dastur-dev/dastur/core/bundle"
+	"github.com/dastur-dev/dastur/core/registry"
+	"github.com/dastur-dev/dastur/spec"
 )
 
 // publishExample creates the example policy and publishes its first
@@ -88,7 +88,7 @@ func bundleOf(t *testing.T, c client, environment string) envBundle {
 // moves the stored version, unchanged, to the next one.
 func TestEnvironmentsAndPromotion(t *testing.T) {
 	eachStore(t, func(t *testing.T, store Store) {
-		_, c := newStudio(t, store, "PM_STUDIO_ENVIRONMENTS=dev,staging,prod")
+		_, c := newStudio(t, store, "DASTUR_STUDIO_ENVIRONMENTS=dev,staging,prod")
 		id := publishExample(t, c, "guardrail-agent-tool.yaml")
 		other := publishExample(t, c, "authorization-records-access.yaml")
 
@@ -245,7 +245,7 @@ func TestSingleEnvironment(t *testing.T) {
 		t.Error("naming the only environment gives the same bundle")
 	}
 	for _, bad := range []string{"dev,,prod", "dev,dev", "Dev"} {
-		if _, err := newStudioErr(t, "PM_STUDIO_ENVIRONMENTS="+bad); err == nil {
+		if _, err := newStudioErr(t, "DASTUR_STUDIO_ENVIRONMENTS="+bad); err == nil {
 			t.Errorf("environments %q must stop startup", bad)
 		}
 	}
@@ -272,7 +272,7 @@ func TestRegistryFromBeforeEnvironments(t *testing.T) {
 		}); err != nil {
 			t.Fatal(err)
 		}
-		_, c := newStudio(t, store, "PM_STUDIO_ENVIRONMENTS=dev,prod")
+		_, c := newStudio(t, store, "DASTUR_STUDIO_ENVIRONMENTS=dev,prod")
 		b := bundleOf(t, c, "dev")
 		if b.status != 200 || b.versions["agent-tool-guardrail"] != 2 {
 			t.Fatalf("dev after the first start: %d %+v", b.status, b.versions)
@@ -286,7 +286,7 @@ func TestRegistryFromBeforeEnvironments(t *testing.T) {
 			t.Errorf("the initialization is recorded: %v", entries)
 		}
 		// A second start changes nothing.
-		_, c = newStudio(t, store, "PM_STUDIO_ENVIRONMENTS=dev,prod")
+		_, c = newStudio(t, store, "DASTUR_STUDIO_ENVIRONMENTS=dev,prod")
 		if again := bundleOf(t, c, "dev"); again.hash != b.hash {
 			t.Error("a second start must not rebuild the bundle")
 		}
@@ -386,7 +386,7 @@ func TestCustomProfiles(t *testing.T) {
 // newStudioErr builds a Studio from settings that may be invalid.
 func newStudioErr(t *testing.T, env ...string) (*Runtime, error) {
 	t.Helper()
-	cfg, err := config.Load(config.Studio, config.Source{Env: append([]string{"PM_STUDIO_REGISTRY_STORE=memory", "PM_STUDIO_AUTH_TOKEN=" + testToken, "PM_STUDIO_INTERFACES_LISTEN=127.0.0.1:0"}, env...)})
+	cfg, err := config.Load(config.Studio, config.Source{Env: append([]string{"DASTUR_STUDIO_REGISTRY_STORE=memory", "DASTUR_STUDIO_AUTH_TOKEN=" + testToken, "DASTUR_STUDIO_INTERFACES_LISTEN=127.0.0.1:0"}, env...)})
 	if err != nil {
 		return nil, err
 	}

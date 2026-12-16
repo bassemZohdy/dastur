@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bassemZohdy/policy-manager/core/authn/authntest"
+	"github.com/dastur-dev/dastur/core/authn/authntest"
 )
 
 // decisionRecord is a record as Verdict ships it. The test clock of a
@@ -41,7 +41,7 @@ func decisionIDs(m map[string]any) string {
 // removes those older than the retention.
 func TestDecisionStore(t *testing.T) {
 	eachStore(t, func(t *testing.T, store Store) {
-		rt, c := newStudio(t, store, "PM_STUDIO_DECISIONS_ENABLED=true", "PM_STUDIO_DECISIONS_RETENTION=1h", "PM_STUDIO_INTERFACES_BUNDLES_API_KEY="+bundleKey)
+		rt, c := newStudio(t, store, "DASTUR_STUDIO_DECISIONS_ENABLED=true", "DASTUR_STUDIO_DECISIONS_RETENTION=1h", "DASTUR_STUDIO_INTERFACES_BUNDLES_API_KEY="+bundleKey)
 		runtime := client{t: t, h: c.h, token: bundleKey}
 		shadow := decisionRecord("a-3", "2026-12-11T09:50:00.5Z", "fees", 2, "NOT_APPLICABLE", nil, map[string]any{
 			"shadow": true, "answered": map[string]any{"version": 1, "status": "FIRED", "outcome": "DENY", "differs": true}})
@@ -151,7 +151,7 @@ func TestDecisionStore(t *testing.T) {
 
 // A running Studio removes old records by itself.
 func TestDecisionRetentionRuns(t *testing.T) {
-	rt, c := newStudio(t, NewMemoryStore(), "PM_STUDIO_DECISIONS_ENABLED=true", "PM_STUDIO_DECISIONS_RETENTION=1m", "PM_STUDIO_INTERFACES_BUNDLES_API_KEY="+bundleKey)
+	rt, c := newStudio(t, NewMemoryStore(), "DASTUR_STUDIO_DECISIONS_ENABLED=true", "DASTUR_STUDIO_DECISIONS_RETENTION=1m", "DASTUR_STUDIO_INTERFACES_BUNDLES_API_KEY="+bundleKey)
 	if purgeInterval(time.Minute) != 6*time.Second || purgeInterval(time.Second) != time.Second || purgeInterval(30*24*time.Hour) != 10*time.Minute {
 		t.Fatalf("purge intervals: %v %v %v", purgeInterval(time.Minute), purgeInterval(time.Second), purgeInterval(30*24*time.Hour))
 	}
@@ -178,7 +178,7 @@ func TestDecisionRetentionRuns(t *testing.T) {
 
 // The decision store is off unless asked for.
 func TestDecisionStoreIsOffByDefault(t *testing.T) {
-	_, c := newStudio(t, NewMemoryStore(), "PM_STUDIO_INTERFACES_BUNDLES_API_KEY="+bundleKey)
+	_, c := newStudio(t, NewMemoryStore(), "DASTUR_STUDIO_INTERFACES_BUNDLES_API_KEY="+bundleKey)
 	runtime := client{t: t, h: c.h, token: bundleKey}
 	if s, m, _, _ := runtime.do("POST", "/v1/decisions", map[string]any{"records": []any{}}); s != 404 || code(m) != CodeDisabled {
 		t.Fatalf("store while off: %d %v", s, m)
@@ -196,8 +196,8 @@ func TestDecisionStoreIsOffByDefault(t *testing.T) {
 func TestDecisionsNeedTheAuditPermission(t *testing.T) {
 	iss := authntest.New(oidcAudience)
 	defer iss.Close()
-	_, c := newStudio(t, NewMemoryStore(), "PM_STUDIO_AUTH_MODE=oidc", "PM_STUDIO_AUTH_OIDC_ISSUER="+iss.URL, "PM_STUDIO_AUTH_OIDC_AUDIENCE="+oidcAudience,
-		withNamespaces(t), "PM_STUDIO_DECISIONS_ENABLED=true", "PM_STUDIO_INTERFACES_BUNDLES_API_KEY="+bundleKey)
+	_, c := newStudio(t, NewMemoryStore(), "DASTUR_STUDIO_AUTH_MODE=oidc", "DASTUR_STUDIO_AUTH_OIDC_ISSUER="+iss.URL, "DASTUR_STUDIO_AUTH_OIDC_AUDIENCE="+oidcAudience,
+		withNamespaces(t), "DASTUR_STUDIO_DECISIONS_ENABLED=true", "DASTUR_STUDIO_INTERFACES_BUNDLES_API_KEY="+bundleKey)
 	c.token = ""
 	doc := example(t, "guardrail-agent-tool.yaml")
 	delete(doc, "version")
@@ -240,7 +240,7 @@ func TestDecisionsNeedTheAuditPermission(t *testing.T) {
 // with live traffic.
 func TestReplayStoredInputs(t *testing.T) {
 	eachStore(t, func(t *testing.T, store Store) {
-		_, c := newStudio(t, store, "PM_STUDIO_DECISIONS_ENABLED=true", "PM_STUDIO_INTERFACES_BUNDLES_API_KEY="+bundleKey)
+		_, c := newStudio(t, store, "DASTUR_STUDIO_DECISIONS_ENABLED=true", "DASTUR_STUDIO_INTERFACES_BUNDLES_API_KEY="+bundleKey)
 		runtime := client{t: t, h: c.h, token: bundleKey}
 		doc := example(t, "guardrail-agent-tool.yaml")
 		delete(doc, "version")

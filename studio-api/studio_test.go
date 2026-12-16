@@ -20,34 +20,34 @@ import (
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
 
-	"github.com/bassemZohdy/policy-manager/config"
-	"github.com/bassemZohdy/policy-manager/core"
-	"github.com/bassemZohdy/policy-manager/core/bundle"
-	"github.com/bassemZohdy/policy-manager/core/conformance"
-	"github.com/bassemZohdy/policy-manager/core/registry"
-	"github.com/bassemZohdy/policy-manager/spec"
+	"github.com/dastur-dev/dastur/config"
+	"github.com/dastur-dev/dastur/core"
+	"github.com/dastur-dev/dastur/core/bundle"
+	"github.com/dastur-dev/dastur/core/conformance"
+	"github.com/dastur-dev/dastur/core/registry"
+	"github.com/dastur-dev/dastur/spec"
 )
 
 const testToken = "studio-token-0123456789abcdef"
 
 // stores returns the adapters of the Registry port to test: memory always,
-// PostgreSQL when PM_TEST_DATABASE_URL names a database to use.
+// PostgreSQL when DASTUR_TEST_DATABASE_URL names a database to use.
 func stores(t *testing.T) map[string]Store {
 	t.Helper()
 	out := map[string]Store{"memory": NewMemoryStore()}
-	if url := os.Getenv("PM_TEST_DATABASE_URL"); url != "" {
+	if url := os.Getenv("DASTUR_TEST_DATABASE_URL"); url != "" {
 		pg, err := OpenPostgres(context.Background(), url, 4)
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, table := range []string{"pm_drafts", "pm_bundles", "pm_audit", "pm_profiles", "pm_runtimes", "pm_reviews", "pm_decisions", "pm_rollouts", "pm_outcome_types", "pm_retired", "pm_settings"} {
+		for _, table := range []string{"dastur_drafts", "dastur_bundles", "dastur_audit", "dastur_profiles", "dastur_runtimes", "dastur_reviews", "dastur_decisions", "dastur_rollouts", "dastur_outcome_types", "dastur_retired", "dastur_settings"} {
 			if _, err := pg.db.Exec("TRUNCATE " + table); err != nil {
 				t.Fatal(err)
 			}
 		}
 		// Versions and deployments are immutable by trigger for rows;
 		// TRUNCATE is not a row change, and tests start clean with it.
-		if _, err := pg.db.Exec("TRUNCATE pm_deployments, pm_versions"); err != nil {
+		if _, err := pg.db.Exec("TRUNCATE dastur_deployments, dastur_versions"); err != nil {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() { pg.Close() })
@@ -108,7 +108,7 @@ func code(m map[string]any) string {
 
 func newStudio(t *testing.T, store Store, env ...string) (*Runtime, client) {
 	t.Helper()
-	base := []string{"PM_STUDIO_REGISTRY_STORE=memory", "PM_STUDIO_AUTH_TOKEN=" + testToken, "PM_STUDIO_INTERFACES_LISTEN=127.0.0.1:0"}
+	base := []string{"DASTUR_STUDIO_REGISTRY_STORE=memory", "DASTUR_STUDIO_AUTH_TOKEN=" + testToken, "DASTUR_STUDIO_INTERFACES_LISTEN=127.0.0.1:0"}
 	cfg, err := config.Load(config.Studio, config.Source{Env: append(base, env...)})
 	if err != nil {
 		t.Fatal(err)
@@ -365,7 +365,7 @@ template:
   onIndeterminate: error
   mode: enforce
 `), 0o600)
-	_, c := newStudio(t, NewMemoryStore(), "PM_STUDIO_PROFILES_DIR="+dir)
+	_, c := newStudio(t, NewMemoryStore(), "DASTUR_STUDIO_PROFILES_DIR="+dir)
 	s, m, _, raw := c.do("GET", "/v1/profiles", nil)
 	ps := m["profiles"].([]any)
 	if s != 200 || len(ps) != 4 {
@@ -398,7 +398,7 @@ template:
 }
 
 func TestAuthenticationAndSwitches(t *testing.T) {
-	_, c := newStudio(t, NewMemoryStore(), "PM_STUDIO_INTERFACES_BUNDLES_API_KEY=bundle-key-0123456789abcdef")
+	_, c := newStudio(t, NewMemoryStore(), "DASTUR_STUDIO_INTERFACES_BUNDLES_API_KEY=bundle-key-0123456789abcdef")
 	anon := client{t: t, h: c.h}
 	for _, path := range []string{"/v1/policies", "/v1/profiles", "/v1/policies/x/draft"} {
 		s, m, h, raw := anon.do("GET", path, nil)
@@ -449,33 +449,33 @@ func TestAuthenticationAndSwitches(t *testing.T) {
 	}
 
 	// Headless: no UI. Bundles only: no API.
-	_, headless := newStudio(t, NewMemoryStore(), "PM_STUDIO_INTERFACES_UI_ENABLED=false")
+	_, headless := newStudio(t, NewMemoryStore(), "DASTUR_STUDIO_INTERFACES_UI_ENABLED=false")
 	if s, m, _, _ := headless.do("GET", "/", nil); s != 404 || code(m) != "ENDPOINT_DISABLED" {
 		t.Errorf("UI switched off: %d %v", s, m)
 	}
 	if s, _, _, _ := headless.do("GET", "/v1/policies", nil); s != 200 {
 		t.Errorf("headless still serves the API: %d", s)
 	}
-	_, bundlesOnly := newStudio(t, NewMemoryStore(), "PM_STUDIO_INTERFACES_UI_ENABLED=false", "PM_STUDIO_INTERFACES_API_ENABLED=false")
+	_, bundlesOnly := newStudio(t, NewMemoryStore(), "DASTUR_STUDIO_INTERFACES_UI_ENABLED=false", "DASTUR_STUDIO_INTERFACES_API_ENABLED=false")
 	if s, m, _, _ := bundlesOnly.do("GET", "/v1/policies", nil); s != 404 || code(m) != "ENDPOINT_DISABLED" {
 		t.Errorf("API switched off: %d %v", s, m)
 	}
 	if s, m, _, _ := bundlesOnly.do("GET", "/v1/bundles/latest", nil); s != 404 || code(m) != "NOT_FOUND" {
 		t.Errorf("bundles still served: %d %v", s, m)
 	}
-	_, noBundles := newStudio(t, NewMemoryStore(), "PM_STUDIO_INTERFACES_BUNDLES_ENABLED=false")
+	_, noBundles := newStudio(t, NewMemoryStore(), "DASTUR_STUDIO_INTERFACES_BUNDLES_ENABLED=false")
 	if s, m, _, _ := noBundles.do("GET", "/v1/bundles/latest", nil); s != 404 || code(m) != "ENDPOINT_DISABLED" {
 		t.Errorf("bundle endpoint switched off: %d %v", s, m)
 	}
 	// Mode none needs no token.
-	_, open := newStudio(t, NewMemoryStore(), "PM_STUDIO_AUTH_MODE=none")
+	_, open := newStudio(t, NewMemoryStore(), "DASTUR_STUDIO_AUTH_MODE=none")
 	if s, _, _, _ := (client{t: t, h: open.h}).do("GET", "/v1/policies", nil); s != 200 {
 		t.Errorf("auth mode none: %d", s)
 	}
 }
 
 func TestLimits(t *testing.T) {
-	_, c := newStudio(t, NewMemoryStore(), "PM_STUDIO_LIMITS_MAX_POLICY_BYTES=1024", "PM_STUDIO_INTERFACES_MAX_REQUEST_BYTES=4096", "PM_STUDIO_LIMITS_MAX_RULES_PER_POLICY=1")
+	_, c := newStudio(t, NewMemoryStore(), "DASTUR_STUDIO_LIMITS_MAX_POLICY_BYTES=1024", "DASTUR_STUDIO_INTERFACES_MAX_REQUEST_BYTES=4096", "DASTUR_STUDIO_LIMITS_MAX_RULES_PER_POLICY=1")
 	big := map[string]any{"document": map[string]any{"id": "big", "description": strings.Repeat("x", 2000)}}
 	if s, m, _, _ := c.do("POST", "/v1/policies", big); s != 413 || code(m) != "REQUEST_TOO_LARGE" {
 		t.Errorf("a document over the policy limit: %d %v", s, m)
@@ -483,7 +483,7 @@ func TestLimits(t *testing.T) {
 	if s, m, _, _ := c.do("POST", "/v1/validate", map[string]any{"document": map[string]any{"id": "big", "description": strings.Repeat("x", 8000)}}); s != 413 || code(m) != "REQUEST_TOO_LARGE" {
 		t.Errorf("a body over the request limit: %d %v", s, m)
 	}
-	_, c = newStudio(t, NewMemoryStore(), "PM_STUDIO_LIMITS_MAX_RULES_PER_POLICY=1")
+	_, c = newStudio(t, NewMemoryStore(), "DASTUR_STUDIO_LIMITS_MAX_RULES_PER_POLICY=1")
 	_, m, _, raw := c.do("POST", "/v1/validate", map[string]any{"document": example(t, "guardrail-agent-tool.yaml")})
 	if m["valid"] != false || !strings.Contains(string(raw), "TOO_MANY_RULES") {
 		t.Errorf("the rule limit is a validation finding: %s", raw)
@@ -555,7 +555,7 @@ func TestStoreContract(t *testing.T) {
 			t.Fatal(err)
 		}
 		if pg, ok := s.(*PostgresStore); ok {
-			for _, q := range []string{`UPDATE pm_deployments SET version = 9`, `DELETE FROM pm_deployments`} {
+			for _, q := range []string{`UPDATE dastur_deployments SET version = 9`, `DELETE FROM dastur_deployments`} {
 				if _, err := pg.db.Exec(q); err == nil || !strings.Contains(err.Error(), "immutable") {
 					t.Errorf("%s must be refused by the database, got %v", q, err)
 				}
@@ -568,7 +568,7 @@ func TestStoreContract(t *testing.T) {
 		}
 		if pg, ok := s.(*PostgresStore); ok {
 			// The database itself refuses to change or delete a version.
-			for _, q := range []string{`UPDATE pm_versions SET document = '{}'`, `DELETE FROM pm_versions`} {
+			for _, q := range []string{`UPDATE dastur_versions SET document = '{}'`, `DELETE FROM dastur_versions`} {
 				if _, err := pg.db.Exec(q); err == nil || !strings.Contains(err.Error(), "immutable") {
 					t.Errorf("%s must be refused by the database, got %v", q, err)
 				}
@@ -987,7 +987,7 @@ func TestAuditLog(t *testing.T) {
 		}
 		// In PostgreSQL an entry cannot be changed or removed, even by a mistake in Studio.
 		if pg, ok := store.(*PostgresStore); ok {
-			for _, stmt := range []string{"UPDATE pm_audit SET actor = 'someone-else'", "DELETE FROM pm_audit"} {
+			for _, stmt := range []string{"UPDATE dastur_audit SET actor = 'someone-else'", "DELETE FROM dastur_audit"} {
 				if _, err := pg.db.Exec(stmt); err == nil || !strings.Contains(err.Error(), "immutable") {
 					t.Errorf("%s must be refused: %v", stmt, err)
 				}
@@ -998,7 +998,7 @@ func TestAuditLog(t *testing.T) {
 
 // Without authentication the actor is recorded as anonymous, not left out.
 func TestAuditActorWithoutAuthentication(t *testing.T) {
-	_, c := newStudio(t, NewMemoryStore(), "PM_STUDIO_AUTH_MODE=none")
+	_, c := newStudio(t, NewMemoryStore(), "DASTUR_STUDIO_AUTH_MODE=none")
 	c.token = ""
 	if s, _, _, raw := c.do("POST", "/v1/policies", map[string]any{"document": map[string]any{"id": "open"}}); s != 201 {
 		t.Fatalf("create: %d %s", s, raw)

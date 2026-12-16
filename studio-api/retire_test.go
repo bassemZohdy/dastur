@@ -9,7 +9,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/bassemZohdy/policy-manager/core/bundle"
+	"github.com/dastur-dev/dastur/core/bundle"
 )
 
 // policiesIn lists the policy ids a bundle holds.
@@ -47,7 +47,7 @@ func policiesIn(t *testing.T, raw []byte) []string {
 // it back, and a promotion does not.
 func TestRetirePolicy(t *testing.T) {
 	eachStore(t, func(t *testing.T, store Store) {
-		_, c := newStudio(t, store, "PM_STUDIO_ENVIRONMENTS=dev,prod")
+		_, c := newStudio(t, store, "DASTUR_STUDIO_ENVIRONMENTS=dev,prod")
 		publish := func(id string) {
 			t.Helper()
 			doc := example(t, "guardrail-agent-tool.yaml")

@@ -24,7 +24,7 @@ const shots = process.env.SCREENSHOT_DIR;
 
 execFileSync('go', ['build', '-o', bin, './studio-api/cmd/studio'], { cwd: repo, stdio: 'inherit' });
 const studio = spawn(bin, [], {
-  env: { PATH: process.env.PATH, PM_STUDIO_REGISTRY_STORE: 'memory', PM_STUDIO_AUTH_TOKEN: token, PM_STUDIO_INTERFACES_LISTEN: `127.0.0.1:${port}`, PM_STUDIO_LOG_LEVEL: 'warn', PM_STUDIO_DISTRIBUTION_ROLLOUT_INITIAL_SHARE: 'default=25' },
+  env: { PATH: process.env.PATH, DASTUR_STUDIO_REGISTRY_STORE: 'memory', DASTUR_STUDIO_AUTH_TOKEN: token, DASTUR_STUDIO_INTERFACES_LISTEN: `127.0.0.1:${port}`, DASTUR_STUDIO_LOG_LEVEL: 'warn', DASTUR_STUDIO_DISTRIBUTION_ROLLOUT_INITIAL_SHARE: 'default=25' },
   stdio: ['ignore', 'inherit', 'inherit'],
 });
 
@@ -127,10 +127,10 @@ try {
   await page.getByText('4 runtimes. All are up to date.').waitFor({ timeout: 15000 });
 
   // The policy shows version 1 as the active one again.
-  await page.getByRole('link', { name: /Policy Manager/ }).click();
+  await page.getByRole('link', { name: /Dastur/ }).click();
   await page.getByRole('navigation', { name: 'Policies' }).getByRole('link', { name: /email-guardrail/ }).click();
   await page.getByRole('tab', { name: 'History' }).click();
-  const active = await page.evaluate(async () => (await (await fetch('/v1/policies/email-guardrail', { headers: { Authorization: `Bearer ${sessionStorage.getItem('pm.studio.token')}` } })).json()).deployed);
+  const active = await page.evaluate(async () => (await (await fetch('/v1/policies/email-guardrail', { headers: { Authorization: `Bearer ${sessionStorage.getItem('dastur.studio.token')}` } })).json()).deployed);
   assert.deepEqual(active.map(d => d.version), [1], 'version 1 is active again');
   await page.getByText('Published version 2, for 25 percent of the runtimes at first').waitFor();
 

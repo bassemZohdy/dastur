@@ -13,9 +13,9 @@ import (
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
 
-	"github.com/bassemZohdy/policy-manager/core/engine"
-	"github.com/bassemZohdy/policy-manager/core/evaluator"
-	"github.com/bassemZohdy/policy-manager/spec"
+	"github.com/dastur-dev/dastur/core/engine"
+	"github.com/dastur-dev/dastur/core/evaluator"
+	"github.com/dastur-dev/dastur/spec"
 )
 
 // Issue is one finding of policy validation.
@@ -873,7 +873,7 @@ func compileSchema(doc map[string]any) (*jsonschema.Schema, error) {
 	// Self-contained schemas only: nothing is read from a file or a URL
 	// (spec/policy.md, "Input schema").
 	c.UseLoader(noLoader{})
-	const url = "urn:policy-manager:inline"
+	const url = "urn:dastur:inline"
 	if err := c.AddResource(url, doc); err != nil {
 		return nil, err
 	}

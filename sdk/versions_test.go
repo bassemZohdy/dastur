@@ -26,7 +26,7 @@ func TestVersionsScript(t *testing.T) {
 	declarations := []string{
 		"sdk/typescript/package.json",
 		"sdk/python/pyproject.toml",
-		"sdk/python/policy_manager/__init__.py",
+		"sdk/python/dastur/__init__.py",
 		"sdk/java/pom.xml",
 	}
 	dir := t.TempDir()

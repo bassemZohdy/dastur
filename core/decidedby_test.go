@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/bassemZohdy/policy-manager/core"
+	"github.com/dastur-dev/dastur/core"
 )
 
 // FR-5.6: an output names the rules its outcome comes from, so that the

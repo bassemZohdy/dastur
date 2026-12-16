@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bassemZohdy/policy-manager/core"
-	"github.com/bassemZohdy/policy-manager/core/evaluator"
+	"github.com/dastur-dev/dastur/core"
+	"github.com/dastur-dev/dastur/core/evaluator"
 )
 
 // fake is an evaluator whose behaviour a test sets while it runs.

@@ -15,11 +15,11 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 
-	"github.com/bassemZohdy/policy-manager/config"
-	"github.com/bassemZohdy/policy-manager/core"
-	"github.com/bassemZohdy/policy-manager/core/engine"
-	"github.com/bassemZohdy/policy-manager/core/evaluator"
-	"github.com/bassemZohdy/policy-manager/telemetry"
+	"github.com/dastur-dev/dastur/config"
+	"github.com/dastur-dev/dastur/core"
+	"github.com/dastur-dev/dastur/core/engine"
+	"github.com/dastur-dev/dastur/core/evaluator"
+	"github.com/dastur-dev/dastur/telemetry"
 )
 
 // Error codes of spec/error-model.yaml used by Studio.

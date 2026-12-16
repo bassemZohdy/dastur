@@ -16,12 +16,12 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/bassemZohdy/policy-manager/core"
-	"github.com/bassemZohdy/policy-manager/core/bundle"
-	"github.com/bassemZohdy/policy-manager/core/engine"
-	"github.com/bassemZohdy/policy-manager/core/evaluator"
-	"github.com/bassemZohdy/policy-manager/core/service"
-	"github.com/bassemZohdy/policy-manager/spec"
+	"github.com/dastur-dev/dastur/core"
+	"github.com/dastur-dev/dastur/core/bundle"
+	"github.com/dastur-dev/dastur/core/engine"
+	"github.com/dastur-dev/dastur/core/evaluator"
+	"github.com/dastur-dev/dastur/core/service"
+	"github.com/dastur-dev/dastur/spec"
 )
 
 // Target is something that answers decide requests.

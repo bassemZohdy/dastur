@@ -8,11 +8,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bassemZohdy/policy-manager/config"
-	"github.com/bassemZohdy/policy-manager/core/sign"
-	"github.com/bassemZohdy/policy-manager/mirror"
-	studio "github.com/bassemZohdy/policy-manager/studio-api"
-	"github.com/bassemZohdy/policy-manager/verdict"
+	"github.com/dastur-dev/dastur/config"
+	"github.com/dastur-dev/dastur/core/sign"
+	"github.com/dastur-dev/dastur/mirror"
+	studio "github.com/dastur-dev/dastur/studio-api"
+	"github.com/dastur-dev/dastur/verdict"
 )
 
 const mirrorKey = "e2e-mirror-key-0123456789ab"
@@ -20,8 +20,8 @@ const mirrorKey = "e2e-mirror-key-0123456789ab"
 func startMirror(t *testing.T, upstream string, env ...string) *mirror.Runtime {
 	t.Helper()
 	cfg, err := config.Load(config.Mirror, config.Source{Env: append([]string{
-		"PM_MIRROR_UPSTREAM_URL=" + upstream, "PM_MIRROR_UPSTREAM_API_KEY=" + bundleKey, "PM_MIRROR_UPSTREAM_INTERVAL=100ms", "PM_MIRROR_UPSTREAM_TIMEOUT=1s",
-		"PM_MIRROR_INTERFACES_LISTEN=127.0.0.1:0", "PM_MIRROR_INTERFACES_API_KEY=" + mirrorKey, "PM_MIRROR_INTERFACES_EVENTS_KEEP_ALIVE=1s",
+		"DASTUR_MIRROR_UPSTREAM_URL=" + upstream, "DASTUR_MIRROR_UPSTREAM_API_KEY=" + bundleKey, "DASTUR_MIRROR_UPSTREAM_INTERVAL=100ms", "DASTUR_MIRROR_UPSTREAM_TIMEOUT=1s",
+		"DASTUR_MIRROR_INTERFACES_LISTEN=127.0.0.1:0", "DASTUR_MIRROR_INTERFACES_API_KEY=" + mirrorKey, "DASTUR_MIRROR_INTERFACES_EVENTS_KEEP_ALIVE=1s",
 	}, env...)})
 	if err != nil {
 		t.Fatal(err)
@@ -52,8 +52,8 @@ func TestBundleMirror(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	st := startStudio(t, nil, "PM_STUDIO_ENVIRONMENTS=prod", "PM_STUDIO_SIGNING_PRIVATE_KEY="+private, "PM_STUDIO_DECISIONS_ENABLED=true",
-		"PM_STUDIO_DISTRIBUTION_PUSH_SSE_ENABLED=true", "PM_STUDIO_DISTRIBUTION_PUSH_SSE_KEEP_ALIVE=1s", "PM_STUDIO_DISTRIBUTION_ROLLOUT_INITIAL_SHARE=prod=50")
+	st := startStudio(t, nil, "DASTUR_STUDIO_ENVIRONMENTS=prod", "DASTUR_STUDIO_SIGNING_PRIVATE_KEY="+private, "DASTUR_STUDIO_DECISIONS_ENABLED=true",
+		"DASTUR_STUDIO_DISTRIBUTION_PUSH_SSE_ENABLED=true", "DASTUR_STUDIO_DISTRIBUTION_PUSH_SSE_KEEP_ALIVE=1s", "DASTUR_STUDIO_DISTRIBUTION_ROLLOUT_INITIAL_SHARE=prod=50")
 	stopped := false
 	stopStudio := func() {
 		if !stopped {
@@ -66,7 +66,7 @@ func TestBundleMirror(t *testing.T) {
 	defer stopStudio()
 	studioURL := "http://" + st.Addr()
 	cache := t.TempDir()
-	mr := startMirror(t, studioURL, "PM_MIRROR_ENVIRONMENTS=prod", "PM_MIRROR_UPSTREAM_TRUSTED_KEYS="+public, "PM_MIRROR_CACHE_DIR="+cache)
+	mr := startMirror(t, studioURL, "DASTUR_MIRROR_ENVIRONMENTS=prod", "DASTUR_MIRROR_UPSTREAM_TRUSTED_KEYS="+public, "DASTUR_MIRROR_CACHE_DIR="+cache)
 	mirrorURL := "http://" + mr.Addr()
 
 	instance := func(prefix string, from, to int) string {
@@ -79,7 +79,7 @@ func TestBundleMirror(t *testing.T) {
 	// A runtime of the region knows the mirror and nothing else.
 	behindMirror := func(base, id string, env ...string) *verdict.Runtime {
 		return startVerdict(t, base+"/v1/bundles/latest", append([]string{
-			"PM_VERDICT_SYNC_API_KEY=" + mirrorKey, "PM_VERDICT_SYNC_ENVIRONMENT=prod", "PM_VERDICT_SYNC_TRUSTED_KEYS=" + public, "PM_VERDICT_SYNC_REPORT_INSTANCE_ID=" + id,
+			"DASTUR_VERDICT_SYNC_API_KEY=" + mirrorKey, "DASTUR_VERDICT_SYNC_ENVIRONMENT=prod", "DASTUR_VERDICT_SYNC_TRUSTED_KEYS=" + public, "DASTUR_VERDICT_SYNC_REPORT_INSTANCE_ID=" + id,
 		}, env...)...)
 	}
 	decide := func(rt *verdict.Runtime) (version int, bundle string) {
@@ -111,13 +111,13 @@ func TestBundleMirror(t *testing.T) {
 	}
 
 	release(1)
-	direct := startVerdict(t, studioURL+"/v1/bundles/latest", "PM_VERDICT_SYNC_ENVIRONMENT=prod", "PM_VERDICT_SYNC_TRUSTED_KEYS="+public, "PM_VERDICT_SYNC_REPORT_INSTANCE_ID="+instance("direct", 50, 100))
+	direct := startVerdict(t, studioURL+"/v1/bundles/latest", "DASTUR_VERDICT_SYNC_ENVIRONMENT=prod", "DASTUR_VERDICT_SYNC_TRUSTED_KEYS="+public, "DASTUR_VERDICT_SYNC_REPORT_INSTANCE_ID="+instance("direct", 50, 100))
 	// One runtime of the region is notified and does not poll; it is in
 	// the half that gets a new bundle first. The other polls and is in
 	// the half that waits.
 	early, late := instance("early", 0, 50), instance("late", 50, 100)
-	notified := behindMirror(mirrorURL, early, "PM_VERDICT_SYNC_INTERVAL=1h", "PM_VERDICT_SYNC_PUSH_ENABLED=true", "PM_VERDICT_SYNC_PUSH_URL="+mirrorURL+"/v1/bundles/events",
-		"PM_VERDICT_DECISION_LOG_SHIP_ENABLED=true", "PM_VERDICT_DECISION_LOG_SHIP_URL="+mirrorURL+"/v1/decisions", "PM_VERDICT_DECISION_LOG_SHIP_INTERVAL=100ms")
+	notified := behindMirror(mirrorURL, early, "DASTUR_VERDICT_SYNC_INTERVAL=1h", "DASTUR_VERDICT_SYNC_PUSH_ENABLED=true", "DASTUR_VERDICT_SYNC_PUSH_URL="+mirrorURL+"/v1/bundles/events",
+		"DASTUR_VERDICT_DECISION_LOG_SHIP_ENABLED=true", "DASTUR_VERDICT_DECISION_LOG_SHIP_URL="+mirrorURL+"/v1/decisions", "DASTUR_VERDICT_DECISION_LOG_SHIP_INTERVAL=100ms")
 	polling := behindMirror(mirrorURL, late)
 
 	// The same signed bundle, from Studio and through the mirror.
@@ -209,7 +209,7 @@ func TestBundleMirror(t *testing.T) {
 
 	// The mirror itself restarts while Studio is away: it has the stable
 	// bundle on disk, with the signature the runtimes check.
-	again := startMirror(t, studioURL, "PM_MIRROR_ENVIRONMENTS=prod", "PM_MIRROR_UPSTREAM_TRUSTED_KEYS="+public, "PM_MIRROR_CACHE_DIR="+cache)
+	again := startMirror(t, studioURL, "DASTUR_MIRROR_ENVIRONMENTS=prod", "DASTUR_MIRROR_UPSTREAM_TRUSTED_KEYS="+public, "DASTUR_MIRROR_CACHE_DIR="+cache)
 	afterRestart := behindMirror("http://"+again.Addr(), instance("later", 50, 100))
 	if got := on("a runtime behind the restarted mirror", afterRestart, 1); got != first {
 		t.Errorf("the restarted mirror serves the saved bundle: %s, want %s", got, first)
@@ -232,13 +232,13 @@ func TestMirrorCannotForge(t *testing.T) {
 		s, _ := call(t, "GET", "http://"+careless.Addr()+"/readyz", "", nil)
 		return s == 200
 	})
-	rt := startVerdict(t, "http://"+careless.Addr()+"/v1/bundles/latest", "PM_VERDICT_SYNC_API_KEY="+mirrorKey, "PM_VERDICT_SYNC_TRUSTED_KEYS="+public)
+	rt := startVerdict(t, "http://"+careless.Addr()+"/v1/bundles/latest", "DASTUR_VERDICT_SYNC_API_KEY="+mirrorKey, "DASTUR_VERDICT_SYNC_TRUSTED_KEYS="+public)
 	time.Sleep(500 * time.Millisecond) // five polls
 	if s, m := call(t, "POST", "http://"+rt.Addr(verdict.InterfaceHTTP)+"/v1/decide", "", map[string]any{"policy": "agent-tool-guardrail", "input": map[string]any{"tool": "search"}}); s != 503 || !strings.Contains(fmt.Sprint(m), "NO_BUNDLE") {
 		t.Fatalf("a runtime that verifies signatures takes nothing unsigned from a mirror: %d %v", s, m)
 	}
 	// A mirror that verifies does not even keep it.
-	careful := startMirror(t, "http://"+other.Addr(), "PM_MIRROR_UPSTREAM_TRUSTED_KEYS="+public)
+	careful := startMirror(t, "http://"+other.Addr(), "DASTUR_MIRROR_UPSTREAM_TRUSTED_KEYS="+public)
 	time.Sleep(500 * time.Millisecond)
 	if s, m := call(t, "GET", "http://"+careful.Addr()+"/readyz", "", nil); s != 503 {
 		t.Errorf("a mirror with trusted keys keeps no unsigned bundle: %d %v", s, m)

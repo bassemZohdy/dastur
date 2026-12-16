@@ -10,10 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bassemZohdy/policy-manager/cli"
-	"github.com/bassemZohdy/policy-manager/core/authn/authntest"
-	"github.com/bassemZohdy/policy-manager/spec"
-	"github.com/bassemZohdy/policy-manager/verdict"
+	"github.com/dastur-dev/dastur/cli"
+	"github.com/dastur-dev/dastur/core/authn/authntest"
+	"github.com/dastur-dev/dastur/spec"
+	"github.com/dastur-dev/dastur/verdict"
 )
 
 // FR-6.7: a directory of policy files is brought into Studio by one
@@ -24,7 +24,7 @@ func TestGitOpsSyncGoesThroughReview(t *testing.T) {
 	iss := authntest.New(audience)
 	defer iss.Close()
 	st := startStudio(t, nil,
-		"PM_STUDIO_AUTH_MODE=oidc", "PM_STUDIO_AUTH_OIDC_ISSUER="+iss.URL, "PM_STUDIO_AUTH_OIDC_AUDIENCE="+audience, "PM_STUDIO_REVIEW_REQUIRED=true")
+		"DASTUR_STUDIO_AUTH_MODE=oidc", "DASTUR_STUDIO_AUTH_OIDC_ISSUER="+iss.URL, "DASTUR_STUDIO_AUTH_OIDC_AUDIENCE="+audience, "DASTUR_STUDIO_REVIEW_REQUIRED=true")
 	defer func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()

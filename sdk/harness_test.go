@@ -12,10 +12,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bassemZohdy/policy-manager/config"
-	"github.com/bassemZohdy/policy-manager/core/bundle"
-	"github.com/bassemZohdy/policy-manager/core/conformance"
-	"github.com/bassemZohdy/policy-manager/verdict"
+	"github.com/dastur-dev/dastur/config"
+	"github.com/dastur-dev/dastur/core/bundle"
+	"github.com/dastur-dev/dastur/core/conformance"
+	"github.com/dastur-dev/dastur/verdict"
 )
 
 const apiKey = "sdk-harness-key-0123456789ab"
@@ -35,11 +35,11 @@ var sdks = []sdkUnderTest{
 	{name: "java", dir: "java", command: []string{"bash", "driver.sh"}, needs: "javac"},
 }
 
-// required says which SDKs must run. Without PM_SDK_REQUIRE an SDK whose
+// required says which SDKs must run. Without DASTUR_SDK_REQUIRE an SDK whose
 // toolchain is not installed is skipped, and the test says so; CI sets
 // the variable, so that nothing is skipped there unnoticed.
 func required(name string) bool {
-	list := os.Getenv("PM_SDK_REQUIRE")
+	list := os.Getenv("DASTUR_SDK_REQUIRE")
 	if list == "all" {
 		return true
 	}
@@ -63,7 +63,7 @@ func startDriver(t *testing.T, s sdkUnderTest, baseURL string) *driver {
 	t.Helper()
 	cmd := exec.Command(s.command[0], s.command[1:]...)
 	cmd.Dir = s.dir
-	cmd.Env = append(os.Environ(), "PM_SDK_BASE_URL="+baseURL, "PM_SDK_API_KEY="+apiKey)
+	cmd.Env = append(os.Environ(), "DASTUR_SDK_BASE_URL="+baseURL, "DASTUR_SDK_API_KEY="+apiKey)
 	cmd.Stderr = os.Stderr
 	in, err := cmd.StdinPipe()
 	if err != nil {
@@ -207,11 +207,11 @@ func (t *target) Decide(request any) (map[string]any, string, error) {
 func startVerdict(t *testing.T) (*verdict.Runtime, *verdict.MemorySource) {
 	t.Helper()
 	cfg, err := config.Load(config.Verdict, config.Source{Env: []string{
-		"PM_VERDICT_SYNC_URL=http://unused.invalid/v1/bundles/latest", "PM_VERDICT_SYNC_INTERVAL=1h",
-		"PM_VERDICT_SYNC_ALLOW_UNSIGNED=true",
-		"PM_VERDICT_INTERFACES_HTTP_LISTEN=127.0.0.1:0", "PM_VERDICT_INTERFACES_MANAGEMENT_LISTEN=127.0.0.1:0",
-		"PM_VERDICT_INTERFACES_HTTP_AUTH_MODE=apiKey", "PM_VERDICT_INTERFACES_HTTP_AUTH_API_KEY=" + apiKey,
-		"PM_VERDICT_INTERFACES_HTTP_ENDPOINTS_BATCH=true", "PM_VERDICT_DECISION_LOG_SINK=discard",
+		"DASTUR_VERDICT_SYNC_URL=http://unused.invalid/v1/bundles/latest", "DASTUR_VERDICT_SYNC_INTERVAL=1h",
+		"DASTUR_VERDICT_SYNC_ALLOW_UNSIGNED=true",
+		"DASTUR_VERDICT_INTERFACES_HTTP_LISTEN=127.0.0.1:0", "DASTUR_VERDICT_INTERFACES_MANAGEMENT_LISTEN=127.0.0.1:0",
+		"DASTUR_VERDICT_INTERFACES_HTTP_AUTH_MODE=apiKey", "DASTUR_VERDICT_INTERFACES_HTTP_AUTH_API_KEY=" + apiKey,
+		"DASTUR_VERDICT_INTERFACES_HTTP_ENDPOINTS_BATCH=true", "DASTUR_VERDICT_DECISION_LOG_SINK=discard",
 	}})
 	if err != nil {
 		t.Fatal(err)
@@ -246,7 +246,7 @@ func TestSDKConformance(t *testing.T) {
 		t.Run(s.name, func(t *testing.T) {
 			if _, err := exec.LookPath(s.needs); err != nil {
 				if required(s.name) {
-					t.Fatalf("the %s SDK must be tested (PM_SDK_REQUIRE) and %s is not installed", s.name, s.needs)
+					t.Fatalf("the %s SDK must be tested (DASTUR_SDK_REQUIRE) and %s is not installed", s.name, s.needs)
 				}
 				t.Skipf("%s is not installed: the %s SDK is NOT tested", s.needs, s.name)
 			}

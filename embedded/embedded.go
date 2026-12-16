@@ -1,4 +1,4 @@
-// Package embedded is Policy Manager as a library (FR-4.11): a Go program
+// Package embedded is Dastur as a library (FR-4.11): a Go program
 // loads a bundle and asks for decisions with function calls, without a
 // Verdict process and without a listener.
 //
@@ -29,13 +29,13 @@ import (
 	"os"
 	"time"
 
-	"github.com/bassemZohdy/policy-manager/core"
-	"github.com/bassemZohdy/policy-manager/core/bundle"
-	"github.com/bassemZohdy/policy-manager/core/engine"
-	"github.com/bassemZohdy/policy-manager/core/evaluator"
-	"github.com/bassemZohdy/policy-manager/core/registry"
-	"github.com/bassemZohdy/policy-manager/core/service"
-	"github.com/bassemZohdy/policy-manager/core/sign"
+	"github.com/dastur-dev/dastur/core"
+	"github.com/dastur-dev/dastur/core/bundle"
+	"github.com/dastur-dev/dastur/core/engine"
+	"github.com/dastur-dev/dastur/core/evaluator"
+	"github.com/dastur-dev/dastur/core/registry"
+	"github.com/dastur-dev/dastur/core/service"
+	"github.com/dastur-dev/dastur/core/sign"
 )
 
 // Options configure a Manager. The zero value works: it checks no

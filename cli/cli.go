@@ -1,4 +1,4 @@
-// Package cli is the Policy Manager command line (FR-6.1). It validates and
+// Package cli is the Dastur command line (FR-6.1). It validates and
 // tests policy files with the same Core that Studio and Verdict run, so a
 // file that passes here passes there, and it publishes through the Studio
 // API.
@@ -17,11 +17,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bassemZohdy/policy-manager/core"
-	"github.com/bassemZohdy/policy-manager/core/engine"
-	"github.com/bassemZohdy/policy-manager/core/registry"
-	"github.com/bassemZohdy/policy-manager/core/sign"
-	"github.com/bassemZohdy/policy-manager/studioclient"
+	"github.com/dastur-dev/dastur/core"
+	"github.com/dastur-dev/dastur/core/engine"
+	"github.com/dastur-dev/dastur/core/registry"
+	"github.com/dastur-dev/dastur/core/sign"
+	"github.com/dastur-dev/dastur/studioclient"
 )
 
 // Exit codes. They are part of the interface: CI scripts branch on them.
@@ -38,21 +38,21 @@ const (
 	EnvStudioToken = "POLICY_STUDIO_TOKEN"
 )
 
-const usage = `pm validates, tests, compares and publishes policy files.
+const usage = `dastur validates, tests, compares and publishes policy files.
 
 Usage:
-  pm validate [--json] FILE...
-  pm test     [--json] [--tests FILE] POLICY
-  pm diff     [--json] OLD NEW
-  pm publish  [--tests FILE] [--note TEXT] [--studio URL] POLICY
-  pm sync     [--dry-run] [--prune] [--note TEXT] [--json] [--studio URL] DIRECTORY
-  pm promote  --policy ID --version N --to ENVIRONMENT [--studio URL]
-  pm export   [-o FILE] [--studio URL] [ID...]
-  pm import   [--on-existing fail|skip|replace] [--dry-run] [--json] [--studio URL] FILE
-  pm rules export [-o FILE] [--studio URL] POLICY
-  pm rules import [--replace] [--studio URL] POLICY FILE
-  pm keygen   --out FILE
-  pm version
+  dastur validate [--json] FILE...
+  dastur test     [--json] [--tests FILE] POLICY
+  dastur diff     [--json] OLD NEW
+  dastur publish  [--tests FILE] [--note TEXT] [--studio URL] POLICY
+  dastur sync     [--dry-run] [--prune] [--note TEXT] [--json] [--studio URL] DIRECTORY
+  dastur promote  --policy ID --version N --to ENVIRONMENT [--studio URL]
+  dastur export   [-o FILE] [--studio URL] [ID...]
+  dastur import   [--on-existing fail|skip|replace] [--dry-run] [--json] [--studio URL] FILE
+  dastur rules export [-o FILE] [--studio URL] POLICY
+  dastur rules import [--replace] [--studio URL] POLICY FILE
+  dastur keygen   --out FILE
+  dastur version
 
 A policy file is YAML or JSON. The test cases of policy.yaml are read from
 policy.tests.yaml beside it unless --tests names another file.
@@ -114,17 +114,17 @@ func Run(args []string, stdout, stderr io.Writer, env func(string) string) int {
 	a := &app{out: stdout, err: stderr, env: env, http: &http.Client{Timeout: 30 * time.Second}}
 	commands := map[string]func([]string) error{
 		"validate": a.validate, "test": a.test, "diff": a.diff, "publish": a.publish, "sync": a.sync, "promote": a.promote, "export": a.export, "import": a.importCmd, "rules": a.rules, "keygen": a.keygen,
-		"version": func([]string) error { fmt.Fprintln(stdout, "pm", Version); return nil },
+		"version": func([]string) error { fmt.Fprintln(stdout, "dastur", Version); return nil },
 	}
 	cmd, ok := commands[args[0]]
 	if !ok {
-		fmt.Fprintf(stderr, "pm: unknown command %q\n\n%s", args[0], usage)
+		fmt.Fprintf(stderr, "dastur: unknown command %q\n\n%s", args[0], usage)
 		return ExitError
 	}
 	if args[0] != "version" && args[0] != "keygen" {
 		reg, err := registry.Default()
 		if err != nil {
-			fmt.Fprintf(stderr, "pm: %v\n", err)
+			fmt.Fprintf(stderr, "dastur: %v\n", err)
 			return ExitError
 		}
 		a.engines = reg
@@ -137,11 +137,11 @@ func Run(args []string, stdout, stderr io.Writer, env func(string) string) int {
 	case errors.Is(err, errFailed):
 		return ExitFailed
 	case errors.As(err, &ue):
-		fmt.Fprintf(stderr, "pm %s: %s\nRun 'pm help' for usage.\n", args[0], ue.msg)
+		fmt.Fprintf(stderr, "dastur %s: %s\nRun 'dastur help' for usage.\n", args[0], ue.msg)
 	case errors.Is(err, flag.ErrHelp):
 		return ExitOK
 	default:
-		fmt.Fprintf(stderr, "pm %s: %v\n", args[0], err)
+		fmt.Fprintf(stderr, "dastur %s: %v\n", args[0], err)
 	}
 	return ExitError
 }
@@ -150,7 +150,7 @@ func Run(args []string, stdout, stderr io.Writer, env func(string) string) int {
 var Version = "dev"
 
 func (a *app) flags(name string) *flag.FlagSet {
-	fs := flag.NewFlagSet("pm "+name, flag.ContinueOnError)
+	fs := flag.NewFlagSet("dastur "+name, flag.ContinueOnError)
 	fs.SetOutput(a.err)
 	return fs
 }
@@ -542,8 +542,8 @@ func (a *app) keygen(args []string) error {
 	if err := f.Close(); err != nil {
 		return err
 	}
-	fmt.Fprintf(a.out, "Private key written to %s. Give it to Studio: PM_STUDIO_SIGNING_PRIVATE_KEY_FILE=%s\n", *out, *out)
-	fmt.Fprintf(a.out, "Public key, for every Verdict: PM_VERDICT_SYNC_TRUSTED_KEYS=%s\n", public)
+	fmt.Fprintf(a.out, "Private key written to %s. Give it to Studio: DASTUR_STUDIO_SIGNING_PRIVATE_KEY_FILE=%s\n", *out, *out)
+	fmt.Fprintf(a.out, "Public key, for every Verdict: DASTUR_VERDICT_SYNC_TRUSTED_KEYS=%s\n", public)
 	return nil
 }
 

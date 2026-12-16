@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bassemZohdy/policy-manager/config"
-	studio "github.com/bassemZohdy/policy-manager/studio-api"
-	"github.com/bassemZohdy/policy-manager/verdict"
+	"github.com/dastur-dev/dastur/config"
+	studio "github.com/dastur-dev/dastur/studio-api"
+	"github.com/dastur-dev/dastur/verdict"
 )
 
 // FR-4.9, ADR-023, end to end: a new version of a policy is published in
@@ -21,9 +21,9 @@ func TestShadowThenEnforce(t *testing.T) {
 	studioURL := "http://" + st.Addr()
 
 	cfg, err := config.Load(config.Verdict, config.Source{Env: []string{
-		"PM_VERDICT_SYNC_URL=" + studioURL + "/v1/bundles/latest", "PM_VERDICT_SYNC_API_KEY=" + bundleKey, "PM_VERDICT_SYNC_INTERVAL=100ms",
-		"PM_VERDICT_SYNC_ALLOW_UNSIGNED=true",
-		"PM_VERDICT_INTERFACES_HTTP_LISTEN=127.0.0.1:0", "PM_VERDICT_INTERFACES_MANAGEMENT_LISTEN=127.0.0.1:0",
+		"DASTUR_VERDICT_SYNC_URL=" + studioURL + "/v1/bundles/latest", "DASTUR_VERDICT_SYNC_API_KEY=" + bundleKey, "DASTUR_VERDICT_SYNC_INTERVAL=100ms",
+		"DASTUR_VERDICT_SYNC_ALLOW_UNSIGNED=true",
+		"DASTUR_VERDICT_INTERFACES_HTTP_LISTEN=127.0.0.1:0", "DASTUR_VERDICT_INTERFACES_MANAGEMENT_LISTEN=127.0.0.1:0",
 	}})
 	if err != nil {
 		t.Fatal(err)

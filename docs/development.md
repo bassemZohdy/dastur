@@ -1,6 +1,6 @@
 # Working on the project
 
-Run `bash .todo/check.sh` from the repository root: backlog lint, all Go tests, the SDKs' own tests and spec validation. Set `PM_TEST_DATABASE_URL` to a scratch PostgreSQL database to include the PostgreSQL adapter of the Registry; without it those tests are skipped. Narrower runs:
+Run `bash .todo/check.sh` from the repository root: backlog lint, all Go tests, the SDKs' own tests and spec validation. Set `DASTUR_TEST_DATABASE_URL` to a scratch PostgreSQL database to include the PostgreSQL adapter of the Registry; without it those tests are skipped. Narrower runs:
 
 ```
 go test ./core/conformance/ -v         # both vector layers on the built-in engines
@@ -8,14 +8,14 @@ go test ./verdict/ -v                  # Verdict, including vectors through HTTP
 go test ./studio-api/ -v               # Studio, including vectors through the test run
 go test ./e2e/ ./deploy/... -v         # the components together, and the demo
 go run ./config/cmd/configdoc          # regenerate docs/configuration.md
-go run ./bench/cmd/pmbench -h          # the benchmark (bench/README.md)
+go run ./bench/cmd/dasturbench -h          # the benchmark (bench/README.md)
 ```
 
 **UI.** `cd studio-ui && npm ci && npm run check`. After changing anything under `studio-ui/src`, run `npm run build` and commit `studio-api/ui/dist` with it; CI fails when they differ. `npm run e2e` drives a real Studio in Chromium and needs Playwright (see `studio-ui/README.md`).
 
 **Generated code.** `spec/decisionpb` is generated with `protoc` 29.3 and the Go plugins; the command is at the top of `spec/decision-api.proto`. `docs/configuration.md` is generated from the configuration schema and is not edited by hand. The diagrams are drawn from `docs/diagrams/*.archgram.yaml` ([diagrams/README.md](diagrams/README.md)).
 
-**The demo without Docker.** Build `studio`, `verdict` and `pmdemo`, start Studio with `PM_STUDIO_REGISTRY_STORE=memory` and a token, start Verdict against it with the settings of `deploy/compose.yaml`, then run `pmdemo seed` and `pmdemo try`.
+**The demo without Docker.** Build `studio`, `verdict` and `pmdemo`, start Studio with `DASTUR_STUDIO_REGISTRY_STORE=memory` and a token, start Verdict against it with the settings of `deploy/compose.yaml`, then run `pmdemo seed` and `pmdemo try`.
 
 **Backlog.** Add a task to `TODO.md` before working on it; the lint in `.todo/todo-lint.sh` keeps the tree valid, and a finished task becomes a line of `CHANGELOG.md`.
 

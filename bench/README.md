@@ -3,7 +3,7 @@
 | Path | What it is |
 | --- | --- |
 | [`BASELINE.md`](BASELINE.md) | The measured Phase 1 baseline against the targets of README section 5.10 |
-| `bench.go`, `analytics.go`, `examples.go`, `cmd/pmbench` | The benchmark harness that produced it |
+| `bench.go`, `analytics.go`, `examples.go`, `cmd/dasturbench` | The benchmark harness that produced it |
 | [`run-round3.sh`](run-round3.sh) | Round 3 on a dedicated runner: analytics over 1,000,000 decision records and rule indexing with the example policies |
 | [`language-spike.md`](language-spike.md), `spike/` | The condition-language comparison behind ADR-009 |
 | [`cedar-spike.md`](cedar-spike.md), `cedar-spike/` | The cedar-go maturity and conformance spike behind ADR-017 |
@@ -13,7 +13,7 @@
 From the repository root:
 
 ```bash
-go run ./bench/cmd/pmbench -duration 10s -hardware "name the machine here" > tables.md
+go run ./bench/cmd/dasturbench -duration 10s -hardware "name the machine here" > tables.md
 ```
 
 It prints the three result tables as Markdown and exits with status 1 when a
@@ -56,7 +56,7 @@ Those numbers mean nothing; only a run on named hardware goes in
 
 | Scenario | What it does |
 | --- | --- |
-| `analytics` | Seeds `-records` decision records (default 1,000,000) into the PostgreSQL store when `PM_BENCH_DATABASE_URL` is set, else the memory store (which keeps 100,000 at most), and times `GET /v1/policies/{id}/analytics` over several windows and the 50,000-record read cap, `-reps` times each. Reports p50, p99, and the rows read. |
+| `analytics` | Seeds `-records` decision records (default 1,000,000) into the PostgreSQL store when `DASTUR_BENCH_DATABASE_URL` is set, else the memory store (which keeps 100,000 at most), and times `GET /v1/policies/{id}/analytics` over several windows and the 50,000-record read cap, `-reps` times each. Reports p50, p99, and the rows read. |
 | `examples` | Loads every policy of `-examples-dir` with its test inputs, decides with and without the rule index, and reports ns per decision and per rule traced. Scales each policy that can be scaled to `-examples-rules` rules by cloning rules with distinct ids and constants. Exits 1 if indexed and scanned answers differ. |
 
 `run-round3.sh` runs both with the defaults and writes the tables to a folder.

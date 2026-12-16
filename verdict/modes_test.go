@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bassemZohdy/policy-manager/core"
+	"github.com/dastur-dev/dastur/core"
 )
 
 // exactRecords waits until the sink holds n records and returns them.
@@ -28,7 +28,7 @@ func exactRecords(t *testing.T, sink *MemorySink, n int) []Record {
 // and the caller's answer does not change. The same through HTTP, gRPC and
 // a batch.
 func TestShadowVersionIsLoggedAndGivesNoVerdict(t *testing.T) {
-	rt, src, sink := start(t, "PM_VERDICT_INTERFACES_GRPC_ENABLED=true", "PM_VERDICT_INTERFACES_HTTP_ENDPOINTS_BATCH=true", "PM_VERDICT_INTERFACES_GRPC_ENDPOINTS_BATCH=true")
+	rt, src, sink := start(t, "DASTUR_VERDICT_INTERFACES_GRPC_ENABLED=true", "DASTUR_VERDICT_INTERFACES_HTTP_ENDPOINTS_BATCH=true", "DASTUR_VERDICT_INTERFACES_GRPC_ENDPOINTS_BATCH=true")
 	enforcing := examplePolicy(t, "guardrail-agent-tool.yaml", 1)
 	// The candidate allows external email: the first rule is gone.
 	candidate := examplePolicy(t, "guardrail-agent-tool.yaml", 2)
@@ -103,7 +103,7 @@ func TestShadowVersionIsLoggedAndGivesNoVerdict(t *testing.T) {
 // it gives no verdict, and the log holds what it would have said. Also on
 // the second built-in engine.
 func TestShadowOnlyPolicy(t *testing.T) {
-	rt, src, sink := start(t, "PM_VERDICT_INTERFACES_GRPC_ENABLED=true")
+	rt, src, sink := start(t, "DASTUR_VERDICT_INTERFACES_GRPC_ENABLED=true")
 	scripted := map[string]any{
 		"id": "scripted-candidate", "version": 1, "scope": map[string]any{"kind": "test"}, "inputSchema": map[string]any{"type": "object"},
 		"language":    "scripted@1",
@@ -153,7 +153,7 @@ func TestShadowOnlyPolicy(t *testing.T) {
 // An advisory policy answers in full; the trace tells the caller that the
 // answer is not binding. It is logged as the decision it is.
 func TestAdvisoryPolicyAnswersAndIsMarked(t *testing.T) {
-	rt, src, sink := start(t, "PM_VERDICT_INTERFACES_GRPC_ENABLED=true")
+	rt, src, sink := start(t, "DASTUR_VERDICT_INTERFACES_GRPC_ENABLED=true")
 	advisory := examplePolicy(t, "guardrail-agent-tool.yaml", 1)
 	advisory["mode"] = core.ModeAdvisory
 	src.Set(buildBundle(t, advisory))

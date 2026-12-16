@@ -16,9 +16,9 @@ import (
 
 	"go.opentelemetry.io/otel/attribute"
 
-	"github.com/bassemZohdy/policy-manager/core/bundle"
-	"github.com/bassemZohdy/policy-manager/core/sign"
-	"github.com/bassemZohdy/policy-manager/telemetry"
+	"github.com/dastur-dev/dastur/core/bundle"
+	"github.com/dastur-dev/dastur/core/sign"
+	"github.com/dastur-dev/dastur/telemetry"
 )
 
 // BundleSource is the port bundles arrive through (ADR-005, ADR-015). The

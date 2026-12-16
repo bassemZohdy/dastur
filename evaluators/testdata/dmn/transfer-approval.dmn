@@ -2,7 +2,7 @@
 <definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/"
              id="transfer-approval-definitions"
              name="Transfer approval"
-             namespace="https://policy-manager.example/test/transfer-approval">
+             namespace="https://dastur.example/test/transfer-approval">
   <!-- Hit policy UNIQUE. Amounts over 10000 match no rule on purpose: the
        engine answers with an empty list, which is NOT_APPLICABLE. -->
   <decision id="transfer-approval" name="Transfer approval">

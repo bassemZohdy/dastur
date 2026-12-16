@@ -2,18 +2,18 @@
 # The SDKs' own tests. The conformance harness (sdk/harness_test.go) runs
 # with the Go tests of the main module; this script runs what belongs to
 # each SDK. An SDK whose toolchain is not installed is skipped with a
-# line that says so, unless PM_SDK_REQUIRE names it (or is "all").
+# line that says so, unless DASTUR_SDK_REQUIRE names it (or is "all").
 set -eu
 cd "$(dirname "$0")"
 
 required() {
-  case ",${PM_SDK_REQUIRE:-}," in *",$1,"* | ",all,") return 0 ;; esac
+  case ",${DASTUR_SDK_REQUIRE:-}," in *",$1,"* | ",all,") return 0 ;; esac
   return 1
 }
 have() {
   if command -v "$2" >/dev/null 2>&1; then return 0; fi
   if required "$1"; then
-    echo "sdk: $2 is not installed and the $1 SDK must be tested (PM_SDK_REQUIRE)" >&2
+    echo "sdk: $2 is not installed and the $1 SDK must be tested (DASTUR_SDK_REQUIRE)" >&2
     exit 1
   fi
   echo "sdk: $2 is not installed: the $1 SDK is NOT tested"
@@ -46,6 +46,6 @@ if have typescript node; then
   )
 fi
 if have java javac; then
-  (cd java && bash build.sh && java -cp build/classes:build/test-classes dev.bassem.policymanager.ClientTest)
+  (cd java && bash build.sh && java -cp build/classes:build/test-classes dev.dastur.ClientTest)
 fi
 echo "sdk checks passed"

@@ -13,8 +13,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/bassemZohdy/policy-manager/core"
-	"github.com/bassemZohdy/policy-manager/studioclient"
+	"github.com/dastur-dev/dastur/core"
+	"github.com/dastur-dev/dastur/studioclient"
 )
 
 // maxNote is what Studio accepts as the comment of a publish.
@@ -104,7 +104,7 @@ func (a *app) sync(args []string) error {
 	if info, err := os.Stat(dir); err != nil {
 		return err
 	} else if !info.IsDir() {
-		return usageError{fmt.Sprintf("%s is not a directory; to publish one file use pm publish", dir)}
+		return usageError{fmt.Sprintf("%s is not a directory; to publish one file use dastur publish", dir)}
 	}
 	studio := a.studio(*studioURL)
 	if err := ready(studio); err != nil {

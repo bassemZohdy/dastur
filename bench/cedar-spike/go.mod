@@ -1,4 +1,4 @@
-module policy-manager/bench/cedar-spike
+module dastur/bench/cedar-spike
 
 go 1.26.0
 
@@ -17,8 +17,8 @@ require (
 )
 
 require (
-	github.com/bassemZohdy/policy-manager v0.0.0
+	github.com/dastur-dev/dastur v0.0.0
 	github.com/cedar-policy/cedar-go v1.9.4
 )
 
-replace github.com/bassemZohdy/policy-manager => ../..
+replace github.com/dastur-dev/dastur => ../..

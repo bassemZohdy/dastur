@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/bassemZohdy/policy-manager/core/authn/authntest"
+	"github.com/dastur-dev/dastur/core/authn/authntest"
 )
 
 // reviewStudio is a Studio where every publish and promotion needs a
@@ -16,8 +16,8 @@ func reviewStudio(t *testing.T, store Store) (*authntest.Issuer, client) {
 	t.Helper()
 	iss := authntest.New(oidcAudience)
 	t.Cleanup(iss.Close)
-	_, c := newStudio(t, store, "PM_STUDIO_AUTH_MODE=oidc", "PM_STUDIO_AUTH_OIDC_ISSUER="+iss.URL, "PM_STUDIO_AUTH_OIDC_AUDIENCE="+oidcAudience,
-		"PM_STUDIO_REVIEW_REQUIRED=true", "PM_STUDIO_ENVIRONMENTS=dev,prod")
+	_, c := newStudio(t, store, "DASTUR_STUDIO_AUTH_MODE=oidc", "DASTUR_STUDIO_AUTH_OIDC_ISSUER="+iss.URL, "DASTUR_STUDIO_AUTH_OIDC_AUDIENCE="+oidcAudience,
+		"DASTUR_STUDIO_REVIEW_REQUIRED=true", "DASTUR_STUDIO_ENVIRONMENTS=dev,prod")
 	c.token = ""
 	return iss, c
 }
@@ -223,15 +223,15 @@ func TestReviewChecksTheChange(t *testing.T) {
 // Review needs people who can be told apart, and a namespace can require
 // it for itself.
 func TestReviewConfiguration(t *testing.T) {
-	if _, err := newStudioErr(t, "PM_STUDIO_REVIEW_REQUIRED=true"); err == nil || !strings.Contains(err.Error(), "needs studio.auth.mode oidc") {
+	if _, err := newStudioErr(t, "DASTUR_STUDIO_REVIEW_REQUIRED=true"); err == nil || !strings.Contains(err.Error(), "needs studio.auth.mode oidc") {
 		t.Errorf("review with a shared token: %v", err)
 	}
-	file := strings.TrimPrefix(withNamespaces(t), "PM_STUDIO_NAMESPACES_FILE=")
+	file := strings.TrimPrefix(withNamespaces(t), "DASTUR_STUDIO_NAMESPACES_FILE=")
 	appendFile(t, file, "    review: required\n") // the last namespace, pricing
-	if _, err := newStudioErr(t, "PM_STUDIO_NAMESPACES_FILE="+file); err == nil || !strings.Contains(err.Error(), "needs studio.auth.mode oidc") {
+	if _, err := newStudioErr(t, "DASTUR_STUDIO_NAMESPACES_FILE="+file); err == nil || !strings.Contains(err.Error(), "needs studio.auth.mode oidc") {
 		t.Errorf("a namespace that requires review, with a shared token: %v", err)
 	}
-	iss, c := newOIDCStudio(t, "PM_STUDIO_NAMESPACES_FILE="+file)
+	iss, c := newOIDCStudio(t, "DASTUR_STUDIO_NAMESPACES_FILE="+file)
 	admin := c.as(iss, "ada", "admin")
 	for name, tc := range map[string]struct {
 		namespace string
@@ -265,8 +265,8 @@ func TestReviewConfiguration(t *testing.T) {
 func TestReviewOnlyInChosenEnvironments(t *testing.T) {
 	iss := authntest.New(oidcAudience)
 	t.Cleanup(iss.Close)
-	_, c := newStudio(t, NewMemoryStore(), "PM_STUDIO_AUTH_MODE=oidc", "PM_STUDIO_AUTH_OIDC_ISSUER="+iss.URL, "PM_STUDIO_AUTH_OIDC_AUDIENCE="+oidcAudience,
-		"PM_STUDIO_ENVIRONMENTS=dev,staging,prod", "PM_STUDIO_REVIEW_ENVIRONMENTS=prod")
+	_, c := newStudio(t, NewMemoryStore(), "DASTUR_STUDIO_AUTH_MODE=oidc", "DASTUR_STUDIO_AUTH_OIDC_ISSUER="+iss.URL, "DASTUR_STUDIO_AUTH_OIDC_AUDIENCE="+oidcAudience,
+		"DASTUR_STUDIO_ENVIRONMENTS=dev,staging,prod", "DASTUR_STUDIO_REVIEW_ENVIRONMENTS=prod")
 	c.token = ""
 	admin := c.as(iss, "ada", "admin")
 	reviewer := c.as(iss, "rae", "reviewer")
@@ -297,8 +297,8 @@ func TestReviewOnlyInChosenEnvironments(t *testing.T) {
 func TestReviewForTheFirstEnvironment(t *testing.T) {
 	iss := authntest.New(oidcAudience)
 	t.Cleanup(iss.Close)
-	_, c := newStudio(t, NewMemoryStore(), "PM_STUDIO_AUTH_MODE=oidc", "PM_STUDIO_AUTH_OIDC_ISSUER="+iss.URL, "PM_STUDIO_AUTH_OIDC_AUDIENCE="+oidcAudience,
-		"PM_STUDIO_ENVIRONMENTS=dev,prod", "PM_STUDIO_REVIEW_ENVIRONMENTS=dev")
+	_, c := newStudio(t, NewMemoryStore(), "DASTUR_STUDIO_AUTH_MODE=oidc", "DASTUR_STUDIO_AUTH_OIDC_ISSUER="+iss.URL, "DASTUR_STUDIO_AUTH_OIDC_AUDIENCE="+oidcAudience,
+		"DASTUR_STUDIO_ENVIRONMENTS=dev,prod", "DASTUR_STUDIO_REVIEW_ENVIRONMENTS=dev")
 	c.token = ""
 	admin := c.as(iss, "ada", "admin")
 	doc := example(t, "guardrail-agent-tool.yaml")
@@ -311,13 +311,13 @@ func TestReviewForTheFirstEnvironment(t *testing.T) {
 }
 
 func TestReviewEnvironmentsConfiguration(t *testing.T) {
-	if _, err := newStudioErr(t, "PM_STUDIO_REVIEW_ENVIRONMENTS=prod"); err == nil || !strings.Contains(err.Error(), "studio.review.environments") {
+	if _, err := newStudioErr(t, "DASTUR_STUDIO_REVIEW_ENVIRONMENTS=prod"); err == nil || !strings.Contains(err.Error(), "studio.review.environments") {
 		t.Errorf("review environments with a shared token: %v", err)
 	}
 	iss := authntest.New(oidcAudience)
 	t.Cleanup(iss.Close)
-	oidc := []string{"PM_STUDIO_AUTH_MODE=oidc", "PM_STUDIO_AUTH_OIDC_ISSUER=" + iss.URL, "PM_STUDIO_AUTH_OIDC_AUDIENCE=" + oidcAudience}
-	if _, err := newStudioErr(t, append(oidc, "PM_STUDIO_ENVIRONMENTS=dev,prod", "PM_STUDIO_REVIEW_ENVIRONMENTS=prd")...); err == nil || !strings.Contains(err.Error(), "'prd' is not an environment") {
+	oidc := []string{"DASTUR_STUDIO_AUTH_MODE=oidc", "DASTUR_STUDIO_AUTH_OIDC_ISSUER=" + iss.URL, "DASTUR_STUDIO_AUTH_OIDC_AUDIENCE=" + oidcAudience}
+	if _, err := newStudioErr(t, append(oidc, "DASTUR_STUDIO_ENVIRONMENTS=dev,prod", "DASTUR_STUDIO_REVIEW_ENVIRONMENTS=prd")...); err == nil || !strings.Contains(err.Error(), "'prd' is not an environment") {
 		t.Errorf("an unknown environment: %v", err)
 	}
 }

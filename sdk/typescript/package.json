@@ -1,7 +1,7 @@
 {
-  "name": "policy-manager",
+  "name": "dastur",
   "version": "0.1.0",
-  "description": "Client of Verdict, the decision runtime of Policy Manager",
+  "description": "Client of Verdict, the decision runtime of Dastur",
   "license": "MIT",
   "type": "module",
   "main": "./dist/index.js",

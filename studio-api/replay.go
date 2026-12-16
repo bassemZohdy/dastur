@@ -7,8 +7,8 @@ import (
 	"sort"
 	"time"
 
-	"github.com/bassemZohdy/policy-manager/core"
-	"github.com/bassemZohdy/policy-manager/core/evaluator"
+	"github.com/dastur-dev/dastur/core"
+	"github.com/dastur-dev/dastur/core/evaluator"
 )
 
 // ---- what-if: replay stored inputs (FR-5.5) --------------------------------

@@ -4,7 +4,7 @@ Spike for ADR-009 (decision D2), run per TODO **TASK-001.1**. Date: 2026-12-09. 
 
 One harness, four candidate languages, one neutral corpus of **100 conditions** in 11 categories, all evaluated against the same base input. Every candidate goes through the same prototype engine interface from ADR-015: `compile(source)` once, then `evaluate(input) -> bool | error`, errors as values.
 
-Harness: `bench/spike/` (Go, module `policy-manager/bench/spike`). Rerun with `cd bench/spike && go run . -out ../language-spike.md`.
+Harness: `bench/spike/` (Go, module `dastur/bench/spike`). Rerun with `cd bench/spike && go run . -out ../language-spike.md`.
 
 **Harness note.** The harness is written in Go because every candidate has an in-process Go implementation, which keeps the interface boundary identical for all of them. The harness language is not a decision on ADR-008 (product implementation language); absolute numbers below matter per language binding available to that decision.
 

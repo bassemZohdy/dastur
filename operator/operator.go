@@ -28,9 +28,9 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/bassemZohdy/policy-manager/config"
-	"github.com/bassemZohdy/policy-manager/core"
-	"github.com/bassemZohdy/policy-manager/studioclient"
+	"github.com/dastur-dev/dastur/config"
+	"github.com/dastur-dev/dastur/core"
+	"github.com/dastur-dev/dastur/studioclient"
 )
 
 // The phases of a Policy object.

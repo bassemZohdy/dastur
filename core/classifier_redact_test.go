@@ -5,8 +5,8 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/bassemZohdy/policy-manager/core"
-	"github.com/bassemZohdy/policy-manager/core/evaluator"
+	"github.com/dastur-dev/dastur/core"
+	"github.com/dastur-dev/dastur/core/evaluator"
 )
 
 // spy is a classifier that remembers every request it is sent.

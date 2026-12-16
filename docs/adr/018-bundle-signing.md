@@ -1,6 +1,6 @@
 # ADR-018: Bundle signing
 
-- Status: Accepted (decided 2026-12-13, implemented in TASK-018)
+- Status: Accepted (decided 2026-12-13, implemented in TASK-018; the signing context `pm-bundle-v1:` is renamed `dastur-bundle-v1:` by ADR-045 on 2026-12-16)
 - Date: 2026-12-11
 - Decision ID: D14
 - Related: ADR-002, ADR-005, ADR-007, ADR-016, FR-3.1, FR-3.2, FR-3.3, FR-3.5, NFR-7

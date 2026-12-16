@@ -19,7 +19,7 @@ import (
 
 // The custom resource (deploy/kubernetes/crd.yaml).
 const (
-	Group    = "policymanager.bassem.dev"
+	Group    = "dastur.dev"
 	Version  = "v1alpha1"
 	Resource = "policies"
 )

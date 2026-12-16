@@ -29,13 +29,13 @@ import (
 	"golang.org/x/text/language"
 	"golang.org/x/text/message"
 
-	"github.com/bassemZohdy/policy-manager/spec"
+	"github.com/dastur-dev/dastur/spec"
 )
 
 //go:embed config.schema.json
 var schemaJSON []byte
 
-const schemaURL = "https://github.com/bassemZohdy/policy-manager/config/config.schema.json"
+const schemaURL = "https://github.com/dastur-dev/dastur/config/config.schema.json"
 
 // Components that have a section in the configuration.
 const (
@@ -66,7 +66,7 @@ type Option struct {
 }
 
 // Env is the environment variable that sets the option (ADR-007):
-// PM_ followed by the option path in upper snake case.
+// DASTUR_ followed by the option path in upper snake case.
 func (o Option) Env() string { return EnvName(o.Path) }
 
 // Flag is the command-line flag that sets the option.
@@ -74,11 +74,11 @@ func (o Option) Flag() string { return "--" + o.Path }
 
 // EnvName derives the environment variable of an option path. Dots become
 // underscores and camelCase words are split: verdict.sync.interval is
-// PM_VERDICT_SYNC_INTERVAL, verdict.interfaces.http.maxRequestBytes is
-// PM_VERDICT_INTERFACES_HTTP_MAX_REQUEST_BYTES.
+// DASTUR_VERDICT_SYNC_INTERVAL, verdict.interfaces.http.maxRequestBytes is
+// DASTUR_VERDICT_INTERFACES_HTTP_MAX_REQUEST_BYTES.
 func EnvName(path string) string {
 	var b strings.Builder
-	b.WriteString("PM_")
+	b.WriteString("DASTUR_")
 	for i, r := range path {
 		switch {
 		case r == '.':
@@ -210,7 +210,7 @@ type Config struct {
 // Source says where configuration comes from. The zero value reads nothing
 // but defaults; FromProcess reads the real environment and arguments.
 type Source struct {
-	File string   // optional config file (YAML or JSON); also set by --config or PM_CONFIG_FILE
+	File string   // optional config file (YAML or JSON); also set by --config or DASTUR_CONFIG_FILE
 	Env  []string // KEY=VALUE pairs
 	Args []string // command-line arguments, without the program name
 }
@@ -253,7 +253,7 @@ func Load(component string, src Source) (*Config, error) {
 		return nil, flagErr
 	}
 	file := src.File
-	if v, ok := env["PM_CONFIG_FILE"]; ok && v != "" {
+	if v, ok := env["DASTUR_CONFIG_FILE"]; ok && v != "" {
 		file = v
 	}
 	if v, ok := flags["config"]; ok {
@@ -326,13 +326,13 @@ func Load(component string, src Source) (*Config, error) {
 	for _, o := range cfg.options {
 		byEnv[o.Env()] = o
 	}
-	prefix := "PM_" + strings.ToUpper(component) + "_"
+	prefix := "DASTUR_" + strings.ToUpper(component) + "_"
 	names := make([]string, 0, len(env))
 	for k := range env {
 		names = append(names, k)
 	}
 	sort.Strings(names)
-	allEnv := map[string]bool{"PM_CONFIG_FILE": true}
+	allEnv := map[string]bool{"DASTUR_CONFIG_FILE": true}
 	for _, o := range opts {
 		allEnv[o.Env()] = true
 		if o.Secret {
@@ -341,9 +341,9 @@ func Load(component string, src Source) (*Config, error) {
 	}
 	for _, name := range names {
 		if !strings.HasPrefix(name, prefix) {
-			// Every PM_ name is ours: one that matches no option of any
+			// Every DASTUR_ name is ours: one that matches no option of any
 			// component is a mistake, not something to skip (FR-7.2).
-			if strings.HasPrefix(name, "PM_") && !allEnv[name] {
+			if strings.HasPrefix(name, "DASTUR_") && !allEnv[name] {
 				fail("unknown environment variable %s (no such option)", name)
 			}
 			continue

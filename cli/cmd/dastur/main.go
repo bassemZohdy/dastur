@@ -1,11 +1,11 @@
-// Command pm is the Policy Manager command line: validate, test, diff and
+// Command dastur is the Dastur command line: validate, test, diff and
 // publish policy files, for use in CI (FR-6.1). See cli/README.md.
 package main
 
 import (
 	"os"
 
-	"github.com/bassemZohdy/policy-manager/cli"
+	"github.com/dastur-dev/dastur/cli"
 )
 
 func main() {

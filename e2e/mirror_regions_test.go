@@ -19,11 +19,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bassemZohdy/policy-manager/config"
-	"github.com/bassemZohdy/policy-manager/core/sign"
-	"github.com/bassemZohdy/policy-manager/mirror"
-	studio "github.com/bassemZohdy/policy-manager/studio-api"
-	"github.com/bassemZohdy/policy-manager/verdict"
+	"github.com/dastur-dev/dastur/config"
+	"github.com/dastur-dev/dastur/core/sign"
+	"github.com/dastur-dev/dastur/mirror"
+	studio "github.com/dastur-dev/dastur/studio-api"
+	"github.com/dastur-dev/dastur/verdict"
 )
 
 // The mirror across regions, in one process (FEAT-009.1). Real regions and
@@ -200,8 +200,8 @@ func newRegions(t *testing.T) *regions {
 	if err != nil {
 		t.Fatal(err)
 	}
-	st := startStudio(t, nil, "PM_STUDIO_ENVIRONMENTS=prod", "PM_STUDIO_SIGNING_PRIVATE_KEY="+private, "PM_STUDIO_DECISIONS_ENABLED=true",
-		"PM_STUDIO_DISTRIBUTION_PUSH_SSE_ENABLED=true", "PM_STUDIO_DISTRIBUTION_PUSH_SSE_KEEP_ALIVE=1s")
+	st := startStudio(t, nil, "DASTUR_STUDIO_ENVIRONMENTS=prod", "DASTUR_STUDIO_SIGNING_PRIVATE_KEY="+private, "DASTUR_STUDIO_DECISIONS_ENABLED=true",
+		"DASTUR_STUDIO_DISTRIBUTION_PUSH_SSE_ENABLED=true", "DASTUR_STUDIO_DISTRIBUTION_PUSH_SSE_KEEP_ALIVE=1s")
 	t.Cleanup(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
@@ -213,15 +213,15 @@ func newRegions(t *testing.T) *regions {
 
 	rg.linkA, rg.linkB = newFaultLink(t, rg.studioURL), newFaultLink(t, rg.studioURL)
 	rg.cacheA1 = t.TempDir()
-	signed := "PM_MIRROR_ENVIRONMENTS=prod"
-	trusted := "PM_MIRROR_UPSTREAM_TRUSTED_KEYS=" + public
-	rg.a1 = startMirror(t, rg.linkA.URL, signed, trusted, "PM_MIRROR_CACHE_DIR="+rg.cacheA1)
+	signed := "DASTUR_MIRROR_ENVIRONMENTS=prod"
+	trusted := "DASTUR_MIRROR_UPSTREAM_TRUSTED_KEYS=" + public
+	rg.a1 = startMirror(t, rg.linkA.URL, signed, trusted, "DASTUR_MIRROR_CACHE_DIR="+rg.cacheA1)
 	rg.a2 = startMirror(t, rg.linkA.URL, signed, trusted)
 	rg.b = startMirror(t, rg.linkB.URL, signed, trusted)
 	// The chained mirror asks mirror A1, through a link of its own, with the
 	// key of A1 and not the key of Studio.
 	rg.linkC = newFaultLink(t, "http://"+rg.a1.Addr())
-	rg.c = startMirror(t, rg.linkC.URL, signed, trusted, "PM_MIRROR_UPSTREAM_API_KEY="+mirrorKey)
+	rg.c = startMirror(t, rg.linkC.URL, signed, trusted, "DASTUR_MIRROR_UPSTREAM_API_KEY="+mirrorKey)
 	rg.lbURL = newBalancer(t, "http://"+rg.a1.Addr(), "http://"+rg.a2.Addr())
 	return rg
 }
@@ -291,9 +291,9 @@ type member struct {
 func (rg *regions) verdict(id, base string, env ...string) *member {
 	rg.t.Helper()
 	rt := startVerdict(rg.t, base+"/v1/bundles/latest", append([]string{
-		"PM_VERDICT_SYNC_API_KEY=" + mirrorKey, "PM_VERDICT_SYNC_ENVIRONMENT=prod", "PM_VERDICT_SYNC_TRUSTED_KEYS=" + rg.public,
-		"PM_VERDICT_SYNC_ALLOW_UNSIGNED=false", "PM_VERDICT_SYNC_REPORT_INSTANCE_ID=" + id,
-		"PM_VERDICT_DECISION_LOG_SHIP_ENABLED=true", "PM_VERDICT_DECISION_LOG_SHIP_URL=" + base + "/v1/decisions", "PM_VERDICT_DECISION_LOG_SHIP_INTERVAL=100ms",
+		"DASTUR_VERDICT_SYNC_API_KEY=" + mirrorKey, "DASTUR_VERDICT_SYNC_ENVIRONMENT=prod", "DASTUR_VERDICT_SYNC_TRUSTED_KEYS=" + rg.public,
+		"DASTUR_VERDICT_SYNC_ALLOW_UNSIGNED=false", "DASTUR_VERDICT_SYNC_REPORT_INSTANCE_ID=" + id,
+		"DASTUR_VERDICT_DECISION_LOG_SHIP_ENABLED=true", "DASTUR_VERDICT_DECISION_LOG_SHIP_URL=" + base + "/v1/decisions", "DASTUR_VERDICT_DECISION_LOG_SHIP_INTERVAL=100ms",
 	}, env...)...)
 	m := &member{id: id, rt: rt, mgmt: "http://" + rt.Addr(verdict.InterfaceManagement), decideURL: "http://" + rt.Addr(verdict.InterfaceHTTP) + "/v1/decide"}
 	m.w = watch(rg.t, m.mgmt)
@@ -519,7 +519,7 @@ func TestMirrorRegionsLongOutage(t *testing.T) {
 	a2 := rg.verdict("region-a-2", rg.lbURL)
 	b1 := rg.verdict("region-b-1", rg.bURL())
 	// This one does not poll: the mirror's stream tells it.
-	b2 := rg.verdict("region-b-2", rg.bURL(), "PM_VERDICT_SYNC_INTERVAL=1h", "PM_VERDICT_SYNC_PUSH_ENABLED=true", "PM_VERDICT_SYNC_PUSH_URL="+rg.bURL()+"/v1/bundles/events")
+	b2 := rg.verdict("region-b-2", rg.bURL(), "DASTUR_VERDICT_SYNC_INTERVAL=1h", "DASTUR_VERDICT_SYNC_PUSH_ENABLED=true", "DASTUR_VERDICT_SYNC_PUSH_URL="+rg.bURL()+"/v1/bundles/events")
 	c1 := rg.verdict("region-c-1", rg.cURL())
 	all := []*member{a1, a2, b1, b2, c1}
 	onBundle(t, "every Verdict on release 1", h1, all...)
@@ -727,11 +727,11 @@ func TestMirrorRegionsRogueUpstream(t *testing.T) {
 	rg := newRegions(t)
 	h1 := rg.release()
 	b := rg.verdict("region-b-1", rg.bURL())
-	careless := startMirror(t, rg.linkA.URL, "PM_MIRROR_ENVIRONMENTS=prod") // checks nothing
+	careless := startMirror(t, rg.linkA.URL, "DASTUR_MIRROR_ENVIRONMENTS=prod") // checks nothing
 	viaCareless := rg.verdict("region-a-1", "http://"+careless.Addr())
 	onBundle(t, "release 1", h1, b, viaCareless)
 
-	rogue := startStudio(t, nil, "PM_STUDIO_ENVIRONMENTS=prod") // no signing key
+	rogue := startStudio(t, nil, "DASTUR_STUDIO_ENVIRONMENTS=prod") // no signing key
 	t.Cleanup(func() { rogue.Shutdown(context.Background()) })
 	for i := 0; i < 3; i++ {
 		doc := example(t, "guardrail-agent-tool.yaml")
@@ -767,8 +767,8 @@ func TestMirrorHoldsNoSigningKey(t *testing.T) {
 	h1 := rg.release()
 	onBundle(t, "release 1", h1, rg.verdict("region-a-1", "http://"+rg.a1.Addr()))
 
-	for _, name := range []string{"PM_MIRROR_SIGNING_PRIVATE_KEY", "PM_MIRROR_SIGNING_KEY", "PM_MIRROR_SIGN_PRIVATE_KEY"} {
-		if _, err := config.Load(config.Mirror, config.Source{Env: []string{"PM_MIRROR_UPSTREAM_URL=http://studio:8081", "PM_MIRROR_INTERFACES_API_KEY=" + mirrorKey, name + "=" + rg.private}}); err == nil {
+	for _, name := range []string{"DASTUR_MIRROR_SIGNING_PRIVATE_KEY", "DASTUR_MIRROR_SIGNING_KEY", "DASTUR_MIRROR_SIGN_PRIVATE_KEY"} {
+		if _, err := config.Load(config.Mirror, config.Source{Env: []string{"DASTUR_MIRROR_UPSTREAM_URL=http://studio:8081", "DASTUR_MIRROR_INTERFACES_API_KEY=" + mirrorKey, name + "=" + rg.private}}); err == nil {
 			t.Errorf("a mirror accepts %s", name)
 		}
 	}

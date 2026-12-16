@@ -1,4 +1,4 @@
-module policy-manager/bench/spike
+module dastur/bench/spike
 
 go 1.26.4
 

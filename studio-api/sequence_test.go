@@ -3,7 +3,7 @@ package studio
 import (
 	"testing"
 
-	"github.com/bassemZohdy/policy-manager/core/bundle"
+	"github.com/dastur-dev/dastur/core/bundle"
 )
 
 // ADR-022: every bundle of an environment has the next sequence, counted
@@ -11,7 +11,7 @@ import (
 // rollback that is published again.
 func TestBundleSequence(t *testing.T) {
 	eachStore(t, func(t *testing.T, store Store) {
-		_, c := newStudio(t, store, "PM_STUDIO_ENVIRONMENTS=dev,prod")
+		_, c := newStudio(t, store, "DASTUR_STUDIO_ENVIRONMENTS=dev,prod")
 		sequence := func(env string) int64 {
 			t.Helper()
 			b := bundleOf(t, c, env)

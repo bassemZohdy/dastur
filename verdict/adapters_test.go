@@ -14,8 +14,8 @@ import (
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 
-	"github.com/bassemZohdy/policy-manager/config"
-	"github.com/bassemZohdy/policy-manager/core"
+	"github.com/dastur-dev/dastur/config"
+	"github.com/dastur-dev/dastur/core"
 )
 
 func adapterPolicy(t *testing.T, id, mode, rules string) map[string]any {
@@ -59,8 +59,8 @@ func checkRequest(method, path string, headers, extensions map[string]string) *a
 // not be evaluated.
 func TestExtAuthz(t *testing.T) {
 	const key = "envoy-key-0123456789abcdef"
-	rt, src, sink := start(t, "PM_VERDICT_INTERFACES_GRPC_ENABLED=true", "PM_VERDICT_INTERFACES_GRPC_ADAPTERS_EXT_AUTHZ=true",
-		"PM_VERDICT_INTERFACES_GRPC_EXT_AUTHZ_POLICY=api-access", "PM_VERDICT_INTERFACES_GRPC_AUTH_MODE=apiKey", "PM_VERDICT_INTERFACES_GRPC_AUTH_API_KEY="+key)
+	rt, src, sink := start(t, "DASTUR_VERDICT_INTERFACES_GRPC_ENABLED=true", "DASTUR_VERDICT_INTERFACES_GRPC_ADAPTERS_EXT_AUTHZ=true",
+		"DASTUR_VERDICT_INTERFACES_GRPC_EXT_AUTHZ_POLICY=api-access", "DASTUR_VERDICT_INTERFACES_GRPC_AUTH_MODE=apiKey", "DASTUR_VERDICT_INTERFACES_GRPC_AUTH_API_KEY="+key)
 	conn, err := grpc.NewClient(rt.Addr(InterfaceGRPC), grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
 		t.Fatal(err)
@@ -149,7 +149,7 @@ func TestExtAuthz(t *testing.T) {
 }
 
 func TestExtAuthzIsOffByDefaultAndNeedsAPolicy(t *testing.T) {
-	rt, src, _ := start(t, "PM_VERDICT_INTERFACES_GRPC_ENABLED=true")
+	rt, src, _ := start(t, "DASTUR_VERDICT_INTERFACES_GRPC_ENABLED=true")
 	src.Set(buildBundle(t, adapterPolicy(t, "api-access", "enforce", apiRules)))
 	rt.SyncOnce(context.Background())
 	conn, _ := grpc.NewClient(rt.Addr(InterfaceGRPC), grpc.WithTransportCredentials(insecure.NewCredentials()))
@@ -159,7 +159,7 @@ func TestExtAuthzIsOffByDefaultAndNeedsAPolicy(t *testing.T) {
 	}
 
 	// On, without a default policy: a route that names none is denied.
-	rt2, src2, _ := start(t, "PM_VERDICT_INTERFACES_GRPC_ENABLED=true", "PM_VERDICT_INTERFACES_GRPC_ADAPTERS_EXT_AUTHZ=true")
+	rt2, src2, _ := start(t, "DASTUR_VERDICT_INTERFACES_GRPC_ENABLED=true", "DASTUR_VERDICT_INTERFACES_GRPC_ADAPTERS_EXT_AUTHZ=true")
 	src2.Set(buildBundle(t, adapterPolicy(t, "api-access", "enforce", apiRules)))
 	rt2.SyncOnce(context.Background())
 	conn2, _ := grpc.NewClient(rt2.Addr(InterfaceGRPC), grpc.WithTransportCredentials(insecure.NewCredentials()))
@@ -182,9 +182,9 @@ const guardRules = `    - {id: no-secrets, when: 'has(input.text) && input.text.
 // and gets allow or block from the policy mapped to the stage.
 func TestGuardrailWebhook(t *testing.T) {
 	const key = "gateway-key-0123456789abcdef"
-	rt, src, sink := start(t, "PM_VERDICT_INTERFACES_HTTP_ADAPTERS_GUARDRAIL=true", "PM_VERDICT_INTERFACES_HTTP_GUARDRAIL_POLICY=content-guardrail",
-		"PM_VERDICT_INTERFACES_HTTP_GUARDRAIL_POLICIES=output=output-guardrail, audit=only-shadow, ghost=not-there",
-		"PM_VERDICT_INTERFACES_HTTP_AUTH_MODE=apiKey", "PM_VERDICT_INTERFACES_HTTP_AUTH_API_KEY="+key)
+	rt, src, sink := start(t, "DASTUR_VERDICT_INTERFACES_HTTP_ADAPTERS_GUARDRAIL=true", "DASTUR_VERDICT_INTERFACES_HTTP_GUARDRAIL_POLICY=content-guardrail",
+		"DASTUR_VERDICT_INTERFACES_HTTP_GUARDRAIL_POLICIES=output=output-guardrail, audit=only-shadow, ghost=not-there",
+		"DASTUR_VERDICT_INTERFACES_HTTP_AUTH_MODE=apiKey", "DASTUR_VERDICT_INTERFACES_HTTP_AUTH_API_KEY="+key)
 	src.Set(buildBundle(t,
 		adapterPolicy(t, "content-guardrail", "enforce", guardRules),
 		adapterPolicy(t, "output-guardrail", "advisory", guardRules),
@@ -319,17 +319,17 @@ func TestAdapterBehaviorSettings(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			env := []string{"PM_VERDICT_INTERFACES_HTTP_ENABLED=true", "PM_VERDICT_INTERFACES_GRPC_ENABLED=true",
-				"PM_VERDICT_INTERFACES_HTTP_ADAPTERS_AUTHZEN=true", "PM_VERDICT_INTERFACES_HTTP_ADAPTERS_GUARDRAIL=true", "PM_VERDICT_INTERFACES_GRPC_ADAPTERS_EXT_AUTHZ=true",
-				"PM_VERDICT_INTERFACES_HTTP_AUTHZEN_POLICIES=shadow=only-shadow, indet=indeterminate, esc=escalated",
-				"PM_VERDICT_INTERFACES_HTTP_GUARDRAIL_POLICIES=shadow=only-shadow, indet=indeterminate, esc=escalated",
-				"PM_VERDICT_INTERFACES_HTTP_AUTH_MODE=apiKey", "PM_VERDICT_INTERFACES_HTTP_AUTH_API_KEY=" + key,
-				"PM_VERDICT_INTERFACES_GRPC_AUTH_MODE=apiKey", "PM_VERDICT_INTERFACES_GRPC_AUTH_API_KEY=" + key}
+			env := []string{"DASTUR_VERDICT_INTERFACES_HTTP_ENABLED=true", "DASTUR_VERDICT_INTERFACES_GRPC_ENABLED=true",
+				"DASTUR_VERDICT_INTERFACES_HTTP_ADAPTERS_AUTHZEN=true", "DASTUR_VERDICT_INTERFACES_HTTP_ADAPTERS_GUARDRAIL=true", "DASTUR_VERDICT_INTERFACES_GRPC_ADAPTERS_EXT_AUTHZ=true",
+				"DASTUR_VERDICT_INTERFACES_HTTP_AUTHZEN_POLICIES=shadow=only-shadow, indet=indeterminate, esc=escalated",
+				"DASTUR_VERDICT_INTERFACES_HTTP_GUARDRAIL_POLICIES=shadow=only-shadow, indet=indeterminate, esc=escalated",
+				"DASTUR_VERDICT_INTERFACES_HTTP_AUTH_MODE=apiKey", "DASTUR_VERDICT_INTERFACES_HTTP_AUTH_API_KEY=" + key,
+				"DASTUR_VERDICT_INTERFACES_GRPC_AUTH_MODE=apiKey", "DASTUR_VERDICT_INTERFACES_GRPC_AUTH_API_KEY=" + key}
 			for _, prefix := range []string{"HTTP_AUTHZEN", "HTTP_GUARDRAIL", "GRPC_EXT_AUTHZ"} {
 				for _, e := range tc.env {
 					name, value, _ := strings.Cut(e, "=")
 					name = map[string]string{"SHADOW_ONLY": "ON_SHADOW_ONLY", "INDETERMINATE": "ON_INDETERMINATE", "ESCALATE": "ON_ESCALATE"}[name]
-					env = append(env, "PM_VERDICT_INTERFACES_"+prefix+"_BEHAVIOR_"+name+"="+value)
+					env = append(env, "DASTUR_VERDICT_INTERFACES_"+prefix+"_BEHAVIOR_"+name+"="+value)
 				}
 			}
 			rt, src, _ := start(t, env...)
@@ -395,8 +395,8 @@ func TestAdapterBehaviorSettings(t *testing.T) {
 
 // A value outside the closed set is refused when the configuration is read.
 func TestAdapterBehaviorRefusesUnknownValue(t *testing.T) {
-	_, err := config.Load(config.Verdict, config.Source{Env: []string{"PM_VERDICT_SYNC_URL=http://unused.invalid/v1/bundles/latest", allowUnsignedFixtures,
-		"PM_VERDICT_INTERFACES_HTTP_GUARDRAIL_BEHAVIOR_ON_ESCALATE=allow"}})
+	_, err := config.Load(config.Verdict, config.Source{Env: []string{"DASTUR_VERDICT_SYNC_URL=http://unused.invalid/v1/bundles/latest", allowUnsignedFixtures,
+		"DASTUR_VERDICT_INTERFACES_HTTP_GUARDRAIL_BEHAVIOR_ON_ESCALATE=allow"}})
 	if err == nil {
 		t.Error("allow is not an answer for ESCALATE")
 	}

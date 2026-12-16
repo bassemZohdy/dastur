@@ -7,8 +7,8 @@ request path is the one it was before tracing existed.
 ## Switch it on
 
 The same four options exist for both components, as `verdict.tracing.*` and
-`studio.tracing.*` (environment variables `PM_VERDICT_TRACING_*` and
-`PM_STUDIO_TRACING_*`; see [configuration.md](configuration.md)):
+`studio.tracing.*` (environment variables `DASTUR_VERDICT_TRACING_*` and
+`DASTUR_STUDIO_TRACING_*`; see [configuration.md](configuration.md)):
 
 | Option | Default | Meaning |
 | --- | --- | --- |
@@ -21,15 +21,15 @@ A change takes effect at a restart. A reload by SIGHUP or by editing the
 config file logs that these options differ and keeps the running values.
 
 ```
-PM_VERDICT_TRACING_ENABLED=true
-PM_VERDICT_TRACING_ENDPOINT=http://otel-collector:4318
+DASTUR_VERDICT_TRACING_ENABLED=true
+DASTUR_VERDICT_TRACING_ENDPOINT=http://otel-collector:4318
 ```
 
 For OTLP/gRPC:
 
 ```
-PM_VERDICT_TRACING_PROTOCOL=grpc
-PM_VERDICT_TRACING_ENDPOINT=http://otel-collector:4317
+DASTUR_VERDICT_TRACING_PROTOCOL=grpc
+DASTUR_VERDICT_TRACING_ENDPOINT=http://otel-collector:4317
 ```
 
 ## What is traced
@@ -41,10 +41,10 @@ out.
 
 | Service | Span | Notes |
 | --- | --- | --- |
-| `policy-manager-verdict` | `POST /v1/decide`, `POST /v1/decide/batch`, the AuthZEN and guardrail routes | HTTP. `verdict.policy` and `verdict.status` on a single decide. |
-| `policy-manager-verdict` | `/policymanager.decision.v1.DecisionService/Decide` and the other gRPC methods | `rpc.grpc.status_code`; the same `verdict.*` attributes on a decide. |
-| `policy-manager-studio` | the route, for example `POST /v1/policies/{id}/publish` | HTTP status in `http.response.status_code`. |
-| `policy-manager-studio` | `studio.publish`, under the request | `studio.policy` and, when it succeeded, `studio.version`. A refused publish is an error span. A publish that waits for review has no such span until the approval carries it out. |
+| `dastur-verdict` | `POST /v1/decide`, `POST /v1/decide/batch`, the AuthZEN and guardrail routes | HTTP. `verdict.policy` and `verdict.status` on a single decide. |
+| `dastur-verdict` | `/dastur.decision.v1.DecisionService/Decide` and the other gRPC methods | `rpc.grpc.status_code`; the same `verdict.*` attributes on a decide. |
+| `dastur-studio` | the route, for example `POST /v1/policies/{id}/publish` | HTTP status in `http.response.status_code`. |
+| `dastur-studio` | `studio.publish`, under the request | `studio.policy` and, when it succeeded, `studio.version`. A refused publish is an error span. A publish that waits for review has no such span until the approval carries it out. |
 
 Verdict's calls to Studio send the trace context in a `traceparent` header
 when tracing is on: the bundle pull is a client span `bundle.sync` and the

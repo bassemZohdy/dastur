@@ -1,4 +1,4 @@
-# Policy Manager SDK for TypeScript and JavaScript
+# Dastur SDK for TypeScript and JavaScript
 
 A client of Verdict's HTTP decision interface. No dependencies: it uses `fetch`, so it runs on Node.js 18 and later, Deno, Bun and browsers.
 
@@ -9,13 +9,13 @@ cd sdk/typescript && npm ci && npm pack
 ```
 
 ```ts
-import { Client, PolicyManagerError } from "policy-manager";
+import { Client, DasturError } from "dastur";
 
-const pm = new Client("https://verdict.internal:8181", { apiKey: process.env.VERDICT_API_KEY });
+const client = new Client("https://verdict.internal:8181", { apiKey: process.env.VERDICT_API_KEY });
 
 let d;
 try {
-  d = await pm.decide({ policy: "refund-approval", input: { amount: 40 } });
+  d = await client.decide({ policy: "refund-approval", input: { amount: 40 } });
 } catch (e) {
   // No decision. Do not refund.
   throw e;
@@ -27,7 +27,7 @@ if (d.is("APPROVE") && !d.advisory) {
 
 ## Errors are never decisions
 
-`decide` resolves to a `Decision` or rejects with `PolicyManagerError`. A failed connection, a timeout, a refused key, an unknown policy and an answer that is not a decision all reject. The error has `code` (a code of the runtime's error model, or `TRANSPORT` or `BAD_RESPONSE`), `message`, and `status` (the HTTP status, 0 when there was no answer). A request that is not one (a policy that is not a string, a version that is not an integer) rejects with `TypeError` before anything is sent.
+`decide` resolves to a `Decision` or rejects with `DasturError`. A failed connection, a timeout, a refused key, an unknown policy and an answer that is not a decision all reject. The error has `code` (a code of the runtime's error model, or `TRANSPORT` or `BAD_RESPONSE`), `message`, and `status` (the HTTP status, 0 when there was no answer). A request that is not one (a policy that is not a string, a version that is not an integer) rejects with `TypeError` before anything is sent.
 
 A decision is not always a yes. `d.status` is `FIRED`, `NOT_APPLICABLE`, `INDETERMINATE` or `ESCALATE`; `d.outcome` is `undefined` unless it is `FIRED`. `d.is(v)` is true only for a fired decision with that outcome, compared as JSON values.
 
@@ -38,17 +38,17 @@ Other fields: `d.reason`, `d.obligations`, `d.trace` (the whole trace), and `d.p
 ## Batches
 
 ```ts
-const results = await pm.decideBatch([
+const results = await client.decideBatch([
   { policy: "refund-approval", input: { amount: 40 } },
   { policy: "refund-approval", input: { amount: 4000 }, version: 3 },
 ]);
 for (const r of results) {
-  if (r instanceof PolicyManagerError) continue; // no decision for this one
+  if (r instanceof DasturError) continue; // no decision for this one
   // r is a Decision
 }
 ```
 
-The call rejects when the whole request failed. Otherwise each entry is a `Decision` or a `PolicyManagerError`, in the order of the requests. The runtime must have its batch endpoint enabled.
+The call rejects when the whole request failed. Otherwise each entry is a `Decision` or a `DasturError`, in the order of the requests. The runtime must have its batch endpoint enabled.
 
 ## Options
 

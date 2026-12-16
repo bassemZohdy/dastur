@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { after, before, beforeEach, test } from "node:test";
-import { BAD_RESPONSE, Client, Decision, PolicyManagerError, TRANSPORT } from "../src/index.ts";
+import { BAD_RESPONSE, Client, Decision, DasturError, TRANSPORT } from "../src/index.ts";
 
 const TRACE = { policy: "access", version: 3, bundle: "sha256:abc", mode: "enforce", evaluated: [{ rule: "admins", status: "FIRED" }] };
 const FIRED = { status: "FIRED", outcome: "ALLOW", reason: "Admins may", obligations: [{ type: "log" }], trace: TRACE };
@@ -46,7 +46,7 @@ const client = (options = {}) => new Client(runtime.url + "/", { apiKey: "the-ke
 
 async function refused(promise, code, status) {
   await assert.rejects(promise, (e) => {
-    assert.ok(e instanceof PolicyManagerError, `not a PolicyManagerError: ${e}`);
+    assert.ok(e instanceof DasturError, `not a DasturError: ${e}`);
     assert.equal(e.code, code, e.message);
     if (status !== undefined) assert.equal(e.status, status);
     return true;
@@ -153,7 +153,7 @@ test("an answer that is too large is refused", async () => {
 });
 
 test("arguments are checked before anything is sent", async () => {
-  const pm = client();
+  const c = client();
   const wrong = [
     { input: {} },
     { policy: 7, input: {} },
@@ -166,10 +166,10 @@ test("arguments are checked before anything is sent", async () => {
     null,
   ];
   for (const request of wrong) {
-    await assert.rejects(pm.decide(request), TypeError, JSON.stringify(request));
-    await assert.rejects(pm.decideBatch([request]), TypeError, JSON.stringify(request));
+    await assert.rejects(c.decide(request), TypeError, JSON.stringify(request));
+    await assert.rejects(c.decideBatch([request]), TypeError, JSON.stringify(request));
   }
-  await assert.rejects(pm.decideBatch({ policy: "access", input: {} }), TypeError);
+  await assert.rejects(c.decideBatch({ policy: "access", input: {} }), TypeError);
   assert.equal(runtime.seen.length, 0);
   for (const url of ["", "verdict:8080", "ftp://verdict", "http://user:secret@verdict"]) {
     assert.throws(() => new Client(url), TypeError, url);
@@ -178,7 +178,7 @@ test("arguments are checked before anything is sent", async () => {
   // A value JSON cannot carry is an error of the SDK, not a crash.
   const loop = {};
   loop.self = loop;
-  await refused(pm.decide({ policy: "access", input: loop }), BAD_RESPONSE, 0);
+  await refused(c.decide({ policy: "access", input: loop }), BAD_RESPONSE, 0);
 });
 
 test("decideBatch", async () => {
@@ -195,7 +195,7 @@ test("decideBatch", async () => {
   const results = await client().decideBatch(requests);
   assert.equal(results.length, 5);
   assert.ok(results[0] instanceof Decision && results[0].is("ALLOW"));
-  assert.deepEqual(results.slice(1).map((r) => r instanceof PolicyManagerError && r.code), [
+  assert.deepEqual(results.slice(1).map((r) => r instanceof DasturError && r.code), [
     "POLICY_NOT_FOUND",
     BAD_RESPONSE,
     BAD_RESPONSE,

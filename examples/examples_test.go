@@ -11,10 +11,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/bassemZohdy/policy-manager/core"
-	"github.com/bassemZohdy/policy-manager/core/engine"
-	"github.com/bassemZohdy/policy-manager/core/engine/celgo"
-	"github.com/bassemZohdy/policy-manager/spec"
+	"github.com/dastur-dev/dastur/core"
+	"github.com/dastur-dev/dastur/core/engine"
+	"github.com/dastur-dev/dastur/core/engine/celgo"
+	"github.com/dastur-dev/dastur/spec"
 )
 
 const policySuffix = ".policy.json"
@@ -33,7 +33,7 @@ func policyFiles(t *testing.T) []string {
 	return files
 }
 
-// testsFile is where pm looks for the test cases of a policy file: the name
+// testsFile is where dastur looks for the test cases of a policy file: the name
 // without its extension, plus .tests.json (cli/cli.go testsFile).
 func testsFile(policy string) string {
 	return strings.TrimSuffix(policy, ".json") + ".tests.json"
@@ -61,7 +61,7 @@ func TestExamples(t *testing.T) {
 		}
 		docs[id] = doc
 	}
-	// The references of an example are looked up among the examples, as pm
+	// The references of an example are looked up among the examples, as dastur
 	// does among the files of a directory.
 	linker := &core.Linker{
 		Engines: engine.Single{Engine: celgo.MustNew()},
@@ -139,7 +139,7 @@ func TestFolderIsComplete(t *testing.T) {
 }
 
 // bundleFile is every example in one export file, for Studio's Import and
-// `pm import`. project-guardrail is left out: it refers to
+// `dastur import`. project-guardrail is left out: it refers to
 // company-guardrail, which has to be published in the target first.
 const bundleFile = "all-examples.export.json"
 
@@ -160,7 +160,7 @@ func TestBundleMatchesTheFiles(t *testing.T) {
 	if err := json.Unmarshal(raw, &env); err != nil {
 		t.Fatal(err)
 	}
-	if env.Format != "policy-manager.export/v1" {
+	if env.Format != "dastur.export/v1" {
 		t.Errorf("format %q", env.Format)
 	}
 	inBundle := map[string]bool{}

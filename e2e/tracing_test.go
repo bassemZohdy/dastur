@@ -5,9 +5,9 @@ import (
 	"testing"
 	"time"
 
-	studio "github.com/bassemZohdy/policy-manager/studio-api"
-	"github.com/bassemZohdy/policy-manager/telemetry/telemetrytest"
-	"github.com/bassemZohdy/policy-manager/verdict"
+	studio "github.com/dastur-dev/dastur/studio-api"
+	"github.com/dastur-dev/dastur/telemetry/telemetrytest"
+	"github.com/dastur-dev/dastur/verdict"
 )
 
 // NFR-9: Verdict's pull of a bundle and its shipping of decisions carry the
@@ -15,12 +15,12 @@ import (
 func TestTraceContinuesFromVerdictToStudio(t *testing.T) {
 	c := telemetrytest.New(t)
 	tracing := func(component string) []string {
-		return []string{"PM_" + component + "_TRACING_ENABLED=true", "PM_" + component + "_TRACING_ENDPOINT=" + c.URL}
+		return []string{"DASTUR_" + component + "_TRACING_ENABLED=true", "DASTUR_" + component + "_TRACING_ENDPOINT=" + c.URL}
 	}
-	st := startStudio(t, studio.NewMemoryStore(), append(tracing("STUDIO"), "PM_STUDIO_DECISIONS_ENABLED=true")...)
+	st := startStudio(t, studio.NewMemoryStore(), append(tracing("STUDIO"), "DASTUR_STUDIO_DECISIONS_ENABLED=true")...)
 	studioURL := "http://" + st.Addr()
 	publish(t, studioURL, example(t, "guardrail-agent-tool.yaml"))
-	vd := startVerdict(t, studioURL+"/v1/bundles/latest", append(tracing("VERDICT"), "PM_VERDICT_DECISION_LOG_SHIP_ENABLED=true", "PM_VERDICT_DECISION_LOG_SHIP_INTERVAL=100ms")...)
+	vd := startVerdict(t, studioURL+"/v1/bundles/latest", append(tracing("VERDICT"), "DASTUR_VERDICT_DECISION_LOG_SHIP_ENABLED=true", "DASTUR_VERDICT_DECISION_LOG_SHIP_INTERVAL=100ms")...)
 	eventually(t, "the bundle", func() bool {
 		s, _ := call(t, "GET", "http://"+vd.Addr(verdict.InterfaceManagement)+"/readyz", "", nil)
 		return s == 200
@@ -42,11 +42,11 @@ func TestTraceContinuesFromVerdictToStudio(t *testing.T) {
 		client, server := pair[0], pair[1]
 		linked := false
 		for _, s := range c.Spans() {
-			if s.Name != server || s.Service != "policy-manager-studio" {
+			if s.Name != server || s.Service != "dastur-studio" {
 				continue
 			}
 			for _, p := range c.Spans() {
-				if p.Name == client && p.Service == "policy-manager-verdict" && p.SpanID == s.ParentSpanID && p.TraceID == s.TraceID {
+				if p.Name == client && p.Service == "dastur-verdict" && p.SpanID == s.ParentSpanID && p.TraceID == s.TraceID {
 					linked = true
 				}
 			}

@@ -19,11 +19,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bassemZohdy/policy-manager/config"
-	"github.com/bassemZohdy/policy-manager/core/sign"
-	"github.com/bassemZohdy/policy-manager/spec"
-	studio "github.com/bassemZohdy/policy-manager/studio-api"
-	"github.com/bassemZohdy/policy-manager/verdict"
+	"github.com/dastur-dev/dastur/config"
+	"github.com/dastur-dev/dastur/core/sign"
+	"github.com/dastur-dev/dastur/spec"
+	studio "github.com/dastur-dev/dastur/studio-api"
+	"github.com/dastur-dev/dastur/verdict"
 )
 
 const (
@@ -58,8 +58,8 @@ func call(t *testing.T, method, url, bearer string, body any) (int, map[string]a
 func startStudio(t *testing.T, store studio.Store, env ...string) *studio.Runtime {
 	t.Helper()
 	cfg, err := config.Load(config.Studio, config.Source{Env: append([]string{
-		"PM_STUDIO_REGISTRY_STORE=memory", "PM_STUDIO_AUTH_TOKEN=" + token, "PM_STUDIO_INTERFACES_BUNDLES_API_KEY=" + bundleKey,
-		"PM_STUDIO_INTERFACES_LISTEN=127.0.0.1:0",
+		"DASTUR_STUDIO_REGISTRY_STORE=memory", "DASTUR_STUDIO_AUTH_TOKEN=" + token, "DASTUR_STUDIO_INTERFACES_BUNDLES_API_KEY=" + bundleKey,
+		"DASTUR_STUDIO_INTERFACES_LISTEN=127.0.0.1:0",
 	}, env...)})
 	if err != nil {
 		t.Fatal(err)
@@ -77,9 +77,9 @@ func startStudio(t *testing.T, store studio.Store, env ...string) *studio.Runtim
 func startVerdict(t *testing.T, syncURL string, env ...string) *verdict.Runtime {
 	t.Helper()
 	cfg, err := config.Load(config.Verdict, config.Source{Env: append([]string{
-		"PM_VERDICT_SYNC_URL=" + syncURL, "PM_VERDICT_SYNC_API_KEY=" + bundleKey, "PM_VERDICT_SYNC_INTERVAL=100ms", "PM_VERDICT_SYNC_TIMEOUT=1s",
-		"PM_VERDICT_SYNC_ALLOW_UNSIGNED=true",
-		"PM_VERDICT_INTERFACES_HTTP_LISTEN=127.0.0.1:0", "PM_VERDICT_INTERFACES_MANAGEMENT_LISTEN=127.0.0.1:0", "PM_VERDICT_DECISION_LOG_SINK=discard",
+		"DASTUR_VERDICT_SYNC_URL=" + syncURL, "DASTUR_VERDICT_SYNC_API_KEY=" + bundleKey, "DASTUR_VERDICT_SYNC_INTERVAL=100ms", "DASTUR_VERDICT_SYNC_TIMEOUT=1s",
+		"DASTUR_VERDICT_SYNC_ALLOW_UNSIGNED=true",
+		"DASTUR_VERDICT_INTERFACES_HTTP_LISTEN=127.0.0.1:0", "DASTUR_VERDICT_INTERFACES_MANAGEMENT_LISTEN=127.0.0.1:0", "DASTUR_VERDICT_DECISION_LOG_SINK=discard",
 	}, env...)})
 	if err != nil {
 		t.Fatal(err)
@@ -241,7 +241,7 @@ func TestTheLoop(t *testing.T) {
 	// Studio comes back with the same Registry: the cold Verdict catches up.
 	st2 := startStudio(t, store)
 	defer st2.Shutdown(context.Background())
-	late := startVerdict(t, "http://"+st2.Addr()+"/v1/bundles/latest", "PM_VERDICT_LOG_LEVEL=debug", "PM_VERDICT_INTERFACES_HTTP_REQUEST_TIMEOUT=10s")
+	late := startVerdict(t, "http://"+st2.Addr()+"/v1/bundles/latest", "DASTUR_VERDICT_LOG_LEVEL=debug", "DASTUR_VERDICT_INTERFACES_HTTP_REQUEST_TIMEOUT=10s")
 	eventually(t, "a Verdict started later to load the bundle", func() bool {
 		s, _ := call(t, "GET", "http://"+late.Addr(verdict.InterfaceManagement)+"/readyz", "", nil)
 		return s == 200
@@ -346,11 +346,11 @@ func TestBadBundleIsRejected(t *testing.T) {
 // closed, Studio asks for its token, and neither starts unauthenticated on
 // an address other machines can reach.
 func TestDefaultPosture(t *testing.T) {
-	vcfg, err := config.Load(config.Verdict, config.Source{Env: []string{"PM_VERDICT_SYNC_URL=http://127.0.0.1:1/v1/bundles/latest"}})
+	vcfg, err := config.Load(config.Verdict, config.Source{Env: []string{"DASTUR_VERDICT_SYNC_URL=http://127.0.0.1:1/v1/bundles/latest"}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	scfg, err := config.Load(config.Studio, config.Source{Env: []string{"PM_STUDIO_REGISTRY_STORE=memory", "PM_STUDIO_AUTH_TOKEN=" + token}})
+	scfg, err := config.Load(config.Studio, config.Source{Env: []string{"DASTUR_STUDIO_REGISTRY_STORE=memory", "DASTUR_STUDIO_AUTH_TOKEN=" + token}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -394,17 +394,17 @@ func TestDefaultPosture(t *testing.T) {
 
 	// Leaving loopback without authentication stops startup.
 	for name, env := range map[string][]string{
-		"Verdict HTTP": {"PM_VERDICT_SYNC_URL=http://127.0.0.1:1/b", "PM_VERDICT_INTERFACES_HTTP_LISTEN=0.0.0.0:0"},
-		"Verdict gRPC": {"PM_VERDICT_SYNC_URL=http://127.0.0.1:1/b", "PM_VERDICT_INTERFACES_GRPC_ENABLED=true", "PM_VERDICT_INTERFACES_GRPC_LISTEN=0.0.0.0:0"},
+		"Verdict HTTP": {"DASTUR_VERDICT_SYNC_URL=http://127.0.0.1:1/b", "DASTUR_VERDICT_INTERFACES_HTTP_LISTEN=0.0.0.0:0"},
+		"Verdict gRPC": {"DASTUR_VERDICT_SYNC_URL=http://127.0.0.1:1/b", "DASTUR_VERDICT_INTERFACES_GRPC_ENABLED=true", "DASTUR_VERDICT_INTERFACES_GRPC_LISTEN=0.0.0.0:0"},
 	} {
 		if _, err := config.Load(config.Verdict, config.Source{Env: env}); err == nil {
 			t.Errorf("%s on every address without authentication must not start", name)
 		}
 	}
 	for name, env := range map[string][]string{
-		"Studio without authentication":       {"PM_STUDIO_REGISTRY_STORE=memory", "PM_STUDIO_AUTH_MODE=none", "PM_STUDIO_INTERFACES_LISTEN=0.0.0.0:0"},
-		"Studio with an open bundle endpoint": {"PM_STUDIO_REGISTRY_STORE=memory", "PM_STUDIO_AUTH_TOKEN=" + token, "PM_STUDIO_INTERFACES_LISTEN=0.0.0.0:0"},
-		"Studio with token mode but no token": {"PM_STUDIO_REGISTRY_STORE=memory"},
+		"Studio without authentication":       {"DASTUR_STUDIO_REGISTRY_STORE=memory", "DASTUR_STUDIO_AUTH_MODE=none", "DASTUR_STUDIO_INTERFACES_LISTEN=0.0.0.0:0"},
+		"Studio with an open bundle endpoint": {"DASTUR_STUDIO_REGISTRY_STORE=memory", "DASTUR_STUDIO_AUTH_TOKEN=" + token, "DASTUR_STUDIO_INTERFACES_LISTEN=0.0.0.0:0"},
+		"Studio with token mode but no token": {"DASTUR_STUDIO_REGISTRY_STORE=memory"},
 	} {
 		if _, err := config.Load(config.Studio, config.Source{Env: env}); err == nil {
 			t.Errorf("%s must not start", name)
@@ -421,7 +421,7 @@ func TestSignedBundles(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, otherPublic, _ := sign.GenerateKey()
-	signed := startStudio(t, studio.NewMemoryStore(), "PM_STUDIO_SIGNING_PRIVATE_KEY="+private)
+	signed := startStudio(t, studio.NewMemoryStore(), "DASTUR_STUDIO_SIGNING_PRIVATE_KEY="+private)
 	defer signed.Shutdown(context.Background())
 	// A second Studio stands in for the attacker's source of well-formed bundles.
 	forged := startStudio(t, studio.NewMemoryStore())
@@ -494,7 +494,7 @@ func TestSignedBundles(t *testing.T) {
 		t.Fatalf("the served signature must verify with the public key Studio logs: %v", err)
 	}
 
-	vd := startVerdict(t, proxy.URL+"/v1/bundles/latest", "PM_VERDICT_SYNC_TRUSTED_KEYS="+otherPublic+","+public)
+	vd := startVerdict(t, proxy.URL+"/v1/bundles/latest", "DASTUR_VERDICT_SYNC_TRUSTED_KEYS="+otherPublic+","+public)
 	decideURL := "http://" + vd.Addr(verdict.InterfaceHTTP) + "/v1/decide"
 	readyURL := "http://" + vd.Addr(verdict.InterfaceManagement) + "/readyz"
 	write := map[string]any{"policy": "records-access", "input": map[string]any{"action": "write", "user": "u", "resource": map[string]any{"owner": "u"}}}
@@ -528,7 +528,7 @@ func TestSignedBundles(t *testing.T) {
 
 	// A runtime that trusts another key never takes the bundle, and one that
 	// trusts none takes it as before.
-	stranger := startVerdict(t, signedURL+"/v1/bundles/latest", "PM_VERDICT_SYNC_TRUSTED_KEYS="+otherPublic)
+	stranger := startVerdict(t, signedURL+"/v1/bundles/latest", "DASTUR_VERDICT_SYNC_TRUSTED_KEYS="+otherPublic)
 	strangerReady := "http://" + stranger.Addr(verdict.InterfaceManagement) + "/readyz"
 	eventually(t, "the untrusted key to be reported", func() bool {
 		_, m := call(t, "GET", strangerReady, "", nil)
@@ -538,12 +538,12 @@ func TestSignedBundles(t *testing.T) {
 		t.Errorf("a runtime with no trusted bundle has no bundle: %d %v", s, m)
 	}
 	// A bad key list or a bad private key stops startup.
-	if cfg, err := config.Load(config.Verdict, config.Source{Env: []string{"PM_VERDICT_SYNC_URL=http://s/b", "PM_VERDICT_SYNC_TRUSTED_KEYS=ed25519:AAAA"}}); err == nil {
+	if cfg, err := config.Load(config.Verdict, config.Source{Env: []string{"DASTUR_VERDICT_SYNC_URL=http://s/b", "DASTUR_VERDICT_SYNC_TRUSTED_KEYS=ed25519:AAAA"}}); err == nil {
 		if _, err := verdict.New(cfg, verdict.Options{Log: io.Discard}); err == nil || !strings.Contains(err.Error(), "sync.trustedKeys") {
 			t.Errorf("a bad trusted key: %v", err)
 		}
 	}
-	if cfg, err := config.Load(config.Studio, config.Source{Env: []string{"PM_STUDIO_REGISTRY_STORE=memory", "PM_STUDIO_AUTH_TOKEN=" + token, "PM_STUDIO_SIGNING_PRIVATE_KEY=nonsense"}}); err == nil {
+	if cfg, err := config.Load(config.Studio, config.Source{Env: []string{"DASTUR_STUDIO_REGISTRY_STORE=memory", "DASTUR_STUDIO_AUTH_TOKEN=" + token, "DASTUR_STUDIO_SIGNING_PRIVATE_KEY=nonsense"}}); err == nil {
 		if _, err := studio.New(context.Background(), cfg, studio.Options{Log: io.Discard}); err == nil || !strings.Contains(err.Error(), "signing.privateKey") {
 			t.Errorf("a bad signing key: %v", err)
 		}
@@ -554,11 +554,11 @@ func TestSignedBundles(t *testing.T) {
 // Verdicts of that environment, and it is the version that was tried in
 // dev; a Verdict takes no bundle of another environment.
 func TestEnvironments(t *testing.T) {
-	st := startStudio(t, nil, "PM_STUDIO_ENVIRONMENTS=dev,prod")
+	st := startStudio(t, nil, "DASTUR_STUDIO_ENVIRONMENTS=dev,prod")
 	studioURL := "http://" + st.Addr()
 	bundles := studioURL + "/v1/bundles/latest"
-	dev := startVerdict(t, bundles, "PM_VERDICT_SYNC_ENVIRONMENT=dev")
-	prod := startVerdict(t, bundles, "PM_VERDICT_SYNC_ENVIRONMENT=prod")
+	dev := startVerdict(t, bundles, "DASTUR_VERDICT_SYNC_ENVIRONMENT=dev")
+	prod := startVerdict(t, bundles, "DASTUR_VERDICT_SYNC_ENVIRONMENT=prod")
 	// A prod Verdict whose address was mixed up: whatever it asks for, it
 	// is handed the bundle of dev.
 	mixup := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -577,7 +577,7 @@ func TestEnvironments(t *testing.T) {
 		io.Copy(w, resp.Body)
 	}))
 	defer mixup.Close()
-	misrouted := startVerdict(t, mixup.URL, "PM_VERDICT_SYNC_ENVIRONMENT=prod")
+	misrouted := startVerdict(t, mixup.URL, "DASTUR_VERDICT_SYNC_ENVIRONMENT=prod")
 
 	doc := example(t, "guardrail-agent-tool.yaml")
 	delete(doc, "version")
@@ -654,7 +654,7 @@ func TestEnvironments(t *testing.T) {
 // stream is cut, it is active within the poll interval. FR-2.12: the fleet
 // view shows both runtimes and what they run.
 func TestNotificationAndPollingFallback(t *testing.T) {
-	st := startStudio(t, nil, "PM_STUDIO_DISTRIBUTION_PUSH_SSE_ENABLED=true", "PM_STUDIO_DISTRIBUTION_PUSH_SSE_KEEP_ALIVE=1s")
+	st := startStudio(t, nil, "DASTUR_STUDIO_DISTRIBUTION_PUSH_SSE_ENABLED=true", "DASTUR_STUDIO_DISTRIBUTION_PUSH_SSE_KEEP_ALIVE=1s")
 	defer func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
@@ -689,8 +689,8 @@ func TestNotificationAndPollingFallback(t *testing.T) {
 	const pollInterval = 2 * time.Second
 	// "pushed" polls once an hour: after its first poll, only a
 	// notification can bring it a bundle within this test.
-	pushed := startVerdict(t, studioURL+"/v1/bundles/latest", "PM_VERDICT_SYNC_PUSH_ENABLED=true", "PM_VERDICT_SYNC_INTERVAL=1h", "PM_VERDICT_SYNC_REPORT_INSTANCE_ID=pushed")
-	polled := startVerdict(t, proxy.URL+"/v1/bundles/latest", "PM_VERDICT_SYNC_PUSH_ENABLED=true", "PM_VERDICT_SYNC_INTERVAL="+pollInterval.String(), "PM_VERDICT_SYNC_REPORT_INSTANCE_ID=polled")
+	pushed := startVerdict(t, studioURL+"/v1/bundles/latest", "DASTUR_VERDICT_SYNC_PUSH_ENABLED=true", "DASTUR_VERDICT_SYNC_INTERVAL=1h", "DASTUR_VERDICT_SYNC_REPORT_INSTANCE_ID=pushed")
+	polled := startVerdict(t, proxy.URL+"/v1/bundles/latest", "DASTUR_VERDICT_SYNC_PUSH_ENABLED=true", "DASTUR_VERDICT_SYNC_INTERVAL="+pollInterval.String(), "DASTUR_VERDICT_SYNC_REPORT_INSTANCE_ID=polled")
 
 	metric := func(rt *verdict.Runtime, line string) bool {
 		resp, err := http.Get("http://" + rt.Addr(verdict.InterfaceManagement) + "/metrics")

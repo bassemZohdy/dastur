@@ -31,7 +31,7 @@ func TestRequestsFromAnotherSiteAreRefused(t *testing.T) {
 	doc := `{"document": {"id": "from-elsewhere"}}`
 	json := []string{"Content-Type", "application/json"}
 	for _, mode := range []string{"none", "token"} {
-		env := []string{"PM_STUDIO_AUTH_MODE=none"}
+		env := []string{"DASTUR_STUDIO_AUTH_MODE=none"}
 		auth := []string{}
 		if mode == "token" {
 			env, auth = nil, []string{"Authorization", "Bearer " + testToken}
@@ -85,7 +85,7 @@ func TestRequestsFromAnotherSiteAreRefused(t *testing.T) {
 type failingStore struct{ Store }
 
 func (failingStore) View(context.Context, func(Tx) error) error {
-	return errors.New(`pq: password authentication failed for user "pm" at db.internal:5432`)
+	return errors.New(`pq: password authentication failed for user "dastur" at db.internal:5432`)
 }
 
 // What went wrong inside Studio goes to the log and not to the caller

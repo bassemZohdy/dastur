@@ -17,8 +17,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bassemZohdy/policy-manager/core/evaluator"
-	"github.com/bassemZohdy/policy-manager/spec"
+	"github.com/dastur-dev/dastur/core/evaluator"
+	"github.com/dastur-dev/dastur/spec"
 )
 
 // one builds a single evaluator of the protocol at the address.
@@ -351,13 +351,13 @@ evaluators:
 }
 
 // A real Open Policy Agent, when there is one: `opa` on the PATH or the
-// binary PM_TEST_OPA names. Skipped otherwise.
+// binary DASTUR_TEST_OPA names. Skipped otherwise.
 func TestAgainstOPA(t *testing.T) {
-	bin := os.Getenv("PM_TEST_OPA")
+	bin := os.Getenv("DASTUR_TEST_OPA")
 	if bin == "" {
 		found, err := exec.LookPath("opa")
 		if err != nil {
-			t.Skip("no opa binary: set PM_TEST_OPA or put opa on the PATH")
+			t.Skip("no opa binary: set DASTUR_TEST_OPA or put opa on the PATH")
 		}
 		bin = found
 	}
@@ -437,7 +437,7 @@ func deploy(t *testing.T, base, file string) {
 	var body bytes.Buffer
 	mw := multipart.NewWriter(&body)
 	mw.WriteField("deployment-name", file)
-	mw.WriteField("deployment-source", "policy-manager test")
+	mw.WriteField("deployment-source", "dastur test")
 	part, err := mw.CreateFormFile("data", file)
 	if err != nil {
 		t.Fatal(err)
@@ -457,13 +457,13 @@ func deploy(t *testing.T, base, file string) {
 	}
 }
 
-// A real Camunda 7 compatible DMN engine, when PM_TEST_DMN names the base
+// A real Camunda 7 compatible DMN engine, when DASTUR_TEST_DMN names the base
 // URL of its REST API (for example http://localhost:8080/engine-rest).
 // Skipped otherwise.
 func TestAgainstCamunda(t *testing.T) {
-	base := strings.TrimRight(os.Getenv("PM_TEST_DMN"), "/")
+	base := strings.TrimRight(os.Getenv("DASTUR_TEST_DMN"), "/")
 	if base == "" {
-		t.Skip("no DMN engine: set PM_TEST_DMN to the base URL of a Camunda 7 REST API")
+		t.Skip("no DMN engine: set DASTUR_TEST_DMN to the base URL of a Camunda 7 REST API")
 	}
 	deploy(t, base, "transfer-approval.dmn")
 	deploy(t, base, "risk-flags.dmn")

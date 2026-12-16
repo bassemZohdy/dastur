@@ -1,6 +1,6 @@
 # pmdemo, the demo loader: seeds the demo policies into Studio and tries them
 # on Verdict. Build from the repository root:
-#   docker build -f deploy/demo/Dockerfile -t policy-manager/demo .
+#   docker build -f deploy/demo/Dockerfile -t dastur/demo .
 FROM golang:1.26 AS build
 WORKDIR /src
 COPY go.mod go.sum ./

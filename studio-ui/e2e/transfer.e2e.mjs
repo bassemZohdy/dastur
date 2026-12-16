@@ -22,7 +22,7 @@ const base = `http://127.0.0.1:${port}`;
 
 execFileSync('go', ['build', '-o', bin, './studio-api/cmd/studio'], { cwd: repo, stdio: 'inherit' });
 const studio = spawn(bin, [], {
-  env: { PATH: process.env.PATH, PM_STUDIO_REGISTRY_STORE: 'memory', PM_STUDIO_AUTH_TOKEN: token, PM_STUDIO_INTERFACES_LISTEN: `127.0.0.1:${port}`, PM_STUDIO_LOG_LEVEL: 'warn' },
+  env: { PATH: process.env.PATH, DASTUR_STUDIO_REGISTRY_STORE: 'memory', DASTUR_STUDIO_AUTH_TOKEN: token, DASTUR_STUDIO_INTERFACES_LISTEN: `127.0.0.1:${port}`, DASTUR_STUDIO_LOG_LEVEL: 'warn' },
   stdio: ['ignore', 'inherit', 'inherit'],
 });
 
@@ -88,7 +88,7 @@ try {
   const exported = await downloaded(() => page.getByRole('button', { name: 'Export', exact: true }).click());
   assert.equal(exported.name, 'maintenance-window.policy.json');
   const envelope = JSON.parse(exported.text);
-  assert.equal(envelope.format, 'policy-manager.export/v1');
+  assert.equal(envelope.format, 'dastur.export/v1');
   assert.equal(envelope.policies.length, 1);
   assert.equal(envelope.policies[0].source, 'version 1');
   assert.equal(envelope.policies[0].document.id, 'maintenance-window');
@@ -99,7 +99,7 @@ try {
   const rules = await downloaded(() => page.getByRole('button', { name: 'Export rules' }).click());
   assert.equal(rules.name, 'maintenance-window.rules.json');
   const rulesFile = JSON.parse(rules.text);
-  assert.equal(rulesFile.format, 'policy-manager.rules/v1');
+  assert.equal(rulesFile.format, 'dastur.rules/v1');
   assert.deepEqual(rulesFile.rules.map(r => r.id), ['night', 'early']);
   assert.equal(rulesFile.combinator, 'first-match');
 
@@ -138,7 +138,7 @@ try {
   other.document.id = 'imported-window';
   other.document.description = 'From elsewhere';
   const file = {
-    format: 'policy-manager.export/v1', exportedAt: '2026-12-14T09:00:00Z',
+    format: 'dastur.export/v1', exportedAt: '2026-12-14T09:00:00Z',
     policies: [other, { document: policy, tests: [night] }], outcomeTypes: [],
   };
   const importFile = join(dir, 'import.json');

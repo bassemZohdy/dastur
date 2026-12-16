@@ -11,9 +11,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bassemZohdy/policy-manager/core"
-	"github.com/bassemZohdy/policy-manager/core/engine"
-	"github.com/bassemZohdy/policy-manager/core/engine/celgo"
+	"github.com/dastur-dev/dastur/core"
+	"github.com/dastur-dev/dastur/core/engine"
+	"github.com/dastur-dev/dastur/core/engine/celgo"
 )
 
 // ExamplesOptions selects the examples scenario.

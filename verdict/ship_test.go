@@ -84,9 +84,9 @@ func decideN(t *testing.T, rt *Runtime, n int) {
 // environment of the bundle endpoint.
 func TestDecisionRecordsAreShipped(t *testing.T) {
 	store := newDecisionStore(t)
-	rt, src, sink := start(t, "PM_VERDICT_DECISION_LOG_SHIP_ENABLED=true", "PM_VERDICT_DECISION_LOG_SHIP_URL="+store.srv.URL+"/v1/decisions",
-		"PM_VERDICT_DECISION_LOG_SHIP_INTERVAL=100ms", "PM_VERDICT_DECISION_LOG_SHIP_BATCH_SIZE=4",
-		"PM_VERDICT_SYNC_API_KEY="+testKey, "PM_VERDICT_SYNC_ENVIRONMENT=test", "PM_VERDICT_SYNC_REPORT_INSTANCE_ID=verdict-test")
+	rt, src, sink := start(t, "DASTUR_VERDICT_DECISION_LOG_SHIP_ENABLED=true", "DASTUR_VERDICT_DECISION_LOG_SHIP_URL="+store.srv.URL+"/v1/decisions",
+		"DASTUR_VERDICT_DECISION_LOG_SHIP_INTERVAL=100ms", "DASTUR_VERDICT_DECISION_LOG_SHIP_BATCH_SIZE=4",
+		"DASTUR_VERDICT_SYNC_API_KEY="+testKey, "DASTUR_VERDICT_SYNC_ENVIRONMENT=test", "DASTUR_VERDICT_SYNC_REPORT_INSTANCE_ID=verdict-test")
 	src.Set(buildBundle(t, examplePolicy(t, "guardrail-agent-tool.yaml", 1)))
 	if _, err := rt.SyncOnce(t.Context()); err != nil {
 		t.Fatal(err)
@@ -124,7 +124,7 @@ func TestDecisionRecordsAreShipped(t *testing.T) {
 // The address of the store follows from the bundle URL of a Studio.
 func TestShipURLFollowsTheBundleURL(t *testing.T) {
 	store := newDecisionStore(t)
-	rt, src, _ := start(t, "PM_VERDICT_SYNC_URL="+store.srv.URL+"/v1/bundles/latest", "PM_VERDICT_DECISION_LOG_SHIP_ENABLED=true", "PM_VERDICT_DECISION_LOG_SHIP_INTERVAL=100ms")
+	rt, src, _ := start(t, "DASTUR_VERDICT_SYNC_URL="+store.srv.URL+"/v1/bundles/latest", "DASTUR_VERDICT_DECISION_LOG_SHIP_ENABLED=true", "DASTUR_VERDICT_DECISION_LOG_SHIP_INTERVAL=100ms")
 	src.Set(buildBundle(t, examplePolicy(t, "guardrail-agent-tool.yaml", 1)))
 	if _, err := rt.SyncOnce(t.Context()); err != nil {
 		t.Fatal(err)
@@ -146,8 +146,8 @@ func TestAStoreThatHangsNeverBlocksADecision(t *testing.T) {
 	hung := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { asked.Add(1); <-release }))
 	defer hung.Close()
 	defer close(release)
-	rt, src, sink := start(t, "PM_VERDICT_DECISION_LOG_SHIP_ENABLED=true", "PM_VERDICT_DECISION_LOG_SHIP_URL="+hung.URL+"/v1/decisions",
-		"PM_VERDICT_DECISION_LOG_SHIP_INTERVAL=100ms", "PM_VERDICT_DECISION_LOG_SHIP_BATCH_SIZE=1", "PM_VERDICT_SYNC_TIMEOUT=30s")
+	rt, src, sink := start(t, "DASTUR_VERDICT_DECISION_LOG_SHIP_ENABLED=true", "DASTUR_VERDICT_DECISION_LOG_SHIP_URL="+hung.URL+"/v1/decisions",
+		"DASTUR_VERDICT_DECISION_LOG_SHIP_INTERVAL=100ms", "DASTUR_VERDICT_DECISION_LOG_SHIP_BATCH_SIZE=1", "DASTUR_VERDICT_SYNC_TIMEOUT=30s")
 	src.Set(buildBundle(t, examplePolicy(t, "guardrail-agent-tool.yaml", 1)))
 	if _, err := rt.SyncOnce(t.Context()); err != nil {
 		t.Fatal(err)

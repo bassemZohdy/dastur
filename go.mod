@@ -1,4 +1,4 @@
-module github.com/bassemZohdy/policy-manager
+module github.com/dastur-dev/dastur
 
 go 1.26.0
 

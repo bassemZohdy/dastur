@@ -18,10 +18,10 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 
-	"github.com/bassemZohdy/policy-manager/config"
-	"github.com/bassemZohdy/policy-manager/core/bundle"
-	"github.com/bassemZohdy/policy-manager/core/conformance"
-	pb "github.com/bassemZohdy/policy-manager/spec/decisionpb"
+	"github.com/dastur-dev/dastur/config"
+	"github.com/dastur-dev/dastur/core/bundle"
+	"github.com/dastur-dev/dastur/core/conformance"
+	pb "github.com/dastur-dev/dastur/spec/decisionpb"
 )
 
 // FR-8.12: the same contract through Unix domain sockets, for HTTP and for
@@ -33,8 +33,8 @@ func TestUnixSocketConformance(t *testing.T) {
 	}
 	t.Cleanup(func() { os.RemoveAll(dir) })
 	httpSock, grpcSock := filepath.Join(dir, "http.sock"), filepath.Join(dir, "grpc.sock")
-	rt, src, _ := start(t, "PM_VERDICT_INTERFACES_GRPC_ENABLED=true", "PM_VERDICT_INTERFACES_SOCKET_MODE=0600",
-		"PM_VERDICT_INTERFACES_HTTP_LISTEN=unix:"+httpSock, "PM_VERDICT_INTERFACES_GRPC_LISTEN=unix:"+grpcSock)
+	rt, src, _ := start(t, "DASTUR_VERDICT_INTERFACES_GRPC_ENABLED=true", "DASTUR_VERDICT_INTERFACES_SOCKET_MODE=0600",
+		"DASTUR_VERDICT_INTERFACES_HTTP_LISTEN=unix:"+httpSock, "DASTUR_VERDICT_INTERFACES_GRPC_LISTEN=unix:"+grpcSock)
 	if got := rt.Addr(InterfaceHTTP); got != httpSock {
 		t.Fatalf("the HTTP interface listens on %q", got)
 	}
@@ -167,8 +167,8 @@ func TestBundleNotification(t *testing.T) {
 	defer srv.Close()
 	// The poll interval is an hour: whatever becomes active in this test
 	// after the first poll was pulled because of a notification.
-	rt, src, _ := start(t, "PM_VERDICT_SYNC_URL="+srv.URL+"/v1/bundles/latest", "PM_VERDICT_SYNC_PUSH_ENABLED=true",
-		"PM_VERDICT_SYNC_PUSH_IDLE_TIMEOUT=1s", "PM_VERDICT_SYNC_ENVIRONMENT=prod", "PM_VERDICT_SYNC_API_KEY=bundle-key-0123456789")
+	rt, src, _ := start(t, "DASTUR_VERDICT_SYNC_URL="+srv.URL+"/v1/bundles/latest", "DASTUR_VERDICT_SYNC_PUSH_ENABLED=true",
+		"DASTUR_VERDICT_SYNC_PUSH_IDLE_TIMEOUT=1s", "DASTUR_VERDICT_SYNC_ENVIRONMENT=prod", "DASTUR_VERDICT_SYNC_API_KEY=bundle-key-0123456789")
 	build := func(version int) ([]byte, string) {
 		raw, hash, err := bundle.Build("prod", []map[string]any{examplePolicy(t, "guardrail-agent-tool.yaml", version)})
 		if err != nil {
@@ -274,9 +274,9 @@ func TestBundleRequestsDescribeTheInstance(t *testing.T) {
 	defer srv.Close()
 	newRuntime := func(env ...string) *Runtime {
 		cfg, err := config.Load(config.Verdict, config.Source{Env: append([]string{
-			"PM_VERDICT_SYNC_URL=" + srv.URL + "/v1/bundles/latest", "PM_VERDICT_SYNC_INTERVAL=30s",
+			"DASTUR_VERDICT_SYNC_URL=" + srv.URL + "/v1/bundles/latest", "DASTUR_VERDICT_SYNC_INTERVAL=30s",
 			allowUnsignedFixtures,
-			"PM_VERDICT_INTERFACES_HTTP_LISTEN=127.0.0.1:0", "PM_VERDICT_INTERFACES_MANAGEMENT_LISTEN=127.0.0.1:0",
+			"DASTUR_VERDICT_INTERFACES_HTTP_LISTEN=127.0.0.1:0", "DASTUR_VERDICT_INTERFACES_MANAGEMENT_LISTEN=127.0.0.1:0",
 		}, env...)})
 		if err != nil {
 			t.Fatal(err)
@@ -289,7 +289,7 @@ func TestBundleRequestsDescribeTheInstance(t *testing.T) {
 	}
 	last := func() http.Header { mu.Lock(); defer mu.Unlock(); return seen[len(seen)-1] }
 
-	rt := newRuntime("PM_VERDICT_SYNC_REPORT_INSTANCE_ID=verdict-eu-1")
+	rt := newRuntime("DASTUR_VERDICT_SYNC_REPORT_INSTANCE_ID=verdict-eu-1")
 	rt.SyncOnce(context.Background())
 	h := last()
 	if h.Get(headerInstance) != "verdict-eu-1" || h.Get(headerBundle) != "" || h.Get(headerInterval) != "30" || h.Get(headerError) != "" || h.Get(headerPush) != "" {
@@ -316,7 +316,7 @@ func TestBundleRequestsDescribeTheInstance(t *testing.T) {
 	if got := last().Get(headerInstance); got == "" || (host != "" && got != instanceName("")) {
 		t.Errorf("default instance name %q on host %q", got, host)
 	}
-	quiet := newRuntime("PM_VERDICT_SYNC_REPORT_ENABLED=false")
+	quiet := newRuntime("DASTUR_VERDICT_SYNC_REPORT_ENABLED=false")
 	quiet.SyncOnce(context.Background())
 	for k := range last() {
 		if strings.HasPrefix(k, "X-Verdict-") {

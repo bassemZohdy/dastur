@@ -23,30 +23,30 @@ import (
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/encoding/protojson"
 
-	"github.com/bassemZohdy/policy-manager/config"
-	"github.com/bassemZohdy/policy-manager/core"
-	"github.com/bassemZohdy/policy-manager/core/bundle"
-	"github.com/bassemZohdy/policy-manager/core/conformance"
-	"github.com/bassemZohdy/policy-manager/core/registry"
-	"github.com/bassemZohdy/policy-manager/core/sign"
-	"github.com/bassemZohdy/policy-manager/spec"
-	pb "github.com/bassemZohdy/policy-manager/spec/decisionpb"
+	"github.com/dastur-dev/dastur/config"
+	"github.com/dastur-dev/dastur/core"
+	"github.com/dastur-dev/dastur/core/bundle"
+	"github.com/dastur-dev/dastur/core/conformance"
+	"github.com/dastur-dev/dastur/core/registry"
+	"github.com/dastur-dev/dastur/core/sign"
+	"github.com/dastur-dev/dastur/spec"
+	pb "github.com/dastur-dev/dastur/spec/decisionpb"
 	"google.golang.org/protobuf/types/known/structpb"
 )
 
 const testKey = "0123456789abcdef0123456789abcdef"
-const allowUnsignedFixtures = "PM_VERDICT_SYNC_ALLOW_UNSIGNED=true"
+const allowUnsignedFixtures = "DASTUR_VERDICT_SYNC_ALLOW_UNSIGNED=true"
 
 // start runs a Verdict on free loopback ports with in-memory ports.
 func start(t *testing.T, env ...string) (*Runtime, *MemorySource, *MemorySink) {
 	t.Helper()
 	base := []string{
-		"PM_VERDICT_SYNC_URL=http://unused.invalid/v1/bundles/latest",
+		"DASTUR_VERDICT_SYNC_URL=http://unused.invalid/v1/bundles/latest",
 		allowUnsignedFixtures,
-		"PM_VERDICT_INTERFACES_HTTP_LISTEN=127.0.0.1:0",
-		"PM_VERDICT_INTERFACES_GRPC_LISTEN=127.0.0.1:0",
-		"PM_VERDICT_INTERFACES_MANAGEMENT_LISTEN=127.0.0.1:0",
-		"PM_VERDICT_SYNC_INTERVAL=1h",
+		"DASTUR_VERDICT_INTERFACES_HTTP_LISTEN=127.0.0.1:0",
+		"DASTUR_VERDICT_INTERFACES_GRPC_LISTEN=127.0.0.1:0",
+		"DASTUR_VERDICT_INTERFACES_MANAGEMENT_LISTEN=127.0.0.1:0",
+		"DASTUR_VERDICT_SYNC_INTERVAL=1h",
 	}
 	cfg, err := config.Load(config.Verdict, config.Source{Env: append(base, env...)})
 	if err != nil {
@@ -298,12 +298,12 @@ func dialWith(t *testing.T, rt *Runtime, creds credentials.TransportCredentials)
 // through gRPC, with no authentication and with an API key.
 func TestInterfaceConformance(t *testing.T) {
 	for _, auth := range []string{"none", "apiKey"} {
-		env := []string{"PM_VERDICT_INTERFACES_GRPC_ENABLED=true"}
+		env := []string{"DASTUR_VERDICT_INTERFACES_GRPC_ENABLED=true"}
 		key := ""
 		if auth == "apiKey" {
 			key = testKey
 			for _, i := range []string{"HTTP", "GRPC"} {
-				env = append(env, "PM_VERDICT_INTERFACES_"+i+"_AUTH_MODE=apiKey", "PM_VERDICT_INTERFACES_"+i+"_AUTH_API_KEY="+key)
+				env = append(env, "DASTUR_VERDICT_INTERFACES_"+i+"_AUTH_MODE=apiKey", "DASTUR_VERDICT_INTERFACES_"+i+"_AUTH_API_KEY="+key)
 			}
 		}
 		rt, src, _ := start(t, env...)
@@ -353,9 +353,9 @@ func TestDisabledInterfaceHasNoOpenPort(t *testing.T) {
 	}
 	httpAddr, mgmtAddr := free(), free()
 	rt, _, _ := start(t,
-		"PM_VERDICT_INTERFACES_HTTP_ENABLED=false", "PM_VERDICT_INTERFACES_HTTP_LISTEN="+httpAddr,
-		"PM_VERDICT_INTERFACES_MANAGEMENT_ENABLED=false", "PM_VERDICT_INTERFACES_MANAGEMENT_LISTEN="+mgmtAddr,
-		"PM_VERDICT_INTERFACES_GRPC_ENABLED=true")
+		"DASTUR_VERDICT_INTERFACES_HTTP_ENABLED=false", "DASTUR_VERDICT_INTERFACES_HTTP_LISTEN="+httpAddr,
+		"DASTUR_VERDICT_INTERFACES_MANAGEMENT_ENABLED=false", "DASTUR_VERDICT_INTERFACES_MANAGEMENT_LISTEN="+mgmtAddr,
+		"DASTUR_VERDICT_INTERFACES_GRPC_ENABLED=true")
 	for _, addr := range []string{httpAddr, mgmtAddr} {
 		if c, err := net.DialTimeout("tcp", addr, 300*time.Millisecond); err == nil {
 			c.Close()
@@ -370,12 +370,12 @@ func TestDisabledInterfaceHasNoOpenPort(t *testing.T) {
 }
 
 func TestStartupRules(t *testing.T) {
-	base := "PM_VERDICT_SYNC_URL=http://s/v1/bundles/latest"
+	base := "DASTUR_VERDICT_SYNC_URL=http://s/v1/bundles/latest"
 	for want, env := range map[string][]string{
-		"unknown environment variable PM_VERDICT_INTERFACES_WEBSOCKET_ENABLED": {base, "PM_VERDICT_INTERFACES_WEBSOCKET_ENABLED=true"},
-		"adapters.guardrail needs a policy":                                    {base, "PM_VERDICT_INTERFACES_HTTP_ADAPTERS_GUARDRAIL=true"},
-		"adapters.authzen needs a policy":                                      {base, "PM_VERDICT_INTERFACES_HTTP_ADAPTERS_AUTHZEN=true"},
-		"no decision interface is enabled":                                     {base, "PM_VERDICT_INTERFACES_HTTP_ENABLED=false"},
+		"unknown environment variable DASTUR_VERDICT_INTERFACES_WEBSOCKET_ENABLED": {base, "DASTUR_VERDICT_INTERFACES_WEBSOCKET_ENABLED=true"},
+		"adapters.guardrail needs a policy":                                        {base, "DASTUR_VERDICT_INTERFACES_HTTP_ADAPTERS_GUARDRAIL=true"},
+		"adapters.authzen needs a policy":                                          {base, "DASTUR_VERDICT_INTERFACES_HTTP_ADAPTERS_AUTHZEN=true"},
+		"no decision interface is enabled":                                         {base, "DASTUR_VERDICT_INTERFACES_HTTP_ENABLED=false"},
 	} {
 		if _, err := config.Load(config.Verdict, config.Source{Env: env}); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("startup must stop with %q, got %v", want, err)
@@ -384,7 +384,7 @@ func TestStartupRules(t *testing.T) {
 	// An address that cannot be bound stops the start and leaves nothing open.
 	l, _ := net.Listen("tcp", "127.0.0.1:0")
 	defer l.Close()
-	cfg, err := config.Load(config.Verdict, config.Source{Env: []string{base, "PM_VERDICT_INTERFACES_HTTP_LISTEN=127.0.0.1:0", "PM_VERDICT_INTERFACES_MANAGEMENT_LISTEN=" + l.Addr().String()}})
+	cfg, err := config.Load(config.Verdict, config.Source{Env: []string{base, "DASTUR_VERDICT_INTERFACES_HTTP_LISTEN=127.0.0.1:0", "DASTUR_VERDICT_INTERFACES_MANAGEMENT_LISTEN=" + l.Addr().String()}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -502,7 +502,7 @@ func TestBundleSyncAndLastKnownGood(t *testing.T) {
 // Decisions under a bundle swap: every answer comes entirely from one
 // bundle, and no request fails.
 func TestAtomicSwapUnderLoad(t *testing.T) {
-	rt, src, _ := start(t, "PM_VERDICT_DECISION_LOG_SINK=discard")
+	rt, src, _ := start(t, "DASTUR_VERDICT_DECISION_LOG_SINK=discard")
 	bundles := [][]byte{buildBundle(t, examplePolicy(t, "authorization-records-access.yaml", 1)), buildBundle(t, examplePolicy(t, "authorization-records-access.yaml", 2))}
 	hashes := map[string]float64{bundle.Hash(bundles[0]): 1, bundle.Hash(bundles[1]): 2}
 	src.Set(bundles[0])
@@ -538,7 +538,7 @@ func TestAtomicSwapUnderLoad(t *testing.T) {
 }
 
 func TestHTTPErrorsAndAuthentication(t *testing.T) {
-	rt, src, _ := start(t, "PM_VERDICT_INTERFACES_HTTP_AUTH_MODE=apiKey", "PM_VERDICT_INTERFACES_HTTP_AUTH_API_KEY="+testKey, "PM_VERDICT_INTERFACES_HTTP_MAX_REQUEST_BYTES=2048")
+	rt, src, _ := start(t, "DASTUR_VERDICT_INTERFACES_HTTP_AUTH_MODE=apiKey", "DASTUR_VERDICT_INTERFACES_HTTP_AUTH_API_KEY="+testKey, "DASTUR_VERDICT_INTERFACES_HTTP_MAX_REQUEST_BYTES=2048")
 	src.Set(buildBundle(t, examplePolicy(t, "guardrail-agent-tool.yaml", 1)))
 	rt.SyncOnce(context.Background())
 	base := "http://" + rt.Addr(InterfaceHTTP)
@@ -573,8 +573,8 @@ func TestHTTPErrorsAndAuthentication(t *testing.T) {
 }
 
 func TestDecideEndpointSwitchAndGRPCErrors(t *testing.T) {
-	rt, src, _ := start(t, "PM_VERDICT_INTERFACES_HTTP_ENDPOINTS_DECIDE=false", "PM_VERDICT_INTERFACES_GRPC_ENABLED=true",
-		"PM_VERDICT_INTERFACES_GRPC_AUTH_MODE=apiKey", "PM_VERDICT_INTERFACES_GRPC_AUTH_API_KEY="+testKey, "PM_VERDICT_INTERFACES_GRPC_MAX_REQUEST_BYTES=2048")
+	rt, src, _ := start(t, "DASTUR_VERDICT_INTERFACES_HTTP_ENDPOINTS_DECIDE=false", "DASTUR_VERDICT_INTERFACES_GRPC_ENABLED=true",
+		"DASTUR_VERDICT_INTERFACES_GRPC_AUTH_MODE=apiKey", "DASTUR_VERDICT_INTERFACES_GRPC_AUTH_API_KEY="+testKey, "DASTUR_VERDICT_INTERFACES_GRPC_MAX_REQUEST_BYTES=2048")
 	src.Set(buildBundle(t, examplePolicy(t, "guardrail-agent-tool.yaml", 1)))
 	rt.SyncOnce(context.Background())
 	if s, b, _ := httpDo(t, "POST", "http://"+rt.Addr(InterfaceHTTP)+"/v1/decide", "", map[string]any{"policy": "x", "input": map[string]any{}}); s != 404 || errCode(b) != "ENDPOINT_DISABLED" {
@@ -596,7 +596,7 @@ func TestDecideEndpointSwitchAndGRPCErrors(t *testing.T) {
 
 // FR-5.1, FR-8.9: every decision leaves a record that names the interface.
 func TestDecisionLog(t *testing.T) {
-	rt, src, sink := start(t, "PM_VERDICT_INTERFACES_GRPC_ENABLED=true")
+	rt, src, sink := start(t, "DASTUR_VERDICT_INTERFACES_GRPC_ENABLED=true")
 	src.Set(buildBundle(t, examplePolicy(t, "guardrail-agent-tool.yaml", 3)))
 	rt.SyncOnce(context.Background())
 	h := &httpTarget{t: t, rt: rt, src: src}
@@ -636,7 +636,7 @@ func TestDecisionLog(t *testing.T) {
 // ADR-040: a decide answer carries the id of its decision record, over
 // HTTP, gRPC and in a batch.
 func TestDecisionIDIsReturnedToTheCaller(t *testing.T) {
-	rt, src, sink := start(t, "PM_VERDICT_INTERFACES_GRPC_ENABLED=true", "PM_VERDICT_INTERFACES_HTTP_ENDPOINTS_BATCH=true")
+	rt, src, sink := start(t, "DASTUR_VERDICT_INTERFACES_GRPC_ENABLED=true", "DASTUR_VERDICT_INTERFACES_HTTP_ENDPOINTS_BATCH=true")
 	src.Set(buildBundle(t, examplePolicy(t, "guardrail-agent-tool.yaml", 3)))
 	rt.SyncOnce(context.Background())
 	h := &httpTarget{t: t, rt: rt, src: src}
@@ -680,10 +680,10 @@ func TestDecisionIDIsReturnedToTheCaller(t *testing.T) {
 func TestOperationalSettingsNeverChangeDecisions(t *testing.T) {
 	a, srcA, _ := start(t)
 	b, srcB, _ := start(t,
-		"PM_VERDICT_LOG_LEVEL=debug", "PM_VERDICT_LOG_FORMAT=text", "PM_VERDICT_DECISION_LOG_SINK=discard", "PM_VERDICT_DECISION_LOG_INCLUDE_INPUT=false",
-		"PM_VERDICT_INTERFACES_HTTP_AUTH_MODE=apiKey", "PM_VERDICT_INTERFACES_HTTP_AUTH_API_KEY="+testKey,
-		"PM_VERDICT_INTERFACES_HTTP_REQUEST_TIMEOUT=30s", "PM_VERDICT_INTERFACES_HTTP_MAX_REQUEST_BYTES=4194304",
-		"PM_VERDICT_INTERFACES_GRPC_ENABLED=true", "PM_VERDICT_LIMITS_MAX_BUNDLE_BYTES=1048576", "PM_VERDICT_SYNC_TIMEOUT=1s")
+		"DASTUR_VERDICT_LOG_LEVEL=debug", "DASTUR_VERDICT_LOG_FORMAT=text", "DASTUR_VERDICT_DECISION_LOG_SINK=discard", "DASTUR_VERDICT_DECISION_LOG_INCLUDE_INPUT=false",
+		"DASTUR_VERDICT_INTERFACES_HTTP_AUTH_MODE=apiKey", "DASTUR_VERDICT_INTERFACES_HTTP_AUTH_API_KEY="+testKey,
+		"DASTUR_VERDICT_INTERFACES_HTTP_REQUEST_TIMEOUT=30s", "DASTUR_VERDICT_INTERFACES_HTTP_MAX_REQUEST_BYTES=4194304",
+		"DASTUR_VERDICT_INTERFACES_GRPC_ENABLED=true", "DASTUR_VERDICT_LIMITS_MAX_BUNDLE_BYTES=1048576", "DASTUR_VERDICT_SYNC_TIMEOUT=1s")
 	ta, tb := &httpTarget{t: t, rt: a, src: srcA}, &httpTarget{t: t, rt: b, src: srcB, key: testKey}
 	rep := conformance.Compare(ta, tb, "cel@1")
 	if rep.Compared < 90 || len(rep.Differences) != 0 {
@@ -693,7 +693,7 @@ func TestOperationalSettingsNeverChangeDecisions(t *testing.T) {
 
 func TestSecretsAreMaskedInTheStartupLog(t *testing.T) {
 	cfg, err := config.Load(config.Verdict, config.Source{Env: []string{
-		"PM_VERDICT_SYNC_URL=http://s/b", "PM_VERDICT_SYNC_API_KEY=" + testKey, "PM_VERDICT_INTERFACES_HTTP_LISTEN=127.0.0.1:0", "PM_VERDICT_INTERFACES_MANAGEMENT_ENABLED=false",
+		"DASTUR_VERDICT_SYNC_URL=http://s/b", "DASTUR_VERDICT_SYNC_API_KEY=" + testKey, "DASTUR_VERDICT_INTERFACES_HTTP_LISTEN=127.0.0.1:0", "DASTUR_VERDICT_INTERFACES_MANAGEMENT_ENABLED=false",
 	}})
 	if err != nil {
 		t.Fatal(err)
@@ -744,8 +744,8 @@ func TestHTTPSource(t *testing.T) {
 
 	run := func(key string, max int64, env ...string) *Runtime {
 		cfg, err := config.Load(config.Verdict, config.Source{Env: append([]string{
-			"PM_VERDICT_SYNC_URL=" + url, "PM_VERDICT_SYNC_API_KEY=" + key, "PM_VERDICT_SYNC_INTERVAL=1h", fmt.Sprintf("PM_VERDICT_LIMITS_MAX_BUNDLE_BYTES=%d", max),
-			"PM_VERDICT_INTERFACES_HTTP_LISTEN=127.0.0.1:0", "PM_VERDICT_INTERFACES_MANAGEMENT_ENABLED=false", "PM_VERDICT_DECISION_LOG_SINK=discard",
+			"DASTUR_VERDICT_SYNC_URL=" + url, "DASTUR_VERDICT_SYNC_API_KEY=" + key, "DASTUR_VERDICT_SYNC_INTERVAL=1h", fmt.Sprintf("DASTUR_VERDICT_LIMITS_MAX_BUNDLE_BYTES=%d", max),
+			"DASTUR_VERDICT_INTERFACES_HTTP_LISTEN=127.0.0.1:0", "DASTUR_VERDICT_INTERFACES_MANAGEMENT_ENABLED=false", "DASTUR_VERDICT_DECISION_LOG_SINK=discard",
 		}, env...)})
 		if err != nil {
 			t.Fatal(err)
@@ -802,7 +802,7 @@ func TestStartFromBundleFile(t *testing.T) {
 	v2 := buildBundle(t, examplePolicy(t, "guardrail-agent-tool.yaml", 2))
 	dir := t.TempDir()
 	file := filepath.Join(dir, "bundle.tar.gz")
-	listen := []string{"PM_VERDICT_INTERFACES_HTTP_LISTEN=127.0.0.1:0", "PM_VERDICT_INTERFACES_MANAGEMENT_LISTEN=127.0.0.1:0", "PM_VERDICT_SYNC_INTERVAL=1h", allowUnsignedFixtures}
+	listen := []string{"DASTUR_VERDICT_INTERFACES_HTTP_LISTEN=127.0.0.1:0", "DASTUR_VERDICT_INTERFACES_MANAGEMENT_LISTEN=127.0.0.1:0", "DASTUR_VERDICT_SYNC_INTERVAL=1h", allowUnsignedFixtures}
 	build := func(src BundleSource, env ...string) (*Runtime, error) {
 		cfg, err := config.Load(config.Verdict, config.Source{Env: append(append([]string{}, listen...), env...)})
 		if err != nil {
@@ -831,18 +831,18 @@ func TestStartFromBundleFile(t *testing.T) {
 	}
 
 	// No endpoint and no file: nothing to serve, so startup stops.
-	if _, err := build(nil, "PM_VERDICT_SYNC_BUNDLE_FILE="+file); err == nil || !strings.Contains(err.Error(), "sync.bundleFile") {
+	if _, err := build(nil, "DASTUR_VERDICT_SYNC_BUNDLE_FILE="+file); err == nil || !strings.Contains(err.Error(), "sync.bundleFile") {
 		t.Errorf("file only and the file is missing: %v", err)
 	}
 	// No endpoint and a damaged file: the same.
 	os.WriteFile(file, v1[:len(v1)/2], 0o600)
-	if _, err := build(nil, "PM_VERDICT_SYNC_BUNDLE_FILE="+file); err == nil {
+	if _, err := build(nil, "DASTUR_VERDICT_SYNC_BUNDLE_FILE="+file); err == nil {
 		t.Error("file only and the file is damaged: startup must stop")
 	}
 
 	// File only: ready at once, answers, and never polls.
 	os.WriteFile(file, v1, 0o600)
-	airgapped, err := build(nil, "PM_VERDICT_SYNC_BUNDLE_FILE="+file)
+	airgapped, err := build(nil, "DASTUR_VERDICT_SYNC_BUNDLE_FILE="+file)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -859,7 +859,7 @@ func TestStartFromBundleFile(t *testing.T) {
 	// Endpoint down at boot: the file answers, and the failure is visible.
 	src := &MemorySource{}
 	src.Fail(errors.New("connection refused"))
-	rt, err := build(src, "PM_VERDICT_SYNC_URL=http://unused.invalid/b", "PM_VERDICT_SYNC_BUNDLE_FILE="+file, "PM_VERDICT_SYNC_SAVE_BUNDLE=true")
+	rt, err := build(src, "DASTUR_VERDICT_SYNC_URL=http://unused.invalid/b", "DASTUR_VERDICT_SYNC_BUNDLE_FILE="+file, "DASTUR_VERDICT_SYNC_SAVE_BUNDLE=true")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -898,7 +898,7 @@ func TestStartFromBundleFile(t *testing.T) {
 	// not ready until the endpoint provides a bundle.
 	bad := filepath.Join(dir, "bad.tar.gz")
 	os.WriteFile(bad, []byte("not a bundle"), 0o600)
-	waiting, err := build(&MemorySource{}, "PM_VERDICT_SYNC_URL=http://unused.invalid/b", "PM_VERDICT_SYNC_BUNDLE_FILE="+bad)
+	waiting, err := build(&MemorySource{}, "DASTUR_VERDICT_SYNC_URL=http://unused.invalid/b", "DASTUR_VERDICT_SYNC_BUNDLE_FILE="+bad)
 	if err != nil {
 		t.Fatalf("a damaged file with an endpoint configured must not stop startup: %v", err)
 	}
@@ -912,7 +912,7 @@ func TestStartFromBundleFile(t *testing.T) {
 // interfaces, and the batch-only rules hold: order, one error per failing
 // entry, one bundle for the whole batch, the size limit, and the switches.
 func TestBatchDecide(t *testing.T) {
-	on := []string{"PM_VERDICT_INTERFACES_GRPC_ENABLED=true", "PM_VERDICT_INTERFACES_HTTP_ENDPOINTS_BATCH=true", "PM_VERDICT_INTERFACES_GRPC_ENDPOINTS_BATCH=true", "PM_VERDICT_LIMITS_MAX_BATCH_ITEMS=5"}
+	on := []string{"DASTUR_VERDICT_INTERFACES_GRPC_ENABLED=true", "DASTUR_VERDICT_INTERFACES_HTTP_ENDPOINTS_BATCH=true", "DASTUR_VERDICT_INTERFACES_GRPC_ENDPOINTS_BATCH=true", "DASTUR_VERDICT_LIMITS_MAX_BATCH_ITEMS=5"}
 	rt, src, sink := start(t, on...)
 	base := httpTarget{t: t, rt: rt, src: src}
 	client := dial(t, rt)
@@ -1064,7 +1064,7 @@ func TestBatchDecide(t *testing.T) {
 	}
 
 	// Off by default on both interfaces, while single decide stays on.
-	off, offSrc, _ := start(t, "PM_VERDICT_INTERFACES_GRPC_ENABLED=true")
+	off, offSrc, _ := start(t, "DASTUR_VERDICT_INTERFACES_GRPC_ENABLED=true")
 	offSrc.Set(buildBundle(t, examplePolicy(t, "guardrail-agent-tool.yaml", 1)))
 	off.SyncOnce(context.Background())
 	if s, m, _ := httpDo(t, "POST", "http://"+off.Addr(InterfaceHTTP)+"/v1/decide/batch", "", map[string]any{"requests": requests[:1]}); s != 404 || errCode(m) != "ENDPOINT_DISABLED" {
@@ -1094,7 +1094,7 @@ func mgmtRaw(t *testing.T, rt *Runtime, path string) (int, string) {
 // NFR-5 for batches: while bundles are being swapped, every result of one
 // batch still comes from one bundle.
 func TestBatchUsesOneBundleDuringSwaps(t *testing.T) {
-	rt, src, _ := start(t, "PM_VERDICT_INTERFACES_HTTP_ENDPOINTS_BATCH=true", "PM_VERDICT_DECISION_LOG_SINK=discard")
+	rt, src, _ := start(t, "DASTUR_VERDICT_INTERFACES_HTTP_ENDPOINTS_BATCH=true", "DASTUR_VERDICT_DECISION_LOG_SINK=discard")
 	bundles := [][]byte{
 		buildBundle(t, examplePolicy(t, "guardrail-agent-tool.yaml", 1)),
 		buildBundle(t, examplePolicy(t, "guardrail-agent-tool.yaml", 2)),
@@ -1158,7 +1158,7 @@ func TestRedactedFieldsNeverReachASink(t *testing.T) {
 		"log": map[string]any{"redact": []any{"/input/card/number", "/input/items/*/token", "/input/missing/deeper", "/output/outcome/last4", "/output/reason", "/output/obligations/*/to"}},
 	}
 	open := examplePolicy(t, "guardrail-agent-tool.yaml", 1)
-	rt, src, _ := start(t, "PM_VERDICT_INTERFACES_GRPC_ENABLED=true", "PM_VERDICT_INTERFACES_HTTP_ENDPOINTS_BATCH=true", "PM_VERDICT_INTERFACES_GRPC_ENDPOINTS_BATCH=true")
+	rt, src, _ := start(t, "DASTUR_VERDICT_INTERFACES_GRPC_ENABLED=true", "DASTUR_VERDICT_INTERFACES_HTTP_ENDPOINTS_BATCH=true", "DASTUR_VERDICT_INTERFACES_GRPC_ENDPOINTS_BATCH=true")
 	// A sink that sees exactly the bytes a JSON-lines sink would write.
 	var lines bytes.Buffer
 	rt.dlog.close()
@@ -1259,9 +1259,9 @@ func TestSignedBundleFile(t *testing.T) {
 	v1 := buildBundle(t, examplePolicy(t, "guardrail-agent-tool.yaml", 1))
 	v2 := buildBundle(t, examplePolicy(t, "guardrail-agent-tool.yaml", 2))
 	file := filepath.Join(t.TempDir(), "bundle.tar.gz")
-	trust := "PM_VERDICT_SYNC_TRUSTED_KEYS=" + public
+	trust := "DASTUR_VERDICT_SYNC_TRUSTED_KEYS=" + public
 	build := func(src BundleSource, env ...string) (*Runtime, error) {
-		base := []string{"PM_VERDICT_INTERFACES_HTTP_LISTEN=127.0.0.1:0", "PM_VERDICT_INTERFACES_MANAGEMENT_LISTEN=127.0.0.1:0", "PM_VERDICT_SYNC_INTERVAL=1h", "PM_VERDICT_SYNC_BUNDLE_FILE=" + file}
+		base := []string{"DASTUR_VERDICT_INTERFACES_HTTP_LISTEN=127.0.0.1:0", "DASTUR_VERDICT_INTERFACES_MANAGEMENT_LISTEN=127.0.0.1:0", "DASTUR_VERDICT_SYNC_INTERVAL=1h", "DASTUR_VERDICT_SYNC_BUNDLE_FILE=" + file}
 		cfg, err := config.Load(config.Verdict, config.Source{Env: append(base, env...)})
 		if err != nil {
 			t.Fatal(err)
@@ -1324,7 +1324,7 @@ func TestSignedBundleFile(t *testing.T) {
 	// From the endpoint: an unsigned bundle is rejected and the bundle from the file stays.
 	src := &MemorySource{}
 	src.Set(v2)
-	rt, err := build(src, trust, "PM_VERDICT_SYNC_SAVE_BUNDLE=true", "PM_VERDICT_SYNC_URL=http://unused.invalid/v1/bundles/latest")
+	rt, err := build(src, trust, "DASTUR_VERDICT_SYNC_SAVE_BUNDLE=true", "DASTUR_VERDICT_SYNC_URL=http://unused.invalid/v1/bundles/latest")
 	if err != nil {
 		t.Fatal(err)
 	}

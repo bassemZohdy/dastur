@@ -98,7 +98,7 @@ export class ApiError extends Error {
   }
 }
 
-const TOKEN_KEY = 'pm.studio.token';
+const TOKEN_KEY = 'dastur.studio.token';
 let onUnauthenticated: () => void = () => {};
 
 export function setUnauthenticatedHandler(fn: () => void) { onUnauthenticated = fn; }

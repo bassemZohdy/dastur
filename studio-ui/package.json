@@ -1,8 +1,8 @@
 {
-  "name": "policy-manager-studio-ui",
+  "name": "dastur-studio-ui",
   "private": true,
   "version": "0.1.0",
-  "description": "Web UI of Policy Manager Studio",
+  "description": "Web UI of Dastur Studio",
   "license": "MIT",
   "type": "module",
   "scripts": {

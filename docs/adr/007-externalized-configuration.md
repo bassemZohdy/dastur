@@ -1,6 +1,6 @@
 # ADR-007: Externalized configuration
 
-- Status: Accepted
+- Status: Accepted (the `PM_` environment prefix is superseded by ADR-045 on 2026-12-16: it is `DASTUR_`)
 - Date: 2026-12-09
 - Related: ADR-002, ADR-005, ADR-006, FR-7.1 to FR-7.9, NFR-10, NFR-13
 - Settled by: TASK-001.3

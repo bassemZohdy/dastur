@@ -3,7 +3,7 @@
 # bundle by replacing the file and restarting Verdict.
 verdict:
   sync:
-    bundleFile: /var/lib/policy-manager/bundle.tar.gz
+    bundleFile: /var/lib/dastur/bundle.tar.gz
   interfaces:
     http:
       enabled: true

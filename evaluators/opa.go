@@ -6,7 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/bassemZohdy/policy-manager/core/evaluator"
+	"github.com/dastur-dev/dastur/core/evaluator"
 )
 
 // opa asks an Open Policy Agent server through its Data API:

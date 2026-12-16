@@ -50,22 +50,22 @@ func TestListenOnUnixSocket(t *testing.T) {
 }
 
 func TestSocketAddressesInConfiguration(t *testing.T) {
-	base := "PM_VERDICT_SYNC_URL=http://studio:8081/v1/bundles/latest"
+	base := "DASTUR_VERDICT_SYNC_URL=http://studio:8081/v1/bundles/latest"
 	// A socket needs no acknowledgment with mode none: it is not
 	// reachable from the network.
-	cfg, err := Load(Verdict, Source{Env: []string{base, "PM_VERDICT_INTERFACES_HTTP_LISTEN=unix:/run/verdict/http.sock"}})
+	cfg, err := Load(Verdict, Source{Env: []string{base, "DASTUR_VERDICT_INTERFACES_HTTP_LISTEN=unix:/run/verdict/http.sock"}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got := cfg.String("interfaces.socketMode"); got != "0660" {
 		t.Errorf("socketMode default: %q", got)
 	}
-	_, err = Load(Verdict, Source{Env: []string{base, "PM_VERDICT_INTERFACES_GRPC_ENABLED=true",
-		"PM_VERDICT_INTERFACES_HTTP_LISTEN=unix:/run/verdict/v.sock", "PM_VERDICT_INTERFACES_GRPC_LISTEN=unix:/run/verdict/v.sock"}})
+	_, err = Load(Verdict, Source{Env: []string{base, "DASTUR_VERDICT_INTERFACES_GRPC_ENABLED=true",
+		"DASTUR_VERDICT_INTERFACES_HTTP_LISTEN=unix:/run/verdict/v.sock", "DASTUR_VERDICT_INTERFACES_GRPC_LISTEN=unix:/run/verdict/v.sock"}})
 	if err == nil || !strings.Contains(err.Error(), "both listen on unix:/run/verdict/v.sock") {
 		t.Errorf("two interfaces on one socket: %v", err)
 	}
-	if _, err = Load(Verdict, Source{Env: []string{base, "PM_VERDICT_INTERFACES_HTTP_LISTEN=unix:relative.sock"}}); err == nil {
+	if _, err = Load(Verdict, Source{Env: []string{base, "DASTUR_VERDICT_INTERFACES_HTTP_LISTEN=unix:relative.sock"}}); err == nil {
 		t.Error("a relative socket path must be refused")
 	}
 	for in, want := range map[string]string{

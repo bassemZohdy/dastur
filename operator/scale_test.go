@@ -17,15 +17,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bassemZohdy/policy-manager/config"
-	"github.com/bassemZohdy/policy-manager/operator"
-	"github.com/bassemZohdy/policy-manager/spec"
+	"github.com/dastur-dev/dastur/config"
+	"github.com/dastur-dev/dastur/operator"
+	"github.com/dastur-dev/dastur/spec"
 )
 
-// How many Policy objects the scale tests create at once. PM_TEST_SCALE
+// How many Policy objects the scale tests create at once. DASTUR_TEST_SCALE
 // changes it (for a quick run while editing the test).
 func scaleObjects() int {
-	if n, err := strconv.Atoi(os.Getenv("PM_TEST_SCALE")); err == nil && n > 0 {
+	if n, err := strconv.Atoi(os.Getenv("DASTUR_TEST_SCALE")); err == nil && n > 0 {
 		return n
 	}
 	return 2000
@@ -139,7 +139,7 @@ func scaleRun(t *testing.T, w *world, b scaleBackend, n int) time.Duration {
 	// bundle weigh; the figure is a guard against a leak that grows with
 	// every event, not an estimate.
 	// (Not with the real Studio, whose heap is Studio's own, see studioStandIn.)
-	if limit := uint64(n) * 256 << 10; after.HeapAlloc > limit+before.HeapAlloc && os.Getenv("PM_TEST_SCALE_REAL_STUDIO") == "" {
+	if limit := uint64(n) * 256 << 10; after.HeapAlloc > limit+before.HeapAlloc && os.Getenv("DASTUR_TEST_SCALE_REAL_STUDIO") == "" {
 		t.Errorf("the heap holds %d MiB after GC, the ceiling is %d MiB for %d objects", after.HeapAlloc>>20, (limit+before.HeapAlloc)>>20, n)
 	}
 	return reconciled
@@ -155,10 +155,10 @@ func scaleOnStandIn(t *testing.T, n int) time.Duration {
 	// A resync of ten minutes: the periodic pass asks Studio about every
 	// object, which is the design but not what is measured here.
 	var w *world
-	if os.Getenv("PM_TEST_SCALE_REAL_STUDIO") != "" {
-		w = start(t, []string{"PM_STUDIO_AUTH_TOKEN=" + studioToken}, studioToken, "PM_OPERATOR_RESYNC=10m")
+	if os.Getenv("DASTUR_TEST_SCALE_REAL_STUDIO") != "" {
+		w = start(t, []string{"DASTUR_STUDIO_AUTH_TOKEN=" + studioToken}, studioToken, "DASTUR_OPERATOR_RESYNC=10m")
 	} else {
-		w = startWith(t, newStudioStandIn(), studioToken, "PM_OPERATOR_RESYNC=10m")
+		w = startWith(t, newStudioStandIn(), studioToken, "DASTUR_OPERATOR_RESYNC=10m")
 	}
 	w.api.pageSize = 250 // what the operator asks for
 	return scaleRun(t, w, scaleBackend{
@@ -193,8 +193,8 @@ func scaleOnStandIn(t *testing.T, n int) time.Duration {
 // higher; measured 2.1 to 4.1, the low ones when the first, 500-object run
 // pays for warming up).
 func TestOperatorScaleIsLinear(t *testing.T) {
-	if os.Getenv("PM_TEST_SCALE") != "" || os.Getenv("PM_TEST_SCALE_REAL_STUDIO") != "" {
-		t.Skip("compares fixed counts on the stand-ins; PM_TEST_SCALE and PM_TEST_SCALE_REAL_STUDIO change what is measured")
+	if os.Getenv("DASTUR_TEST_SCALE") != "" || os.Getenv("DASTUR_TEST_SCALE_REAL_STUDIO") != "" {
+		t.Skip("compares fixed counts on the stand-ins; DASTUR_TEST_SCALE and DASTUR_TEST_SCALE_REAL_STUDIO change what is measured")
 	}
 	took := map[int]time.Duration{}
 	for _, n := range []int{500, 1000, 2000} {
@@ -214,9 +214,9 @@ func TestOperatorScaleIsLinear(t *testing.T) {
 // The same against a real kube-apiserver with etcd, where the binaries are
 // named.
 func TestOperatorAtScaleAgainstKubernetes(t *testing.T) {
-	apiserver, etcd := os.Getenv("PM_TEST_KUBE_APISERVER"), os.Getenv("PM_TEST_ETCD")
+	apiserver, etcd := os.Getenv("DASTUR_TEST_KUBE_APISERVER"), os.Getenv("DASTUR_TEST_ETCD")
 	if apiserver == "" || etcd == "" {
-		t.Skip("PM_TEST_KUBE_APISERVER and PM_TEST_ETCD are not set: the operator is NOT tested at scale against a real API server")
+		t.Skip("DASTUR_TEST_KUBE_APISERVER and DASTUR_TEST_ETCD are not set: the operator is NOT tested at scale against a real API server")
 	}
 	n := scaleObjects()
 	c := startCluster(t, apiserver, etcd)
@@ -228,9 +228,9 @@ func TestOperatorAtScaleAgainstKubernetes(t *testing.T) {
 	os.WriteFile(tokenFile, []byte(operatorToken), 0o600)
 	var err error
 	ocfg, err := config.Load(config.Operator, config.Source{Env: []string{
-		"PM_OPERATOR_STUDIO_URL=" + door, "PM_OPERATOR_STUDIO_TOKEN=" + studioToken,
-		"PM_OPERATOR_KUBERNETES_API_SERVER=" + c.url, "PM_OPERATOR_KUBERNETES_TOKEN_FILE=" + tokenFile, "PM_OPERATOR_KUBERNETES_CA_FILE=" + c.ca,
-		"PM_OPERATOR_KUBERNETES_NAMESPACE=policies", "PM_OPERATOR_RESYNC=10m", "PM_OPERATOR_INTERFACES_LISTEN=127.0.0.1:0",
+		"DASTUR_OPERATOR_STUDIO_URL=" + door, "DASTUR_OPERATOR_STUDIO_TOKEN=" + studioToken,
+		"DASTUR_OPERATOR_KUBERNETES_API_SERVER=" + c.url, "DASTUR_OPERATOR_KUBERNETES_TOKEN_FILE=" + tokenFile, "DASTUR_OPERATOR_KUBERNETES_CA_FILE=" + c.ca,
+		"DASTUR_OPERATOR_KUBERNETES_NAMESPACE=policies", "DASTUR_OPERATOR_RESYNC=10m", "DASTUR_OPERATOR_INTERFACES_LISTEN=127.0.0.1:0",
 	}})
 	if err != nil {
 		t.Fatal(err)
@@ -329,7 +329,7 @@ func countingDoor(t *testing.T, handler http.Handler, n *atomic.Int64) string {
 // 500 policies and more for each further one (every publish builds and
 // compiles a bundle under the store's lock), which would make a test of the
 // operator at 2,000 objects a test of Studio that runs for many minutes. Set
-// PM_TEST_SCALE_REAL_STUDIO=1 to run the scale test against the real one.
+// DASTUR_TEST_SCALE_REAL_STUDIO=1 to run the scale test against the real one.
 type studioStandIn struct {
 	mu       sync.Mutex
 	policies map[string]*standInPolicy

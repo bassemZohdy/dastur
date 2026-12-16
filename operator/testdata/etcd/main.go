@@ -3,7 +3,7 @@
 // a module of its own, so that etcd is no dependency of the product:
 //
 //	cd operator/testdata/etcd && go build -o /tmp/etcd .
-//	PM_TEST_ETCD=/tmp/etcd PM_TEST_KUBE_APISERVER=/path/to/kube-apiserver go test ./operator/
+//	DASTUR_TEST_ETCD=/tmp/etcd DASTUR_TEST_KUBE_APISERVER=/path/to/kube-apiserver go test ./operator/
 package main
 
 import (

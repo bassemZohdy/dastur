@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/bassemZohdy/policy-manager/core/engine"
+	"github.com/dastur-dev/dastur/core/engine"
 )
 
 func tracked(t *testing.T, src string) bool {

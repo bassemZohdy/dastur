@@ -3,4 +3,4 @@
 set -eu
 cd "$(dirname "$0")"
 bash build.sh >&2
-exec java -cp build/classes:build/test-classes dev.bassem.policymanager.ConformanceDriver
+exec java -cp build/classes:build/test-classes dev.dastur.ConformanceDriver

@@ -10,7 +10,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from policy_manager import Client, Decision, PolicyManagerError  # noqa: E402
+from dastur import Client, Decision, DasturError  # noqa: E402
 
 
 def expressible(request):
@@ -27,8 +27,8 @@ def expressible(request):
 
 def answer(message):
     client = Client(
-        message.get("baseUrl") or os.environ["PM_SDK_BASE_URL"],
-        api_key=message.get("apiKey") or os.environ.get("PM_SDK_API_KEY"),
+        message.get("baseUrl") or os.environ["DASTUR_SDK_BASE_URL"],
+        api_key=message.get("apiKey") or os.environ.get("DASTUR_SDK_API_KEY"),
     )
     request = message.get("request")
     if not expressible(request):
@@ -40,9 +40,9 @@ def answer(message):
             result = client.decide_batch([request])[0]
         else:
             return {"error": {"code": "DRIVER", "message": "unknown op"}}
-    except PolicyManagerError as e:
+    except DasturError as e:
         result = e
-    if isinstance(result, PolicyManagerError):
+    if isinstance(result, DasturError):
         return {"error": {"code": result.code, "message": result.message}}
     assert isinstance(result, Decision)
     # The output is written from what a program reads, so that a field

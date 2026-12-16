@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/bassemZohdy/policy-manager/core/engine"
+	"github.com/dastur-dev/dastur/core/engine"
 )
 
 // BenchmarkRulesScan evaluates n distinct compiled conditions in turn, as a

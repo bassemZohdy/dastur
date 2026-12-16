@@ -28,8 +28,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bassemZohdy/policy-manager/core"
-	"github.com/bassemZohdy/policy-manager/core/engine"
+	"github.com/dastur-dev/dastur/core"
+	"github.com/dastur-dev/dastur/core/engine"
 )
 
 // Manifest schema versions. Version 2 adds the sequence (ADR-022); a

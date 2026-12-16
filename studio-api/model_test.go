@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/bassemZohdy/policy-manager/spec"
+	"github.com/dastur-dev/dastur/spec"
 )
 
 // guard is a small guardrail policy with the given id and extra rules.
@@ -245,7 +245,7 @@ func TestOutcomeTypesNeedConfigure(t *testing.T) {
 // other's result, and what cannot run together is refused.
 func TestReferencesBetweenPolicies(t *testing.T) {
 	eachStore(t, func(t *testing.T, store Store) {
-		_, c := newStudio(t, store, "PM_STUDIO_ENVIRONMENTS=dev,prod")
+		_, c := newStudio(t, store, "DASTUR_STUDIO_ENVIRONMENTS=dev,prod")
 		email := map[string]any{"tool": "send_email", "recipientDomain": "elsewhere.org"}
 		team := guard(t, "team", func(doc map[string]any) {
 			doc["body"].(map[string]any)["rules"] = []any{

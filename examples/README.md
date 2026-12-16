@@ -43,9 +43,9 @@ NAME.policy.json         the policy document
 NAME.policy.tests.json   its saved test cases ({ "tests": [ ... ] })
 ```
 
-The pairing is the one `pm` uses: the test cases of `NAME.policy.json` are
-read from `NAME.policy.tests.json` beside it (`pm test`, `pm publish`,
-`pm sync`; see [cli/README.md](../cli/README.md)). `pm sync` reads every
+The pairing is the one `dastur` uses: the test cases of `NAME.policy.json` are
+read from `NAME.policy.tests.json` beside it (`dastur test`, `dastur publish`,
+`dastur sync`; see [cli/README.md](../cli/README.md)). `dastur sync` reads every
 `.json`, `.yaml` and `.yml` file under the directory that is not a
 `*.tests.*` file, so the folder is a valid input for it as it stands. Other
 files, like this README, are passed over. A reference to another policy is
@@ -66,27 +66,27 @@ publish that one first, then import `project-guardrail.policy.json` on its own
 
 **One at a time:** choose **Import** and pick a `*.policy.json` file. That
 creates the draft without the test cases; to bring them along, use the export
-file above, or add them in the **Test** tab, or use `pm publish`, which saves
+file above, or add them in the **Test** tab, or use `dastur publish`, which saves
 `NAME.policy.tests.json` with the policy. A reference to another policy
 resolves to the version that is active in the same environment.
 
-### `pm`, the command line
+### `dastur`, the command line
 
 ```
-go build -o pm ./cli/cmd/pm
+go build -o dastur ./cli/cmd/dastur
 
-./pm validate examples/*.policy.json          # schema, rules, expressions, references
-./pm test examples/rbac-document-access.policy.json   # runs rbac-document-access.policy.tests.json
-./pm test --json examples/transfer-fee.policy.json    # the same, as JSON
+./dastur validate examples/*.policy.json          # schema, rules, expressions, references
+./dastur test examples/rbac-document-access.policy.json   # runs rbac-document-access.policy.tests.json
+./dastur test --json examples/transfer-fee.policy.json    # the same, as JSON
 
 export POLICY_STUDIO_URL=http://127.0.0.1:8081   # your Studio
 export POLICY_STUDIO_TOKEN=...
-./pm publish examples/transfer-fee.policy.json   # one policy, with its test cases
-./pm sync --dry-run examples/                    # what would change, nothing sent
-./pm sync examples/                              # publish the whole folder, referenced policies first
+./dastur publish examples/transfer-fee.policy.json   # one policy, with its test cases
+./dastur sync --dry-run examples/                    # what would change, nothing sent
+./dastur sync examples/                              # publish the whole folder, referenced policies first
 ```
 
-`pm publish` and `pm sync` need a running Studio. `pm sync` is meant for a
+`dastur publish` and `dastur sync` need a running Studio. `dastur sync` is meant for a
 folder you own: it publishes every policy in it, so copy the examples you
 want into your own policy repository rather than syncing this folder into a
 real environment. See [docs/gitops.md](../docs/gitops.md).
@@ -123,7 +123,7 @@ included, is a successful HTTP response.
   shows that the classifier is not asked then.
 - **Shared outcome type.** `shared-outcome-type` has `outcomeType.ref:
   "decision"` with the definition written next to the name, which is how a
-  published version carries it and what `pm` needs, because the registry is in
+  published version carries it and what `dastur` needs, because the registry is in
   Studio. In Studio, register the type `decision` first (values `ALLOW` and
   `DENY`, closed `DENY`, open `ALLOW`); a definition that differs from the
   registered one gives the warning `OUTCOME_TYPE_REPLACED`.

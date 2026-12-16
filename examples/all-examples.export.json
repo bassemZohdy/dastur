@@ -1,5 +1,5 @@
 {
-  "format": "policy-manager.export/v1",
+  "format": "dastur.export/v1",
   "exportedAt": "2026-12-14T00:00:00Z",
   "policies": [
     {
@@ -1957,7 +1957,7 @@
       "source": "draft",
       "document": {
         "id": "shared-outcome-type",
-        "description": "A policy that names a shared outcome type, so every policy that uses the type answers with the same values. In Studio, register the type 'decision' first (Outcome types); the definition written next to the name here is what pm validate and pm test use, and it must equal the registered one or Studio warns OUTCOME_TYPE_REPLACED. Published versions carry the definition.",
+        "description": "A policy that names a shared outcome type, so every policy that uses the type answers with the same values. In Studio, register the type 'decision' first (Outcome types); the definition written next to the name here is what dastur validate and dastur test use, and it must equal the registered one or Studio warns OUTCOME_TYPE_REPLACED. Published versions carry the definition.",
         "owner": "platform-safety",
         "scope": {
           "kind": "agent-action"

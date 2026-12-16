@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/bassemZohdy/policy-manager/config/profile.schema.json",
+  "$id": "https://github.com/dastur-dev/dastur/config/profile.schema.json",
   "title": "Purpose profile",
   "description": "A preset that pre-fills a new policy (FR-7.7, ADR-006, ADR-007). Authoring configuration: data, not code. The template is copied into the policy; nothing is inherited at runtime.",
   "type": "object",

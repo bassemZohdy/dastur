@@ -1,7 +1,7 @@
 # Import and export of policies and rules
 
 Policies move between Studios, and between a Studio and a file, as plain
-JSON. Studio's API, the `pm` command line and the Studio UI do the same
+JSON. Studio's API, the `dastur` command line and the Studio UI do the same
 thing; this page is the guide.
 
 An import never publishes. It creates **drafts**, and everything that
@@ -14,7 +14,7 @@ the editor.
 
 ```json
 {
-  "format": "policy-manager.export/v1",
+  "format": "dastur.export/v1",
   "exportedAt": "2026-12-14T09:00:00Z",
   "policies": [
     { "source": "draft", "document": { "id": "transfer-fee", "...": "..." }, "tests": [ { "name": "...", "input": {}, "expect": {} } ] }
@@ -43,7 +43,7 @@ the editor.
   /v1/profiles/{id}`. The built-in profiles and those of the profiles
   directory are not exported: every Studio has them. An export of all
   policies includes the custom profiles; an export of named policies only
-  when asked (`profiles=true`, `pm export --profiles`). The member is left
+  when asked (`profiles=true`, `dastur export --profiles`). The member is left
   out when there is none.
 - **Namespaces and environments** are configuration, not stored data: they
   come from files and settings (`studio.namespaces.file`,
@@ -54,7 +54,7 @@ the editor.
 - **Not exported:** the publishing history, the audit log, reviews,
   deployments and anything about runtimes.
 
-**Compatibility.** The format stays `policy-manager.export/v1`. A reader
+**Compatibility.** The format stays `dastur.export/v1`. A reader
 ignores members of the file's top level that it does not know (the first
 release of this reader rejected them; that was relaxed together with the
 three members above, so that later members do not need a new format). A file
@@ -161,12 +161,12 @@ in the file.
 ## The command line
 
 ```
-pm export [-o FILE] [--profiles] [ID...]
-pm import [--on-existing fail|skip|replace] [--profiles] [--dry-run] [--json] FILE
+dastur export [-o FILE] [--profiles] [ID...]
+dastur import [--on-existing fail|skip|replace] [--profiles] [--dry-run] [--json] FILE
 ```
 
-`pm export` writes the file (to standard output without `-o`); with no ID, it
-exports every policy the token may read (and the custom profiles; `--profiles` adds them to an export of named policies). `pm import` prints the report,
+`dastur export` writes the file (to standard output without `-o`); with no ID, it
+exports every policy the token may read (and the custom profiles; `--profiles` adds them to an export of named policies). `dastur import` prints the report,
 one line per policy, and `--profiles` imports the custom profiles of the file too. Warnings are printed as `warning: ...` lines and do not change the exit code. It exits **1** when a policy conflicts or is invalid
 (nothing is imported then), **2** when the command could not run. A YAML
 file with one policy document is accepted too. See
@@ -191,7 +191,7 @@ set travels inside its rule set.
 
 ```json
 {
-  "format": "policy-manager.rules/v1",
+  "format": "dastur.rules/v1",
   "combinator": "first-match",
   "rules": [ { "id": "night", "when": "input.hourUtc >= 22", "then": { "outcome": "HOLD" } } ]
 }
@@ -206,7 +206,7 @@ importing is told which. The rules are then validated like any change.
 - **UI, Edit tab:** the card *Export and import rules* above the form
   (visible when the body is a rule set). Import changes the document in the
   editor; nothing is stored until *Save draft*.
-- **CLI:** `pm rules export [-o FILE] POLICY` and
-  `pm rules import [--replace] POLICY FILE` work on the draft: they save a
+- **CLI:** `dastur rules export [-o FILE] POLICY` and
+  `dastur rules import [--replace] POLICY FILE` work on the draft: they save a
   new revision of it, starting a draft from the latest version when there
   is none. Errors in the saved draft are listed; nothing is published.

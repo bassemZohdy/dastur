@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bassemZohdy/policy-manager/verdict"
+	"github.com/dastur-dev/dastur/verdict"
 )
 
 // FR-1.9, FR-1.10, FR-4.8 end to end: a policy that names a shared outcome

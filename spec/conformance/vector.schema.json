@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/bassemZohdy/policy-manager/spec/conformance/vector.schema.json",
+  "$id": "https://github.com/dastur-dev/dastur/spec/conformance/vector.schema.json",
   "title": "Policy-layer conformance suite",
   "description": "One file of policy vectors (ADR-015, layer 1). Transport-neutral: a case is a decide request and the expected output or error code. See README.md in this directory.",
   "type": "object",

@@ -25,7 +25,7 @@ namespaces:
 		t.Fatal(err)
 	}
 	eachStore(t, func(t *testing.T, store Store) {
-		_, c := newStudio(t, store, "PM_STUDIO_NAMESPACES_FILE="+file)
+		_, c := newStudio(t, store, "DASTUR_STUDIO_NAMESPACES_FILE="+file)
 		with := func(ns, mode string) map[string]any {
 			d := agentPolicy(t, mode)
 			d["namespace"] = ns
@@ -71,7 +71,7 @@ namespaces:
 		t.Fatal(err)
 	}
 	eachStore(t, func(t *testing.T, store Store) {
-		_, c := newStudio(t, store, "PM_STUDIO_NAMESPACES_FILE="+file)
+		_, c := newStudio(t, store, "DASTUR_STUDIO_NAMESPACES_FILE="+file)
 		// The policy that holds the agent leaf belongs to no namespace.
 		holder := agentPolicy(t, "advisory")
 		holder["id"] = "holder"
@@ -118,7 +118,7 @@ namespaces:
 		t.Fatal(err)
 	}
 	eachStore(t, func(t *testing.T, store Store) {
-		_, c := newStudio(t, store, "PM_STUDIO_NAMESPACES_FILE="+file)
+		_, c := newStudio(t, store, "DASTUR_STUDIO_NAMESPACES_FILE="+file)
 		with := func(child any) map[string]any {
 			d := agentPolicy(t, "advisory")
 			d["namespace"] = "failclosed"
@@ -154,7 +154,7 @@ namespaces:
 		t.Fatal(err)
 	}
 	eachStore(t, func(t *testing.T, store Store) {
-		_, c := newStudio(t, store, "PM_STUDIO_NAMESPACES_FILE="+file)
+		_, c := newStudio(t, store, "DASTUR_STUDIO_NAMESPACES_FILE="+file)
 		holder := agentPolicy(t, "advisory")
 		holder["id"] = "holder"
 		holder["body"].(map[string]any)["onChildIndeterminate"] = map[string]any{"outcome": "ALLOW"}

@@ -5,9 +5,9 @@ import (
 	"reflect"
 	"strings"
 
-	"github.com/bassemZohdy/policy-manager/core"
-	"github.com/bassemZohdy/policy-manager/core/engine"
-	"github.com/bassemZohdy/policy-manager/spec"
+	"github.com/dastur-dev/dastur/core"
+	"github.com/dastur-dev/dastur/core/engine"
+	"github.com/dastur-dev/dastur/spec"
 )
 
 // RunLanguageVectors runs the language-layer suites of the engine's

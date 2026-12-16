@@ -24,7 +24,7 @@ const shots = process.env.SCREENSHOT_DIR;
 
 execFileSync('go', ['build', '-o', bin, './studio-api/cmd/studio'], { cwd: repo, stdio: 'inherit' });
 const studio = spawn(bin, [], {
-  env: { PATH: process.env.PATH, PM_STUDIO_REGISTRY_STORE: 'memory', PM_STUDIO_AUTH_TOKEN: token, PM_STUDIO_INTERFACES_LISTEN: `127.0.0.1:${port}`, PM_STUDIO_LOG_LEVEL: 'warn', PM_STUDIO_DISTRIBUTION_PUSH_SSE_ENABLED: 'true', PM_STUDIO_DECISIONS_ENABLED: 'true' },
+  env: { PATH: process.env.PATH, DASTUR_STUDIO_REGISTRY_STORE: 'memory', DASTUR_STUDIO_AUTH_TOKEN: token, DASTUR_STUDIO_INTERFACES_LISTEN: `127.0.0.1:${port}`, DASTUR_STUDIO_LOG_LEVEL: 'warn', DASTUR_STUDIO_DISTRIBUTION_PUSH_SSE_ENABLED: 'true', DASTUR_STUDIO_DECISIONS_ENABLED: 'true' },
   stdio: ['ignore', 'inherit', 'inherit'],
 });
 
@@ -196,7 +196,7 @@ try {
 
   // Authoring without writing an expression (FR-2.9, FR-2.10): the builder
   // makes the conditions, and analysis reports what is wrong before publish.
-  await page.getByRole('link', { name: /Policy Manager/ }).click();
+  await page.getByRole('link', { name: /Dastur/ }).click();
   await page.getByRole('button', { name: 'New policy' }).first().click();
   await page.getByRole('radio', { name: /Guardrail/ }).check();
   await page.getByLabel('Policy id').fill('tool-access');
@@ -291,10 +291,10 @@ try {
   execFileSync('go', ['build', '-o', verdictBin, './verdict/cmd/verdict'], { cwd: repo, stdio: 'inherit' });
   verdict = spawn(verdictBin, [], {
     env: {
-      PM_VERDICT_SYNC_ALLOW_UNSIGNED: 'true',
-      PATH: process.env.PATH, PM_VERDICT_SYNC_URL: `${base}/v1/bundles/latest`, PM_VERDICT_SYNC_PUSH_ENABLED: 'true', PM_VERDICT_SYNC_REPORT_INSTANCE_ID: 'verdict-ui-e2e',
-      PM_VERDICT_SYNC_INTERVAL: '1s', PM_VERDICT_INTERFACES_HTTP_LISTEN: `127.0.0.1:${port + 1000}`, PM_VERDICT_INTERFACES_MANAGEMENT_LISTEN: `127.0.0.1:${port + 2000}`,
-      PM_VERDICT_LOG_LEVEL: 'error', PM_VERDICT_DECISION_LOG_SINK: 'discard', PM_VERDICT_DECISION_LOG_SHIP_ENABLED: 'true', PM_VERDICT_DECISION_LOG_SHIP_INTERVAL: '200ms',
+      DASTUR_VERDICT_SYNC_ALLOW_UNSIGNED: 'true',
+      PATH: process.env.PATH, DASTUR_VERDICT_SYNC_URL: `${base}/v1/bundles/latest`, DASTUR_VERDICT_SYNC_PUSH_ENABLED: 'true', DASTUR_VERDICT_SYNC_REPORT_INSTANCE_ID: 'verdict-ui-e2e',
+      DASTUR_VERDICT_SYNC_INTERVAL: '1s', DASTUR_VERDICT_INTERFACES_HTTP_LISTEN: `127.0.0.1:${port + 1000}`, DASTUR_VERDICT_INTERFACES_MANAGEMENT_LISTEN: `127.0.0.1:${port + 2000}`,
+      DASTUR_VERDICT_LOG_LEVEL: 'error', DASTUR_VERDICT_DECISION_LOG_SINK: 'discard', DASTUR_VERDICT_DECISION_LOG_SHIP_ENABLED: 'true', DASTUR_VERDICT_DECISION_LOG_SHIP_INTERVAL: '200ms',
     },
     stdio: ['ignore', 'inherit', 'inherit'],
   });
@@ -370,7 +370,7 @@ try {
 
   // What if (FR-5.5): the recorded decisions of tool-access replayed
   // against its shadow version, which denies the search the runtime allowed.
-  await page.getByRole('link', { name: /Policy Manager/ }).click();
+  await page.getByRole('link', { name: /Dastur/ }).click();
   await page.getByRole('navigation', { name: 'Policies' }).getByRole('link', { name: /tool-access/ }).click();
   await page.getByRole('tab', { name: 'Test' }).click();
   await page.getByLabel('Replay against').selectOption({ label: 'Version 3 (shadow)' });
@@ -409,7 +409,7 @@ try {
   assert.equal(await (await fetch(`${base}/v1/policies/tool-access/versions`, { headers: { Authorization: `Bearer ${token}` } })).text(), versionsBefore, 'analytics changed the policy');
 
   // Back to the policies.
-  await page.getByRole('link', { name: /Policy Manager/ }).click();
+  await page.getByRole('link', { name: /Dastur/ }).click();
   // The home page says what the system is doing: counts, answers by policy, latest decisions.
   await page.getByRole('heading', { name: 'Overview', level: 1 }).waitFor();
   await page.getByRole('heading', { name: 'Answers by policy' }).waitFor();

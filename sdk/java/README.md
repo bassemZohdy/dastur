@@ -1,28 +1,28 @@
-# Policy Manager SDK for Java
+# Dastur SDK for Java
 
 A client of Verdict's HTTP decision interface. No dependencies: Java 11 or later, `java.net.http` and a small JSON reader of its own.
 
 The artifact is not published to a repository. Build it from a checkout:
 
 ```bash
-cd sdk/java && mvn -B package     # target/policy-manager-0.1.0.jar
+cd sdk/java && mvn -B package     # target/dastur-0.1.0.jar
 ```
 
 ```java
-import dev.bassem.policymanager.Client;
-import dev.bassem.policymanager.Decision;
-import dev.bassem.policymanager.PolicyManagerException;
+import dev.dastur.Client;
+import dev.dastur.Decision;
+import dev.dastur.DasturException;
 
-Client pm = Client.builder("https://verdict.internal:8181")
+Client client = Client.builder("https://verdict.internal:8181")
         .apiKey(System.getenv("VERDICT_API_KEY"))
         .build();
 
 try {
-    Decision d = pm.decide("refund-approval", Map.of("amount", 40));
+    Decision d = client.decide("refund-approval", Map.of("amount", 40));
     if (d.is("APPROVE") && !d.advisory()) {
         // refund, and carry out d.obligations()
     }
-} catch (PolicyManagerException e) {
+} catch (DasturException e) {
     // No decision. Do not refund.
 }
 ```
@@ -31,7 +31,7 @@ Create one `Client` and share it: it is safe for use by several threads and keep
 
 ## Errors are never decisions
 
-`decide` returns a `Decision` or throws `PolicyManagerException`, which is a checked exception on purpose: the compiler makes the caller say what happens when there is no decision. A failed connection, a timeout, a refused key, an unknown policy and an answer that is not a decision all throw. The exception has `code()` (a code of the runtime's error model, or `TRANSPORT` or `BAD_RESPONSE`), `detail()`, and `status()` (the HTTP status, 0 when there was no answer).
+`decide` returns a `Decision` or throws `DasturException`, which is a checked exception on purpose: the compiler makes the caller say what happens when there is no decision. A failed connection, a timeout, a refused key, an unknown policy and an answer that is not a decision all throw. The exception has `code()` (a code of the runtime's error model, or `TRANSPORT` or `BAD_RESPONSE`), `detail()`, and `status()` (the HTTP status, 0 when there was no answer).
 
 A decision is not always a yes. `d.status()` is `FIRED`, `NOT_APPLICABLE`, `INDETERMINATE` or `ESCALATE`; `d.outcome()` is `null` unless it is `FIRED`. `d.is(v)` is true only for a fired decision with that outcome; numbers are compared by value (`250`, `250L` and `250.0` are the same), and `true` is not `1`.
 
@@ -44,7 +44,7 @@ What comes back (`outcome()`, `obligations()`, `trace()`) uses `String`, `Boolea
 ## Batches
 
 ```java
-List<BatchResult> results = pm.decideBatch(List.of(
+List<BatchResult> results = client.decideBatch(List.of(
         DecideRequest.of("refund-approval", Map.of("amount", 40)),
         DecideRequest.of("refund-approval", Map.of("amount", 4000)).version(3)));
 for (BatchResult r : results) {

@@ -16,18 +16,18 @@ jobs:
       postgres:
         image: postgres:16-alpine
         env:
-          POSTGRES_USER: pm
+          POSTGRES_USER: dastur
           POSTGRES_PASSWORD: ci-only-password
-          POSTGRES_DB: pmtest
+          POSTGRES_DB: dasturtest
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U pm -d pmtest"
+          --health-cmd "pg_isready -U dastur -d dasturtest"
           --health-interval 5s --health-timeout 3s --health-retries 10
     env:
-      PM_TEST_DATABASE_URL: postgres://pm:ci-only-password@127.0.0.1:5432/pmtest?sslmode=disable
+      DASTUR_TEST_DATABASE_URL: postgres://dastur:ci-only-password@127.0.0.1:5432/dasturtest?sslmode=disable
       # Every SDK is tested here: a missing toolchain fails the job.
-      PM_SDK_REQUIRE: all
+      DASTUR_SDK_REQUIRE: all
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
@@ -69,7 +69,7 @@ jobs:
         run: GOFLAGS=-mod=mod GOBIN="$RUNNER_TEMP/bin" go install github.com/open-policy-agent/opa@v1.23.2
         working-directory: ${{ runner.temp }}
       - name: Leaves answered by OPA
-        run: PM_TEST_OPA="$RUNNER_TEMP/bin/opa" go test -count=1 -v -run TestAgainstOPA ./evaluators/
+        run: DASTUR_TEST_OPA="$RUNNER_TEMP/bin/opa" go test -count=1 -v -run TestAgainstOPA ./evaluators/
 
   # A real DMN engine and a real classifier process (FR-6.2, FEAT-009.6).
   # The image camunda/camunda-bpm-platform is no longer on Docker Hub, so
@@ -94,7 +94,7 @@ jobs:
           echo "the DMN engine did not come up" >&2
           exit 1
       - name: Leaves answered by a DMN engine and a classifier process
-        run: PM_TEST_DMN=http://127.0.0.1:8080/engine-rest go test -count=1 -v ./evaluators/...
+        run: DASTUR_TEST_DMN=http://127.0.0.1:8080/engine-rest go test -count=1 -v ./evaluators/...
       - name: Engine log on failure
         if: failure()
         run: docker logs dmn-engine
@@ -111,7 +111,7 @@ jobs:
             missing_upstream: 'operator.studio.url is required: the operator has nowhere to bring policies to'
     env:
       COMPONENT: ${{ matrix.component }}
-      IMAGE: policy-manager/${{ matrix.component }}:ci
+      IMAGE: dastur/${{ matrix.component }}:ci
       MISSING_UPSTREAM: ${{ matrix.missing_upstream }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -157,7 +157,7 @@ jobs:
         run: go build -o "$RUNNER_TEMP/bin/etcd" .
         working-directory: operator/testdata/etcd
       - name: The operator against the API server
-        run: PM_TEST_KUBE_APISERVER="$RUNNER_TEMP/bin/kube-apiserver" PM_TEST_ETCD="$RUNNER_TEMP/bin/etcd" go test -count=1 -v -timeout 15m -run 'TestAgainstKubernetes|TestOperatorAtScaleAgainstKubernetes' ./operator/
+        run: DASTUR_TEST_KUBE_APISERVER="$RUNNER_TEMP/bin/kube-apiserver" DASTUR_TEST_ETCD="$RUNNER_TEMP/bin/etcd" go test -count=1 -v -timeout 15m -run 'TestAgainstKubernetes|TestOperatorAtScaleAgainstKubernetes' ./operator/
 
   # The operator as a pod (TASK-017): the images are built from the
   # Dockerfiles, a kind cluster runs them from the manifests of

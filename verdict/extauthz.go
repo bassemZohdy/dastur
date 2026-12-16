@@ -12,8 +12,8 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/protobuf/types/known/structpb"
 
-	"github.com/bassemZohdy/policy-manager/core"
-	"github.com/bassemZohdy/policy-manager/core/service"
+	"github.com/dastur-dev/dastur/core"
+	"github.com/dastur-dev/dastur/core/service"
 )
 
 // The Envoy external authorization adapter (FR-6.5, FR-8.14, ADR-034):
@@ -28,7 +28,7 @@ const (
 	extAuthzPolicyKey = "policy"
 	// extAuthzNamespace is where the decision is put in the dynamic
 	// metadata of the response.
-	extAuthzNamespace = "policy_manager"
+	extAuthzNamespace = "dastur"
 )
 
 type extAuthz struct {

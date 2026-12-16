@@ -1,6 +1,6 @@
 // Command studio is the control plane: the management API, the web UI and
 // the bundle endpoint. It is configured entirely from outside: defaults,
-// then a config file, then PM_STUDIO_* environment variables, then flags
+// then a config file, then DASTUR_STUDIO_* environment variables, then flags
 // (ADR-007). See docs/configuration.md.
 package main
 
@@ -12,8 +12,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/bassemZohdy/policy-manager/config"
-	studio "github.com/bassemZohdy/policy-manager/studio-api"
+	"github.com/dastur-dev/dastur/config"
+	studio "github.com/dastur-dev/dastur/studio-api"
 )
 
 func main() {

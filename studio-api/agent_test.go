@@ -5,11 +5,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/bassemZohdy/policy-manager/core"
-	"github.com/bassemZohdy/policy-manager/core/authn/authntest"
-	"github.com/bassemZohdy/policy-manager/core/bundle"
-	"github.com/bassemZohdy/policy-manager/core/conformance"
-	"github.com/bassemZohdy/policy-manager/core/registry"
+	"github.com/dastur-dev/dastur/core"
+	"github.com/dastur-dev/dastur/core/authn/authntest"
+	"github.com/dastur-dev/dastur/core/bundle"
+	"github.com/dastur-dev/dastur/core/conformance"
+	"github.com/dastur-dev/dastur/core/registry"
 )
 
 // agentPolicy has a rule and, after it, an agent leaf answered by the
@@ -50,7 +50,7 @@ func TestAgentEnforcesOnlyAfterAReview(t *testing.T) {
 	eachStore(t, func(t *testing.T, store Store) {
 		iss := authntest.New(oidcAudience)
 		t.Cleanup(iss.Close)
-		_, c := newStudio(t, store, "PM_STUDIO_AUTH_MODE=oidc", "PM_STUDIO_AUTH_OIDC_ISSUER="+iss.URL, "PM_STUDIO_AUTH_OIDC_AUDIENCE="+oidcAudience)
+		_, c := newStudio(t, store, "DASTUR_STUDIO_AUTH_MODE=oidc", "DASTUR_STUDIO_AUTH_OIDC_ISSUER="+iss.URL, "DASTUR_STUDIO_AUTH_OIDC_AUDIENCE="+oidcAudience)
 		c.token = ""
 		author := c.as(iss, "dana", "author", "publisher", "reviewer")
 		reviewer := c.as(iss, "rae", "reviewer")

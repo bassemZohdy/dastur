@@ -1,7 +1,7 @@
 // Command mirror is the bundle mirror: it serves the bundle endpoint of
 // an upstream Studio to the runtimes of a region (FR-3.7, ADR-036). It is
 // configured from outside like the other components: defaults, then a
-// config file, then PM_MIRROR_* environment variables, then flags. See
+// config file, then DASTUR_MIRROR_* environment variables, then flags. See
 // docs/configuration.md and docs/mirror.md.
 package main
 
@@ -13,8 +13,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/bassemZohdy/policy-manager/config"
-	"github.com/bassemZohdy/policy-manager/mirror"
+	"github.com/dastur-dev/dastur/config"
+	"github.com/dastur-dev/dastur/mirror"
 )
 
 func main() {

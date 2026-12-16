@@ -7,8 +7,8 @@ import (
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
 
-	"github.com/bassemZohdy/policy-manager/core"
-	"github.com/bassemZohdy/policy-manager/core/service"
+	"github.com/dastur-dev/dastur/core"
+	"github.com/dastur-dev/dastur/core/service"
 )
 
 // The guardrail webhook adapter (FR-6.5, ADR-034): one route an agent

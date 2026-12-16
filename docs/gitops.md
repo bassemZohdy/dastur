@@ -5,7 +5,7 @@ Keep the policy files in a repository, review changes as pull requests, and let 
 One command does it:
 
 ```bash
-pm sync policies/
+dastur sync policies/
 ```
 
 It needs the address of Studio in `POLICY_STUDIO_URL` (or `--studio`) and a token in `POLICY_STUDIO_TOKEN`.
@@ -14,14 +14,14 @@ It needs the address of Studio in `POLICY_STUDIO_URL` (or `--studio`) and a toke
 
 1. **Reads every policy file under the directory**, in subdirectories too: each `.yaml`, `.yml` or `.json` file that is not a test-cases file (`NAME.tests.yaml`). A file that is not a policy document stops the run, and so does an id that two files define. Names that start with a dot are passed over.
 2. **Validates and tests all of them** with the same Core that Studio and Verdict run. The test cases of `fee.yaml` are in `fee.tests.yaml` beside it. If one file is invalid or one case fails, nothing is sent for any file.
-3. **Compares each with Studio** and prints what differs, as the same structural diff as `pm diff`.
+3. **Compares each with Studio** and prints what differs, as the same structural diff as `dastur diff`.
 4. **Publishes what differs**, a policy after the ones it refers to: the draft is saved with its test cases, and Studio is asked to publish with the commit as the note. Test cases belong to a version ([ADR-041](adr/041-choices-made-without-a-record.md)): a version is published with them and keeps them, so a change to `fee.tests.yaml` alone is published as a new version.
 5. **Changes nothing for what is the same**, document and test cases. Run it again and it prints `nothing to do` and writes nothing, not even to the audit log.
 
 `--dry-run` stops after step 3. `--json` prints the result as one JSON document.
 
 ```
-$ pm sync --dry-run policies/
+$ dastur sync --dry-run policies/
 
 policies/fees/transfer-fee.yaml: transfer-fee differs from Studio (version 3)
   ~ /body/rules/large/when: "input.amount > 10000" -> "input.amount > 5000"
@@ -62,29 +62,29 @@ jobs:
       POLICY_STUDIO_TOKEN: ${{ secrets.POLICY_STUDIO_TOKEN }}
     steps:
       - uses: actions/checkout@v4
-      # build or download pm here
+      # build or download dastur here
       - name: What this pull request would change
         if: github.event_name == 'pull_request'
-        run: pm sync --dry-run policies/
+        run: dastur sync --dry-run policies/
       - name: Bring main into Studio
         if: github.event_name == 'push'
-        run: pm sync policies/
+        run: dastur sync policies/
 ```
 
 The dry run needs a token that may read; the real run needs one that may write and publish (the roles `author` and `publisher`). Give pull requests from forks neither.
 
-To check files without any Studio, use `pm validate` and `pm test`.
+To check files without any Studio, use `dastur validate` and `dastur test`.
 
 ## What it does not do
 
 - **It retires nothing unless you pass `--prune`.** A policy that is in Studio and not in the directory is reported and left alone, because one directory must not decide about policies it does not hold. With `--prune` it is retired after the publishes: it leaves the bundle of every environment at once, and its versions, draft and audit entries stay (ADR-038). A policy that another active policy still refers to is refused and reported; the run exits 1. `--dry-run --prune` says what would be retired. A retired policy that comes back to the directory is published again, as a new version. Retire in a pipeline only from the one directory that holds every policy you want live.
-- **It publishes to the first environment only**, like every publish. Promotion to the next environment is a separate step (`pm promote`, or the UI), with its own review where required.
+- **It publishes to the first environment only**, like every publish. Promotion to the next environment is a separate step (`dastur promote`, or the UI), with its own review where required.
 - **It does not watch the repository.** It runs when the pipeline runs it. For a controller that keeps a cluster's objects in step with Studio, see the Kubernetes operator.
 - **It is not a transaction.** Policies are published one after another. If Studio refuses the third, the first two are published; the run reports it and exits 1, and the next run picks up where this one stopped.
 - **It does not merge.** A draft that somebody saved in Studio's editor for a policy of the directory is replaced, and the run says so. Keep one source of truth per policy: the repository, or the editor.
-- **Shared outcome types and profiles** are not synchronised. A policy that names a shared outcome type must carry the definition, as for `pm validate`.
-- **It is not an export or import.** To move policies between Studios, or to take a copy of what a Studio holds, use `pm export` and `pm import` (drafts, no publishing): see [import-export.md](import-export.md).
+- **Shared outcome types and profiles** are not synchronised. A policy that names a shared outcome type must carry the definition, as for `dastur validate`.
+- **It is not an export or import.** To move policies between Studios, or to take a copy of what a Studio holds, use `dastur export` and `dastur import` (drafts, no publishing): see [import-export.md](import-export.md).
 
 ## Retiring and review
 
-Where a change to an environment needs a review (`studio.review.*`, ADR-025), retiring a policy does too: `pm sync --prune` and the operator's deletion handling get a pending review of kind `retire` instead of a retirement, report it as waiting, and the policy leaves the bundles when a second person approves. Retiring is also refused while a gradual rollout is in progress in an environment the policy is active in, because it is not staged and would finish the rollout for the other policies.
+Where a change to an environment needs a review (`studio.review.*`, ADR-025), retiring a policy does too: `dastur sync --prune` and the operator's deletion handling get a pending review of kind `retire` instead of a retirement, report it as waiting, and the policy leaves the bundles when a second person approves. Retiring is also refused while a gradual rollout is in progress in an environment the policy is active in, because it is not staged and would finish the rollout for the other policies.

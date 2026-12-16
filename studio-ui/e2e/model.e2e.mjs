@@ -22,7 +22,7 @@ const shots = process.env.SCREENSHOT_DIR;
 
 execFileSync('go', ['build', '-o', bin, './studio-api/cmd/studio'], { cwd: repo, stdio: 'inherit' });
 const studio = spawn(bin, [], {
-  env: { PATH: process.env.PATH, PM_STUDIO_REGISTRY_STORE: 'memory', PM_STUDIO_AUTH_TOKEN: token, PM_STUDIO_INTERFACES_LISTEN: `127.0.0.1:${port}`, PM_STUDIO_LOG_LEVEL: 'warn' },
+  env: { PATH: process.env.PATH, DASTUR_STUDIO_REGISTRY_STORE: 'memory', DASTUR_STUDIO_AUTH_TOKEN: token, DASTUR_STUDIO_INTERFACES_LISTEN: `127.0.0.1:${port}`, DASTUR_STUDIO_LOG_LEVEL: 'warn' },
   stdio: ['ignore', 'inherit', 'inherit'],
 });
 
@@ -128,7 +128,7 @@ try {
   assert.deepEqual(version.document.outcomeType, { ref: 'decision', kind: 'enum', values: ['ALLOW', 'DENY'], closed: 'DENY', open: 'ALLOW' });
 
   // A policy that would ask itself in a circle is refused where it is written.
-  await page.getByRole('link', { name: /Policy Manager/ }).click();
+  await page.getByRole('link', { name: /Dastur/ }).click();
   await page.getByRole('navigation', { name: 'Policies' }).getByRole('link', { name: /shell-block/ }).click();
   await page.getByRole('heading', { name: 'shell-block', level: 1 }).waitFor();
 

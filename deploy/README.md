@@ -1,4 +1,4 @@
-# Run Policy Manager on one machine
+# Run Dastur on one machine
 
 One command starts the whole system with three demo policies loaded. You need
 Docker with Compose and nothing else. From a fresh clone to a first decision
@@ -54,7 +54,7 @@ In Studio choose **Decisions**. Every request of steps 2 and 3 is there a few
 seconds after it was answered. Filter by policy, outcome or time, and choose
 **Trace** on a row to see the input, the answer and the rules that were
 evaluated. The demo keeps decisions for seven days
-(`PM_DEMO_DECISION_RETENTION`).
+(`DASTUR_DEMO_DECISION_RETENTION`).
 
 **6. Stop**
 
@@ -113,26 +113,26 @@ cp .env.example .env
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `PM_DEV_BIND_ADDRESS` | `127.0.0.1` | Host address the published ports bind to |
-| `PM_STUDIO_HTTP_PORT` | `8081` | Host port for Studio |
-| `PM_VERDICT_HTTP_PORT` | `8080` | Host port for Verdict decisions |
-| `PM_VERDICT_MANAGEMENT_PORT` | `9090` | Host port for Verdict health and metrics |
-| `PM_REGISTRY_DB_PORT` | `5432` | Host port for PostgreSQL |
-| `PM_REGISTRY_DB_USER` | `policy_manager` | PostgreSQL user |
-| `PM_REGISTRY_DB_PASSWORD` | `dev-only-registry-db-password` | PostgreSQL password (letters, digits, `-`, `_`) |
-| `PM_REGISTRY_DB_NAME` | `policy_manager` | Database name |
-| `PM_DEMO_STUDIO_TOKEN` | `dev-only-studio-token` | Sign-in token for the Studio UI and API |
-| `PM_DEMO_BUNDLE_KEY` | `dev-only-bundle-key` | Key Verdict presents to Studio for bundles |
-| `PM_DEMO_VERDICT_API_KEY` | `dev-only-verdict-api-key` | Key callers present to Verdict |
-| `PM_DEMO_SYNC_INTERVAL` | `2s` | How often Verdict asks Studio for a new bundle |
+| `DASTUR_DEV_BIND_ADDRESS` | `127.0.0.1` | Host address the published ports bind to |
+| `DASTUR_STUDIO_HTTP_PORT` | `8081` | Host port for Studio |
+| `DASTUR_VERDICT_HTTP_PORT` | `8080` | Host port for Verdict decisions |
+| `DASTUR_VERDICT_MANAGEMENT_PORT` | `9090` | Host port for Verdict health and metrics |
+| `DASTUR_REGISTRY_DB_PORT` | `5432` | Host port for PostgreSQL |
+| `DASTUR_REGISTRY_DB_USER` | `dastur` | PostgreSQL user |
+| `DASTUR_REGISTRY_DB_PASSWORD` | `dev-only-registry-db-password` | PostgreSQL password (letters, digits, `-`, `_`) |
+| `DASTUR_REGISTRY_DB_NAME` | `dastur` | Database name |
+| `DASTUR_DEMO_STUDIO_TOKEN` | `dev-only-studio-token` | Sign-in token for the Studio UI and API |
+| `DASTUR_DEMO_BUNDLE_KEY` | `dev-only-bundle-key` | Key Verdict presents to Studio for bundles |
+| `DASTUR_DEMO_VERDICT_API_KEY` | `dev-only-verdict-api-key` | Key callers present to Verdict |
+| `DASTUR_DEMO_SYNC_INTERVAL` | `2s` | How often Verdict asks Studio for a new bundle |
 
 These names belong to this Compose file. Inside the containers the components
-read only their own `PM_STUDIO_*` and `PM_VERDICT_*` settings, listed in
+read only their own `DASTUR_STUDIO_*` and `DASTUR_VERDICT_*` settings, listed in
 [`docs/configuration.md`](../docs/configuration.md).
 
 **The defaults are not secrets.** They are published in this repository so the
 quickstart needs no setup. Ports bind to loopback for that reason. Before you
-change `PM_DEV_BIND_ADDRESS` or run this anywhere other people can reach, set
+change `DASTUR_DEV_BIND_ADDRESS` or run this anywhere other people can reach, set
 your own password, token and keys, and note that this file serves plain HTTP
 and that Verdict's health and metrics port has no authentication.
 
@@ -156,21 +156,21 @@ that differs, and a configuration that is not valid changes nothing.
 ## Signed bundles
 
 Verdict requires bundle signatures by default. The local quickstart has no
-signing key, so Compose explicitly sets `PM_VERDICT_SYNC_ALLOW_UNSIGNED=true`.
+signing key, so Compose explicitly sets `DASTUR_VERDICT_SYNC_ALLOW_UNSIGNED=true`.
 For a signed deployment ([ADR-018](../docs/adr/018-bundle-signing.md)):
 
 1. Make a key pair. The private key goes to the file; the public key is
    printed.
 
    ```bash
-   go run ./cli/cmd/pm keygen --out studio-signing.pem
+   go run ./cli/cmd/dastur keygen --out studio-signing.pem
    ```
 
 2. Give Studio the private key as a file:
-   `PM_STUDIO_SIGNING_PRIVATE_KEY_FILE=/path/to/studio-signing.pem`.
+   `DASTUR_STUDIO_SIGNING_PRIVATE_KEY_FILE=/path/to/studio-signing.pem`.
 3. Give every Verdict the printed public key:
-   `PM_VERDICT_SYNC_TRUSTED_KEYS=ed25519:...`.
-4. Remove `PM_VERDICT_SYNC_ALLOW_UNSIGNED` from the deployment. With trusted
+   `DASTUR_VERDICT_SYNC_TRUSTED_KEYS=ed25519:...`.
+4. Remove `DASTUR_VERDICT_SYNC_ALLOW_UNSIGNED` from the deployment. With trusted
    keys configured, Verdict always verifies signatures.
 
 Both components report their signing configuration at startup. Verdict rejects
@@ -179,16 +179,16 @@ The rejection is logged and counted as a `rejected` sync in the metrics. A
 bundle loaded from a file needs its signature next to it, in `<bundle file>.sig`.
 
 To rotate, list the old and the new public key in
-`PM_VERDICT_SYNC_TRUSTED_KEYS`, switch Studio to the new private key, then
+`DASTUR_VERDICT_SYNC_TRUSTED_KEYS`, switch Studio to the new private key, then
 remove the old public key.
 
 A Verdict that verifies signatures also refuses a bundle that is older than
 the one it has ([ADR-022](../docs/adr/022-bundle-sequence-and-rollback-protection.md)),
 so a copy of an old bundle cannot bring back rules that were withdrawn. To
 keep that across restarts, let Verdict save its bundle
-(`PM_VERDICT_SYNC_BUNDLE_FILE` with `PM_VERDICT_SYNC_SAVE_BUNDLE=true`).
+(`DASTUR_VERDICT_SYNC_BUNDLE_FILE` with `DASTUR_VERDICT_SYNC_SAVE_BUNDLE=true`).
 After restoring the Registry from a backup, set
-`PM_VERDICT_SYNC_ACCEPT_OLDER_BUNDLES=true` until every Verdict has the
+`DASTUR_VERDICT_SYNC_ACCEPT_OLDER_BUNDLES=true` until every Verdict has the
 restored bundle, then remove it. When upgrading from a build without bundle
 sequences, upgrade the Verdicts before Studio: an older Verdict does not
 read the bundles the new Studio builds.
@@ -200,11 +200,11 @@ environment. To let a change reach a share first, list the environment
 with its first share:
 
 ```bash
-PM_STUDIO_DISTRIBUTION_ROLLOUT_INITIAL_SHARE=prod=10
+DASTUR_STUDIO_DISTRIBUTION_ROLLOUT_INITIAL_SHARE=prod=10
 ```
 
 A change to `prod` then goes to 10 percent of its runtimes, chosen by
-their instance id (`PM_VERDICT_SYNC_REPORT_INSTANCE_ID`, by default the
+their instance id (`DASTUR_VERDICT_SYNC_REPORT_INSTANCE_ID`, by default the
 host name); the others keep the bundle they have. The Runtimes page of
 Studio shows the rollout, with one button to raise the share, one to give
 the bundle to all, and one to roll back. The same steps over the API:
@@ -231,15 +231,15 @@ reporting switched off waits for the end of a rollout.
 The quickstart has one environment. To keep, say, dev and prod apart
 ([ADR-020](../docs/adr/020-environments-and-promotion.md)):
 
-1. Give Studio the list, in promotion order: `PM_STUDIO_ENVIRONMENTS=dev,prod`.
+1. Give Studio the list, in promotion order: `DASTUR_STUDIO_ENVIRONMENTS=dev,prod`.
 2. Tell each Verdict which one it belongs to:
-   `PM_VERDICT_SYNC_ENVIRONMENT=dev` or `=prod`. The bundle URL stays the same.
+   `DASTUR_VERDICT_SYNC_ENVIRONMENT=dev` or `=prod`. The bundle URL stays the same.
 
 A publish then reaches the Verdicts of dev only. To move a version on, use
 "Promote to prod" in the History tab of the policy, or:
 
 ```bash
-go run ./cli/cmd/pm promote --policy maintenance-window --version 3 --to prod
+go run ./cli/cmd/dastur promote --policy maintenance-window --version 3 --to prod
 ```
 
 Studio refuses a version that was never active in the environment before, and
@@ -248,9 +248,9 @@ an earlier version, promote that version again.
 
 One bundle key opens the bundle of every environment. To give an environment
 a key that is good for nothing else, list it in
-`PM_STUDIO_INTERFACES_BUNDLES_ENVIRONMENT_KEYS` (or the `_FILE` form), for
+`DASTUR_STUDIO_INTERFACES_BUNDLES_ENVIRONMENT_KEYS` (or the `_FILE` form), for
 example `dev=<key of dev>,prod=<key of prod>`, and give each Verdict the key
-of its environment in `PM_VERDICT_SYNC_API_KEY`. An environment listed there
+of its environment in `DASTUR_VERDICT_SYNC_API_KEY`. An environment listed there
 no longer takes the general key. To rotate, list the environment twice, with
 the old and the new key, move the Verdicts, then remove the old entry.
 
@@ -260,8 +260,8 @@ By default a Verdict learns of a new bundle at its next poll, every 10
 seconds. To have it pull at once
 ([ADR-021](../docs/adr/021-fleet-view-and-bundle-notification.md)):
 
-1. On Studio: `PM_STUDIO_DISTRIBUTION_PUSH_SSE_ENABLED=true`.
-2. On each Verdict: `PM_VERDICT_SYNC_PUSH_ENABLED=true`.
+1. On Studio: `DASTUR_STUDIO_DISTRIBUTION_PUSH_SSE_ENABLED=true`.
+2. On each Verdict: `DASTUR_VERDICT_SYNC_PUSH_ENABLED=true`.
 
 Verdict then keeps a notification stream open to Studio and still polls, so
 a lost stream only costs time. `verdict_bundle_push_connected` on
@@ -271,15 +271,15 @@ long-lived response without buffering it.
 The **Runtimes** page of Studio lists every Verdict that asked for a bundle
 in the last day: its environment, the bundle it runs, when it last asked and
 whether its last synchronization failed. Verdict sends this with its bundle
-request; `PM_VERDICT_SYNC_REPORT_ENABLED=false` switches it off, and
-`PM_VERDICT_SYNC_REPORT_INSTANCE_ID` names the instance (default: the host
+request; `DASTUR_VERDICT_SYNC_REPORT_ENABLED=false` switches it off, and
+`DASTUR_VERDICT_SYNC_REPORT_INSTANCE_ID` names the instance (default: the host
 name). The same list is at `GET /v1/runtimes`.
 
 For a sidecar, Verdict can listen on a Unix domain socket instead of a port:
 
 ```bash
-PM_VERDICT_INTERFACES_HTTP_LISTEN=unix:/run/verdict/http.sock
-PM_VERDICT_INTERFACES_SOCKET_MODE=0660
+DASTUR_VERDICT_INTERFACES_HTTP_LISTEN=unix:/run/verdict/http.sock
+DASTUR_VERDICT_INTERFACES_SOCKET_MODE=0660
 curl --unix-socket /run/verdict/http.sock http://verdict/v1/decide -d '{"policy":"maintenance-window","input":{}}'
 ```
 
@@ -297,12 +297,12 @@ audit log cannot tell people apart. For real use
 
 | Setting | Value |
 | --- | --- |
-| `PM_STUDIO_AUTH_MODE` | `oidc` |
-| `PM_STUDIO_AUTH_OIDC_ISSUER` | The provider's issuer URL, exactly as in its tokens |
-| `PM_STUDIO_AUTH_OIDC_AUDIENCE` | The client id you registered for Studio |
-| `PM_STUDIO_AUTH_OIDC_CLIENT_ID` | The same client id; lets the UI start a sign-in |
-| `PM_STUDIO_AUTH_OIDC_ROLES_CLAIM` | The claim that lists roles, `roles` by default (`realm_access.roles` for Keycloak realm roles) |
-| `PM_STUDIO_AUTH_OIDC_ACTOR_CLAIM` | The claim shown in the audit log, `sub` by default (`preferred_username` or `email` read better) |
+| `DASTUR_STUDIO_AUTH_MODE` | `oidc` |
+| `DASTUR_STUDIO_AUTH_OIDC_ISSUER` | The provider's issuer URL, exactly as in its tokens |
+| `DASTUR_STUDIO_AUTH_OIDC_AUDIENCE` | The client id you registered for Studio |
+| `DASTUR_STUDIO_AUTH_OIDC_CLIENT_ID` | The same client id; lets the UI start a sign-in |
+| `DASTUR_STUDIO_AUTH_OIDC_ROLES_CLAIM` | The claim that lists roles, `roles` by default (`realm_access.roles` for Keycloak realm roles) |
+| `DASTUR_STUDIO_AUTH_OIDC_ACTOR_CLAIM` | The claim shown in the audit log, `sub` by default (`preferred_username` or `email` read better) |
 
 At the provider: register a public client with the authorization code flow and
 PKCE, the redirect URI `<Studio URL>/`, and put the roles into the ID token.
@@ -311,11 +311,11 @@ Give each person one or more of `viewer`, `author`, `reviewer`, `publisher`,
 person with none of them can sign in and do nothing. Browsers only sign in
 over HTTPS or on `localhost`.
 
-Scripts and the `pm` command line send a token of the same provider as
+Scripts and the `dastur` command line send a token of the same provider as
 `POLICY_STUDIO_TOKEN`.
 
 **Verdict with tokens.** Per interface (`HTTP` or `GRPC`): set
-`PM_VERDICT_INTERFACES_HTTP_AUTH_MODE=jwt`, `..._AUTH_JWT_ISSUER` and
+`DASTUR_VERDICT_INTERFACES_HTTP_AUTH_MODE=jwt`, `..._AUTH_JWT_ISSUER` and
 `..._AUTH_JWT_AUDIENCE`. Callers send `Authorization: Bearer <token>`. Choose
 an audience that names this Verdict, so tokens issued for other services are
 refused. `..._AUTH_JWT_JWKS_FILE` reads the keys from a file when Verdict
@@ -330,7 +330,7 @@ accepted, so use a CA that signs certificates for Verdict's callers only.
 
 The same demo runs from source with Go installed. Start Studio
 (`go run ./studio-api/cmd/studio`) and Verdict (`go run ./verdict/cmd/verdict`)
-with the `PM_STUDIO_*` and `PM_VERDICT_*` settings shown in `compose.yaml`, then,
+with the `DASTUR_STUDIO_*` and `DASTUR_VERDICT_*` settings shown in `compose.yaml`, then,
 from the repository root:
 
 ```bash

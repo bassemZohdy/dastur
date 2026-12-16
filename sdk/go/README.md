@@ -1,21 +1,21 @@
-# Policy Manager SDK for Go
+# Dastur SDK for Go
 
 A client of Verdict's HTTP decision interface. Standard library only, Go 1.21 or later.
 
 ```bash
-go get github.com/bassemZohdy/policy-manager/sdk/go
+go get github.com/dastur-dev/dastur/sdk/go
 ```
 
 ```go
-import policymanager "github.com/bassemZohdy/policy-manager/sdk/go"
+import dastur "github.com/dastur-dev/dastur/sdk/go"
 
-pm, err := policymanager.New("https://verdict.internal:8181",
-	policymanager.WithAPIKey(os.Getenv("VERDICT_API_KEY")))
+verdict, err := dastur.New("https://verdict.internal:8181",
+	dastur.WithAPIKey(os.Getenv("VERDICT_API_KEY")))
 if err != nil {
 	return err
 }
 
-d, err := pm.Decide(ctx, policymanager.Request{
+d, err := verdict.Decide(ctx, dastur.Request{
 	Policy: "refund-approval",
 	Input:  map[string]any{"amount": 40},
 })
@@ -30,13 +30,13 @@ if d.Is("APPROVE") && !d.Advisory() {
 
 ## Errors are never decisions
 
-`Decide` returns a decision or an error, never both. A failed connection, a timeout, a refused key, an unknown policy and an answer that is not a decision are all errors of type `*policymanager.Error`:
+`Decide` returns a decision or an error, never both. A failed connection, a timeout, a refused key, an unknown policy and an answer that is not a decision are all errors of type `*dastur.Error`:
 
 ```go
-var e *policymanager.Error
+var e *dastur.Error
 if errors.As(err, &e) {
 	switch e.Code {
-	case policymanager.CodeTransport: // no answer
+	case dastur.CodeTransport: // no answer
 	case "POLICY_NOT_FOUND":          // a code of the runtime's error model
 	}
 }
@@ -49,7 +49,7 @@ A decision is not always a yes. `d.Status` is `FIRED`, `NOT_APPLICABLE`, `INDETE
 ## Batches
 
 ```go
-results, err := pm.DecideBatch(ctx, []policymanager.Request{a, b})
+results, err := verdict.DecideBatch(ctx, []dastur.Request{a, b})
 ```
 
 `err` is set when the whole call failed. Otherwise each result has either a `Decision` or an `Err`, in the order of the requests. The runtime must have its batch endpoint enabled.

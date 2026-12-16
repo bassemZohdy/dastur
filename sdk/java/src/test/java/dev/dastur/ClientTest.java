@@ -1,4 +1,4 @@
-package dev.bassem.policymanager;
+package dev.dastur;
 
 import com.sun.net.httpserver.HttpServer;
 import java.math.BigDecimal;
@@ -114,14 +114,14 @@ public final class ClientTest {
     }
 
     private interface Call {
-        Object run() throws PolicyManagerException;
+        Object run() throws DasturException;
     }
 
-    private static PolicyManagerException refused(Call call, String code, String what) {
+    private static DasturException refused(Call call, String code, String what) {
         try {
             Object got = call.run();
             throw new AssertionError(what + ": no exception, got " + got);
-        } catch (PolicyManagerException e) {
+        } catch (DasturException e) {
             equal(e.code(), code, what + " (" + e.getMessage() + ")");
             return e;
         }
@@ -230,43 +230,43 @@ public final class ClientTest {
         };
         for (String b : notDecisions) {
             answer(200, b);
-            equal(refused(ask, PolicyManagerException.BAD_RESPONSE, b).status(), 200, "status of " + b);
+            equal(refused(ask, DasturException.BAD_RESPONSE, b).status(), 200, "status of " + b);
         }
         status = 200;
         body = new byte[] {'{', '"', (byte) 0xff, '"', ':', '1', '}'};
-        refused(ask, PolicyManagerException.BAD_RESPONSE, "bytes that are not UTF-8");
+        refused(ask, DasturException.BAD_RESPONSE, "bytes that are not UTF-8");
         // A decision with a status that is not 200 is not a decision either.
         for (int s : new int[] {201, 204, 400, 401, 404, 500, 503}) {
             answer(s, FIRED);
-            equal(refused(ask, PolicyManagerException.BAD_RESPONSE, "HTTP " + s).status(), s, "status");
+            equal(refused(ask, DasturException.BAD_RESPONSE, "HTTP " + s).status(), s, "status");
         }
         answer(401, "{\"error\":{\"code\":\"UNAUTHENTICATED\",\"message\":\"no\"}}");
-        PolicyManagerException e = refused(ask, "UNAUTHENTICATED", "401");
+        DasturException e = refused(ask, "UNAUTHENTICATED", "401");
         equal(e.status(), 401, "status");
         equal(e.detail(), "no", "detail");
         answer(404, "{\"error\":{\"code\":\"POLICY_NOT_FOUND\",\"message\":\"no such policy\"}}");
         refused(ask, "POLICY_NOT_FOUND", "404");
         answer(502, "<html>Bad gateway</html>");
-        refused(ask, PolicyManagerException.BAD_RESPONSE, "502");
+        refused(ask, DasturException.BAD_RESPONSE, "502");
     }
 
     private static void aRedirectIsNotFollowed() {
         answer(307, FIRED);
-        refused(() -> client().decide("access", Map.of()), PolicyManagerException.BAD_RESPONSE, "a redirect");
+        refused(() -> client().decide("access", Map.of()), DasturException.BAD_RESPONSE, "a redirect");
         equal(seen.size(), 1, "requests");
         illegal(() -> Client.builder(url).httpClient(HttpClient.newBuilder().followRedirects(HttpClient.Redirect.ALWAYS).build()),
                 "an HTTP client that follows redirects");
     }
 
     private static void transportErrors() {
-        equal(refused(() -> Client.builder("http://127.0.0.1:1").build().decide("access", Map.of()), PolicyManagerException.TRANSPORT, "nothing listens")
+        equal(refused(() -> Client.builder("http://127.0.0.1:1").build().decide("access", Map.of()), DasturException.TRANSPORT, "nothing listens")
                 .status(), 0, "status");
         answer(200, FIRED);
         hold = new CountDownLatch(1);
         try {
             long started = System.nanoTime();
-            PolicyManagerException e = refused(() -> Client.builder(url).timeout(Duration.ofMillis(150)).build().decide("access", Map.of()),
-                    PolicyManagerException.TRANSPORT, "no answer in time");
+            DasturException e = refused(() -> Client.builder(url).timeout(Duration.ofMillis(150)).build().decide("access", Map.of()),
+                    DasturException.TRANSPORT, "no answer in time");
             check(e.getMessage().contains("timeout"), e.getMessage());
             check(System.nanoTime() - started < TimeUnit.SECONDS.toNanos(2), "the deadline is kept");
         } finally {
@@ -281,7 +281,7 @@ public final class ClientTest {
         Arrays.fill(large, (byte) ' ');
         body = large;
         equal(refused(() -> Client.builder(url).timeout(Duration.ofSeconds(20)).build().decide("access", Map.of()),
-                PolicyManagerException.BAD_RESPONSE, "17 MiB").status(), 200, "status");
+                DasturException.BAD_RESPONSE, "17 MiB").status(), 200, "status");
     }
 
     private static void argumentsAreChecked() {
@@ -296,7 +296,7 @@ public final class ClientTest {
         // A value JSON cannot carry is an error of the SDK, and nothing is sent.
         Map<String, Object> input = new HashMap<>();
         input.put("when", new java.util.Date());
-        equal(refused(() -> client().decide("access", input), PolicyManagerException.BAD_RESPONSE, "a value that is not JSON").status(), 0, "status");
+        equal(refused(() -> client().decide("access", input), DasturException.BAD_RESPONSE, "a value that is not JSON").status(), 0, "status");
         equal(seen.size(), 0, "requests");
     }
 
@@ -310,7 +310,7 @@ public final class ClientTest {
         List<BatchResult> results = client().decideBatch(requests);
         equal(results.size(), 5, "results");
         check(results.get(0).error() == null && results.get(0).decision().is("ALLOW"), "the first is a decision");
-        String[] codes = {"POLICY_NOT_FOUND", PolicyManagerException.BAD_RESPONSE, PolicyManagerException.BAD_RESPONSE, PolicyManagerException.BAD_RESPONSE};
+        String[] codes = {"POLICY_NOT_FOUND", DasturException.BAD_RESPONSE, DasturException.BAD_RESPONSE, DasturException.BAD_RESPONSE};
         for (int i = 1; i < 5; i++) {
             BatchResult r = results.get(i);
             equal(r.error().code(), codes[i - 1], "entry " + i);
@@ -322,9 +322,9 @@ public final class ClientTest {
 
         // One result too few must not shift decisions onto other requests.
         answer(200, "{\"results\":[{\"output\":" + FIRED + "}]}");
-        refused(() -> client().decideBatch(requests), PolicyManagerException.BAD_RESPONSE, "too few results");
+        refused(() -> client().decideBatch(requests), DasturException.BAD_RESPONSE, "too few results");
         answer(200, "{\"results\":\"none\"}");
-        refused(() -> client().decideBatch(requests), PolicyManagerException.BAD_RESPONSE, "no results");
+        refused(() -> client().decideBatch(requests), DasturException.BAD_RESPONSE, "no results");
         answer(404, "{\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"the batch endpoint is off\"}}");
         refused(() -> client().decideBatch(requests), "NOT_FOUND", "the endpoint is off");
         answer(200, "{\"results\":[]}");

@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"sort"
 
-	"github.com/bassemZohdy/policy-manager/core/evaluator"
+	"github.com/dastur-dev/dastur/core/evaluator"
 )
 
 // dmn asks a DMN decision through the REST API of Camunda 7 and servers

@@ -19,8 +19,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bassemZohdy/policy-manager/core/sign"
-	"github.com/bassemZohdy/policy-manager/spec"
+	"github.com/dastur-dev/dastur/core/sign"
+	"github.com/dastur-dev/dastur/spec"
 )
 
 // httpStatus is spec/error-model.yaml: code -> HTTP status.
@@ -291,7 +291,7 @@ func Handler(s *Service, o HandlerOptions) http.Handler {
 			w.Header().Set(sign.Header, o.Signer.Sign(b.Raw))
 		}
 		w.Header().Set("X-Bundle-Hash", b.Hash)
-		w.Header().Set("Content-Type", "application/vnd.policy-manager.bundle+gzip")
+		w.Header().Set("Content-Type", "application/vnd.dastur.bundle+gzip")
 		w.Header().Set("Content-Length", strconv.Itoa(len(b.Raw)))
 		w.Header().Set("Cache-Control", "no-cache")
 		w.Write(b.Raw)

@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/bassemZohdy/policy-manager/core/bundle"
-	"github.com/bassemZohdy/policy-manager/spec"
+	"github.com/dastur-dev/dastur/core/bundle"
+	"github.com/dastur-dev/dastur/spec"
 )
 
 func mustJSON(t *testing.T, v any) []byte {
@@ -39,7 +39,7 @@ func instanceIn(t *testing.T, from, to int) string {
 // before.
 func TestGradualRolloutAndRollback(t *testing.T) {
 	eachStore(t, func(t *testing.T, store Store) {
-		_, c := newStudio(t, store, "PM_STUDIO_ENVIRONMENTS=dev,prod", "PM_STUDIO_DISTRIBUTION_ROLLOUT_INITIAL_SHARE=prod=30", "PM_STUDIO_INTERFACES_BUNDLES_API_KEY="+bundleKey)
+		_, c := newStudio(t, store, "DASTUR_STUDIO_ENVIRONMENTS=dev,prod", "DASTUR_STUDIO_DISTRIBUTION_ROLLOUT_INITIAL_SHARE=prod=30", "DASTUR_STUDIO_INTERFACES_BUNDLES_API_KEY="+bundleKey)
 		runtime := client{t: t, h: c.h, token: bundleKey}
 		first, second, last := instanceIn(t, 0, 30), instanceIn(t, 30, 60), instanceIn(t, 60, 100)
 		// served is the bundle hash each kind of runtime gets from prod: the
@@ -258,7 +258,7 @@ func TestGradualRolloutAndRollback(t *testing.T) {
 }
 
 func TestRollbackNeedsSomethingToGoBackTo(t *testing.T) {
-	rt, c := newStudio(t, NewMemoryStore(), "PM_STUDIO_ENVIRONMENTS=dev,prod")
+	rt, c := newStudio(t, NewMemoryStore(), "DASTUR_STUDIO_ENVIRONMENTS=dev,prod")
 	if s, m, _, _ := c.do("POST", "/v1/environments/prod/rollback", nil); s != 409 {
 		t.Fatalf("rollback of an empty environment: %d %v", s, m)
 	}

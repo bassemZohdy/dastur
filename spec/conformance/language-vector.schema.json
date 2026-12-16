@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/bassemZohdy/policy-manager/spec/conformance/language-vector.schema.json",
+  "$id": "https://github.com/dastur-dev/dastur/spec/conformance/language-vector.schema.json",
   "title": "Language-layer conformance suite",
   "description": "One file of language vectors (ADR-015, layer 2): what an implementation of one condition language must do with real expressions. See README.md in this directory.",
   "type": "object",

@@ -6,7 +6,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/bassemZohdy/policy-manager/core"
+	"github.com/dastur-dev/dastur/core"
 )
 
 // Record is one decision-log record (FR-5.1, FR-8.9).

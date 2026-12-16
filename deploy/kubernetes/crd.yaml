@@ -3,9 +3,9 @@
 apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
 metadata:
-  name: policies.policymanager.bassem.dev
+  name: policies.dastur.dev
 spec:
-  group: policymanager.bassem.dev
+  group: dastur.dev
   scope: Namespaced
   names:
     kind: Policy
@@ -13,7 +13,7 @@ spec:
     plural: policies
     singular: policy
     shortNames: [pmpol]
-    categories: [policy-manager]
+    categories: [dastur]
   versions:
     - name: v1alpha1
       served: true
@@ -29,7 +29,7 @@ spec:
       schema:
         openAPIV3Schema:
           description: >-
-            A policy of Policy Manager, kept in the cluster. The operator
+            A policy of Dastur, kept in the cluster. The operator
             brings it into Studio, which validates it, runs its test cases
             and publishes it, after a review where one is required.
           type: object

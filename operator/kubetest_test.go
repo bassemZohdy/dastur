@@ -17,8 +17,8 @@ import (
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
 
-	"github.com/bassemZohdy/policy-manager/operator"
-	"github.com/bassemZohdy/policy-manager/spec"
+	"github.com/dastur-dev/dastur/operator"
+	"github.com/dastur-dev/dastur/spec"
 )
 
 // apiServer is a stand-in for the Kubernetes API server, for one custom

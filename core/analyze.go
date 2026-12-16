@@ -7,7 +7,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/bassemZohdy/policy-manager/core/engine"
+	"github.com/dastur-dev/dastur/core/engine"
 )
 
 // Codes of the findings of Analyze (FR-2.10).

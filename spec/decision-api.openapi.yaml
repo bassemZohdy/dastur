@@ -1,6 +1,6 @@
 openapi: 3.1.0
 info:
-  title: Policy Manager decision API (Verdict)
+  title: Dastur decision API (Verdict)
   version: 1.0.0
   summary: The reference decision interface and the operations interface of Verdict.
   description: |

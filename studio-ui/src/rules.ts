@@ -3,10 +3,10 @@
 // a document, and merge one into a document with unique rule ids. The
 // command line does the same in studioclient/rules.go; keep the two in step.
 //
-// File format `policy-manager.rules/v1`:
-//   { "format": "policy-manager.rules/v1", "combinator": optional, "rules": [ rule objects ] }
+// File format `dastur.rules/v1`:
+//   { "format": "dastur.rules/v1", "combinator": optional, "rules": [ rule objects ] }
 
-export const RULES_FORMAT = 'policy-manager.rules/v1';
+export const RULES_FORMAT = 'dastur.rules/v1';
 const MAX_NODE_ID = 63;
 const COMBINATORS = ['deny-overrides', 'first-match', 'permit-overrides', 'priority', 'sum', 'max'];
 

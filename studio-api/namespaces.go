@@ -9,8 +9,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/bassemZohdy/policy-manager/core"
-	"github.com/bassemZohdy/policy-manager/spec"
+	"github.com/dastur-dev/dastur/core"
+	"github.com/dastur-dev/dastur/spec"
 )
 
 // Namespace is a team or unit that owns policies, and what it requires of

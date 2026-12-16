@@ -3,13 +3,13 @@ requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "policy-manager"
+name = "dastur"
 version = "0.1.0"
-description = "Client of Verdict, the decision runtime of Policy Manager"
+description = "Client of Verdict, the decision runtime of Dastur"
 readme = "README.md"
 requires-python = ">=3.9"
 license = { text = "MIT" }
 dependencies = []
 
 [tool.setuptools]
-packages = ["policy_manager"]
+packages = ["dastur"]

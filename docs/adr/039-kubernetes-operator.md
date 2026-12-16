@@ -1,6 +1,6 @@
 # ADR-039: A Kubernetes operator that is a client of Studio
 
-- Status: Accepted (written 2026-12-11 under FEAT-008.5; decided by the owner on 2026-12-13; accepted when TASK-020 landed)
+- Status: Accepted (written 2026-12-11 under FEAT-008.5; decided by the owner on 2026-12-13; accepted when TASK-020 landed; the API group is renamed `dastur.dev` by ADR-045 on 2026-12-16)
 - Date: 2026-12-11
 - Decision ID: D35
 - Related: ADR-002, ADR-007, ADR-020, ADR-025, ADR-038, FR-2.15, FR-6.7, FR-6.8

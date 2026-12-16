@@ -3,7 +3,7 @@
 A policy can be kept in a cluster as a `Policy` object. The operator brings every such object into Studio and writes to the object what became of it (FR-6.8, [ADR-039](adr/039-kubernetes-operator.md)).
 
 ```yaml
-apiVersion: policymanager.bassem.dev/v1alpha1
+apiVersion: dastur.dev/v1alpha1
 kind: Policy
 metadata:
   name: maintenance-window
@@ -48,7 +48,7 @@ kubectl create namespace policies
 kubectl -n policies create secret generic policy-studio --from-literal=token=<a Studio token>
 ```
 
-Set the address of Studio and the image in `deploy/kubernetes/operator.yaml` (build the image with `docker build -f operator/Dockerfile -t policy-manager/operator .`), then:
+Set the address of Studio and the image in `deploy/kubernetes/operator.yaml` (build the image with `docker build -f operator/Dockerfile -t dastur/operator .`), then:
 
 ```bash
 kubectl apply -f deploy/kubernetes/operator.yaml
@@ -66,7 +66,7 @@ kubectl apply -f deploy/kubernetes/operator-patch-policy.yaml
 
 The token belongs to an identity in Studio that may write and publish (the roles `author` and `publisher`).
 
-Every setting is an option of the `operator` section of the configuration ([configuration.md](configuration.md#operator)), given to the pod as `PM_OPERATOR_*` variables.
+Every setting is an option of the `operator` section of the configuration ([configuration.md](configuration.md#operator)), given to the pod as `DASTUR_OPERATOR_*` variables.
 
 ## The status
 
@@ -100,9 +100,9 @@ kubectl -n policies wait --for=condition=Ready policy/maintenance-window --timeo
 - **The policy id is `spec.document.id`**, not the name of the object. The Kubernetes namespace means nothing to Studio; Studio's namespace is `spec.document.namespace`.
 - **One policy has one object.** When two objects name the same policy id, the older one owns it and the other is `Refused`, so that two objects never take turns publishing. When the owner is deleted, the other takes over.
 - **The cluster is the source.** At every pass (`operator.resync`, 5 minutes by default) the operator compares each object with Studio. A change made in Studio's editor to a policy that an object defines is replaced by the object's document, as a new version.
-- **Deleting an object retires its policy.** Every object the operator manages carries the finalizer `policymanager.bassem.dev/retire-policy`, so a deletion waits until the operator has asked Studio to retire the policy: it leaves every bundle, and its versions, draft and audit entries stay. If another object still defines the same policy id, nothing is retired and that object takes over. While Studio cannot be asked, or refuses (for example because another policy still refers to this one), the object stays in `Terminating` with the reason in its status and the operator tries again; to give up, remove the finalizer by hand. The operator needs `patch` on `policies` to add and remove the finalizer; RBAC cannot restrict that to metadata (see [Security](#security)). A policy that was retired comes back when an object defines it again (a publish brings it back).
-- **The group was renamed, and nothing migrates.** The group is `policymanager.bassem.dev`; it was `policymanager.bassemzohdy.github.io` before the project had a release. A `Policy` object of the old group is not read by the operator and its finalizer is not removed: delete it (and the old CRD) and apply it again under the new group.
-- **The first environment only.** Like every publish, the operator's makes the version active in Studio's first environment. Promotion is done in Studio or with `pm promote`.
+- **Deleting an object retires its policy.** Every object the operator manages carries the finalizer `dastur.dev/retire-policy`, so a deletion waits until the operator has asked Studio to retire the policy: it leaves every bundle, and its versions, draft and audit entries stay. If another object still defines the same policy id, nothing is retired and that object takes over. While Studio cannot be asked, or refuses (for example because another policy still refers to this one), the object stays in `Terminating` with the reason in its status and the operator tries again; to give up, remove the finalizer by hand. The operator needs `patch` on `policies` to add and remove the finalizer; RBAC cannot restrict that to metadata (see [Security](#security)). A policy that was retired comes back when an object defines it again (a publish brings it back).
+- **The group was renamed, and nothing migrates.** The group is `dastur.dev`; it changed twice before the project had a release, the last time with the project name (ADR-045). A `Policy` object of the old group is not read by the operator and its finalizer is not removed: delete it (and the old CRD) and apply it again under the new group.
+- **The first environment only.** Like every publish, the operator's makes the version active in Studio's first environment. Promotion is done in Studio or with `dastur promote`.
 - A policy that refers to another policy is refused until the other is published; the next pass tries again, so the order in which objects are created does not matter in the end.
 
 ## Security
@@ -115,7 +115,7 @@ The operator's `Role` grants `patch` on `policies`, because it adds and removes 
 
 - **One replica.** There is no leader election. Two replicas would each ask Studio for the same thing; Studio answers the second that nothing changed, but this is not a tested way to run it.
 - No Kubernetes `Event` objects are written and there are no metrics. The status and the log are what there is.
-- No admission webhook: a `kubectl apply` of an invalid policy succeeds, and the object then becomes `Refused`. Check policies before applying with `pm validate` and `pm test`.
+- No admission webhook: a `kubectl apply` of an invalid policy succeeds, and the object then becomes `Refused`. Check policies before applying with `dastur validate` and `dastur test`.
 - No Helm chart.
 - Shared outcome types and profiles are not objects; a policy that names a shared outcome type must carry the definition.
 - The API version is `v1alpha1`: the shape of the object may still change. The group name follows the repository's address and is the owner's to settle before a first release.
@@ -125,12 +125,12 @@ The operator's `Role` grants `patch` on `policies`, because it adds and removes 
 Verified by tests in this repository (`go test ./operator/`):
 
 - Against a stand-in for the API server: publish on create and change, the status and its condition, nothing written when nothing changed, refusals, two objects for one policy, a change made in Studio, Studio being away, the rotation of the service account token, a watch that has to start over, deletion, one watched namespace, and review.
-- **Against a real `kube-apiserver` (v1.37.4) with etcd**, when `PM_TEST_KUBE_APISERVER` and `PM_TEST_ETCD` name the binaries (CI does): Kubernetes accepts the CRD as a structural schema and every object of `operator.yaml` with strict field validation; it refuses objects the schema should refuse; the operator, authenticated as its service account and with only the `Role` of the manifest, publishes the example, sees generations as Kubernetes counts them, and is denied everything outside that role; `kubectl get` would print the columns above.
+- **Against a real `kube-apiserver` (v1.37.4) with etcd**, when `DASTUR_TEST_KUBE_APISERVER` and `DASTUR_TEST_ETCD` name the binaries (CI does): Kubernetes accepts the CRD as a structural schema and every object of `operator.yaml` with strict field validation; it refuses objects the schema should refuse; the operator, authenticated as its service account and with only the `Role` of the manifest, publishes the example, sees generations as Kubernetes counts them, and is denied everything outside that role; `kubectl get` would print the columns above.
 
 Scale and restart, on the stand-ins (`operator/scale_test.go`, `operator/outage_test.go`):
 
 - **2,000 objects created at once** (stand-in API server and a stand-in Studio that answers only the calls of the studio client): every one reaches `Published` in about 2.2 s (about 1.1 ms an object) on an Apple M-series laptop; 4.0 requests to Studio an object (the ceiling in the test is 12), 2.0 writes to the API server an object (a finalizer and a status; ceiling 4), one list; with everything `Published` the operator makes no request at all in the next 3 s; the heap of the whole test process (operator, both stand-ins) is 32 MiB after a GC. The time is linear: 500 objects take about 0.65 s, 1,000 about 1.1 to 1.5 s, 2,000 about 2.2 s (`TestOperatorScaleIsLinear` runs the three sizes and fails when 2,000 take 6 times as long as 500 or more; linear is 4, measured 2.8 to 4.3 in ten runs). Before, `Runtime.owner` parsed the document of every cached object for each object it reconciled, so a pass over *n* objects cost *n* squared (500: 1.4 s; 1,000: 5.9 s; 2,000: 16 s); the operator now keeps an index from policy id to the objects that name it, kept up as objects are added, changed and deleted and rebuilt on every full list, and `owner` looks only at those.
-- **The same count against the real Studio** (in-memory store) was started once and stopped by hand: 1,741 of 2,000 were `Published` after 4 m 23 s. Studio's publish builds and compiles a bundle under the store's lock (about 46 ms and 0.6 MiB of heap per policy at 500 policies, more for each further one), so that run measures Studio and not the operator; `PM_TEST_SCALE_REAL_STUDIO=1` runs it that way, `PM_TEST_SCALE=n` changes the count.
+- **The same count against the real Studio** (in-memory store) was started once and stopped by hand: 1,741 of 2,000 were `Published` after 4 m 23 s. Studio's publish builds and compiles a bundle under the store's lock (about 46 ms and 0.6 MiB of heap per policy at 500 policies, more for each further one), so that run measures Studio and not the operator; `DASTUR_TEST_SCALE_REAL_STUDIO=1` runs it that way, `DASTUR_TEST_SCALE=n` changes the count.
 - **An API server that goes away for 5 s** (the watch is dropped and connections are refused, then the address is served again): the operator reconnects with pauses of 1 s, 2 s, 4 s, and everything is in place about 2 s after the server is back. An edit, a new object and a deletion made during the outage are all taken up (the edit is version 2 in Studio, the new object is published, the deleted object's policy is retired and the object released); the other 18 objects are not written to and not published again. The same when the first watch afterwards is answered "too old" and the operator lists everything again.
 
 Run locally (kind on Docker Desktop, arm64), the script `deploy/kubernetes/ci/test.sh` with `SKIP_BUILD=1` and stand-in images (the Go binaries cross-built on the host, a `FROM scratch` base instead of distroless): **Kubernetes 1.36.1** with kind v0.32.0 (`kindest/node:v1.36.1@sha256:3489c767...`) and **Kubernetes 1.37.0** with kind v0.33.0 (`kindest/node:v1.37.0@sha256:a1ed56cf...`). Both passed: the operator ran as a pod from the manifest of `deploy/kubernetes/operator.yaml` (security context, probes, mounted token, in-cluster API discovery), the example `Policy` reached `Published` against Studio in the cluster, the finalizer was in place, and a spec patch made as the operator's service account was refused by the admission policy. The node image comes from `NODE_IMAGE`; the CI job `kubernetes-pod` runs one cluster for each of those two.

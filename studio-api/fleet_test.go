@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bassemZohdy/policy-manager/spec"
+	"github.com/dastur-dev/dastur/spec"
 )
 
 const bundleKey = "bundle-key-0123456789abcdef"
@@ -79,7 +79,7 @@ func TestFleetStoreContract(t *testing.T) {
 // requests.
 func TestFleetView(t *testing.T) {
 	eachStore(t, func(t *testing.T, store Store) {
-		_, c := newStudio(t, store, "PM_STUDIO_ENVIRONMENTS=dev,prod", "PM_STUDIO_INTERFACES_BUNDLES_API_KEY="+bundleKey)
+		_, c := newStudio(t, store, "DASTUR_STUDIO_ENVIRONMENTS=dev,prod", "DASTUR_STUDIO_INTERFACES_BUNDLES_API_KEY="+bundleKey)
 		id := publishExample(t, c, "guardrail-agent-tool.yaml")
 		bc := client{t: t, h: c.h, token: bundleKey}
 		dev := bundleOf(t, bc, "dev").hash
@@ -287,8 +287,8 @@ func startStudio(t *testing.T, store Store, env ...string) (*Runtime, client) {
 // environment has now, and nothing else.
 func TestBundleNotificationStream(t *testing.T) {
 	eachStore(t, func(t *testing.T, store Store) {
-		push := []string{"PM_STUDIO_DISTRIBUTION_PUSH_SSE_ENABLED=true", "PM_STUDIO_DISTRIBUTION_PUSH_SSE_KEEP_ALIVE=1s",
-			"PM_STUDIO_ENVIRONMENTS=dev,prod", "PM_STUDIO_INTERFACES_BUNDLES_API_KEY=" + bundleKey, "PM_STUDIO_INTERFACES_REQUEST_TIMEOUT=1s"}
+		push := []string{"DASTUR_STUDIO_DISTRIBUTION_PUSH_SSE_ENABLED=true", "DASTUR_STUDIO_DISTRIBUTION_PUSH_SSE_KEEP_ALIVE=1s",
+			"DASTUR_STUDIO_ENVIRONMENTS=dev,prod", "DASTUR_STUDIO_INTERFACES_BUNDLES_API_KEY=" + bundleKey, "DASTUR_STUDIO_INTERFACES_REQUEST_TIMEOUT=1s"}
 		rt, c := startStudio(t, store, push...)
 
 		// The same switch, key and environment rules as the bundle endpoint.
@@ -335,7 +335,7 @@ func TestBundleNotificationStream(t *testing.T) {
 
 		// A change made through another Studio instance on the same
 		// Registry is found by looking at the store.
-		_, other := newStudio(t, store, "PM_STUDIO_ENVIRONMENTS=dev,prod")
+		_, other := newStudio(t, store, "DASTUR_STUDIO_ENVIRONMENTS=dev,prod")
 		change(t, other, id, "published through the other instance")
 		v2 := bundleOf(t, client{t: t, h: c.h, token: bundleKey}, "dev").hash
 		if e := dev.next("a publish through another instance"); e["hash"] != v2 || v2 == v1 {
@@ -377,7 +377,7 @@ func TestBundleNotificationStream(t *testing.T) {
 // its place. Without it, anyone who may open a stream could hold as many
 // connections and goroutines as they like.
 func TestNotificationStreamLimit(t *testing.T) {
-	rt, _ := startStudio(t, NewMemoryStore(), "PM_STUDIO_DISTRIBUTION_PUSH_SSE_ENABLED=true", "PM_STUDIO_DISTRIBUTION_PUSH_SSE_MAX_STREAMS=2")
+	rt, _ := startStudio(t, NewMemoryStore(), "DASTUR_STUDIO_DISTRIBUTION_PUSH_SSE_ENABLED=true", "DASTUR_STUDIO_DISTRIBUTION_PUSH_SSE_MAX_STREAMS=2")
 	first, _, _ := openStream(t, rt, "", "")
 	if _, s, _ := openStream(t, rt, "", ""); s != 200 {
 		t.Fatalf("the second stream: %d", s)
@@ -414,7 +414,7 @@ func TestBundleNotificationIsOffByDefault(t *testing.T) {
 	if _, s, code := openStream(t, rt, "", ""); s != 404 || code != "ENDPOINT_DISABLED" {
 		t.Errorf("the stream without the switch: %d %s", s, code)
 	}
-	off, _ := startStudio(t, NewMemoryStore(), "PM_STUDIO_INTERFACES_BUNDLES_ENABLED=false")
+	off, _ := startStudio(t, NewMemoryStore(), "DASTUR_STUDIO_INTERFACES_BUNDLES_ENABLED=false")
 	if _, s, code := openStream(t, off, "", ""); s != 404 || code != "ENDPOINT_DISABLED" {
 		t.Errorf("the stream with the bundle endpoint off: %d %s", s, code)
 	}

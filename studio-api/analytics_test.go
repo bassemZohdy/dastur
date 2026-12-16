@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bassemZohdy/policy-manager/core/authn/authntest"
+	"github.com/dastur-dev/dastur/core/authn/authntest"
 )
 
 // traced is a decision record with the given trace nodes, written
@@ -33,7 +33,7 @@ func traced(id, at, policy string, version int, status string, outcome any, deci
 // override, and none of it changes a policy.
 func TestFeedbackAnalytics(t *testing.T) {
 	eachStore(t, func(t *testing.T, store Store) {
-		_, c := newStudio(t, store, "PM_STUDIO_DECISIONS_ENABLED=true", "PM_STUDIO_INTERFACES_BUNDLES_API_KEY="+bundleKey)
+		_, c := newStudio(t, store, "DASTUR_STUDIO_DECISIONS_ENABLED=true", "DASTUR_STUDIO_INTERFACES_BUNDLES_API_KEY="+bundleKey)
 		runtime := client{t: t, h: c.h, token: bundleKey}
 		doc := example(t, "guardrail-agent-tool.yaml")
 		delete(doc, "version")
@@ -265,8 +265,8 @@ func TestAnalyticsNeedTheDecisionStore(t *testing.T) {
 func TestAnalyticsNeedTheAuditPermission(t *testing.T) {
 	iss := authntest.New(oidcAudience)
 	defer iss.Close()
-	_, c := newStudio(t, NewMemoryStore(), "PM_STUDIO_AUTH_MODE=oidc", "PM_STUDIO_AUTH_OIDC_ISSUER="+iss.URL, "PM_STUDIO_AUTH_OIDC_AUDIENCE="+oidcAudience,
-		withNamespaces(t), "PM_STUDIO_DECISIONS_ENABLED=true", "PM_STUDIO_INTERFACES_BUNDLES_API_KEY="+bundleKey)
+	_, c := newStudio(t, NewMemoryStore(), "DASTUR_STUDIO_AUTH_MODE=oidc", "DASTUR_STUDIO_AUTH_OIDC_ISSUER="+iss.URL, "DASTUR_STUDIO_AUTH_OIDC_AUDIENCE="+oidcAudience,
+		withNamespaces(t), "DASTUR_STUDIO_DECISIONS_ENABLED=true", "DASTUR_STUDIO_INTERFACES_BUNDLES_API_KEY="+bundleKey)
 	c.token = ""
 	for id, ns := range map[string]string{"sec-rule": "security", "pay-rule": "pricing"} {
 		doc := example(t, "guardrail-agent-tool.yaml")

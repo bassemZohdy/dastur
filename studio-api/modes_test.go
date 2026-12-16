@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/bassemZohdy/policy-manager/core"
-	"github.com/bassemZohdy/policy-manager/core/bundle"
-	"github.com/bassemZohdy/policy-manager/core/registry"
+	"github.com/dastur-dev/dastur/core"
+	"github.com/dastur-dev/dastur/core/bundle"
+	"github.com/dastur-dev/dastur/core/registry"
 )
 
 // publishMode publishes the next version of a policy in the given mode.
@@ -56,7 +56,7 @@ func answering(t *testing.T, c client, environment, id string) (version int, mod
 // shows both.
 func TestShadowVersionIsDeployedNextToTheEnforcingOne(t *testing.T) {
 	eachStore(t, func(t *testing.T, store Store) {
-		_, c := newStudio(t, store, "PM_STUDIO_ENVIRONMENTS=dev,prod")
+		_, c := newStudio(t, store, "DASTUR_STUDIO_ENVIRONMENTS=dev,prod")
 		id := publishExample(t, c, "guardrail-agent-tool.yaml") // 1, enforce
 		promote := func(version int) {
 			t.Helper()

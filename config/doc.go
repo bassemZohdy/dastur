@@ -27,27 +27,27 @@ the policy and travel in the bundle.
 From lowest to highest. A higher source replaces a lower one, option by option.
 
 1. Built-in defaults, listed below.
-2. A config file in YAML or JSON, named by ` + "`--config <path>`" + ` or ` + "`PM_CONFIG_FILE`" + `. Its top-level keys are ` + "`verdict`" + `,
+2. A config file in YAML or JSON, named by ` + "`--config <path>`" + ` or ` + "`DASTUR_CONFIG_FILE`" + `. Its top-level keys are ` + "`verdict`" + `,
    ` + "`studio`" + `, ` + "`mirror`" + ` and ` + "`operator`" + `; each component reads its own section.
 3. Environment variables.
 4. Command-line flags, ` + "`--<option path>=<value>`" + `, for example ` + "`--verdict.sync.interval=30s`" + `.
 
 ## Environment variable names
 
-The name is derived from the option path: the prefix ` + "`PM_`" + `, dots become underscores, camelCase words are split,
-everything is upper case. ` + "`verdict.sync.interval`" + ` is ` + "`PM_VERDICT_SYNC_INTERVAL`" + ` and
-` + "`verdict.interfaces.http.maxRequestBytes`" + ` is ` + "`PM_VERDICT_INTERFACES_HTTP_MAX_REQUEST_BYTES`" + `.
+The name is derived from the option path: the prefix ` + "`DASTUR_`" + `, dots become underscores, camelCase words are split,
+everything is upper case. ` + "`verdict.sync.interval`" + ` is ` + "`DASTUR_VERDICT_SYNC_INTERVAL`" + ` and
+` + "`verdict.interfaces.http.maxRequestBytes`" + ` is ` + "`DASTUR_VERDICT_INTERFACES_HTTP_MAX_REQUEST_BYTES`" + `.
 
 A secret can also be read from a file: append ` + "`_FILE`" + ` to its variable and set it to a path, for example
-` + "`PM_VERDICT_INTERFACES_HTTP_AUTH_API_KEY_FILE=/run/secrets/verdict-api-key`" + `. Setting both forms is an error.
+` + "`DASTUR_VERDICT_INTERFACES_HTTP_AUTH_API_KEY_FILE=/run/secrets/verdict-api-key`" + `. Setting both forms is an error.
 
 ## Validation
 
 The effective configuration is validated at startup against ` + "`config/config.schema.json`" + `. An unknown option, file key,
-` + "`PM_*`" + ` variable or flag, a value of the wrong type, a missing required option, or an option of a
+` + "`DASTUR_*`" + ` variable or flag, a value of the wrong type, a missing required option, or an option of a
 later phase that is switched on stops the process with a message that names the option. Nothing is ignored
 silently: the whole config file is checked, including the sections of the other components, and the prefix
-` + "`PM_`" + ` is reserved, so a variable with that prefix that names no option of any component is an error. Two
+` + "`DASTUR_`" + ` is reserved, so a variable with that prefix that names no option of any component is an error. Two
 interfaces cannot share a listen address. The effective configuration is logged at startup with secrets masked.
 
 Durations are a number and a unit: ` + "`ms`, `s`, `m` or `h`" + `. Listen addresses are ` + "`host:port`" + `.

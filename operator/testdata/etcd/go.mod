@@ -1,4 +1,4 @@
-module github.com/bassemZohdy/policy-manager/operator/testdata/etcd
+module github.com/dastur-dev/dastur/operator/testdata/etcd
 
 go 1.26.0
 

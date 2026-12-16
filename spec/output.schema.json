@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/bassemZohdy/policy-manager/spec/output.schema.json",
+  "$id": "https://github.com/dastur-dev/dastur/spec/output.schema.json",
   "title": "Decision output",
   "description": "The output contract, identical for every purpose and every interface (README section 4, ADR-003). Text in trace.indeterminate.message and trace.evaluated[].error is informational and implementation-specific; every other field is covered by the conformance vectors.",
   "type": "object",

@@ -85,8 +85,8 @@ writeFileSync(namespacesFile, 'namespaces:\n  - id: security\n    description: G
 execFileSync('go', ['build', '-o', bin, './studio-api/cmd/studio'], { cwd: repo, stdio: 'inherit' });
 const studio = spawn(bin, [], {
   env: {
-    PATH: process.env.PATH, PM_STUDIO_REGISTRY_STORE: 'memory', PM_STUDIO_INTERFACES_LISTEN: `127.0.0.1:${port}`, PM_STUDIO_LOG_LEVEL: 'error', PM_STUDIO_ENVIRONMENTS: 'dev,prod', PM_STUDIO_NAMESPACES_FILE: namespacesFile,
-    PM_STUDIO_AUTH_MODE: 'oidc', PM_STUDIO_AUTH_OIDC_ISSUER: issuer, PM_STUDIO_AUTH_OIDC_AUDIENCE: clientId, PM_STUDIO_AUTH_OIDC_CLIENT_ID: clientId,
+    PATH: process.env.PATH, DASTUR_STUDIO_REGISTRY_STORE: 'memory', DASTUR_STUDIO_INTERFACES_LISTEN: `127.0.0.1:${port}`, DASTUR_STUDIO_LOG_LEVEL: 'error', DASTUR_STUDIO_ENVIRONMENTS: 'dev,prod', DASTUR_STUDIO_NAMESPACES_FILE: namespacesFile,
+    DASTUR_STUDIO_AUTH_MODE: 'oidc', DASTUR_STUDIO_AUTH_OIDC_ISSUER: issuer, DASTUR_STUDIO_AUTH_OIDC_AUDIENCE: clientId, DASTUR_STUDIO_AUTH_OIDC_CLIENT_ID: clientId,
   },
   stdio: ['ignore', 'inherit', 'inherit'],
 });
@@ -200,7 +200,7 @@ try {
   // The API refuses what the UI leaves out: the reviewer's own token
   // cannot publish.
   const status = await page.evaluate(async () => {
-    const r = await fetch('/v1/policies/email-guardrail/publish', { method: 'POST', headers: { Authorization: `Bearer ${sessionStorage.getItem('pm.studio.token')}`, 'Content-Type': 'application/json' }, body: '{}' });
+    const r = await fetch('/v1/policies/email-guardrail/publish', { method: 'POST', headers: { Authorization: `Bearer ${sessionStorage.getItem('dastur.studio.token')}`, 'Content-Type': 'application/json' }, body: '{}' });
     return r.status;
   });
   assert.equal(status, 403, 'the API enforces the roles');
@@ -230,7 +230,7 @@ try {
   await page.getByRole('button', { name: 'Save and publish' }).click();
   await page.getByText(/Published version 1\./).waitFor();
   await page.getByRole('navigation', { name: 'Policies' }).getByRole('link', { name: /sec-guardrail/ }).getByText('security').waitFor();
-  const outside = await page.evaluate(async () => (await fetch('/v1/policies/email-guardrail', { headers: { Authorization: `Bearer ${sessionStorage.getItem('pm.studio.token')}` } })).status);
+  const outside = await page.evaluate(async () => (await fetch('/v1/policies/email-guardrail', { headers: { Authorization: `Bearer ${sessionStorage.getItem('dastur.studio.token')}` } })).status);
   assert.equal(outside, 403, 'the API keeps a namespace role inside its namespace');
 
   // Review (FR-2.15): in the pricing namespace a publish waits for a
@@ -259,7 +259,7 @@ try {
   await shot('14-reviews');
   await page.getByRole('button', { name: 'Approve review 1' }).click();
   await page.getByText('Nothing is waiting for review.').waitFor();
-  await page.getByRole('link', { name: /Policy Manager/ }).click();
+  await page.getByRole('link', { name: /Dastur/ }).click();
   await page.getByRole('navigation', { name: 'Policies' }).getByRole('link', { name: /price-guardrail/ }).click();
   await page.getByRole('tab', { name: 'History' }).click();
   await page.getByRole('row').filter({ hasText: 'Publish draft revision 1 (version 1)' }).getByText('Approved by rex').waitFor();

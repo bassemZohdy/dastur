@@ -10,15 +10,15 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/bassemZohdy/policy-manager/cli"
-	"github.com/bassemZohdy/policy-manager/config"
-	studio "github.com/bassemZohdy/policy-manager/studio-api"
+	"github.com/dastur-dev/dastur/cli"
+	"github.com/dastur-dev/dastur/config"
+	studio "github.com/dastur-dev/dastur/studio-api"
 )
 
 // ADR-038: --prune retires what the directory no longer has; a policy that
 // comes back to the directory is published again.
 func TestSyncPrune(t *testing.T) {
-	cfg, err := config.Load(config.Studio, config.Source{Env: []string{"PM_STUDIO_REGISTRY_STORE=memory", "PM_STUDIO_AUTH_TOKEN=" + token, "PM_STUDIO_INTERFACES_LISTEN=127.0.0.1:0"}})
+	cfg, err := config.Load(config.Studio, config.Source{Env: []string{"DASTUR_STUDIO_REGISTRY_STORE=memory", "DASTUR_STUDIO_AUTH_TOKEN=" + token, "DASTUR_STUDIO_INTERFACES_LISTEN=127.0.0.1:0"}})
 	if err != nil {
 		t.Fatal(err)
 	}

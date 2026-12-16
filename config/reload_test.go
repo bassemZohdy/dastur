@@ -106,7 +106,7 @@ func TestReload(t *testing.T) {
 
 	// The environment wins over the file on a reload as it does at startup.
 	os.WriteFile(file, []byte(reloadFile("10s", "warn")), 0o600)
-	cfg.Reload(Source{File: file, Env: []string{"PM_VERDICT_LOG_LEVEL=info"}}, log)
+	cfg.Reload(Source{File: file, Env: []string{"DASTUR_VERDICT_LOG_LEVEL=info"}}, log)
 	if cfg.LogLevel().Level() != slog.LevelInfo {
 		t.Errorf("from the environment: %v", cfg.LogLevel().Level())
 	}

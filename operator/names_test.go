@@ -5,17 +5,17 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/bassemZohdy/policy-manager/operator"
+	"github.com/dastur-dev/dastur/operator"
 )
 
-// The names are the owner's (ADR-039): a group under bassem.dev, and a
+// The names follow the project domain (ADR-039, ADR-045): a group under dastur.dev, and a
 // finalizer in that group. The manifests must carry the same group, or an
 // operator would watch a resource the cluster does not have.
-func TestNamesUnderBassemDev(t *testing.T) {
-	if operator.Group != "policymanager.bassem.dev" {
+func TestNamesUnderDasturDev(t *testing.T) {
+	if operator.Group != "dastur.dev" {
 		t.Errorf("group = %q", operator.Group)
 	}
-	if operator.Finalizer != "policymanager.bassem.dev/retire-policy" {
+	if operator.Finalizer != "dastur.dev/retire-policy" {
 		t.Errorf("finalizer = %q", operator.Finalizer)
 	}
 	for _, f := range []string{"crd.yaml", "operator.yaml", "example-policy.yaml"} {

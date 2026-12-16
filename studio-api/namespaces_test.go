@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/bassemZohdy/policy-manager/spec"
+	"github.com/dastur-dev/dastur/spec"
 )
 
 const namespacesFile = `
@@ -27,7 +27,7 @@ func withNamespaces(t *testing.T) string {
 	if err := os.WriteFile(file, []byte(namespacesFile), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	return "PM_STUDIO_NAMESPACES_FILE=" + file
+	return "DASTUR_STUDIO_NAMESPACES_FILE=" + file
 }
 
 // issuesOf validates a document and returns "CODE path" of every error.
@@ -192,7 +192,7 @@ func TestNamespacesFileIsChecked(t *testing.T) {
 		t.Errorf("spec/examples/namespaces.yaml: %v %v", list, err)
 	}
 	// A file that cannot be read stops Studio at startup.
-	if _, err := newStudioErr(t, "PM_STUDIO_NAMESPACES_FILE=/does/not/exist.yaml"); err == nil || !strings.Contains(err.Error(), "namespaces.file") {
+	if _, err := newStudioErr(t, "DASTUR_STUDIO_NAMESPACES_FILE=/does/not/exist.yaml"); err == nil || !strings.Contains(err.Error(), "namespaces.file") {
 		t.Errorf("a missing file: %v", err)
 	}
 }

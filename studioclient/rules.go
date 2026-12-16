@@ -15,7 +15,7 @@ import (
 // (studio-ui/src/rules.ts); keep the two in step.
 
 // RulesFormat is the value of "format" in a rules file.
-const RulesFormat = "policy-manager.rules/v1"
+const RulesFormat = "dastur.rules/v1"
 
 const maxNodeID = 63
 

@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bassemZohdy/policy-manager/telemetry/telemetrytest"
+	"github.com/dastur-dev/dastur/telemetry/telemetrytest"
 )
 
 const (
@@ -23,7 +23,7 @@ func publishTraced(t *testing.T, c *telemetrytest.Collector, on bool) (*Runtime,
 	if on {
 		enabled = "true"
 	}
-	rt, cl := newStudio(t, NewMemoryStore(), "PM_STUDIO_TRACING_ENABLED="+enabled, "PM_STUDIO_TRACING_ENDPOINT="+c.URL)
+	rt, cl := newStudio(t, NewMemoryStore(), "DASTUR_STUDIO_TRACING_ENABLED="+enabled, "DASTUR_STUDIO_TRACING_ENDPOINT="+c.URL)
 	doc := example(t, "guardrail-agent-tool.yaml")
 	if s, m, _, raw := cl.do("POST", "/v1/policies", map[string]any{"document": doc}); s != 201 {
 		t.Fatalf("create: %d %s %v", s, raw, m)
@@ -52,7 +52,7 @@ func TestPublishSpanContinuesTheCallersTrace(t *testing.T) {
 	rt, _ := publishTraced(t, c, true)
 	shutdown(t, rt) // sends what is queued
 	request := c.Find(t, "POST /v1/policies/{id}/publish")
-	if request.TraceID != callerTrace || request.ParentSpanID != callerSpan || request.Service != "policy-manager-studio" || request.Attrs["http.response.status_code"] != int64(201) {
+	if request.TraceID != callerTrace || request.ParentSpanID != callerSpan || request.Service != "dastur-studio" || request.Attrs["http.response.status_code"] != int64(201) {
 		t.Errorf("the request span must continue the caller's trace: %+v", request)
 	}
 	work := c.Find(t, "studio.publish")
@@ -71,7 +71,7 @@ func TestPublishSpanContinuesTheCallersTrace(t *testing.T) {
 // A publish that is refused is an error span, and does not claim a version.
 func TestRefusedPublishIsAnErrorSpan(t *testing.T) {
 	c := telemetrytest.New(t)
-	rt, cl := newStudio(t, NewMemoryStore(), "PM_STUDIO_TRACING_ENABLED=true", "PM_STUDIO_TRACING_ENDPOINT="+c.URL)
+	rt, cl := newStudio(t, NewMemoryStore(), "DASTUR_STUDIO_TRACING_ENABLED=true", "DASTUR_STUDIO_TRACING_ENDPOINT="+c.URL)
 	if s, _, _, raw := cl.do("POST", "/v1/policies", map[string]any{"document": map[string]any{"id": "records-access", "scope": map[string]any{"kind": "data-access"}}}); s != 201 {
 		t.Fatalf("create: %d %s", s, raw)
 	}

@@ -1,6 +1,6 @@
 # Phase 1 benchmark baseline
 
-The first measured baseline of Policy Manager against the performance targets
+The first measured baseline of Dastur against the performance targets
 of [README section 5.10](../README.md#510-performance-targets). It was produced
 by the harness in this folder; [README.md](README.md) explains how to run it and
 what each figure means.
@@ -150,11 +150,11 @@ Reading:
 ## How this run was made
 
 ```bash
-go build -o pmbench ./bench/cmd/pmbench
+go build -o dasturbench ./bench/cmd/dasturbench
 ```
 
 ```bash
-./pmbench -duration 10s -warmup 2s -profiles profiles -hardware "Cloud VM, 4 vCPU Intel Xeon 2.10 GHz, 15 GB RAM, Linux 6.18" > tables.md
+./dasturbench -duration 10s -warmup 2s -profiles profiles -hardware "Cloud VM, 4 vCPU Intel Xeon 2.10 GHz, 15 GB RAM, Linux 6.18" > tables.md
 ```
 
 The profiles are not committed; the command above reproduces them.
@@ -253,7 +253,7 @@ met at 1,000 rules in process.
 Limits: one run on a laptop (Apple M5, darwin/arm64, Go benchmark with
 `-benchtime 2s`, other processes running), not comparable with the Linux VM
 figures above, and one policy shape. The old and new figures are from the same
-run on the same machine. The `pmbench` harness was not re-run for this.
+run on the same machine. The `dasturbench` harness was not re-run for this.
 
 ## Round 3: analytics and indexing with the example policies
 
@@ -295,9 +295,9 @@ decisions the report counted. The report reads at most 50,000 decisions
 Commands:
 
 ```bash
-docker run -d --name pmbench-pg-r3 -e POSTGRES_USER=pm -e POSTGRES_PASSWORD=bench-only -e POSTGRES_DB=pmbench -p 127.0.0.1:55432:5432 postgres:16-alpine
-go build -o pmbench ./bench/cmd/pmbench
-PM_BENCH_DATABASE_URL='postgres://pm:bench-only@127.0.0.1:55432/pmbench?sslmode=disable' ./pmbench -scenario analytics -records 1000000 -reps 30 -hardware laptop
+docker run -d --name dasturbench-pg-r3 -e POSTGRES_USER=dastur -e POSTGRES_PASSWORD=bench-only -e POSTGRES_DB=dasturbench -p 127.0.0.1:55432:5432 postgres:16-alpine
+go build -o dasturbench ./bench/cmd/dasturbench
+DASTUR_BENCH_DATABASE_URL='postgres://dastur:bench-only@127.0.0.1:55432/dasturbench?sslmode=disable' ./dasturbench -scenario analytics -records 1000000 -reps 30 -hardware laptop
 ```
 
 **PostgreSQL, 1,000,000 records seeded** (11 min 54 s to seed through
@@ -311,8 +311,8 @@ PM_BENCH_DATABASE_URL='postgres://pm:bench-only@127.0.0.1:55432/pmbench?sslmode=
 | last 7 days | 999936 | 50000 | true | 880 ms | 1760 ms | 1760 ms | 1 KB |
 | no window (all stored) | 1000000 | 50000 | true | 1158 ms | 2341 ms | 2341 ms | 1 KB |
 
-**Memory store** (`./pmbench -scenario analytics -hardware laptop`, no
-`PM_BENCH_DATABASE_URL`). The memory store keeps at most 100,000 decision
+**Memory store** (`./dasturbench -scenario analytics -hardware laptop`, no
+`DASTUR_BENCH_DATABASE_URL`). The memory store keeps at most 100,000 decision
 records (`MaxMemoryDecisions`), so only 100,000 of the 1,000,000 requested were
 stored, and the windows hold a tenth of the PostgreSQL ones. These are not
 PostgreSQL figures:
@@ -375,7 +375,7 @@ all land in one bucket.
 Command:
 
 ```bash
-./pmbench -scenario examples -examples-time 500ms -hardware laptop
+./dasturbench -scenario examples -examples-time 500ms -hardware laptop
 ```
 
 | Policy | Rules | Scaled | Rules traced | Indexed ns/decision | Scanned ns/decision | Indexed ns/rule | Scanned ns/rule | Indexed vs scanned |
@@ -475,9 +475,9 @@ Reading:
   through a Docker VM on this laptop).
 - A target for the analytics report, if the owner wants one.
 
-To run it: `PM_BENCH_DATABASE_URL=postgres://... bench/run-round3.sh [folder]`.
-It builds `pmbench`, runs both scenarios with the defaults used here (1,000,000
+To run it: `DASTUR_BENCH_DATABASE_URL=postgres://... bench/run-round3.sh [folder]`.
+It builds `dasturbench`, runs both scenarios with the defaults used here (1,000,000
 records, 30 requests per window, 500 ms per examples case) and writes
 `analytics.md`, `examples.md` and `machine.txt` to the folder (default
-`bench/round3-out`). Without `PM_BENCH_DATABASE_URL` the analytics part runs on
+`bench/round3-out`). Without `DASTUR_BENCH_DATABASE_URL` the analytics part runs on
 the memory store and says so.

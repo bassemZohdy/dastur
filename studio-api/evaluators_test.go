@@ -28,7 +28,7 @@ func TestStudioEvaluatorsFile(t *testing.T) {
 		return s, m
 	}
 
-	with, err := newStudioErr(t, "PM_STUDIO_EVALUATORS_FILE="+file)
+	with, err := newStudioErr(t, "DASTUR_STUDIO_EVALUATORS_FILE="+file)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,7 +56,7 @@ func TestStudioEvaluatorsFile(t *testing.T) {
 		t.Errorf("without a file the leaf is not available: %d %v", s, m)
 	}
 
-	if _, err := newStudioErr(t, "PM_STUDIO_EVALUATORS_FILE=/does/not/exist.yaml"); err == nil || !strings.Contains(err.Error(), "evaluators.file") {
+	if _, err := newStudioErr(t, "DASTUR_STUDIO_EVALUATORS_FILE=/does/not/exist.yaml"); err == nil || !strings.Contains(err.Error(), "evaluators.file") {
 		t.Errorf("a file that is not there stops the start: %v", err)
 	}
 }

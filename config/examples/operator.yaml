@@ -4,7 +4,7 @@
 # (deploy/kubernetes/operator.yaml); this file shows them together.
 #
 # The token comes from the environment or from a file:
-#   PM_OPERATOR_STUDIO_TOKEN_FILE
+#   DASTUR_OPERATOR_STUDIO_TOKEN_FILE
 operator:
   studio:
     url: https://studio.example.com:8080

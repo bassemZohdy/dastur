@@ -12,12 +12,12 @@ const testKey = "0123456789abcdef0123"
 
 func TestEnvNameDerivation(t *testing.T) {
 	for path, want := range map[string]string{
-		"verdict.sync.interval":                       "PM_VERDICT_SYNC_INTERVAL", // the ADR-007 example
-		"verdict.interfaces.http.maxRequestBytes":     "PM_VERDICT_INTERFACES_HTTP_MAX_REQUEST_BYTES",
-		"verdict.interfaces.http.auth.apiKey":         "PM_VERDICT_INTERFACES_HTTP_AUTH_API_KEY",
-		"verdict.interfaces.grpc.adapters.extAuthz":   "PM_VERDICT_INTERFACES_GRPC_ADAPTERS_EXT_AUTHZ",
-		"studio.registry.databaseUrl":                 "PM_STUDIO_REGISTRY_DATABASE_URL",
-		"studio.auth.allowUnauthenticatedNonLoopback": "PM_STUDIO_AUTH_ALLOW_UNAUTHENTICATED_NON_LOOPBACK",
+		"verdict.sync.interval":                       "DASTUR_VERDICT_SYNC_INTERVAL", // the ADR-007 example
+		"verdict.interfaces.http.maxRequestBytes":     "DASTUR_VERDICT_INTERFACES_HTTP_MAX_REQUEST_BYTES",
+		"verdict.interfaces.http.auth.apiKey":         "DASTUR_VERDICT_INTERFACES_HTTP_AUTH_API_KEY",
+		"verdict.interfaces.grpc.adapters.extAuthz":   "DASTUR_VERDICT_INTERFACES_GRPC_ADAPTERS_EXT_AUTHZ",
+		"studio.registry.databaseUrl":                 "DASTUR_STUDIO_REGISTRY_DATABASE_URL",
+		"studio.auth.allowUnauthenticatedNonLoopback": "DASTUR_STUDIO_AUTH_ALLOW_UNAUTHENTICATED_NON_LOOPBACK",
 	} {
 		if got := EnvName(path); got != want {
 			t.Errorf("EnvName(%s) = %s, want %s", path, got, want)
@@ -46,7 +46,7 @@ func TestEnvNameDerivation(t *testing.T) {
 func TestInterfaceFlagDefaults(t *testing.T) {
 	// ADR-016: only the reference HTTP interface and the operations
 	// interface are on by default.
-	cfg, err := Load(Verdict, Source{Env: []string{"PM_VERDICT_SYNC_URL=http://studio:8081/v1/bundles/latest"}})
+	cfg, err := Load(Verdict, Source{Env: []string{"DASTUR_VERDICT_SYNC_URL=http://studio:8081/v1/bundles/latest"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,7 +59,7 @@ func TestInterfaceFlagDefaults(t *testing.T) {
 			t.Errorf("default of verdict.%s = %v, want %v", path, cfg.Bool(path), want)
 		}
 	}
-	scfg, err := Load(Studio, Source{Env: []string{"PM_STUDIO_REGISTRY_STORE=memory", "PM_STUDIO_AUTH_TOKEN=" + testKey}})
+	scfg, err := Load(Studio, Source{Env: []string{"DASTUR_STUDIO_REGISTRY_STORE=memory", "DASTUR_STUDIO_AUTH_TOKEN=" + testKey}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,12 +81,12 @@ func TestValidExamples(t *testing.T) {
 		file, component string
 		env             []string
 	}{
-		{"examples/verdict.yaml", Verdict, []string{"PM_VERDICT_INTERFACES_HTTP_AUTH_API_KEY_FILE=" + keyFile}},
+		{"examples/verdict.yaml", Verdict, []string{"DASTUR_VERDICT_INTERFACES_HTTP_AUTH_API_KEY_FILE=" + keyFile}},
 		{"examples/verdict-sidecar.json", Verdict, nil},
 		{"examples/verdict-offline.yaml", Verdict, nil},
-		{"examples/studio.yaml", Studio, []string{"PM_STUDIO_REGISTRY_DATABASE_URL=postgres://u:p@db:5432/pm", "PM_STUDIO_AUTH_TOKEN_FILE=" + keyFile, "PM_STUDIO_INTERFACES_BUNDLES_API_KEY_FILE=" + keyFile}},
-		{"examples/mirror.yaml", Mirror, []string{"PM_MIRROR_UPSTREAM_API_KEY_FILE=" + keyFile, "PM_MIRROR_INTERFACES_API_KEY_FILE=" + keyFile}},
-		{"examples/operator.yaml", Operator, []string{"PM_OPERATOR_STUDIO_TOKEN_FILE=" + keyFile}},
+		{"examples/studio.yaml", Studio, []string{"DASTUR_STUDIO_REGISTRY_DATABASE_URL=postgres://u:p@db:5432/dastur", "DASTUR_STUDIO_AUTH_TOKEN_FILE=" + keyFile, "DASTUR_STUDIO_INTERFACES_BUNDLES_API_KEY_FILE=" + keyFile}},
+		{"examples/mirror.yaml", Mirror, []string{"DASTUR_MIRROR_UPSTREAM_API_KEY_FILE=" + keyFile, "DASTUR_MIRROR_INTERFACES_API_KEY_FILE=" + keyFile}},
+		{"examples/operator.yaml", Operator, []string{"DASTUR_OPERATOR_STUDIO_TOKEN_FILE=" + keyFile}},
 	}
 	for _, c := range cases {
 		cfg, err := Load(c.component, Source{File: c.file, Env: c.env})
@@ -168,7 +168,7 @@ func TestPrecedence(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "c.yaml")
 	os.WriteFile(file, []byte("verdict:\n  sync: { url: http://file/b, interval: 20s, timeout: 7s }\n  log: { level: warn }\n"), 0o600)
 	cfg, err := Load(Verdict, Source{
-		Env:  []string{"PM_CONFIG_FILE=" + file, "PM_VERDICT_SYNC_INTERVAL=30s", "PM_VERDICT_LOG_LEVEL=error", "UNRELATED=1", "PM_STUDIO_AUTH_TOKEN=x"},
+		Env:  []string{"DASTUR_CONFIG_FILE=" + file, "DASTUR_VERDICT_SYNC_INTERVAL=30s", "DASTUR_VERDICT_LOG_LEVEL=error", "UNRELATED=1", "DASTUR_STUDIO_AUTH_TOKEN=x"},
 		Args: []string{"--verdict.log.level=debug"},
 	})
 	if err != nil {
@@ -193,17 +193,17 @@ func TestPrecedence(t *testing.T) {
 }
 
 func TestNothingIsIgnoredSilently(t *testing.T) {
-	base := "PM_VERDICT_SYNC_URL=http://studio:8081/v1/bundles/latest"
+	base := "DASTUR_VERDICT_SYNC_URL=http://studio:8081/v1/bundles/latest"
 	for name, src := range map[string]Source{
-		"unknown environment variable PM_VERDICT_INTERFACES_WEBSOCKET_ENABLED": {Env: []string{base, "PM_VERDICT_INTERFACES_WEBSOCKET_ENABLED=true"}},
-		"unknown flag --verdict.interfaces.websocket.enabled":                  {Env: []string{base}, Args: []string{"--verdict.interfaces.websocket.enabled=true"}},
-		"expected true or false":                                {Env: []string{base, "PM_VERDICT_INTERFACES_GRPC_ENABLED=yes"}},
-		"adapters.guardrail needs a policy":                     {Env: []string{base, "PM_VERDICT_INTERFACES_HTTP_ADAPTERS_GUARDRAIL=true"}},
-		"no decision interface is enabled":                      {Env: []string{base, "PM_VERDICT_INTERFACES_HTTP_ENABLED=false"}},
-		"unknown environment variable PM_VERDICT_SYNC_URL_FILE": {Env: []string{base, "PM_VERDICT_SYNC_URL_FILE=/x"}},
-		"unknown environment variable PM_VERDIKT_LOG_LEVEL":     {Env: []string{base, "PM_VERDIKT_LOG_LEVEL=debug"}},
-		"unknown environment variable PM_LOG_LEVEL":             {Env: []string{base, "PM_LOG_LEVEL=debug"}},
-		"unknown environment variable PM_STUDIO_NONSENSE":       {Env: []string{base, "PM_STUDIO_NONSENSE=1"}},
+		"unknown environment variable DASTUR_VERDICT_INTERFACES_WEBSOCKET_ENABLED": {Env: []string{base, "DASTUR_VERDICT_INTERFACES_WEBSOCKET_ENABLED=true"}},
+		"unknown flag --verdict.interfaces.websocket.enabled":                      {Env: []string{base}, Args: []string{"--verdict.interfaces.websocket.enabled=true"}},
+		"expected true or false":                                    {Env: []string{base, "DASTUR_VERDICT_INTERFACES_GRPC_ENABLED=yes"}},
+		"adapters.guardrail needs a policy":                         {Env: []string{base, "DASTUR_VERDICT_INTERFACES_HTTP_ADAPTERS_GUARDRAIL=true"}},
+		"no decision interface is enabled":                          {Env: []string{base, "DASTUR_VERDICT_INTERFACES_HTTP_ENABLED=false"}},
+		"unknown environment variable DASTUR_VERDICT_SYNC_URL_FILE": {Env: []string{base, "DASTUR_VERDICT_SYNC_URL_FILE=/x"}},
+		"unknown environment variable DASTUR_VERDIKT_LOG_LEVEL":     {Env: []string{base, "DASTUR_VERDIKT_LOG_LEVEL=debug"}},
+		"unknown environment variable DASTUR_LOG_LEVEL":             {Env: []string{base, "DASTUR_LOG_LEVEL=debug"}},
+		"unknown environment variable DASTUR_STUDIO_NONSENSE":       {Env: []string{base, "DASTUR_STUDIO_NONSENSE=1"}},
 	} {
 		_, err := Load(Verdict, src)
 		if err == nil || !strings.Contains(err.Error(), name) {
@@ -215,7 +215,7 @@ func TestNothingIsIgnoredSilently(t *testing.T) {
 func TestOtherComponentAndEmptySectionsAreAccepted(t *testing.T) {
 	f := filepath.Join(t.TempDir(), "c.yaml")
 	os.WriteFile(f, []byte("verdict:\n  log:\n  sync: { url: http://s/v1/bundles/latest }\nstudio:\n  log: { level: debug }\n"), 0o600)
-	c, err := Load(Verdict, Source{File: f, Env: []string{"PM_STUDIO_LOG_LEVEL=warn"}})
+	c, err := Load(Verdict, Source{File: f, Env: []string{"DASTUR_STUDIO_LOG_LEVEL=warn"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -223,7 +223,7 @@ func TestOtherComponentAndEmptySectionsAreAccepted(t *testing.T) {
 		t.Errorf("an empty section must leave defaults: %s", c.String("log.level"))
 	}
 	var managementWarned bool
-	c, err = Load(Verdict, Source{Env: []string{"PM_VERDICT_SYNC_URL=http://s/b", "PM_VERDICT_INTERFACES_MANAGEMENT_LISTEN=0.0.0.0:9090", "PM_VERDICT_INTERFACES_MANAGEMENT_ALLOW_UNAUTHENTICATED_NON_LOOPBACK=true"}})
+	c, err = Load(Verdict, Source{Env: []string{"DASTUR_VERDICT_SYNC_URL=http://s/b", "DASTUR_VERDICT_INTERFACES_MANAGEMENT_LISTEN=0.0.0.0:9090", "DASTUR_VERDICT_INTERFACES_MANAGEMENT_ALLOW_UNAUTHENTICATED_NON_LOOPBACK=true"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -236,14 +236,14 @@ func TestOtherComponentAndEmptySectionsAreAccepted(t *testing.T) {
 }
 
 func TestGrpcOnlyIsAllowed(t *testing.T) {
-	_, err := Load(Verdict, Source{Env: []string{"PM_VERDICT_SYNC_URL=http://s/b", "PM_VERDICT_INTERFACES_HTTP_ENABLED=false", "PM_VERDICT_INTERFACES_GRPC_ENABLED=true"}})
+	_, err := Load(Verdict, Source{Env: []string{"DASTUR_VERDICT_SYNC_URL=http://s/b", "DASTUR_VERDICT_INTERFACES_HTTP_ENABLED=false", "DASTUR_VERDICT_INTERFACES_GRPC_ENABLED=true"}})
 	if err != nil {
 		t.Fatalf("gRPC as the only decision interface is valid: %v", err)
 	}
 }
 
 func TestAcknowledgedUnauthenticatedAccessWarns(t *testing.T) {
-	cfg, err := Load(Verdict, Source{Env: []string{"PM_VERDICT_SYNC_URL=http://s/b", "PM_VERDICT_INTERFACES_HTTP_LISTEN=0.0.0.0:8080", "PM_VERDICT_INTERFACES_HTTP_AUTH_ALLOW_UNAUTHENTICATED_NON_LOOPBACK=true"}})
+	cfg, err := Load(Verdict, Source{Env: []string{"DASTUR_VERDICT_SYNC_URL=http://s/b", "DASTUR_VERDICT_INTERFACES_HTTP_LISTEN=0.0.0.0:8080", "DASTUR_VERDICT_INTERFACES_HTTP_AUTH_ALLOW_UNAUTHENTICATED_NON_LOOPBACK=true"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -260,13 +260,13 @@ func TestPlainHTTPBundleAddressWarns(t *testing.T) {
 		env  []string
 		want []string
 	}{
-		{[]string{"PM_VERDICT_SYNC_URL=http://studio:8081/v1/bundles/latest"}, nil},
-		{[]string{"PM_VERDICT_SYNC_URL=http://studio:8081/v1/bundles/latest", "PM_VERDICT_SYNC_ALLOW_UNSIGNED=true"}, []string{"sync.trustedKeys is empty"}},
-		{[]string{"PM_VERDICT_SYNC_URL=http://studio:8081/v1/bundles/latest", "PM_VERDICT_SYNC_API_KEY=0123456789abcdef0123"}, []string{"sent to it unencrypted"}},
-		{[]string{"PM_VERDICT_SYNC_URL=http://studio:8081/v1/bundles/latest", "PM_VERDICT_SYNC_ALLOW_UNSIGNED=true", "PM_VERDICT_SYNC_API_KEY=0123456789abcdef0123"}, []string{"sync.trustedKeys is empty", "sent to it unencrypted"}},
-		{[]string{"PM_VERDICT_SYNC_URL=http://studio:8081/v1/bundles/latest", "PM_VERDICT_SYNC_TRUSTED_KEYS=ed25519:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="}, nil},
-		{[]string{"PM_VERDICT_SYNC_URL=https://studio.example.com/v1/bundles/latest", "PM_VERDICT_SYNC_API_KEY=0123456789abcdef0123"}, nil},
-		{[]string{"PM_VERDICT_SYNC_URL=http://127.0.0.1:8081/v1/bundles/latest", "PM_VERDICT_SYNC_API_KEY=0123456789abcdef0123"}, nil},
+		{[]string{"DASTUR_VERDICT_SYNC_URL=http://studio:8081/v1/bundles/latest"}, nil},
+		{[]string{"DASTUR_VERDICT_SYNC_URL=http://studio:8081/v1/bundles/latest", "DASTUR_VERDICT_SYNC_ALLOW_UNSIGNED=true"}, []string{"sync.trustedKeys is empty"}},
+		{[]string{"DASTUR_VERDICT_SYNC_URL=http://studio:8081/v1/bundles/latest", "DASTUR_VERDICT_SYNC_API_KEY=0123456789abcdef0123"}, []string{"sent to it unencrypted"}},
+		{[]string{"DASTUR_VERDICT_SYNC_URL=http://studio:8081/v1/bundles/latest", "DASTUR_VERDICT_SYNC_ALLOW_UNSIGNED=true", "DASTUR_VERDICT_SYNC_API_KEY=0123456789abcdef0123"}, []string{"sync.trustedKeys is empty", "sent to it unencrypted"}},
+		{[]string{"DASTUR_VERDICT_SYNC_URL=http://studio:8081/v1/bundles/latest", "DASTUR_VERDICT_SYNC_TRUSTED_KEYS=ed25519:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="}, nil},
+		{[]string{"DASTUR_VERDICT_SYNC_URL=https://studio.example.com/v1/bundles/latest", "DASTUR_VERDICT_SYNC_API_KEY=0123456789abcdef0123"}, nil},
+		{[]string{"DASTUR_VERDICT_SYNC_URL=http://127.0.0.1:8081/v1/bundles/latest", "DASTUR_VERDICT_SYNC_API_KEY=0123456789abcdef0123"}, nil},
 	} {
 		cfg, err := Load(Verdict, Source{Env: tc.env})
 		if err != nil {
@@ -371,7 +371,7 @@ template:
 // often enough that a new one is active within 30 s, with the time one poll
 // may take included.
 func TestDefaultPollingMeetsThePropagationTarget(t *testing.T) {
-	cfg, err := Load(Verdict, Source{Env: []string{"PM_VERDICT_SYNC_URL=http://studio:8081/v1/bundles/latest"}})
+	cfg, err := Load(Verdict, Source{Env: []string{"DASTUR_VERDICT_SYNC_URL=http://studio:8081/v1/bundles/latest"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -384,20 +384,20 @@ func TestDefaultPollingMeetsThePropagationTarget(t *testing.T) {
 // address (or a Unix socket every local user can open) needs the
 // acknowledgment (ADR-041); a disabled interface and loopback do not.
 func TestManagementNonLoopbackNeedsAcknowledgment(t *testing.T) {
-	base := []string{"PM_VERDICT_SYNC_URL=http://s/b"}
-	ack := "PM_VERDICT_INTERFACES_MANAGEMENT_ALLOW_UNAUTHENTICATED_NON_LOOPBACK=true"
+	base := []string{"DASTUR_VERDICT_SYNC_URL=http://s/b"}
+	ack := "DASTUR_VERDICT_INTERFACES_MANAGEMENT_ALLOW_UNAUTHENTICATED_NON_LOOPBACK=true"
 	for _, tc := range []struct {
 		name string
 		env  []string
 		ok   bool
 	}{
 		{"loopback", nil, true},
-		{"non-loopback", []string{"PM_VERDICT_INTERFACES_MANAGEMENT_LISTEN=0.0.0.0:9090"}, false},
-		{"non-loopback acknowledged", []string{"PM_VERDICT_INTERFACES_MANAGEMENT_LISTEN=0.0.0.0:9090", ack}, true},
-		{"non-loopback disabled", []string{"PM_VERDICT_INTERFACES_MANAGEMENT_LISTEN=0.0.0.0:9090", "PM_VERDICT_INTERFACES_MANAGEMENT_ENABLED=false"}, true},
-		{"open socket", []string{"PM_VERDICT_INTERFACES_MANAGEMENT_LISTEN=unix:/tmp/m.sock", "PM_VERDICT_INTERFACES_SOCKET_MODE=0666"}, false},
-		{"open socket acknowledged", []string{"PM_VERDICT_INTERFACES_MANAGEMENT_LISTEN=unix:/tmp/m.sock", "PM_VERDICT_INTERFACES_SOCKET_MODE=0666", ack}, true},
-		{"private socket", []string{"PM_VERDICT_INTERFACES_MANAGEMENT_LISTEN=unix:/tmp/m.sock", "PM_VERDICT_INTERFACES_SOCKET_MODE=0660"}, true},
+		{"non-loopback", []string{"DASTUR_VERDICT_INTERFACES_MANAGEMENT_LISTEN=0.0.0.0:9090"}, false},
+		{"non-loopback acknowledged", []string{"DASTUR_VERDICT_INTERFACES_MANAGEMENT_LISTEN=0.0.0.0:9090", ack}, true},
+		{"non-loopback disabled", []string{"DASTUR_VERDICT_INTERFACES_MANAGEMENT_LISTEN=0.0.0.0:9090", "DASTUR_VERDICT_INTERFACES_MANAGEMENT_ENABLED=false"}, true},
+		{"open socket", []string{"DASTUR_VERDICT_INTERFACES_MANAGEMENT_LISTEN=unix:/tmp/m.sock", "DASTUR_VERDICT_INTERFACES_SOCKET_MODE=0666"}, false},
+		{"open socket acknowledged", []string{"DASTUR_VERDICT_INTERFACES_MANAGEMENT_LISTEN=unix:/tmp/m.sock", "DASTUR_VERDICT_INTERFACES_SOCKET_MODE=0666", ack}, true},
+		{"private socket", []string{"DASTUR_VERDICT_INTERFACES_MANAGEMENT_LISTEN=unix:/tmp/m.sock", "DASTUR_VERDICT_INTERFACES_SOCKET_MODE=0660"}, true},
 	} {
 		_, err := Load(Verdict, Source{Env: append(append([]string{}, base...), tc.env...)})
 		if tc.ok && err != nil {

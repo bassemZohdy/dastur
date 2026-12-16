@@ -1,4 +1,4 @@
-package dev.bassem.policymanager;
+package dev.dastur;
 
 /**
  * A request that got no decision.
@@ -7,7 +7,7 @@ package dev.bassem.policymanager;
  * has to say what happens when there is none, and the safe thing is to not
  * do what was asked about.
  */
-public final class PolicyManagerException extends Exception {
+public final class DasturException extends Exception {
     private static final long serialVersionUID = 1L;
 
     /** No answer: the connection failed or the deadline passed. */
@@ -19,14 +19,14 @@ public final class PolicyManagerException extends Exception {
     private final String detail;
     private final int status;
 
-    PolicyManagerException(String code, String detail, int status, Throwable cause) {
+    DasturException(String code, String detail, int status, Throwable cause) {
         super(status == 0 ? code + ": " + detail : code + " (HTTP " + status + "): " + detail, cause);
         this.code = code;
         this.detail = detail;
         this.status = status;
     }
 
-    PolicyManagerException(String code, String detail, int status) {
+    DasturException(String code, String detail, int status) {
         this(code, detail, status, null);
     }
 

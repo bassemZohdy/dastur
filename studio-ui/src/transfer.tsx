@@ -85,7 +85,7 @@ export function ImportPolicies(props: { go: (to: string) => void; imported: () =
         <div class="field">
           <label for="import-file">Export file</label>
           <input id="import-file" type="file" accept=".json,application/json" onChange={choose} />
-          <p class="hint">An export file (policy-manager.export/v1), a single policy document, or a JSON array of policy documents.</p>
+          <p class="hint">An export file (dastur.export/v1), a single policy document, or a JSON array of policy documents.</p>
         </div>
         <div class="field wide">
           <label for="import-text">Or paste the JSON</label>
@@ -206,7 +206,7 @@ export function RulesTransfer(props: { id: string; doc: Doc; apply: (next: Doc, 
   return (
     <section class="card" aria-label="Import and export of rules">
       <h3>Export and import rules</h3>
-      <p class="section-note">The rules of the top level rule set as a file (policy-manager.rules/v1), to reuse them in another policy. An import changes the document you are editing; the live validation checks it, and nothing is stored until you save.</p>
+      <p class="section-note">The rules of the top level rule set as a file (dastur.rules/v1), to reuse them in another policy. An import changes the document you are editing; the live validation checks it, and nothing is stored until you save.</p>
       <div class="row end">
         <button type="button" onClick={exportRules}>Export rules</button>
         {can('write') && (

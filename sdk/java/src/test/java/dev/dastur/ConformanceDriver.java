@@ -1,4 +1,4 @@
-package dev.bassem.policymanager;
+package dev.dastur;
 
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
@@ -40,8 +40,8 @@ public final class ConformanceDriver {
     @SuppressWarnings("unchecked")
     private static Object answer(Object line) {
         Map<String, Object> message = (Map<String, Object>) line;
-        String base = message.get("baseUrl") instanceof String ? (String) message.get("baseUrl") : System.getenv("PM_SDK_BASE_URL");
-        String key = message.get("apiKey") instanceof String ? (String) message.get("apiKey") : System.getenv("PM_SDK_API_KEY");
+        String base = message.get("baseUrl") instanceof String ? (String) message.get("baseUrl") : System.getenv("DASTUR_SDK_BASE_URL");
+        String key = message.get("apiKey") instanceof String ? (String) message.get("apiKey") : System.getenv("DASTUR_SDK_API_KEY");
         Client client = Client.builder(base).apiKey(key).build();
 
         // Whether the typed API can say this request at all.
@@ -70,7 +70,7 @@ public final class ConformanceDriver {
             } else {
                 return error("DRIVER", "unknown op");
             }
-        } catch (PolicyManagerException e) {
+        } catch (DasturException e) {
             return error(e.code(), e.detail());
         }
         // The output is written from what a program reads, so that a field

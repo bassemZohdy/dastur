@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	studio "github.com/bassemZohdy/policy-manager/studio-api"
-	"github.com/bassemZohdy/policy-manager/verdict"
+	studio "github.com/dastur-dev/dastur/studio-api"
+	"github.com/dastur-dev/dastur/verdict"
 )
 
 // FR-3.6, ADR-027, NFR-4: a change reaches a share of an environment's
@@ -16,8 +16,8 @@ import (
 // target. Half the runtimes are notified and poll once an hour, half only
 // poll.
 func TestGradualRolloutAcrossRuntimes(t *testing.T) {
-	st := startStudio(t, nil, "PM_STUDIO_ENVIRONMENTS=prod", "PM_STUDIO_DISTRIBUTION_ROLLOUT_INITIAL_SHARE=prod=25",
-		"PM_STUDIO_DISTRIBUTION_PUSH_SSE_ENABLED=true", "PM_STUDIO_DISTRIBUTION_PUSH_SSE_KEEP_ALIVE=1s")
+	st := startStudio(t, nil, "DASTUR_STUDIO_ENVIRONMENTS=prod", "DASTUR_STUDIO_DISTRIBUTION_ROLLOUT_INITIAL_SHARE=prod=25",
+		"DASTUR_STUDIO_DISTRIBUTION_PUSH_SSE_ENABLED=true", "DASTUR_STUDIO_DISTRIBUTION_PUSH_SSE_KEEP_ALIVE=1s")
 	defer func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
@@ -37,9 +37,9 @@ func TestGradualRolloutAcrossRuntimes(t *testing.T) {
 		for n, found := 0, 0; found < 2; n++ {
 			id := fmt.Sprintf("verdict-%d", n)
 			if b := studio.RolloutBucket(id); b >= quarter*25 && b < quarter*25+25 {
-				env := []string{"PM_VERDICT_SYNC_ENVIRONMENT=prod", "PM_VERDICT_SYNC_REPORT_INSTANCE_ID=" + id}
+				env := []string{"DASTUR_VERDICT_SYNC_ENVIRONMENT=prod", "DASTUR_VERDICT_SYNC_REPORT_INSTANCE_ID=" + id}
 				if found == 0 {
-					env = append(env, "PM_VERDICT_SYNC_PUSH_ENABLED=true", "PM_VERDICT_SYNC_INTERVAL=1h")
+					env = append(env, "DASTUR_VERDICT_SYNC_PUSH_ENABLED=true", "DASTUR_VERDICT_SYNC_INTERVAL=1h")
 				}
 				fleet = append(fleet, runtime{id, b, startVerdict(t, studioURL+"/v1/bundles/latest", env...)})
 				found++

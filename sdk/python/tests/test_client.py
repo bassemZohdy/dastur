@@ -7,7 +7,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from policy_manager import BAD_RESPONSE, TRANSPORT, Client, Decision, PolicyManagerError  # noqa: E402
+from dastur import BAD_RESPONSE, TRANSPORT, Client, Decision, DasturError  # noqa: E402
 
 TRACE = {"policy": "access", "version": 3, "bundle": "sha256:abc", "mode": "enforce", "evaluated": [{"rule": "admins", "status": "FIRED"}]}
 FIRED = {"status": "FIRED", "outcome": "ALLOW", "reason": "Admins may", "obligations": [{"type": "log"}], "trace": TRACE}
@@ -52,14 +52,14 @@ class ClientTest(unittest.TestCase):
     def setUp(self):
         self.runtime = Runtime()
         self.addCleanup(self.runtime.close)
-        self.pm = Client(self.runtime.url + "/", api_key="the-key")
+        self.client = Client(self.runtime.url + "/", api_key="the-key")
 
     def answer(self, status, body):
         self.runtime.status = status
         self.runtime.body = body if isinstance(body, (str, bytes)) else json.dumps(body)
 
     def test_decide(self):
-        d = self.pm.decide("access", {"role": "admin"}, version=3)
+        d = self.client.decide("access", {"role": "admin"}, version=3)
         path, headers, sent = self.runtime.seen[0]
         self.assertEqual(path, "/v1/decide")
         self.assertEqual(headers["Authorization"], "Bearer the-key")
@@ -73,7 +73,7 @@ class ClientTest(unittest.TestCase):
         with self.assertRaises(TypeError):  # `if decision:` would be true for a denial
             bool(d)
         # Without a version none is sent.
-        self.pm.decide("access", {})
+        self.client.decide("access", {})
         self.assertEqual(json.loads(self.runtime.seen[1][2]), {"policy": "access", "input": {}})
 
     def test_is_outcome_is_never_true_without_a_decision(self):
@@ -115,24 +115,24 @@ class ClientTest(unittest.TestCase):
         for name, (status, body, code) in cases.items():
             with self.subTest(name):
                 self.answer(status, body)
-                with self.assertRaises(PolicyManagerError) as raised:
-                    self.pm.decide("p", {})
+                with self.assertRaises(DasturError) as raised:
+                    self.client.decide("p", {})
                 self.assertEqual((raised.exception.code, raised.exception.status), (code, status))
 
     def test_a_redirect_is_not_followed(self):
         self.answer(307, "")
-        with self.assertRaises(PolicyManagerError):
-            self.pm.decide("p", {})
+        with self.assertRaises(DasturError):
+            self.client.decide("p", {})
         self.assertEqual(len(self.runtime.seen), 1)
 
     def test_transport_errors(self):
         self.runtime.delay = threading.Event()
         self.addCleanup(self.runtime.delay.set)
-        with self.assertRaises(PolicyManagerError) as raised:
+        with self.assertRaises(DasturError) as raised:
             Client(self.runtime.url, timeout=0.05).decide("p", {})
         self.assertEqual((raised.exception.code, raised.exception.status), (TRANSPORT, 0))
         self.assertIn("timeout", raised.exception.message)
-        with self.assertRaises(PolicyManagerError) as raised:
+        with self.assertRaises(DasturError) as raised:
             Client("http://127.0.0.1:1", api_key="the-key").decide("p", {})
         self.assertEqual(raised.exception.code, TRANSPORT)
         self.assertNotIn("the-key", str(raised.exception))
@@ -149,16 +149,16 @@ class ClientTest(unittest.TestCase):
             ("p", {}, True),
         ):
             with self.assertRaises(TypeError):
-                self.pm.decide(*args)
-        with self.assertRaises(PolicyManagerError):
-            self.pm.decide("p", {"x": float("nan")})
-        with self.assertRaises(PolicyManagerError):
-            self.pm.decide("p", {"x": object()})
+                self.client.decide(*args)
+        with self.assertRaises(DasturError):
+            self.client.decide("p", {"x": float("nan")})
+        with self.assertRaises(DasturError):
+            self.client.decide("p", {"x": object()})
         self.assertEqual(self.runtime.seen, [])
 
     def test_decide_batch(self):
         self.answer(200, {"results": [{"output": FIRED}, {"error": {"code": "POLICY_NOT_FOUND", "message": "no"}}, {"output": {"status": "FIRED"}}, {"neither": 1}]})
-        results = self.pm.decide_batch([{"policy": "a", "input": {}}, {"policy": "b", "input": {"x": 1}}, {"policy": "c", "input": {}, "version": 2}, {"policy": "d"}])
+        results = self.client.decide_batch([{"policy": "a", "input": {}}, {"policy": "b", "input": {"x": 1}}, {"policy": "c", "input": {}, "version": 2}, {"policy": "d"}])
         path, _, sent = self.runtime.seen[0]
         self.assertEqual(path, "/v1/decide/batch")
         self.assertEqual(
@@ -169,15 +169,15 @@ class ClientTest(unittest.TestCase):
         self.assertEqual([getattr(r, "code", None) for r in results[1:]], ["POLICY_NOT_FOUND", BAD_RESPONSE, BAD_RESPONSE])
         # A different number of results is no result at all.
         self.answer(200, {"results": [{"output": FIRED}]})
-        with self.assertRaises(PolicyManagerError) as raised:
-            self.pm.decide_batch([{"policy": "a", "input": {}}, {"policy": "b", "input": {}}])
+        with self.assertRaises(DasturError) as raised:
+            self.client.decide_batch([{"policy": "a", "input": {}}, {"policy": "b", "input": {}}])
         self.assertEqual(raised.exception.code, BAD_RESPONSE)
         self.answer(404, {"error": {"code": "ENDPOINT_DISABLED", "message": "off"}})
-        with self.assertRaises(PolicyManagerError) as raised:
-            self.pm.decide_batch([{"policy": "a", "input": {}}])
+        with self.assertRaises(DasturError) as raised:
+            self.client.decide_batch([{"policy": "a", "input": {}}])
         self.assertEqual(raised.exception.code, "ENDPOINT_DISABLED")
         with self.assertRaises(TypeError):
-            self.pm.decide_batch([{"policy": "a", "input": {}, "dryRun": True}])
+            self.client.decide_batch([{"policy": "a", "input": {}, "dryRun": True}])
 
 
 if __name__ == "__main__":

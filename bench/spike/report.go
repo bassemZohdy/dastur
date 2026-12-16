@@ -54,7 +54,7 @@ func writeReport(conds []Cond, results []*EngineResult, ifaceNs, directNs int64)
 	w("Spike for ADR-009 (decision D2), run per TODO **TASK-001.1**. Date: %s. Host: %s/%s, Go %s, %d cores.\n\n",
 		time.Now().Format("2006-01-02"), runtime.GOOS, runtime.GOARCH, runtime.Version(), runtime.NumCPU())
 	w("One harness, four candidate languages, one neutral corpus of **100 conditions** in %d categories, all evaluated against the same base input. Every candidate goes through the same prototype engine interface from ADR-015: `compile(source)` once, then `evaluate(input) -> bool | error`, errors as values.\n\n", len(cats))
-	w("Harness: `bench/spike/` (Go, module `policy-manager/bench/spike`). Rerun with `cd bench/spike && go run . -out ../language-spike.md`.\n\n")
+	w("Harness: `bench/spike/` (Go, module `dastur/bench/spike`). Rerun with `cd bench/spike && go run . -out ../language-spike.md`.\n\n")
 	w("**Harness note.** The harness is written in Go because every candidate has an in-process Go implementation, which keeps the interface boundary identical for all of them. The harness language is not a decision on ADR-008 (product implementation language); absolute numbers below matter per language binding available to that decision.\n\n")
 
 	w("## Corpus\n\n")

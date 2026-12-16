@@ -14,9 +14,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bassemZohdy/policy-manager/config"
-	"github.com/bassemZohdy/policy-manager/core"
-	"github.com/bassemZohdy/policy-manager/core/bundle"
+	"github.com/dastur-dev/dastur/config"
+	"github.com/dastur-dev/dastur/core"
+	"github.com/dastur-dev/dastur/core/bundle"
 )
 
 // A bundle that needs an evaluator this Verdict does not have is refused,
@@ -126,9 +126,9 @@ func TestExternalEngineLeaves(t *testing.T) {
   - {name: stuck, type: engine, protocol: http, url: "`+stuck.URL+`"}
 `), 0o600)
 	cfg, err := config.Load(config.Verdict, config.Source{Env: []string{
-		"PM_VERDICT_SYNC_URL=http://unused.invalid/v1/bundles/latest", "PM_VERDICT_INTERFACES_HTTP_LISTEN=127.0.0.1:0",
+		"DASTUR_VERDICT_SYNC_URL=http://unused.invalid/v1/bundles/latest", "DASTUR_VERDICT_INTERFACES_HTTP_LISTEN=127.0.0.1:0",
 		allowUnsignedFixtures,
-		"PM_VERDICT_INTERFACES_MANAGEMENT_LISTEN=127.0.0.1:0", "PM_VERDICT_SYNC_INTERVAL=1h", "PM_VERDICT_EVALUATORS_FILE=" + file,
+		"DASTUR_VERDICT_INTERFACES_MANAGEMENT_LISTEN=127.0.0.1:0", "DASTUR_VERDICT_SYNC_INTERVAL=1h", "DASTUR_VERDICT_EVALUATORS_FILE=" + file,
 	}})
 	if err != nil {
 		t.Fatal(err)
@@ -217,7 +217,7 @@ func TestExternalEngineLeaves(t *testing.T) {
 func TestEvaluatorsFileMustLoad(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "evaluators.yaml")
 	os.WriteFile(file, []byte("evaluators:\n  - {name: a, type: engine, protocol: carrier-pigeon, url: \"http://h\"}\n"), 0o600)
-	cfg, err := config.Load(config.Verdict, config.Source{Env: []string{"PM_VERDICT_SYNC_URL=http://unused.invalid/x", "PM_VERDICT_EVALUATORS_FILE=" + file}})
+	cfg, err := config.Load(config.Verdict, config.Source{Env: []string{"DASTUR_VERDICT_SYNC_URL=http://unused.invalid/x", "DASTUR_VERDICT_EVALUATORS_FILE=" + file}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -247,9 +247,9 @@ func TestClassifierLeaf(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "evaluators.yaml")
 	os.WriteFile(file, []byte(`evaluators: [{name: content-classifier, type: classifier, protocol: http, url: "`+classifier.URL+`"}]`), 0o600)
 	cfg, err := config.Load(config.Verdict, config.Source{Env: []string{
-		"PM_VERDICT_SYNC_URL=http://unused.invalid/v1/bundles/latest", "PM_VERDICT_INTERFACES_HTTP_LISTEN=127.0.0.1:0",
+		"DASTUR_VERDICT_SYNC_URL=http://unused.invalid/v1/bundles/latest", "DASTUR_VERDICT_INTERFACES_HTTP_LISTEN=127.0.0.1:0",
 		allowUnsignedFixtures,
-		"PM_VERDICT_INTERFACES_MANAGEMENT_LISTEN=127.0.0.1:0", "PM_VERDICT_SYNC_INTERVAL=1h", "PM_VERDICT_EVALUATORS_FILE=" + file,
+		"DASTUR_VERDICT_INTERFACES_MANAGEMENT_LISTEN=127.0.0.1:0", "DASTUR_VERDICT_SYNC_INTERVAL=1h", "DASTUR_VERDICT_EVALUATORS_FILE=" + file,
 	}})
 	if err != nil {
 		t.Fatal(err)

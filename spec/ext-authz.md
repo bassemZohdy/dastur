@@ -1,7 +1,7 @@
 # The Envoy ext_authz adapter
 
 Verdict can be the external authorization service of an Envoy proxy, so
-that a policy answers for a route without code written for Policy Manager
+that a policy answers for a route without code written for Dastur
 (FR-6.5, FR-8.14, ADR-034). The adapter is a mapping on top of the decision
 service (ADR-016): the same policy, asked through `/v1/decide` with the
 same input, gives the output the adapter's answer is made from.
@@ -67,7 +67,7 @@ cannot be reached at all is Envoy's `failure_mode_allow`; leave it off for
 a policy that protects something.
 
 Every answer carries dynamic metadata under the namespace
-`policy_manager`: `policy`, `version`, `mode`, `status`, `bundle`, and
+`dastur`: `policy`, `version`, `mode`, `status`, `bundle`, and
 `outcome` and `reason` when there are any. For an advisory policy it also
 has `advisory: true` and `advice: allow` or `deny`, which is what the
 policy would have answered had it been enforcing. An access log or a later

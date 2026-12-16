@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bassemZohdy/policy-manager/config"
-	studio "github.com/bassemZohdy/policy-manager/studio-api"
+	"github.com/dastur-dev/dastur/config"
+	studio "github.com/dastur-dev/dastur/studio-api"
 )
 
 // AnalyticsOptions selects the analytics scenario.
@@ -131,8 +131,8 @@ func RunAnalytics(o AnalyticsOptions) (*AnalyticsReport, error) {
 
 	const token, bundleKey = "bench-studio-token-0123456789abcdef", "bench-bundle-key-0123456789abcdef"
 	cfg, err := config.Load(config.Studio, config.Source{Env: []string{
-		"PM_STUDIO_REGISTRY_STORE=memory", "PM_STUDIO_AUTH_TOKEN=" + token, "PM_STUDIO_INTERFACES_LISTEN=127.0.0.1:0",
-		"PM_STUDIO_DECISIONS_ENABLED=true", "PM_STUDIO_INTERFACES_BUNDLES_API_KEY=" + bundleKey, "PM_STUDIO_DECISIONS_RETENTION=720h"}})
+		"DASTUR_STUDIO_REGISTRY_STORE=memory", "DASTUR_STUDIO_AUTH_TOKEN=" + token, "DASTUR_STUDIO_INTERFACES_LISTEN=127.0.0.1:0",
+		"DASTUR_STUDIO_DECISIONS_ENABLED=true", "DASTUR_STUDIO_INTERFACES_BUNDLES_API_KEY=" + bundleKey, "DASTUR_STUDIO_DECISIONS_RETENTION=720h"}})
 	if err != nil {
 		return nil, err
 	}

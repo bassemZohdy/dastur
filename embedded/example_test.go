@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"log"
 
-	"github.com/bassemZohdy/policy-manager/core"
-	"github.com/bassemZohdy/policy-manager/core/bundle"
-	"github.com/bassemZohdy/policy-manager/embedded"
+	"github.com/dastur-dev/dastur/core"
+	"github.com/dastur-dev/dastur/core/bundle"
+	"github.com/dastur-dev/dastur/embedded"
 )
 
 const refunds = `
@@ -32,7 +32,7 @@ mode: enforce
 `
 
 // exampleBundle stands in for the bundle file a program gets from Studio
-// or from `pm bundle build`.
+// or from `dastur bundle build`.
 func exampleBundle() []byte {
 	doc, err := core.ParseDocument("refund-approval.yaml", []byte(refunds))
 	if err != nil {

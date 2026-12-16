@@ -42,7 +42,7 @@ function SignIn(props: { onDone: () => void; failed: boolean }) {
   return (
     <main class="signin">
       <form class="card" onSubmit={e => { e.preventDefault(); setToken(value.trim()); props.onDone(); }}>
-        <h1>Policy Manager Studio</h1>
+        <h1>Dastur Studio</h1>
         <p>Enter the Studio access token. It is the value of <code>studio.auth.token</code> in this installation's configuration.</p>
         <label for="token">Access token</label>
         <input id="token" type="password" autocomplete="off" value={value} onInput={e => setValue((e.target as HTMLInputElement).value)} />
@@ -60,7 +60,7 @@ function ProviderSignIn(props: { auth: AuthInfo; problem: string; ended: boolean
   return (
     <main class="signin">
       <div class="card">
-        <h1>Policy Manager Studio</h1>
+        <h1>Dastur Studio</h1>
         {signIn
           ? <p>{props.ended ? 'Your session has ended. Sign in again to continue.' : "Sign in with your organisation's account."}</p>
           : <p>Signing in is not available right now: Studio has no sign-in configured, or cannot reach the identity provider. Try again in a moment, or ask whoever runs this Studio.</p>}
@@ -1489,7 +1489,7 @@ function App() {
   return (
     <div class="shell">
       <header class="topbar">
-        <a href="/" class="brand" onClick={e => { e.preventDefault(); go('/'); }}>Policy Manager <span>Studio</span></a>
+        <a href="/" class="brand" onClick={e => { e.preventDefault(); go('/'); }}>Dastur <span>Studio</span></a>
         <div class="row">
           {canAnywhere('read') && <a href="/" class={path === '/' || path === '/new' || path.startsWith('/policies/') ? 'toplink current' : 'toplink'} aria-current={path === '/' || path.startsWith('/policies/') ? 'page' : undefined} onClick={e => { e.preventDefault(); go('/'); }}>Policies</a>}
           {canAnywhere('read') && <a href="/reviews" class={path === '/reviews' ? 'toplink current' : 'toplink'} aria-current={path === '/reviews' ? 'page' : undefined} onClick={e => { e.preventDefault(); go('/reviews'); }}>Reviews</a>}

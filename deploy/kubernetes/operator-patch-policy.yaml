@@ -23,7 +23,7 @@ spec:
   failurePolicy: Fail
   matchConstraints:
     resourceRules:
-      - apiGroups: [policymanager.bassem.dev]
+      - apiGroups: [dastur.dev]
         apiVersions: ["*"]
         operations: [UPDATE]
         resources: [policies]

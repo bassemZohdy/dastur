@@ -12,7 +12,7 @@ import (
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
 
-	"github.com/bassemZohdy/policy-manager/spec"
+	"github.com/dastur-dev/dastur/spec"
 )
 
 //go:embed profiles/*.yaml
@@ -64,7 +64,7 @@ var profileSchemas = sync.OnceValues(func() (schemas [2]*jsonschema.Schema, err 
 		return schemas, err
 	}
 	c := jsonschema.NewCompiler()
-	const url = "https://github.com/bassemZohdy/policy-manager/config/profile.schema.json"
+	const url = "https://github.com/dastur-dev/dastur/config/profile.schema.json"
 	if err := c.AddResource(url, doc); err != nil {
 		return schemas, err
 	}

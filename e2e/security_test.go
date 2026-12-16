@@ -12,10 +12,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bassemZohdy/policy-manager/config"
-	"github.com/bassemZohdy/policy-manager/core/sign"
-	studio "github.com/bassemZohdy/policy-manager/studio-api"
-	"github.com/bassemZohdy/policy-manager/verdict"
+	"github.com/dastur-dev/dastur/config"
+	"github.com/dastur-dev/dastur/core/sign"
+	studio "github.com/dastur-dev/dastur/studio-api"
+	"github.com/dastur-dev/dastur/verdict"
 )
 
 // lockedBuffer collects what several goroutines log.
@@ -50,8 +50,8 @@ func TestSecretsStayOutOfLogsAndBundles(t *testing.T) {
 	var studioLog, verdictLog, decisions lockedBuffer
 
 	cfg, err := config.Load(config.Studio, config.Source{Env: []string{
-		"PM_STUDIO_REGISTRY_STORE=memory", "PM_STUDIO_AUTH_TOKEN=" + token, "PM_STUDIO_INTERFACES_BUNDLES_API_KEY=" + bundleKey,
-		"PM_STUDIO_INTERFACES_LISTEN=127.0.0.1:0", "PM_STUDIO_SIGNING_PRIVATE_KEY=" + private, "PM_STUDIO_LOG_LEVEL=debug",
+		"DASTUR_STUDIO_REGISTRY_STORE=memory", "DASTUR_STUDIO_AUTH_TOKEN=" + token, "DASTUR_STUDIO_INTERFACES_BUNDLES_API_KEY=" + bundleKey,
+		"DASTUR_STUDIO_INTERFACES_LISTEN=127.0.0.1:0", "DASTUR_STUDIO_SIGNING_PRIVATE_KEY=" + private, "DASTUR_STUDIO_LOG_LEVEL=debug",
 	}})
 	if err != nil {
 		t.Fatal(err)
@@ -67,10 +67,10 @@ func TestSecretsStayOutOfLogsAndBundles(t *testing.T) {
 	studioURL := "http://" + st.Addr()
 
 	vcfg, err := config.Load(config.Verdict, config.Source{Env: []string{
-		"PM_VERDICT_SYNC_URL=" + studioURL + "/v1/bundles/latest", "PM_VERDICT_SYNC_API_KEY=" + bundleKey, "PM_VERDICT_SYNC_INTERVAL=100ms",
-		"PM_VERDICT_SYNC_TRUSTED_KEYS=" + public, "PM_VERDICT_LOG_LEVEL=debug",
-		"PM_VERDICT_INTERFACES_HTTP_LISTEN=127.0.0.1:0", "PM_VERDICT_INTERFACES_MANAGEMENT_LISTEN=127.0.0.1:0",
-		"PM_VERDICT_INTERFACES_HTTP_AUTH_MODE=apiKey", "PM_VERDICT_INTERFACES_HTTP_AUTH_API_KEY=" + decideKey,
+		"DASTUR_VERDICT_SYNC_URL=" + studioURL + "/v1/bundles/latest", "DASTUR_VERDICT_SYNC_API_KEY=" + bundleKey, "DASTUR_VERDICT_SYNC_INTERVAL=100ms",
+		"DASTUR_VERDICT_SYNC_TRUSTED_KEYS=" + public, "DASTUR_VERDICT_LOG_LEVEL=debug",
+		"DASTUR_VERDICT_INTERFACES_HTTP_LISTEN=127.0.0.1:0", "DASTUR_VERDICT_INTERFACES_MANAGEMENT_LISTEN=127.0.0.1:0",
+		"DASTUR_VERDICT_INTERFACES_HTTP_AUTH_MODE=apiKey", "DASTUR_VERDICT_INTERFACES_HTTP_AUTH_API_KEY=" + decideKey,
 	}})
 	if err != nil {
 		t.Fatal(err)
@@ -163,7 +163,7 @@ func TestReplayedBundleIsRefused(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	st := startStudio(t, studio.NewMemoryStore(), "PM_STUDIO_SIGNING_PRIVATE_KEY="+private)
+	st := startStudio(t, studio.NewMemoryStore(), "DASTUR_STUDIO_SIGNING_PRIVATE_KEY="+private)
 	defer st.Shutdown(context.Background())
 	studioURL := "http://" + st.Addr()
 
@@ -213,7 +213,7 @@ func TestReplayedBundleIsRefused(t *testing.T) {
 	permissive["default"] = map[string]any{"outcome": "ALLOW", "reason": "A mistake: everything is allowed"}
 	publish(t, studioURL, permissive)
 
-	vd := startVerdict(t, proxy.URL+"/v1/bundles/latest", "PM_VERDICT_SYNC_TRUSTED_KEYS="+public)
+	vd := startVerdict(t, proxy.URL+"/v1/bundles/latest", "DASTUR_VERDICT_SYNC_TRUSTED_KEYS="+public)
 	decideURL := "http://" + vd.Addr(verdict.InterfaceHTTP) + "/v1/decide"
 	readyURL := "http://" + vd.Addr(verdict.InterfaceManagement) + "/readyz"
 	write := map[string]any{"policy": "records-access", "input": map[string]any{"action": "write", "user": "u", "resource": map[string]any{"owner": "u"}}}

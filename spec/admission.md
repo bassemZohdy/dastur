@@ -2,7 +2,7 @@
 
 The Kubernetes API server can ask a validating webhook whether it may store
 an object before it does so. Verdict can be that webhook: a policy answers
-for a write to the cluster, with code written for Policy Manager nowhere in
+for a write to the cluster, with code written for Dastur nowhere in
 the cluster (FEAT-011, ADR-042). The adapter is a mapping on top of the
 decision service (ADR-016): the same policy, asked through `/v1/decide`
 with the same input, gives the decision the adapter's answer is made from.

@@ -1,6 +1,6 @@
 # ADR-026: Decision records are shipped to a store in Studio, kept for a retention, and explored there
 
-- Status: Accepted (2026-12-13 by the owner; written 2026-12-11 under FEAT-006.4)
+- Status: Accepted (2026-12-13 by the owner; written 2026-12-11 under FEAT-006.4; the `pm_` table prefix is renamed `dastur_` by ADR-045 on 2026-12-16)
 - Date: 2026-12-13
 - Decision ID: D22
 - Related: ADR-002, ADR-012, ADR-015, ADR-021, ADR-023, ADR-024, FR-2.16, FR-5.1, FR-5.2, FR-5.3, FR-5.4, FR-5.5

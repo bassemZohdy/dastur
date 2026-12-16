@@ -1,4 +1,4 @@
-package dev.bassem.policymanager;
+package dev.dastur;
 
 import java.util.LinkedHashMap;
 import java.util.Map;

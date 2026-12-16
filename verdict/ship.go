@@ -15,7 +15,7 @@ import (
 
 	"go.opentelemetry.io/otel/attribute"
 
-	"github.com/bassemZohdy/policy-manager/telemetry"
+	"github.com/dastur-dev/dastur/telemetry"
 )
 
 // Shipping decision records to a store (FR-5.4, ADR-026). The shipper is

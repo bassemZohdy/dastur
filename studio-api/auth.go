@@ -15,8 +15,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/bassemZohdy/policy-manager/core/authn"
-	"github.com/bassemZohdy/policy-manager/spec"
+	"github.com/dastur-dev/dastur/core/authn"
+	"github.com/dastur-dev/dastur/spec"
 )
 
 // Permissions of the management API (spec/roles.yaml).

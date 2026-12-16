@@ -3,7 +3,7 @@
 # verdict.sync.push.url to http://<this host>:8083/v1/bundles/events.
 #
 # Secrets come from the environment or from files:
-#   PM_MIRROR_UPSTREAM_API_KEY_FILE, PM_MIRROR_INTERFACES_API_KEY_FILE
+#   DASTUR_MIRROR_UPSTREAM_API_KEY_FILE, DASTUR_MIRROR_INTERFACES_API_KEY_FILE
 mirror:
   upstream:
     url: https://studio.example.com:8081

@@ -30,7 +30,7 @@ import (
 	"google.golang.org/grpc/metadata"
 )
 
-const scope = "github.com/bassemZohdy/policy-manager"
+const scope = "github.com/dastur-dev/dastur"
 
 // Options say whether and where spans go.
 type Options struct {
@@ -38,7 +38,7 @@ type Options struct {
 	Endpoint string        // collector, for example http://collector:4318 (http) or http://collector:4317 (grpc)
 	Protocol string        // "http" (the default) or "grpc"
 	Timeout  time.Duration // one export; zero is 5 s
-	Service  string        // service.name, for example policy-manager-verdict
+	Service  string        // service.name, for example dastur-verdict
 	Version  string        // service.version; empty leaves it out
 }
 
