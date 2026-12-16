@@ -516,6 +516,9 @@ D1 to D7, D9 to D13, D15 to D32 and D34 are settled and their records in [docs/a
 | D39 | OPA-compatible decision endpoint | Proposed (2026-12-15), the owner decided the result shape and the failure default on 2026-12-15; see [ADR-043](docs/adr/043-opa-compatible-endpoint.md): the path table, non-boolean outcomes, and ESCALATE. |
 | D40 | Policy importers | Proposed (2026-12-15), the recommendation and its open points are in [ADR-044](docs/adr/044-policy-importers.md): a one-way importer for a written subset, drafts only. |
 | D41 | Project name | Accepted 2026-12-16: the project is renamed to **Dastur** (دستور), `dastur.dev`; module `github.com/bassemZohdy/dastur`, prefix `DASTUR_`, command `dastur`. The options, the candidate names with their registry and DNS checks, the Dastur checks and the rename plan are in [ADR-045](docs/adr/045-project-name.md). The rename is applied by FEAT-019; trademark checks for the UAE and Saudi Arabia are still open. |
+| D42 | Models as declared evaluators | Proposed (2026-12-16): a model is a declared evaluator; its declaration travels in the signed bundle and its binding stays on the node. The owner's approach B is decided; the split is proposed. [ADR-046](docs/adr/046-models-as-declared-evaluators.md). |
+| D43 | Model unavailability and external models | Proposed (2026-12-16): `onUnavailable` on the leaf, fail closed by default and overridable per leaf; an external model needs a recorded approval by two people. The four values and their meanings are proposed. [ADR-047](docs/adr/047-model-unavailability-and-external-models.md). |
+| D44 | Model health reporting | Proposed (2026-12-16): health rides the existing poll, a check from Studio is a flag on the poll answer, publish warns on an unhealthy model and an environment may block. [ADR-048](docs/adr/048-model-health-reporting.md). |
 
 Where each decision is recorded:
 
