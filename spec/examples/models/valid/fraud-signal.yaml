@@ -18,8 +18,8 @@ defaults:
   timeout: 800ms
   breaker: { failures: 5, cooldown: 30s }
   onUnavailable: indeterminate
-externalApproval:
-  requestedBy: alice
-  approvedBy: bob
-  review: SEC-142
+# No externalApproval here: Studio refuses one in a request or a file. It
+# records the approval itself when a different person approves this external
+# model (POST /v1/models/fraud-signal/approve-external), and a policy that
+# uses it is refused until then.
 notes: Hosted by TypeSafe AI. Data-handling terms are to be confirmed before approval.

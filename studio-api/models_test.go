@@ -1,6 +1,7 @@
 package studio
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -318,25 +319,15 @@ func TestExternalModelIsApprovedByAnotherPerson(t *testing.T) {
 		if s, m, _, _ := dana.do("PUT", "/v1/models/scripted-classifier", screenerModel(external)); s != 200 || m["version"] != float64(2) || m["externalApproval"] == nil {
 			t.Errorf("same again: %d %v", s, m)
 		}
+		// A changed declaration would lose the approval, and the policy that
+		// is active with the model would stop compiling: it is refused, and
+		// names the policy.
 		changed := screenerModel(func(m map[string]any) { external(m); m["notes"] = "changed" })
-		if s, m, _, _ := dana.do("PUT", "/v1/models/scripted-classifier", changed); s != 200 || m["version"] != float64(3) || m["externalApproval"] != nil {
-			t.Fatalf("changed: %d %v", s, m)
+		if s, _, _, raw := dana.do("PUT", "/v1/models/scripted-classifier", changed); s != 422 || !strings.Contains(string(raw), "MODEL_EXTERNAL_APPROVAL") || !strings.Contains(string(raw), "needs-approval") {
+			t.Fatalf("changed: %d %s", s, raw)
 		}
-		doc := screener(t, "needs-approval", "prompt-injection", "toxicity")
-		doc["description"] = "again"
-		if s, m, _, _ := dana.do("PUT", "/v1/policies/needs-approval/draft", map[string]any{"document": doc}); s != 200 {
-			t.Fatalf("draft: %d %v", s, m)
-		}
-		if s, _, _, raw := dana.do("POST", "/v1/policies/needs-approval/publish", nil); s < 400 || !strings.Contains(string(raw), "MODEL_EXTERNAL_APPROVAL") {
-			t.Errorf("approval dropped: %d %s", s, raw)
-		}
-		// The one who stored version 3 cannot approve it; the approver of
-		// version 2 stored nothing since, so can.
-		if s, m, _, _ := dana.do("POST", "/v1/models/scripted-classifier/approve-external", nil); s != 403 {
-			t.Errorf("self: %d %v", s, m)
-		}
-		if s, m, _, _ := rae.do("POST", "/v1/models/scripted-classifier/approve-external", nil); s != 200 || m["version"] != float64(4) {
-			t.Errorf("rae: %d %v", s, m)
+		if _, m, _, _ := dana.do("GET", "/v1/models/scripted-classifier", nil); m["version"] != float64(2) || m["externalApproval"] == nil {
+			t.Errorf("the approved version is kept: %v", m)
 		}
 	})
 }
@@ -378,6 +369,129 @@ func TestApprovedModelRoundTripsThroughExportAndImport(t *testing.T) {
 		_ = rep
 		if _, m, _, _ := dana.do("GET", "/v1/models/scripted-classifier", nil); m["version"] != float64(2) || m["externalApproval"] == nil {
 			t.Errorf("the approval stays: %v", m)
+		}
+	})
+}
+
+// A model edit is checked against every policy that answers anywhere and
+// every draft that uses it, before it is stored.
+func TestModelEditIsRefusedWhenAPolicyThatUsesItWouldNotCompile(t *testing.T) {
+	eachStore(t, func(t *testing.T, store Store) {
+		_, c := newStudio(t, store, "DASTUR_STUDIO_ENVIRONMENTS=dev,staging,prod")
+		if s, _, _, raw := c.do("PUT", "/v1/models/scripted-classifier", screenerModel(nil)); s != 200 {
+			t.Fatalf("put: %s", raw)
+		}
+		save(t, c, screener(t, "screen-prompts", "prompt-injection", "toxicity"))
+		if s, m := publishIt(t, c, "screen-prompts"); s != 201 {
+			t.Fatalf("publish: %d %v", s, m)
+		}
+		onlyInjection := screenerModel(func(m map[string]any) {
+			m["questions"] = []any{map[string]any{"id": "prompt-injection", "type": "yes-no"}}
+		})
+		s, m, _, raw := c.do("PUT", "/v1/models/scripted-classifier", onlyInjection)
+		if s != 422 || !strings.Contains(string(raw), "MODEL_QUESTION") || !strings.Contains(string(raw), "screen-prompts") {
+			t.Fatalf("an active policy needs the question: %d %v %s", s, m, raw)
+		}
+		external := screenerModel(func(m map[string]any) { m["locality"] = "external" })
+		if s, _, _, raw := c.do("PUT", "/v1/models/scripted-classifier", external); s != 422 || !strings.Contains(string(raw), "MODEL_EXTERNAL_APPROVAL") {
+			t.Fatalf("an external model without approval: %d %s", s, raw)
+		}
+		if _, m, _, _ := c.do("GET", "/v1/models/scripted-classifier", nil); m["version"] != float64(1) {
+			t.Errorf("a refused edit stores nothing: %v", m)
+		}
+		// Publishing and promoting still work.
+		if s, m, _, raw := c.do("POST", "/v1/policies/screen-prompts/promote", map[string]any{"version": 1, "environment": "staging"}); s != 200 && s != 201 {
+			t.Fatalf("promote: %d %v %s", s, m, raw)
+		}
+
+		// An edit that every user keeps compiling is stored.
+		if s, _, _, raw := c.do("PUT", "/v1/models/scripted-classifier", screenerModel(func(m map[string]any) { m["pinnedModel"] = "screen-2026-02" })); s != 200 {
+			t.Fatalf("a compatible edit: %d %s", s, raw)
+		}
+
+		// A draft that uses the model counts too, and an import is checked.
+		save(t, c, screener(t, "screen-more", "toxicity"))
+		if s, _, _, raw := c.do("PUT", "/v1/models/scripted-classifier", screenerModel(func(m map[string]any) {
+			m["pinnedModel"] = "screen-2026-03"
+			m["questions"] = []any{map[string]any{"id": "prompt-injection", "type": "yes-no"}}
+		})); s != 422 || !strings.Contains(string(raw), "screen-") {
+			t.Fatalf("a draft needs the question: %d %s", s, raw)
+		}
+		body := map[string]any{"format": FormatExport, "policies": []any{}, "models": []any{map[string]any{"name": "scripted-classifier", "version": 1, "kind": "system-one", "locality": "internal", "pinnedModel": "screen-2026-03",
+			"questions": []any{map[string]any{"id": "prompt-injection", "type": "yes-no"}}}}}
+		s, m, _, raw = c.do("POST", "/v1/import?onExisting=replace", body)
+		if !strings.Contains(string(raw), "MODEL_QUESTION") {
+			t.Errorf("an import is refused for the same reason: %d %v %s", s, m, raw)
+		}
+		if _, m, _, _ := c.do("GET", "/v1/models/scripted-classifier", nil); m["version"] != float64(2) {
+			t.Errorf("nothing was stored: %v", m)
+		}
+	})
+}
+
+func TestBundleCarriesOnlyTheDeclarationsItsPoliciesUse(t *testing.T) {
+	eachStore(t, func(t *testing.T, store Store) {
+		_, c := newStudio(t, store, "DASTUR_STUDIO_ENVIRONMENTS=dev,staging")
+		c.do("PUT", "/v1/models/scripted-classifier", screenerModel(nil))
+		c.do("PUT", "/v1/models/experimental", screenerModel(nil))
+		save(t, c, screener(t, "screen-prompts", "prompt-injection"))
+		s, m := publishIt(t, c, "screen-prompts")
+		if s != 201 {
+			t.Fatalf("publish: %d %v", s, m)
+		}
+		if _, ok := m["modelChanges"]; !ok {
+			t.Errorf("the first publish shows the declaration that arrives: %v", m)
+		}
+		models := func(env string) []string {
+			t.Helper()
+			b := bundleOf(t, c, env)
+			reg, _ := registry.Default()
+			loaded, err := bundle.Load(b.raw, reg, bundle.LoadOptions{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			var out []string
+			for _, d := range loaded.Models() {
+				out = append(out, fmt.Sprint(d.Name, "@", d.Version))
+			}
+			return out
+		}
+		if got := models("dev"); strings.Join(got, ",") != "scripted-classifier@1" {
+			t.Errorf("dev carries %v, want only the model its policy uses", got)
+		}
+
+		// A later edit reaches the next bundle, and the review shows it.
+		c.do("PUT", "/v1/models/scripted-classifier", screenerModel(func(m map[string]any) { m["pinnedModel"] = "screen-2026-02" }))
+		_, m, _, raw := c.do("POST", "/v1/policies/screen-prompts/promote", map[string]any{"version": 1, "environment": "staging"})
+		if !strings.Contains(string(raw), "scripted-classifier") || !strings.Contains(string(raw), "modelChanges") {
+			t.Errorf("the promotion shows that the model changed: %v %s", m, raw)
+		}
+		if got := models("staging"); strings.Join(got, ",") != "scripted-classifier@2" {
+			t.Errorf("staging carries %v", got)
+		}
+		// A publish that changes no declaration says nothing about models.
+		save(t, c, screener(t, "screen-prompts", "prompt-injection", "toxicity"))
+		if s, m := publishIt(t, c, "screen-prompts"); s != 201 {
+			t.Fatalf("publish: %d %v", s, m)
+		} else if m["modelChanges"] != nil && len(m["modelChanges"].([]any)) > 0 && !strings.Contains(fmt.Sprint(m["modelChanges"]), "scripted-classifier") {
+			t.Errorf("unexpected: %v", m["modelChanges"])
+		}
+	})
+}
+
+func TestAStoredDeclarationThatDoesNotParseRefusesTheBuild(t *testing.T) {
+	eachStore(t, func(t *testing.T, store Store) {
+		_, c := newStudio(t, store)
+		err := store.Update(context.Background(), func(tx Tx) error {
+			return tx.PutModel("broken-one", 1, "someone", []byte(`{"name":"broken-one","version":1,"kind":"nonsense","surprise":true}`))
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		save(t, c, screener(t, "screen-prompts", "prompt-injection"))
+		s, m := publishIt(t, c, "screen-prompts")
+		if s < 400 || !strings.Contains(fmt.Sprint(m), "broken-one") {
+			t.Errorf("a declaration that cannot be read must refuse the publish and be named: %d %v", s, m)
 		}
 	})
 }

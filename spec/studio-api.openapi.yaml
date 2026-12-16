@@ -1494,8 +1494,12 @@ paths:
         The model declarations (FEAT-021, `spec/models.md`): the latest
         version of each model, sorted by name. A declaration says what a
         model is and what it is asked; where the model is and how to reach
-        it is the node's binding, which Studio never holds. Every bundle
-        built after a version is stored carries the declarations.
+        it is the node's binding, which Studio never holds. A bundle carries
+        the declarations that the policies in it use.
+
+        The list needs `read` and is not narrowed by namespace: a model is
+        shared by every namespace, so a caller whose role is limited to a
+        namespace sees every declaration, as in `GET /v1/models/{id}`.
       responses:
         '200':
           description: The latest version of every declaration.
@@ -3116,14 +3120,44 @@ components:
       $ref: 'model.schema.json'
     ModelInput:
       type: object
+      additionalProperties: false
       required: [kind, locality, pinnedModel]
-      description: 'A model declaration as a request takes it. `name` may be left out (the path gives it) and `version` is not used (Studio assigns it); `externalApproval` is refused, Studio records it; the other members are those of `spec/model.schema.json`.'
+      description: 'A model declaration as a request takes it. `name` may be left out (the path gives it; the route takes up to 63 characters) and `version` is not used (Studio assigns it); `externalApproval` is refused, Studio records it. The members are those of `spec/model.schema.json`.'
       properties:
-        name: { type: string }
-        version: { type: integer }
+        name: { type: string, pattern: '^[a-z][a-z0-9]*(-[a-z0-9]+)*$', maxLength: 64 }
+        version: { type: integer, minimum: 1 }
         kind: { enum: [llm, system-one] }
         locality: { enum: [internal, external] }
-        pinnedModel: { type: string }
+        pinnedModel: { type: string, minLength: 1, maxLength: 64 }
+        questions:
+          type: array
+          maxItems: 64
+          description: Required, at least one, for system-one; an llm declares none.
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, type]
+            properties:
+              id: { type: string, pattern: '^[a-z][a-z0-9]*(-[a-z0-9]+)*$', maxLength: 64 }
+              type: { enum: [yes-no, choice, scale] }
+              instructions: { type: string, maxLength: 1000 }
+              options: { type: array, minItems: 2, maxItems: 32, uniqueItems: true, items: { type: string, minLength: 1, maxLength: 200 } }
+              levels: { type: array, minItems: 2, maxItems: 16, items: { type: string, minLength: 1, maxLength: 200 } }
+        defaults:
+          type: object
+          additionalProperties: false
+          properties:
+            timeout: { type: string, pattern: '^[0-9]+(ms|s)$' }
+            breaker:
+              type: object
+              additionalProperties: false
+              required: [failures]
+              properties:
+                failures: { type: integer, minimum: 1, maximum: 1000 }
+                cooldown: { type: string, pattern: '^[0-9]+(ms|s)$' }
+            onUnavailable: { enum: [indeterminate, skip, fixed, fallback] }
+        disabled: { type: boolean }
+        notes: { type: string, maxLength: 2000 }
     OutcomeType:
       type: object
       additionalProperties: false

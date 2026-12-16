@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"sort"
 	"strings"
 
 	"github.com/bassemZohdy/dastur/core"
@@ -20,8 +21,9 @@ const ActionModelSave = "model.save"
 const maxModelBytes = 64 << 10
 
 // declarations reads the latest version of every declaration. One stored in
-// a form this build does not read is left out, so that it cannot take the
-// others away. docs are the same declarations as the bundle carries them,
+// a form this build does not read is an error that names it: building a
+// bundle without a declaration that policies may depend on would change
+// what they do. docs are the same declarations as the bundle carries them,
 // sorted by name.
 func (s *Service) declarations(tx Tx) (map[string]*model.Declaration, []map[string]any, error) {
 	stored, err := tx.Models()
@@ -31,13 +33,17 @@ func (s *Service) declarations(tx Tx) (map[string]*model.Declaration, []map[stri
 	decls := make(map[string]*model.Declaration, len(stored))
 	docs := make([]map[string]any, 0, len(stored))
 	for _, raw := range stored {
+		name := nameOf(raw)
+		if name == "" {
+			name = "(unnamed)"
+		}
 		d, err := model.Parse(raw)
 		if err != nil {
-			continue
+			return nil, nil, fmt.Errorf("the stored model %s cannot be read: %w", name, err)
 		}
 		var doc map[string]any
-		if json.Unmarshal(raw, &doc) != nil {
-			continue
+		if err := json.Unmarshal(raw, &doc); err != nil {
+			return nil, nil, fmt.Errorf("the stored model %s cannot be read: %w", name, err)
 		}
 		decls[d.Name] = d
 		docs = append(docs, doc)
@@ -147,6 +153,10 @@ func (s *Service) PutModel(ctx context.Context, name string, raw json.RawMessage
 		return err
 	})
 	if err != nil {
+		var e *Error
+		if errors.As(err, &e) {
+			return nil, e
+		}
 		return nil, internal(err)
 	}
 	return d, nil
@@ -175,6 +185,9 @@ func (s *Service) putModel(ctx context.Context, tx Tx, d *model.Declaration, imp
 			return prev, false, nil
 		}
 		d.Version = prev.Version + 1
+	}
+	if e := s.checkModelUsers(tx, d); e != nil {
+		return nil, false, e
 	}
 	if err := tx.PutModel(d.Name, d.Version, actorOf(ctx), mustJSONBytes(d)); err != nil {
 		return nil, false, err
@@ -272,6 +285,16 @@ func (s *Service) importModels(ctx context.Context, tx Tx, models []json.RawMess
 				break
 			}
 			_, stored, err := s.putModel(ctx, tx, d, true)
+			var refused *Error
+			if errors.As(err, &refused) {
+				r.Action, r.Message = TypeInvalid, refused.Message
+				if refused.Details != nil {
+					r.Message = fmt.Sprintf("%s: %v", refused.Message, refused.Details["issues"])
+				}
+				problems = true
+				out = append(out, r)
+				continue
+			}
 			if err != nil {
 				return nil, problems, err
 			}
@@ -334,6 +357,9 @@ func (s *Service) ApproveExternalModel(ctx context.Context, name string) (*model
 		d := *prev
 		d.Version = prev.Version + 1
 		d.ExternalApproval = &model.Approval{RequestedBy: author, ApprovedBy: actor}
+		if e := s.checkModelUsers(tx, &d); e != nil {
+			return e
+		}
 		if err := tx.PutModel(name, d.Version, actor, mustJSONBytes(&d)); err != nil {
 			return err
 		}
@@ -348,4 +374,156 @@ func (s *Service) ApproveExternalModel(ctx context.Context, name string) (*model
 		return nil, internal(err)
 	}
 	return out, nil
+}
+
+// usesModel says whether a policy document has a leaf that names the model.
+func usesModel(doc map[string]any, name string) bool {
+	for _, l := range evaluatorLeaves(doc["body"], "/body") {
+		if l.name == name {
+			return true
+		}
+	}
+	return false
+}
+
+// checkModelUsers refuses a declaration that would stop a policy from
+// compiling: every version answering in any environment, and every draft,
+// that uses the model is compiled against the declarations as they would
+// be with d. One that compiled with the declarations as they are and would
+// not with d is the reason; a policy that is already broken is not blamed on
+// this edit. The refusal carries the Core code and names the policy.
+func (s *Service) checkModelUsers(tx Tx, d *model.Declaration) *Error {
+	current, _, err := s.declarations(tx)
+	if err != nil {
+		return internal(err)
+	}
+	proposed := make(map[string]*model.Declaration, len(current)+1)
+	for k, v := range current {
+		proposed[k] = v
+	}
+	proposed[d.Name] = d
+
+	types, err := s.outcomeTypes(tx)
+	if err != nil {
+		return internal(err)
+	}
+	compile := func(env string, active map[string]int, doc map[string]any, models map[string]*model.Declaration) (core.Issues, error) {
+		opts := core.Options{MaxRules: s.MaxRules, OutcomeTypes: map[string]map[string]any{}, Evaluators: s.Evaluators, AgentReviewPending: true, Models: models}
+		for name, o := range types {
+			opts.OutcomeTypes[name] = o.definition()
+		}
+		var lookupErr error
+		linker := &core.Linker{Engines: s.Engines, Options: opts, Lookup: func(id string) (map[string]any, error) {
+			version := active[id]
+			if version == 0 {
+				return nil, nil
+			}
+			v, err := tx.Version(id, version)
+			if err != nil || v == nil {
+				lookupErr = err
+				return nil, err
+			}
+			if modeOf(v.Document) == core.ModeShadow {
+				if behind, err := s.answeringBehind(tx, env, id, version); err != nil {
+					return nil, err
+				} else if behind != 0 {
+					if v, err = tx.Version(id, behind); err != nil || v == nil {
+						return nil, err
+					}
+				}
+			}
+			return core.ParseDocument(id+".json", v.Document)
+		}}
+		_, issues := linker.Compile(doc)
+		return issues, lookupErr
+	}
+	var found core.Issues
+	seen := map[string]bool{}
+	check := func(label, env string, active map[string]int, doc map[string]any) error {
+		if !usesModel(doc, d.Name) {
+			return nil
+		}
+		if before, err := compile(env, active, doc, current); err != nil || before.HasErrors() {
+			return err
+		}
+		after, err := compile(env, active, doc, proposed)
+		if err != nil {
+			return err
+		}
+		for _, is := range after {
+			if is.Severity == "error" {
+				found = append(found, core.Issue{Severity: "error", Code: is.Code, Path: "/", Message: fmt.Sprintf("%s would stop compiling with this declaration (%s): %s", label, is.Path, is.Message)})
+			}
+		}
+		return nil
+	}
+	for _, env := range s.environments() {
+		active, err := tx.Active(env)
+		if err != nil {
+			return internal(err)
+		}
+		ids := make([]string, 0, len(active))
+		for id := range active {
+			ids = append(ids, id)
+		}
+		sort.Strings(ids)
+		for _, id := range ids {
+			versions := []int{active[id]}
+			if v, err := tx.Version(id, active[id]); err == nil && v != nil && modeOf(v.Document) == core.ModeShadow {
+				if behind, err := s.answeringBehind(tx, env, id, active[id]); err == nil && behind != 0 {
+					versions = append(versions, behind)
+				}
+			}
+			for _, version := range versions {
+				key := fmt.Sprintf("%s@%d/%s", id, version, env)
+				if seen[key] {
+					continue
+				}
+				seen[key] = true
+				v, err := tx.Version(id, version)
+				if err != nil {
+					return internal(err)
+				}
+				if v == nil {
+					continue
+				}
+				doc, err := core.ParseDocument(id+".json", v.Document)
+				if err != nil {
+					continue
+				}
+				if err := check(fmt.Sprintf("policy %s version %d (active in %s)", id, version, env), env, active, doc); err != nil {
+					return internal(err)
+				}
+			}
+		}
+	}
+	ids, err := tx.PolicyIDs()
+	if err != nil {
+		return internal(err)
+	}
+	first := s.firstEnvironment()
+	active, err := tx.Active(first)
+	if err != nil {
+		return internal(err)
+	}
+	for _, id := range ids {
+		draft, err := tx.Draft(id)
+		if err != nil {
+			return internal(err)
+		}
+		if draft == nil {
+			continue
+		}
+		doc, err := core.ParseDocument(id+".json", draft.Document)
+		if err != nil {
+			continue
+		}
+		if err := check(fmt.Sprintf("the draft of policy %s", id), first, active, doc); err != nil {
+			return internal(err)
+		}
+	}
+	if len(found) > 0 {
+		return invalid(Validation{Issues: found}, "the model declaration")
+	}
+	return nil
 }

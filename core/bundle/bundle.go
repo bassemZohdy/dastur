@@ -381,6 +381,13 @@ func Load(raw []byte, engines engine.Resolver, opts LoadOptions) (*Loaded, error
 	if m.Sequence < 0 || (m.Sequence > 0) != (m.SchemaVersion == SchemaVersionSequenced) {
 		return nil, fmt.Errorf("bundle: manifest schema version %d with sequence %d", m.SchemaVersion, m.Sequence)
 	}
+	seenModels := map[string]bool{}
+	for _, e := range m.Models {
+		if seenModels[e.ID] {
+			return nil, fmt.Errorf("bundle: the manifest lists the model %s twice", e.ID)
+		}
+		seenModels[e.ID] = true
+	}
 	if len(files) != len(m.Policies)+len(m.Models)+1 {
 		return nil, fmt.Errorf("bundle: the archive has %d policy and model files, the manifest lists %d", len(files)-1, len(m.Policies)+len(m.Models))
 	}
@@ -528,27 +535,50 @@ func answers(doc, cur map[string]any) bool {
 	return intOf(doc["version"]) > intOf(cur["version"])
 }
 
-// Sequence reads the sequence of a bundle from its manifest without
-// loading its policies. It is for the builder of the next bundle, which
-// trusts its own store; a runtime uses Load.
-func Sequence(raw []byte) (int64, error) {
+// ModelVersions reads the version of each model declaration a bundle
+// carries from its manifest, by name, without loading anything. It is for
+// the builder of the next bundle, which trusts its own store.
+func ModelVersions(raw []byte) (map[string]int, error) {
+	m, err := readManifest(raw)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]int, len(m.Models))
+	for _, e := range m.Models {
+		out[e.ID] = e.Version
+	}
+	return out, nil
+}
+
+func readManifest(raw []byte) (*Manifest, error) {
 	gz, err := gzip.NewReader(bytes.NewReader(raw))
 	if err != nil {
-		return 0, fmt.Errorf("bundle: not a gzip archive: %w", err)
+		return nil, fmt.Errorf("bundle: not a gzip archive: %w", err)
 	}
 	tr := tar.NewReader(gz)
 	for {
 		hdr, err := tr.Next()
 		if err != nil {
-			return 0, errors.New("bundle: manifest.json is missing")
+			return nil, errors.New("bundle: manifest.json is missing")
 		}
 		if hdr.Name != "manifest.json" {
 			continue
 		}
 		var m Manifest
 		if err := json.NewDecoder(io.LimitReader(tr, 16<<20)).Decode(&m); err != nil {
-			return 0, fmt.Errorf("bundle: manifest.json: %w", err)
+			return nil, fmt.Errorf("bundle: manifest.json: %w", err)
 		}
-		return m.Sequence, nil
+		return &m, nil
 	}
+}
+
+// Sequence reads the sequence of a bundle from its manifest without
+// loading its policies. It is for the builder of the next bundle, which
+// trusts its own store; a runtime uses Load.
+func Sequence(raw []byte) (int64, error) {
+	m, err := readManifest(raw)
+	if err != nil {
+		return 0, err
+	}
+	return m.Sequence, nil
 }
