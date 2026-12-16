@@ -1,0 +1,8 @@
+name: fraud-signal
+version: 3
+kind: system-one
+locality: internal
+pinnedModel: jev-latest
+questions:
+  - id: is-fraud
+    type: yes-no

@@ -1,0 +1,25 @@
+# A system-one model (Jev, TypeSafe AI) declared for fraud signals. Studio
+# ships this declaration in the signed bundle; the node's binding (address,
+# bearer token) stays on the node.
+name: fraud-signal
+version: 3
+kind: system-one
+locality: external
+pinnedModel: jev-1.14.0
+questions:
+  - id: is-fraud
+    type: yes-no
+    instructions: Does the transaction show signs of fraud?
+  - id: channel
+    type: choice
+    instructions: Through which channel was the transaction made?
+    options: [web, mobile, branch]
+defaults:
+  timeout: 800ms
+  breaker: { failures: 5, cooldown: 30s }
+  onUnavailable: indeterminate
+externalApproval:
+  requestedBy: alice
+  approvedBy: bob
+  review: SEC-142
+notes: Hosted by TypeSafe AI. Data-handling terms are to be confirmed before approval.

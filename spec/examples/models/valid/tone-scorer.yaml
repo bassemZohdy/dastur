@@ -1,0 +1,16 @@
+# A system-one model that runs on the node's own network, with a rubric
+# question (scale) and an outcome the policy author may leave disabled.
+name: tone-scorer
+version: 1
+kind: system-one
+locality: internal
+pinnedModel: tone-scorer-2.0.1
+questions:
+  - id: frustration
+    type: scale
+    instructions: How frustrated is the customer?
+    levels: [calm, annoyed, angry]
+defaults:
+  timeout: 2s
+  onUnavailable: skip
+disabled: true
