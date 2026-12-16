@@ -9,6 +9,7 @@ import (
 	"github.com/bassemZohdy/dastur/core/engine"
 	"github.com/bassemZohdy/dastur/core/engine/celgo"
 	"github.com/bassemZohdy/dastur/core/engine/scripted"
+	"github.com/bassemZohdy/dastur/core/sign"
 	"github.com/bassemZohdy/dastur/spec"
 )
 
@@ -160,5 +161,131 @@ func TestAdapterSettingsAreInTheHash(t *testing.T) {
 	bad["adapters"].(map[string]any)["guardrail"].(map[string]any)["onEscalate"] = "allow"
 	if p, issues := core.Compile(bad, cel, core.Options{}); p != nil || !issues.HasErrors() {
 		t.Error("allow is not an answer for ESCALATE")
+	}
+}
+
+func declaration(t *testing.T, name string) map[string]any {
+	t.Helper()
+	raw, err := spec.Files.ReadFile("examples/models/valid/" + name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, err := core.ParseDocument(name, raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return doc
+}
+
+// A bundle with no models is written as before, byte for byte: these
+// hashes were taken before the manifest gained Models.
+func TestBundleWithoutModelsKeepsItsHash(t *testing.T) {
+	pol := []map[string]any{example(t, "guardrail-agent-tool.yaml", 2), example(t, "authorization-records-access.yaml", 1)}
+	_, h, err := Build("default", pol)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "sha256:cbbe2beefbb5ac8ab6c4215fd6ff56169c7ac3990d0b4cfd943969ddacc6ed68"; h != want {
+		t.Errorf("Build hash changed: %s", h)
+	}
+	_, h, _ = BuildSequenced("default", 7, pol[:1])
+	if want := "sha256:fb312119c6f0e7ec5e4a79c60d8aa0f2de56905e434a4ef2ca272dd71a488cd0"; h != want {
+		t.Errorf("BuildSequenced hash changed: %s", h)
+	}
+	_, h, _ = BuildFull("default", 0, pol, nil)
+	if h != "sha256:cbbe2beefbb5ac8ab6c4215fd6ff56169c7ac3990d0b4cfd943969ddacc6ed68" {
+		t.Errorf("BuildFull with no models must equal Build: %s", h)
+	}
+}
+
+func TestModelsChangeTheBundleHash(t *testing.T) {
+	pol := []map[string]any{example(t, "guardrail-agent-tool.yaml", 1)}
+	_, none, _ := Build("default", pol)
+	_, one, err := BuildFull("default", 0, pol, []map[string]any{declaration(t, "fraud-signal.yaml")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	changed := declaration(t, "fraud-signal.yaml")
+	changed["version"] = 4
+	_, two, _ := BuildFull("default", 0, pol, []map[string]any{changed})
+	if none == one || one == two || none == two {
+		t.Error("a model, and a change to it, must change the hash")
+	}
+	if _, _, err := BuildFull("default", 0, pol, []map[string]any{declaration(t, "fraud-signal.yaml"), declaration(t, "fraud-signal.yaml")}); err == nil {
+		t.Error("a model listed twice must be refused")
+	}
+	if _, _, err := BuildFull("default", 0, pol, []map[string]any{{"name": "x"}}); err == nil {
+		t.Error("a model without a version must be refused")
+	}
+}
+
+func TestLoadedModels(t *testing.T) {
+	raw, _, err := BuildFull("default", 3, []map[string]any{example(t, "guardrail-agent-tool.yaml", 1)},
+		[]map[string]any{declaration(t, "tone-scorer.yaml"), declaration(t, "fraud-signal.yaml")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	l, err := Load(raw, cel, LoadOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ms := l.Models()
+	if len(ms) != 2 || ms[0].Name != "fraud-signal" || ms[1].Name != "tone-scorer" {
+		t.Fatalf("models: %+v", ms)
+	}
+	if ms[0].Version != 3 || ms[0].Kind != "system-one" || ms[0].PinnedModel != "jev-1.14.0" || len(ms[0].Questions) != 2 || ms[0].ExternalApproval == nil {
+		t.Errorf("the declaration did not round-trip: %+v", ms[0])
+	}
+	if l.Count() != 1 {
+		t.Errorf("Count is policies only, got %d", l.Count())
+	}
+	plain, _, _ := Build("default", []map[string]any{example(t, "guardrail-agent-tool.yaml", 1)})
+	if l2, err := Load(plain, cel, LoadOptions{}); err != nil || len(l2.Models()) != 0 {
+		t.Errorf("a bundle without models: %v", err)
+	}
+}
+
+func TestLoadRefusesInvalidDeclaration(t *testing.T) {
+	bad := declaration(t, "fraud-signal.yaml")
+	bad["pinnedModel"] = "jev-latest" // an alias for a system-one model
+	raw, _, err := BuildFull("default", 0, []map[string]any{example(t, "guardrail-agent-tool.yaml", 1)}, []map[string]any{bad})
+	if err != nil {
+		t.Fatal(err)
+	}
+	l, err := Load(raw, cel, LoadOptions{})
+	if err == nil || l != nil || !strings.Contains(err.Error(), "MODEL_ALIAS_PIN") {
+		t.Errorf("an invalid declaration must refuse the bundle, got %v", err)
+	}
+}
+
+func TestModelsAreSigned(t *testing.T) {
+	priv, pub, err := sign.GenerateKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	signer, _ := sign.ParsePrivateKey(priv)
+	verifier, _ := sign.ParseTrustedKeys(pub)
+	raw, _, err := BuildFull("default", 0, []map[string]any{example(t, "guardrail-agent-tool.yaml", 1)}, []map[string]any{declaration(t, "fraud-signal.yaml")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sig := signer.Sign(raw)
+	if err := verifier.Verify(raw, sig); err != nil {
+		t.Fatal(err)
+	}
+	changed := declaration(t, "fraud-signal.yaml")
+	changed["notes"] = "changed"
+	other, _, _ := BuildFull("default", 0, []map[string]any{example(t, "guardrail-agent-tool.yaml", 1)}, []map[string]any{changed})
+	if err := verifier.Verify(other, sig); err == nil {
+		t.Error("a changed declaration must fail verification")
+	}
+	// The declaration file is covered by the manifest hash too.
+	i := bytes.Index(raw, []byte("fraud"))
+	if i >= 0 {
+		flipped := append([]byte(nil), raw...)
+		flipped[i] ^= 0x20
+		if err := verifier.Verify(flipped, sig); err == nil {
+			t.Error("a flipped byte must fail verification")
+		}
 	}
 }
