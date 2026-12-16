@@ -43,33 +43,9 @@
 - [ ] **FEAT-020** · P2 · mid · An allowlist of client certificate subjects for the listener's mtls mode, so the admission webhook can pin the API server's certificate
   - Done when: `go test ./verdict/... ./config/...` passes and `go run ./config/cmd/configdoc` leaves no diff
   - Links: Ref: tier=mid; files=verdict/auth.go,config/config.schema.json,docs/kubernetes.md; docs=docs/adr/041-listener-authentication.md · Lane: adapters
-- [ ] **FEAT-022** · P2 · high · Model management stages 2 to 4: health in the poll, publish-time check, check now, the Models page
-  - Done when: `go test ./verdict/... ./studio-api/...` passes and every child below is drained
-  - Links: Ref: docs/superpowers/plans/2026-12-16-model-management-stage-2-4.md · Lane: models
-  - [ ] **FEAT-022.1** · mid · Verdict keeps model health and reports it in a capped X-Verdict-Models header
-    - Done when: `go test -race ./verdict/... ./core/...` passes
-    - Links: Ref: tier=strong; files=verdict/modelhealth.go,verdict/push.go,verdict/runtime.go,config/config.schema.json; docs=docs/superpowers/plans/2026-12-16-model-management-stage-2-4.md
-  - [ ] **FEAT-022.2** · mid · Studio parses, bounds and aggregates model health, with the read endpoints
-    - Done when: `go test ./studio-api/... ./spec/...` passes
-    - Links: Depends: FEAT-022.1 · Ref: tier=strong; files=studio-api/modelhealth.go,studio-api/fleet.go,studio-api/http.go; docs=docs/superpowers/plans/2026-12-16-model-management-stage-2-4.md
-  - [ ] **FEAT-022.3** · mid · Publish-time check of models: warn by default, block by environment setting, never on rollback
-    - Done when: `go test ./studio-api/...` passes
-    - Links: Depends: FEAT-022.2 · Ref: tier=mid; files=studio-api/environments.go,studio-api/models.go,studio-api/model.go; docs=docs/superpowers/plans/2026-12-16-model-management-stage-2-4.md
-  - [ ] **FEAT-022.4** · mid · Namespace constraints for models: forbid external, require onUnavailable modes
-    - Done when: `go test ./studio-api/... ./spec/...` passes
-    - Links: Ref: tier=mid; files=studio-api/namespaces.go,spec/namespaces.schema.json; docs=docs/superpowers/plans/2026-12-16-model-management-stage-2-4.md
-  - [ ] **FEAT-022.5** · high · Check now: a token in the poll answer makes nodes probe once and report
-    - Done when: `go test -race ./verdict/... && go test ./studio-api/...` passes
-    - Links: Depends: FEAT-022.1, FEAT-022.2 · Ref: tier=strong; files=verdict/sync.go,verdict/modelhealth.go,studio-api/modelhealth.go; docs=docs/superpowers/plans/2026-12-16-model-management-stage-2-4.md
-  - [ ] **FEAT-022.6** · mid · The Models page, read-only: list, detail, health per environment
-    - Done when: `cd studio-ui && npm run check` passes
-    - Links: Depends: FEAT-022.2 · Ref: tier=mid; files=studio-ui/src/models.tsx,studio-ui/src/app.tsx,studio-ui/src/api.ts,studio-ui/e2e/models.e2e.mjs; docs=docs/superpowers/plans/2026-12-16-model-management-stage-2-4.md
-  - [ ] **FEAT-022.7** · mid · Edit, approve and check now from the Models page, and publish warnings in the dialog
-    - Done when: `cd studio-ui && npm run check` passes
-    - Links: Depends: FEAT-022.5, FEAT-022.6 · Ref: tier=mid; files=studio-ui/src/models.tsx,studio-ui/src/api.ts,studio-ui/e2e/models.e2e.mjs; docs=docs/superpowers/plans/2026-12-16-model-management-stage-2-4.md
-  - [ ] **FEAT-022.8** · mid · The policy builder picks a model and copies its defaults into the leaf
-    - Done when: `cd studio-ui && npm run check` passes
-    - Links: Depends: FEAT-022.6 · Ref: tier=mid; files=studio-ui/src/builder.tsx,studio-ui/src/conditions.ts,studio-ui/e2e/model.e2e.mjs; docs=docs/superpowers/plans/2026-12-16-model-management-stage-2-4.md
 - [ ] **FEAT-023** · P2 · mid · The openai and kserve protocol adapters (stage 1b)
   - Done when: `go test ./evaluators/...` passes with stand-in servers for both
   - Links: Ref: tier=strong; files=evaluators; docs=docs/superpowers/specs/2026-12-16-model-management-design.md · Lane: models
+- [ ] **FEAT-024** · P2 · low · TestOperatorAtScale fails once in a while under the full suite (8 lists against a ceiling of 3)
+  - Done when: `go test -count=5 ./operator/` passes five times in a row
+  - Links: Ref: tier=mid; files=operator/scale_test.go · Lane: operator
