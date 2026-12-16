@@ -1,0 +1,9 @@
+name: tone-scorer
+version: 1
+kind: system-one
+locality: internal
+pinnedModel: tone-scorer-2.0.1
+questions:
+  - id: frustration
+    type: scale
+    levels: [calm]

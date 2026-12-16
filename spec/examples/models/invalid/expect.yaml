@@ -1,0 +1,30 @@
+# What every file in this directory must fail on. layer schema: rejected by spec/model.schema.json.
+# layer semantic: passes the schema and is rejected by model.Validate (spec/models.md).
+cases:
+- file: unknown-kind.yaml
+  layer: schema
+  reason: kind is llm or system-one
+- file: duplicate-question-id.yaml
+  layer: semantic
+  reason: question ids are unique within a declaration (MODEL_QUESTION_DUPLICATE)
+- file: choice-one-option.yaml
+  layer: schema
+  reason: a choice question needs at least two options
+- file: scale-one-level.yaml
+  layer: schema
+  reason: a scale question needs at least two levels
+- file: system-one-no-questions.yaml
+  layer: schema
+  reason: a system-one model has at least one question
+- file: alias-pin.yaml
+  layer: semantic
+  reason: a system-one model pins a versioned id, never an alias such as jev-latest (MODEL_ALIAS_PIN)
+- file: approval-same-person.yaml
+  layer: semantic
+  reason: the approval needs two different people (MODEL_APPROVAL)
+- file: on-unavailable-unknown.yaml
+  layer: schema
+  reason: onUnavailable is one of the four values
+- file: unknown-field.yaml
+  layer: schema
+  reason: unknown fields are rejected; the endpoint is binding and stays on the node

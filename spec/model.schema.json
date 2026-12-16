@@ -1,0 +1,157 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/bassemZohdy/dastur/spec/model.schema.json",
+  "title": "Model declaration",
+  "description": "A model declared for the policies that use it (docs/superpowers/specs/2026-12-16-model-management-design.md). The declaration travels in the signed bundle. It says what the model is and what it is asked, and the defaults a leaf is given when it is added. It never says where the model is or how to reach it: that is the node's binding, and it never leaves the node.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["name", "version", "kind", "locality", "pinnedModel"],
+  "properties": {
+    "name": {
+      "description": "The name policies use for the model: the name of an evaluator leaf that names it.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+      "maxLength": 64
+    },
+    "version": {
+      "description": "The version of this declaration. Studio increments it on each change.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "kind": {
+      "description": "llm is used by an agent leaf; system-one (a fast model with typed, calibrated answers, for example Jev) is used by a classifier leaf.",
+      "enum": ["llm", "system-one"]
+    },
+    "locality": {
+      "description": "Where the input goes. external models are hosted outside the network and need externalApproval before a policy may use them.",
+      "enum": ["internal", "external"]
+    },
+    "pinnedModel": {
+      "description": "The versioned id of the model a node must see, for example jev-1.14.0. A system-one model never pins an alias such as jev-latest, which moves when a release ships. The node compares the model named in each answer with this value; a difference is drift.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "questions": {
+      "description": "The typed questions a system-one model answers; each becomes a label of a classifier leaf. An llm declares none.",
+      "type": "array",
+      "maxItems": 64,
+      "items": { "$ref": "#/$defs/question" }
+    },
+    "defaults": {
+      "description": "Copied into a leaf when the leaf is added. The leaf's own value wins, and the bundle shows the value each leaf has; nothing is inherited at runtime (ADR-030).",
+      "$ref": "#/$defs/defaults"
+    },
+    "disabled": {
+      "description": "The model is not used. A leaf that names it resolves through its onUnavailable.",
+      "type": "boolean",
+      "default": false
+    },
+    "externalApproval": {
+      "description": "The recorded approval of an external model, by two different people (the pattern of agentEnforcement, ADR-033). Added when the review is approved.",
+      "$ref": "#/$defs/approval"
+    },
+    "notes": {
+      "description": "For people who read the declaration, for example the data-handling terms of the model's provider.",
+      "type": "string",
+      "maxLength": 2000
+    }
+  },
+  "if": {
+    "properties": { "kind": { "const": "system-one" } },
+    "required": ["kind"]
+  },
+  "then": {
+    "required": ["questions"],
+    "properties": { "questions": { "minItems": 1 } }
+  },
+  "$defs": {
+    "question": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "type"],
+      "properties": {
+        "id": {
+          "description": "The question's id; a label of a classifier leaf is question or question:option.",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+          "maxLength": 64
+        },
+        "type": {
+          "description": "yes-no: one probability. choice: one probability per option. scale: one probability per level, in the order given.",
+          "enum": ["yes-no", "choice", "scale"]
+        },
+        "instructions": {
+          "description": "What the question asks, in the words the model is given.",
+          "type": "string",
+          "maxLength": 1000
+        },
+        "options": {
+          "description": "The options of a choice question, at least two, unique.",
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 32,
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1, "maxLength": 200 }
+        },
+        "levels": {
+          "description": "The levels of a scale question, at least two, in order.",
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 16,
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1, "maxLength": 200 }
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "type": { "const": "choice" } }, "required": ["type"] },
+          "then": { "required": ["options"], "not": { "required": ["levels"] } }
+        },
+        {
+          "if": { "properties": { "type": { "const": "scale" } }, "required": ["type"] },
+          "then": { "required": ["levels"], "not": { "required": ["options"] } }
+        },
+        {
+          "if": { "properties": { "type": { "const": "yes-no" } }, "required": ["type"] },
+          "then": { "not": { "anyOf": [{ "required": ["options"] }, { "required": ["levels"] }] } }
+        }
+      ]
+    },
+    "defaults": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "timeout": {
+          "description": "How long a leaf waits for the model by default, for example 800ms or 2s.",
+          "type": "string",
+          "pattern": "^[0-9]+(ms|s)$"
+        },
+        "breaker": {
+          "description": "The circuit breaker a leaf gets by default, as in a policy leaf.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["failures"],
+          "properties": {
+            "failures": { "type": "integer", "minimum": 1, "maximum": 1000 },
+            "cooldown": { "type": "string", "pattern": "^[0-9]+(ms|s)$" }
+          }
+        },
+        "onUnavailable": {
+          "description": "What a leaf answers when the model is unavailable. Fails closed by default.",
+          "enum": ["indeterminate", "skip", "fixed", "fallback"]
+        }
+      }
+    },
+    "approval": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["requestedBy", "approvedBy"],
+      "properties": {
+        "requestedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "approvedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "review": { "type": "string", "maxLength": 256 }
+      }
+    }
+  }
+}
