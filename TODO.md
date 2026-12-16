@@ -40,3 +40,6 @@
   - Done when: `go test ./cli/... ./studio-api/...` passes and docs/import-export.md describes the supported subset
   - Links: Ref: docs/adr/044-policy-importers.md · Lane: portability
   - State: next: decompose
+- [ ] **FEAT-020** · P2 · mid · An allowlist of client certificate subjects for the listener's mtls mode, so the admission webhook can pin the API server's certificate
+  - Done when: `go test ./verdict/... ./config/...` passes and `go run ./config/cmd/configdoc` leaves no diff
+  - Links: Ref: tier=mid; files=verdict/auth.go,config/config.schema.json,docs/kubernetes.md; docs=docs/adr/041-listener-authentication.md · Lane: adapters
