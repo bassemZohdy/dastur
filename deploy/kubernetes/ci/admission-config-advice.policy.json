@@ -1,0 +1,23 @@
+{
+  "id": "config-advice",
+  "description": "A ConfigMap should carry the label owner",
+  "owner": "platform",
+  "scope": { "kind": "api-access" },
+  "inputSchema": { "type": "object" },
+  "language": "cel@1",
+  "outcomeType": { "kind": "enum", "values": ["ALLOW", "DENY"], "closed": "DENY", "open": "ALLOW" },
+  "body": {
+    "kind": "ruleSet",
+    "combinator": "first-match",
+    "rules": [
+      {
+        "id": "owner-label",
+        "when": "input.operation != \"DELETE\" && !(has(input.object.metadata.labels) && \"owner\" in input.object.metadata.labels)",
+        "then": { "outcome": "DENY", "reason": "A ConfigMap should carry the label owner" }
+      }
+    ]
+  },
+  "default": { "outcome": "ALLOW" },
+  "onIndeterminate": "fail-closed",
+  "mode": "advisory"
+}

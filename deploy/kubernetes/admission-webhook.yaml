@@ -1,0 +1,118 @@
+# Verdict as a Kubernetes validating admission webhook (FEAT-011, ADR-042,
+# spec/admission.md). Install with docs/kubernetes.md; deploy/kubernetes/ci/
+# admission-test.sh installs exactly this file in a kind cluster.
+#
+# Before applying, replace:
+#   image: dastur/verdict:latest   the Verdict image you run
+#   __CA_BUNDLE__                  base64 of the CA that signed the serving
+#                                  certificate (ca.crt of the verdict-tls secret)
+#   the sync URL and key           where Verdict gets its bundle (Studio)
+# and create the secret verdict-tls (tls.crt, tls.key, ca.crt) and the secret
+# verdict-sync (api-key) in the namespace verdict-system.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: verdict-system
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: verdict
+  namespace: verdict-system
+  labels: { app.kubernetes.io/name: verdict, app.kubernetes.io/part-of: dastur }
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app.kubernetes.io/name: verdict }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: verdict, app.kubernetes.io/part-of: dastur }
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: verdict
+          image: dastur/verdict:latest
+          env:
+            # The bundle: from Studio, polled every 10 s.
+            - { name: DASTUR_VERDICT_SYNC_URL, value: "http://studio.policies.svc:8081/v1/bundles/latest" }
+            - name: DASTUR_VERDICT_SYNC_API_KEY
+              valueFrom: { secretKeyRef: { name: verdict-sync, key: api-key } }
+            - { name: DASTUR_VERDICT_SYNC_ALLOW_UNSIGNED, value: "true" }  # set trustedKeys in production
+            # The listener: TLS, and only the API server (a client certificate from the CA) may call.
+            - { name: DASTUR_VERDICT_INTERFACES_HTTP_LISTEN, value: "0.0.0.0:8443" }
+            - { name: DASTUR_VERDICT_INTERFACES_HTTP_TLS_ENABLED, value: "true" }
+            - { name: DASTUR_VERDICT_INTERFACES_HTTP_TLS_CERT_FILE, value: /tls/tls.crt }
+            - { name: DASTUR_VERDICT_INTERFACES_HTTP_TLS_KEY_FILE, value: /tls/tls.key }
+            - { name: DASTUR_VERDICT_INTERFACES_HTTP_AUTH_MODE, value: mtls }
+            - { name: DASTUR_VERDICT_INTERFACES_HTTP_AUTH_MTLS_CLIENT_CA_FILE, value: /tls/ca.crt }
+            # The adapter: pods are answered by pod-guard, configmaps by config-advice.
+            - { name: DASTUR_VERDICT_INTERFACES_HTTP_ADAPTERS_ADMISSION, value: "true" }
+            - { name: DASTUR_VERDICT_INTERFACES_HTTP_ADMISSION_POLICY, value: pod-guard }
+            - { name: DASTUR_VERDICT_INTERFACES_HTTP_ADMISSION_POLICIES, value: "configmaps=config-advice" }
+            # The API server sends objects up to about 1.5 MiB, and an UPDATE sends two of them.
+            - { name: DASTUR_VERDICT_INTERFACES_HTTP_MAX_REQUEST_BYTES, value: "4194304" }
+          ports:
+            - { name: https, containerPort: 8443 }
+            - { name: ops, containerPort: 9090 }
+          readinessProbe:
+            httpGet: { path: /readyz, port: ops }
+          livenessProbe:
+            httpGet: { path: /healthz, port: ops }
+          volumeMounts:
+            - { name: tls, mountPath: /tls, readOnly: true }
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+      volumes:
+        - name: tls
+          secret: { secretName: verdict-tls }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: verdict
+  namespace: verdict-system
+spec:
+  selector: { app.kubernetes.io/name: verdict }
+  ports:
+    - { name: https, port: 443, targetPort: https }
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingWebhookConfiguration
+metadata:
+  name: verdict-admission
+webhooks:
+  - name: admission.verdict.dastur.dev
+    clientConfig:
+      service:
+        name: verdict
+        namespace: verdict-system
+        path: /admission/v1/review
+        port: 443
+      caBundle: __CA_BUNDLE__
+    rules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["pods", "configmaps"]
+        scope: Namespaced
+    # Fail: a Verdict outage refuses the matched writes. Ignore admits them.
+    failurePolicy: Fail
+    timeoutSeconds: 10
+    matchPolicy: Equivalent
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: NotIn
+          values: ["kube-system", "verdict-system", "policies"]
+    # Verdict writes a decision record, which is not a change to any cluster
+    # state, so a dry run may call it: None, and not NoneOnDryRun.
+    sideEffects: None
+    admissionReviewVersions: ["v1"]

@@ -201,6 +201,31 @@ jobs:
       - name: Operator pod publishes a Policy object in a kind cluster
         run: bash deploy/kubernetes/ci/test.sh
 
+  # Verdict as a validating admission webhook (FEAT-011.5): the API server of a
+  # kind cluster calls it over mTLS; a pod with the label owner is admitted, one
+  # without is refused, and failurePolicy decides while Verdict is stopped.
+  # One Kubernetes version is enough; the pins are those of the first
+  # kubernetes-pod row.
+  admission:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    name: admission (Kubernetes 1.36.1)
+    env:
+      KIND_VERSION: v0.32.0
+      NODE_IMAGE: kindest/node:v1.36.1@sha256:3489c7674813ba5d8b1a9977baea8a6e553784dab7b84759d1014dbd78f7ebd5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Download kind and check it against its published checksum
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          base="https://github.com/kubernetes-sigs/kind/releases/download/$KIND_VERSION"
+          curl -fsSL -o "$RUNNER_TEMP/bin/kind" "$base/kind-linux-amd64"
+          echo "$(curl -fsSL "$base/kind-linux-amd64.sha256sum" | cut -d' ' -f1)  $RUNNER_TEMP/bin/kind" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/bin/kind"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: The API server admits and refuses pods through Verdict in a kind cluster
+        run: bash deploy/kubernetes/ci/admission-test.sh
+
   # The Studio UI: types, a build that matches the committed dist, and a
   # browser test that authors, tests and publishes a policy using only the UI.
   ui:
