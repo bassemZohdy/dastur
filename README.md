@@ -1,4 +1,4 @@
-<img src="docs/assets/logo.svg" alt="" width="80" align="right">
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-horizontal-light.svg"><img src="docs/assets/logo-horizontal.svg" alt="Dastur" width="260"></picture></p>
 
 # Dastur
 
