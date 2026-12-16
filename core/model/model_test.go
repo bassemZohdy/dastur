@@ -47,7 +47,8 @@ func TestDeclarationValid(t *testing.T) {
 		d.Defaults.Breaker.Cooldown != "30s" || d.Defaults.OnUnavailable != "indeterminate" {
 		t.Errorf("defaults: %+v", d.Defaults)
 	}
-	if d.ExternalApproval == nil || d.ExternalApproval.RequestedBy != "alice" || d.ExternalApproval.ApprovedBy != "bob" {
+	// The example carries no approval: Studio records it.
+	if d.ExternalApproval != nil {
 		t.Errorf("approval: %+v", d.ExternalApproval)
 	}
 }

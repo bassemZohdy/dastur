@@ -60,7 +60,7 @@ defaults:
   timeout: 800ms
   breaker: { failures: 5, cooldown: 30s }
   onUnavailable: indeterminate
-externalApproval:
+externalApproval:        # recorded by Studio when a second person approves; never sent in a request or file
   requestedBy: alice
   approvedBy: bob
 ```

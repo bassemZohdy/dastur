@@ -316,7 +316,7 @@ func (s *Service) compileTx(tx Tx, doc map[string]any) (*core.Policy, Validation
 	// (FEAT-021.5): a question the declaration does not have, an external
 	// model without approval.
 	if opts.Models, _, err = s.declarations(tx); err != nil {
-		return nil, Validation{Issues: core.Issues{{Severity: "error", Code: "INTERNAL", Message: "the model declarations could not be read"}}}
+		return nil, Validation{Issues: core.Issues{{Severity: "error", Code: "INTERNAL", Message: "the model declarations could not be read: " + err.Error()}}}
 	}
 	env := s.firstEnvironment()
 	var active map[string]int

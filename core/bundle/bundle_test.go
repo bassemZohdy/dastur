@@ -1,7 +1,11 @@
 package bundle
 
 import (
+	"archive/tar"
 	"bytes"
+	"compress/gzip"
+	"encoding/json"
+	"io"
 	"strings"
 	"testing"
 
@@ -233,7 +237,7 @@ func TestLoadedModels(t *testing.T) {
 	if len(ms) != 2 || ms[0].Name != "fraud-signal" || ms[1].Name != "tone-scorer" {
 		t.Fatalf("models: %+v", ms)
 	}
-	if ms[0].Version != 3 || ms[0].Kind != "system-one" || ms[0].PinnedModel != "jev-1.14.0" || len(ms[0].Questions) != 2 || ms[0].ExternalApproval == nil {
+	if ms[0].Version != 3 || ms[0].Kind != "system-one" || ms[0].PinnedModel != "jev-1.14.0" || len(ms[0].Questions) != 2 {
 		t.Errorf("the declaration did not round-trip: %+v", ms[0])
 	}
 	if l.Count() != 1 {
@@ -323,7 +327,9 @@ mode: enforce
 		}
 		return doc
 	}
-	models := []map[string]any{declaration(t, "fraud-signal.yaml")}
+	approved := declaration(t, "fraud-signal.yaml")
+	approved["externalApproval"] = map[string]any{"requestedBy": "alice", "approvedBy": "bob"}
+	models := []map[string]any{approved}
 	good, _, err := BuildFull("default", 1, []map[string]any{policy("channel:web")}, models)
 	if err != nil {
 		t.Fatal(err)
@@ -337,5 +343,51 @@ mode: enforce
 	}
 	if _, err := Load(bad, cel, LoadOptions{}); err == nil || !strings.Contains(err.Error(), "is not a question of model fraud-signal") {
 		t.Fatalf("a label that is not a question: %v", err)
+	}
+}
+
+func TestLoadRefusesTwoManifestEntriesForOneModel(t *testing.T) {
+	raw, _, err := BuildFull("default", 0, []map[string]any{example(t, "guardrail-agent-tool.yaml", 1)}, []map[string]any{declaration(t, "tone-scorer.yaml")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Repack the archive with the model listed twice in the manifest.
+	gz, err := gzip.NewReader(bytes.NewReader(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	tr := tar.NewReader(gz)
+	var out bytes.Buffer
+	tw := tar.NewWriter(&out)
+	for {
+		hdr, err := tr.Next()
+		if err != nil {
+			break
+		}
+		data, _ := io.ReadAll(tr)
+		if hdr.Name == "manifest.json" {
+			var m Manifest
+			if err := json.Unmarshal(data, &m); err != nil || len(m.Models) != 1 {
+				t.Fatalf("manifest: %v %+v", err, m)
+			}
+			m.Models = append(m.Models, m.Models[0])
+			data, _ = json.Marshal(m)
+			hdr.Size = int64(len(data))
+		}
+		if err := tw.WriteHeader(hdr); err != nil {
+			t.Fatal(err)
+		}
+		tw.Write(data)
+	}
+	tw.Close()
+	var packed bytes.Buffer
+	w := gzip.NewWriter(&packed)
+	w.Write(out.Bytes())
+	w.Close()
+	if _, err := Load(packed.Bytes(), cel, LoadOptions{}); err == nil || !strings.Contains(err.Error(), "tone-scorer twice") {
+		t.Errorf("a manifest that lists a model twice must be refused, got %v", err)
+	}
+	if v, err := ModelVersions(raw); err != nil || v["tone-scorer"] == 0 {
+		t.Errorf("ModelVersions: %v %v", v, err)
 	}
 }

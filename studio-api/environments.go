@@ -59,6 +59,9 @@ type (
 		Version     int    `json:"version"`
 		Environment string `json:"environment"`
 		Bundle      string `json:"bundle"`
+		// ModelChanges lists the model declarations that this promotion
+		// brings, changes or takes out of the environment's bundle.
+		ModelChanges []string `json:"modelChanges,omitempty"`
 	}
 )
 
@@ -206,11 +209,26 @@ func (s *Service) buildBundle(tx Tx, environment string, active map[string]int, 
 		}
 		sequence = last + 1
 	}
-	// The declarations of the models go with the policies that may use
-	// them, in every bundle (FEAT-021.8).
-	_, declared, err := s.declarations(tx)
+	// The declarations of the models that the policies of this bundle use
+	// go with them (FEAT-021.8). A declaration nothing here uses is not
+	// shipped, so an unused or experimental one never reaches an
+	// environment, and one that policies use arrives with a bundle that
+	// the review of the change shows (modelChanges).
+	_, all, err := s.declarations(tx)
 	if err != nil {
 		return nil, "", err
+	}
+	used := map[string]bool{}
+	for _, doc := range policies {
+		for _, l := range evaluatorLeaves(doc["body"], "/body") {
+			used[l.name] = true
+		}
+	}
+	declared := make([]map[string]any, 0, len(all))
+	for _, doc := range all {
+		if name, _ := doc["name"].(string); used[name] {
+			declared = append(declared, doc)
+		}
 	}
 	raw, hash, err := bundle.BuildFull(environment, sequence, policies, declared)
 	if err != nil {
@@ -225,6 +243,48 @@ func (s *Service) buildBundle(tx Tx, environment string, active map[string]int, 
 		return nil, "", errf(CodeConflict, "this would leave %s with policies that cannot run together: %s", environment, strings.TrimPrefix(err.Error(), "bundle: "))
 	}
 	return raw, hash, nil
+}
+
+// modelChanges lists how the declarations in a new bundle of an environment
+// differ from those of the bundle it replaces, for the review of a publish or
+// a promotion: a declaration that arrives, changes version or stops being
+// shipped. Empty when they are the same.
+func (s *Service) modelChanges(tx Tx, environment string, raw []byte) ([]string, error) {
+	next, err := bundle.ModelVersions(raw)
+	if err != nil {
+		return nil, err
+	}
+	prev := map[string]int{}
+	if cur, err := tx.CurrentBundle(environment); err != nil {
+		return nil, err
+	} else if cur != nil {
+		if prev, err = bundle.ModelVersions(cur.Raw); err != nil {
+			return nil, err
+		}
+	}
+	names := make([]string, 0, len(next)+len(prev))
+	for n := range next {
+		names = append(names, n)
+	}
+	for n := range prev {
+		if _, ok := next[n]; !ok {
+			names = append(names, n)
+		}
+	}
+	sort.Strings(names)
+	var out []string
+	for _, n := range names {
+		switch from, to := prev[n], next[n]; {
+		case from == to:
+		case from == 0:
+			out = append(out, fmt.Sprintf("model %s is shipped to %s at version %d", n, environment, to))
+		case to == 0:
+			out = append(out, fmt.Sprintf("model %s is no longer shipped to %s (no policy there uses it)", n, environment))
+		default:
+			out = append(out, fmt.Sprintf("model %s changes from version %d to version %d in %s", n, from, to, environment))
+		}
+	}
+	return out, nil
 }
 
 // Promote makes a published version the active one in an environment and
@@ -299,13 +359,17 @@ func (s *Service) promoteTx(ctx context.Context, tx Tx, id string, version int, 
 	if err != nil {
 		return nil, err
 	}
+	changes, err := s.modelChanges(tx, environment, raw)
+	if err != nil {
+		return nil, err
+	}
 	if issues, err := s.referrerNamespaceIssues(tx, environment, active, id, nil); err != nil {
 		return nil, err
 	} else if len(issues) > 0 {
 		return nil, invalid(Validation{Issues: issues}, "the change")
 	}
 	if dryRun {
-		return &PromotionView{ID: id, Version: version, Environment: environment}, nil
+		return &PromotionView{ID: id, Version: version, Environment: environment, ModelChanges: changes}, nil
 	}
 	stable, err := tx.CurrentBundle(environment)
 	if err != nil {
@@ -327,6 +391,9 @@ func (s *Service) promoteTx(ctx context.Context, tx Tx, id string, version int, 
 		return nil, err
 	}
 	details := map[string]any{"version": version, "environment": environment, "bundle": hash, "mode": modeOf(v.Document)}
+	if len(changes) > 0 {
+		details["modelChanges"] = changes
+	}
 	if share < 100 {
 		details["rolloutShare"] = share
 	}
@@ -339,7 +406,7 @@ func (s *Service) promoteTx(ctx context.Context, tx Tx, id string, version int, 
 	if err := s.audit(ctx, tx, ActionPromote, id, details); err != nil {
 		return nil, err
 	}
-	return &PromotionView{ID: id, Version: version, Environment: environment, Bundle: hash}, nil
+	return &PromotionView{ID: id, Version: version, Environment: environment, Bundle: hash, ModelChanges: changes}, nil
 }
 
 // Initialize prepares a Registry that was filled before environments
