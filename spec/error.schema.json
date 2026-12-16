@@ -36,6 +36,7 @@
             "NAMESPACE_MODEL_EXTERNAL",
             "NAMESPACE_ON_UNAVAILABLE",
             "TESTS_FAILED",
+            "RATE_LIMITED",
             "OVERLOADED"
           ]
         },

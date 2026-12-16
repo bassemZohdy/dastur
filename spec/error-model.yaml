@@ -118,6 +118,11 @@ errors:
     scope: studio
     http: 422
     grpc: FAILED_PRECONDITION
+  - code: RATE_LIMITED
+    situation: The same request was made again within its minimum interval, for example a second check of the models of an environment within ten seconds. Retry after the seconds in details.retryAfterSeconds
+    scope: studio
+    http: 429
+    grpc: RESOURCE_EXHAUSTED
   - code: OVERLOADED
     situation: A limit on concurrent use is reached, for example the number of open notification streams. Retrying later can succeed
     scope: studio
