@@ -49,3 +49,6 @@
 - [ ] **FEAT-024** · P2 · low · TestOperatorAtScale fails once in a while under the full suite (8 lists against a ceiling of 3)
   - Done when: `go test -count=5 ./operator/` passes five times in a row
   - Links: Ref: tier=mid; files=operator/scale_test.go · Lane: operator
+- [ ] **FEAT-025** · P2 · mid · Runtime reports are kept per environment and instance, so one environment's key cannot overwrite or evict another's
+  - Done when: `go test ./studio-api/ -run 'TestRuntimeReports'` passes and `go test ./studio-api/` passes against PostgreSQL in CI
+  - Links: Ref: tier=strong; files=studio-api/fleet.go,studio-api/store.go,studio-api/postgres.go,studio-api/modelhealth.go; docs=docs/superpowers/plans/2026-12-16-model-management-stage-2-4.md · Lane: models
