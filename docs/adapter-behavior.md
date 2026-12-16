@@ -11,6 +11,8 @@ An adapter maps a decision onto the protocol of its caller: AuthZEN answers a bo
 | `onEscalate` | `error`, `deny`, `allow-with-warning` | The policy asks for the decision to be escalated (status ESCALATE). |
 | `resultShape` | `value`, `boolean` | Only for the OPA-style endpoint (FEAT-012): the whole result, or only a boolean. |
 
+The OPA-compatible endpoint (`verdict.interfaces.http.opa.behavior.*`) takes `error`, `undefined` (200 with `{}`) and `false` (200 with `{"result": false}`) for `onIndeterminate` and `onEscalate`, and `resultShape` can also be set per path with `verdict.interfaces.http.opa.resultShapes`. Its `error` is OPA's envelope: 500 `internal_error` for INDETERMINATE and 503 `unavailable` for ESCALATE.
+
 `error` answers with the adapter's error (HTTP 500 `INTERNAL`, or gRPC `UNAVAILABLE` with a denied response for ext_authz), never with a yes. `allow-with-warning` answers yes and adds a `warning` to the answer (`context.warning` for AuthZEN, `warning` for the guardrail webhook, `warning` in the dynamic metadata for ext_authz). An advisory policy never blocks, so these settings do not apply to it.
 
 ## Three layers

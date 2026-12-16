@@ -19,6 +19,8 @@ const (
 	BehaviorDeny             = "deny"
 	BehaviorError            = "error"
 	BehaviorAllowWithWarning = "allow-with-warning"
+	BehaviorUndefined        = "undefined" // only the OPA-style endpoint: answer {} for INDETERMINATE or ESCALATE
+	BehaviorFalse            = "false"     // only the OPA-style endpoint: answer false
 	ShapeValue               = "value"
 	ShapeBoolean             = "boolean"
 )
@@ -110,7 +112,11 @@ func (r *Runtime) behaviorOf(prefix string) AdapterBehavior {
 
 // logBehavior says at start what each enabled yes/no adapter answers.
 func (r *Runtime) logBehavior(adapter string, b AdapterBehavior) {
-	r.log.Info("adapter behavior", "adapter", adapter, "onShadowOnly", b.OnShadowOnly, "onIndeterminate", b.OnIndeterminate, "onEscalate", b.OnEscalate)
+	attrs := []any{"adapter", adapter, "onShadowOnly", b.OnShadowOnly, "onIndeterminate", b.OnIndeterminate, "onEscalate", b.OnEscalate}
+	if adapter == InterfaceOPA {
+		attrs = append(attrs, "resultShape", b.ResultShape)
+	}
+	r.log.Info("adapter behavior", attrs...)
 }
 
 // yesNo is what an adapter that can only say yes or no tells its caller.

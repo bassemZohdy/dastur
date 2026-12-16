@@ -260,6 +260,13 @@ func (r *Runtime) Start(ctx context.Context) (err error) {
 			r.logBehavior(a.name, r.behaviorOf(a.prefix))
 		}
 	}
+	if r.cfg.Bool("interfaces.http.adapters.opa") {
+		b := r.behaviorOfOPA("interfaces.http.opa")
+		if err := b.ValidateOPA(); err != nil {
+			return fmt.Errorf("interfaces.http.opa.behavior.%w", err)
+		}
+		r.logBehavior(InterfaceOPA, b)
+	}
 	if r.verifier != nil {
 		r.log.Info("only signed bundles are accepted", "trustedKeyIds", strings.Join(r.verifier.KeyIDs(), ","))
 	} else if r.allowUnsigned {
