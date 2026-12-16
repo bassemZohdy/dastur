@@ -313,6 +313,18 @@
             }
           }
         },
+        "onUnavailable": {
+          "description": "What the leaf is when its evaluator does not answer: it fails, times out, gives a bad answer, its circuit is open, or there is none bound (ADR-030). Default: mode indeterminate (fail closed).",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["mode"],
+          "properties": {
+            "mode": { "description": "indeterminate: the leaf is INDETERMINATE. skip: it is NOT_APPLICABLE. fixed: it is FIRED with outcome. fallback: another evaluator of the same type is asked first.", "enum": ["indeterminate", "skip", "fixed", "fallback"] },
+            "outcome": { "description": "For fixed: the outcome, of the policy's outcome type.", "$ref": "#/$defs/outcomeValue" },
+            "reason": { "description": "For fixed: the reason.", "type": "string" },
+            "fallback": { "description": "For fallback: the name of one other evaluator of the same type as the leaf, not the leaf's own.", "type": "string", "minLength": 1, "maxLength": 100 }
+          }
+        },
         "breaker": {
           "description": "The circuit breaker of this leaf (FR-4.10). After this many failures in a row the evaluator is not asked for the cooldown, and the node is INDETERMINATE at once; then one call is tried. Defaults: 5 failures, 10s.",
           "type": "object",

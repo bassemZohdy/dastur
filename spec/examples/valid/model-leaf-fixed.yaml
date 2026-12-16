@@ -1,0 +1,47 @@
+# A classifier leaf whose model may be unavailable (ADR-030). When the model does not
+# answer, the leaf is a stated outcome (onUnavailable fixed) instead of INDETERMINATE:
+# a business rule where "the model is down" has a known safe answer. The default,
+# when onUnavailable is absent, is indeterminate (fail closed).
+id: support-reply-tone
+scope:
+  kind: agent-action
+inputSchema:
+  type: object
+  properties:
+    message:
+      type: object
+      properties:
+        text:
+          type: string
+  required: [message]
+language: cel@1
+outcomeType:
+  kind: enum
+  values: [ALLOW, REVIEW, DENY]
+  closed: DENY
+  open: ALLOW
+body:
+  kind: ruleSet
+  combinator: first-match
+  rules:
+    - kind: evaluator
+      id: tone-check
+      evaluator: tone-model
+      type: classifier
+      timeout: 300ms
+      classify:
+        text: message.text
+        labels:
+          - label: abusive
+            atLeast: 0.8
+            then:
+              outcome: DENY
+              reason: The reply is abusive
+      onUnavailable:
+        mode: fixed
+        outcome: REVIEW
+        reason: The tone model is not available, a person reviews the reply
+default:
+  outcome: ALLOW
+onIndeterminate: fail-closed
+mode: enforce

@@ -234,6 +234,7 @@ type leafEval struct {
 	res      evaluator.Resolver // nil: there is none where this policy was compiled; asked by name at each call, so a reload is seen
 	failures int                // consecutive failures that open the circuit
 	cooldown time.Duration      // how long it stays open
+	unavail  *unavailable       // nil: the leaf is INDETERMINATE when it does not answer
 
 	mu        sync.Mutex
 	failed    int
@@ -655,6 +656,7 @@ func Compile(doc map[string]any, engines engine.Resolver, opts Options) (*Policy
 			if l.typ == evaluator.TypeAgent {
 				agents = append(agents, n.id)
 			}
+			l.compileUnavailable(raw, path, p, opts, fail)
 			if opts.Evaluators != nil {
 				ev, ok := opts.Evaluators.Evaluator(l.name)
 				switch {

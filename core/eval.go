@@ -207,7 +207,17 @@ func evalReference(n *node, in evalInput, trace *[]TraceNode) result {
 func (p *Policy) evalLeaf(n *node, in evalInput, trace *[]TraceNode) result {
 	l := n.leaf
 	res := p.askLeaf(n, in)
-	tn := TraceNode{Rule: n.id, Status: res.status, Error: res.message, Evaluator: l.name, EvaluatorType: l.typ, Scores: res.scores}
+	tn := TraceNode{Rule: n.id, Evaluator: l.name, EvaluatorType: l.typ}
+	if l.unavail != nil && failedToAnswer(res) {
+		// The answer of the node is onUnavailable's, and the trace says so.
+		cause := res.cause
+		var from *leafEval
+		var unavailableAnswer bool
+		if res, from, unavailableAnswer = p.answerUnavailable(n, in, res); unavailableAnswer {
+			tn.Unavailable, tn.UnavailableCause, tn.Evaluator = true, cause, from.name
+		}
+	}
+	tn.Status, tn.Error, tn.Scores = res.status, res.message, res.scores
 	*trace = append(*trace, tn)
 	if res.status == Fired {
 		res.by = []string{n.id}
