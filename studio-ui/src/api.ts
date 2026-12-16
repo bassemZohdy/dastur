@@ -93,6 +93,16 @@ export interface Rollout {
 }
 export interface Environment { name: string; policies: number; bundle?: string; updatedAt?: string; initialShare?: number; rollout?: Rollout }
 
+export interface ModelQuestion { id: string; type: 'yes-no' | 'choice' | 'scale'; instructions?: string; options?: string[]; levels?: string[] }
+export interface ModelDeclaration {
+  name: string; version: number; kind: 'llm' | 'system-one'; locality: 'internal' | 'external'; pinnedModel: string;
+  questions?: ModelQuestion[];
+  defaults?: { timeout?: string; breaker?: { failures: number; cooldown?: string }; onUnavailable?: unknown };
+  disabled?: boolean; externalApproval?: { requestedBy: string; approvedBy: string; review?: string }; notes?: string;
+}
+export type ModelState = 'healthy' | 'degraded' | 'unreachable' | 'unbound' | 'unknown' | 'drifted';
+export interface ModelHealth { name: string; environment: string; state: ModelState; nodes: Record<string, number>; drifted?: string[]; reported: string }
+
 export class ApiError extends Error {
   constructor(public status: number, public code: string, message: string, public details?: { issues?: Issue[] }) {
     super(message);
@@ -250,5 +260,9 @@ export const api = {
   },
   replay: (id: string, target: { version: number } | { document: Doc }, standIns?: StandIns) => call<ReplayReport>('POST', `/v1/policies/${id}/replay`, standIns ? { ...target, standIns } : target),
   listRuntimes: () => call<{ runtimes: Runtime[] }>('GET', '/v1/runtimes').then(r => r.runtimes),
+  listModels: () => call<{ models: ModelDeclaration[] }>('GET', '/v1/models').then(r => r.models),
+  getModel: (name: string) => call<ModelDeclaration>('GET', `/v1/models/${encodeURIComponent(name)}`),
+  getModelHealth: (name: string) => call<{ model: string; environments: ModelHealth[] }>('GET', `/v1/models/${encodeURIComponent(name)}/health`).then(r => r.environments),
+  listEnvironmentModels: (environment: string) => call<{ environment: string; models: ModelHealth[] }>('GET', `/v1/environments/${encodeURIComponent(environment)}/models`).then(r => r.models),
   listProfiles: () => call<{ profiles: Profile[] }>('GET', '/v1/profiles').then(r => r.profiles),
 };
