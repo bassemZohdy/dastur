@@ -121,6 +121,14 @@ Studio aggregates the reports for each model and environment (an instance belong
 
 `GET /v1/models/{name}/health` gives one entry for each environment that reports the model, and `GET /v1/environments/{environment}/models` gives the models of one environment. Both need `read`. A role limited to a namespace sees only the models that policies of the namespaces it can read use; any other model is `404`, as if it did not exist. Health is observed only and never changes a decision.
 
+## Checking now
+
+`POST /v1/environments/{environment}/models/check` (permission `write`, without a namespace limit; one request for each environment every ten seconds, else `429` `RATE_LIMITED`) asks the nodes of an environment to probe their models. Studio stores a random token and the time on the environment; the answer to every bundle poll of that environment carries the token in `X-Dastur-Probe` for an hour. Studio never connects to a node.
+
+A Verdict that sees a token it has not handled probes each bound model that has a probe (the `systemone` protocol's `GET /v1/models`; the `http`, `opa` and `dmn` protocols have no cheap and safe probe, so they report `p: none`), five seconds at most for each, all in parallel, one round at a time, in the background: the poll and the decisions never wait for it. A probe that fails or times out makes the model `unreachable`. The same token is probed once. Verdict then echoes the token as `t` in its next `X-Verdict-Models` header, with the result of each probe as `p`. The answer is there within about two poll intervals. A Verdict that does not know the header ignores it and reports as before.
+
+`GET /v1/environments/{environment}/models` and `GET /v1/models/{name}/health` show `checked: true`, `checkedAt` and `checkedNodes` for a model once a node has echoed the latest token of its environment; until then `checked` is false and the state is what the last reports said. Setting `verdict.evaluators.probe.interval` above `0s` also makes a node probe by itself, at its polls, when that time has passed since its last round; those rounds echo no token.
+
 ## Namespace constraints for models
 
 A namespace can set `constraints.models` (ADR-024): `forbidExternal: true` refuses a leaf, or a fallback evaluator, that uses a model declared `locality: external` (`NAMESPACE_MODEL_EXTERNAL`), and `requireOnUnavailable: [indeterminate|skip|fixed|fallback]` refuses a leaf whose `onUnavailable` mode is not listed, a leaf without one counting as `indeterminate` (`NAMESPACE_ON_UNAVAILABLE`). Both are checked at validation and publish, also for the policies a policy refers to.

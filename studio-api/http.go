@@ -272,6 +272,11 @@ func Handler(s *Service, o HandlerOptions) http.Handler {
 			status.PollSeconds, _ = strconv.Atoi(r.Header.Get(HeaderInterval))
 			s.RecordRuntime(r.Context(), status)
 		}
+		// A check of the models from Studio rides on every answer of the
+		// environment, 304 and 404 too (FEAT-022.5).
+		if tok := s.probeToken(r.Context(), environment); tok != "" {
+			w.Header().Set(HeaderProbe, tok)
+		}
 		// During a rollout the instance gets the new bundle or the stable
 		// one, by its place in the share (ADR-027).
 		b, e := s.BundleFor(r.Context(), environment, r.Header.Get(HeaderInstance))

@@ -202,7 +202,6 @@ func TestModelHealthDoesNotChangeDecisions(t *testing.T) {
 		rt, src := startWithEvaluators(t, file)
 		if !record {
 			rt.evalReload.reg.OnCall(nil)
-			rt.health = nil
 		}
 		src.Set(buildBundle(t, leafPolicy(t, "with-leaf", `{kind: evaluator, id: risk, evaluator: risk-engine, type: engine, timeout: 2s, breaker: {failures: 3, cooldown: 3600s}}`)))
 		if r, err := rt.SyncOnce(context.Background()); r != "updated" || err != nil {

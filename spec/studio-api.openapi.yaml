@@ -1592,6 +1592,56 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /v1/environments/{environment}/models/check:
+    parameters:
+      - name: environment
+        in: path
+        required: true
+        schema: { type: string }
+    post:
+      tags: [profiles]
+      operationId: checkEnvironmentModels
+      x-permission: write
+      summary: Ask the nodes of an environment to probe their models
+      description: |
+        "Check now" (FEAT-022.5). Studio stores a random token (16 bytes, as
+        32 hex characters) and the time on the environment, and the answer
+        to every bundle poll of that environment then carries it in
+        `X-Dastur-Probe` (for an hour). A Verdict that sees a token it has
+        not handled probes each bound model that can be probed (a read-only
+        call, five seconds at most, in parallel, never on the path of a
+        decision), and echoes the token as `t` in the next `X-Verdict-Models`
+        header with the result of each probe (`p`: `ok`, `fail` or `none`).
+        So the answer arrives within about two poll intervals. Studio never
+        connects to a node. A Verdict that does not know the header ignores
+        it. `GET /v1/environments/{environment}/models` then shows
+        `checked: true` for a model once a node has echoed the latest token.
+
+        Needs `write` without a namespace limit, as it concerns the whole
+        environment. At most one request for each environment every ten
+        seconds; another gets `429` `RATE_LIMITED` with
+        `details.retryAfterSeconds`.
+      responses:
+        '202':
+          description: The request is stored; nodes see it at their next poll.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [environment, token, at]
+                properties:
+                  environment: { type: string }
+                  token: { type: string, pattern: '^[0-9a-f]{32}$' }
+                  at: { type: string, format: date-time }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429':
+          description: A check of this environment was requested less than ten seconds ago (`RATE_LIMITED`).
+          content:
+            application/json:
+              schema: { $ref: 'error.schema.json' }
   /v1/models/{id}:
     parameters:
       - name: id
@@ -2131,6 +2181,10 @@ paths:
           in: header
           description: Whether the instance's notification stream is open. Absent when it does not listen for notifications.
           schema: { type: string, enum: [connected, disconnected] }
+        - name: X-Verdict-Models
+          in: header
+          description: 'The health of the instance''s models (FEAT-022.2): `{"m":[{"n","s","c","f","l","i","p"}],"t":"<token>","more":N}`, at most 2048 bytes and 20 models. `p` is the result of the last probe (`ok`, `fail`, `none`); `t` echoes the `X-Dastur-Probe` token of the last check the instance handled.'
+          schema: { type: string, maxLength: 2048 }
         - name: X-Verdict-Adapters
           in: header
           description: 'The behavior each enabled adapter of the instance has from platform configuration and defaults, as JSON by adapter name (`authzen`, `guardrail`, `admission`, `extAuthz`, `opa`): `{"admission":{"onShadowOnly":"allow","onIndeterminate":"error","onEscalate":"error"}}`. Studio keeps the known adapters and values and drops the rest.'
@@ -2147,6 +2201,10 @@ paths:
               description: The bundle hash without quotes.
               required: true
               schema: { type: string, pattern: '^sha256:[0-9a-f]{64}$' }
+            X-Dastur-Probe:
+              description: A token that asks the instance to probe its models once (FEAT-022.5). Present for an hour after a check was requested for the environment, on every answer (`200`, `304` and `404`). An instance that does not know it ignores it.
+              required: false
+              schema: { type: string, pattern: '^[0-9a-f]{32}$' }
             X-Bundle-Signature:
               description: |
                 Present when Studio has a signing key (ADR-018). A detached
@@ -2165,6 +2223,10 @@ paths:
             ETag:
               required: true
               schema: { type: string }
+            X-Dastur-Probe:
+              description: A token that asks the instance to probe its models once (FEAT-022.5). Present for an hour after a check was requested for the environment, on every answer (`200`, `304` and `404`). An instance that does not know it ignores it.
+              required: false
+              schema: { type: string, pattern: '^[0-9a-f]{32}$' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '404':
           description: Nothing has been published yet (`NOT_FOUND`), or the bundle endpoint is switched off (`ENDPOINT_DISABLED`).
@@ -3035,6 +3097,9 @@ components:
           description: The instances whose model is not the pinned one.
           items: { type: string }
         reported: { type: string, format: date-time, description: The latest report of any node. }
+        checked: { type: boolean, description: 'A node answered the latest check request of the environment (POST /v1/environments/{environment}/models/check).' }
+        checkedAt: { type: string, format: date-time, description: When that request was made; present when `checked`. }
+        checkedNodes: { type: integer, minimum: 1, description: How many nodes answered it. }
     RuntimeList:
       type: object
       additionalProperties: false

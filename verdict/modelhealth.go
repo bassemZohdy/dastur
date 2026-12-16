@@ -1,6 +1,7 @@
 package verdict
 
 import (
+	"context"
 	"encoding/json"
 	"sort"
 	"strconv"
@@ -17,6 +18,7 @@ import (
 
 const (
 	headerModels = "X-Verdict-Models" // JSON: the compact health of each model, at most 2048 bytes
+	headerProbe  = "X-Dastur-Probe"   // on the answer of Studio: a token asking for a probe of each bound model (FEAT-022.5)
 
 	maxModelReportBytes  = 2048
 	maxModelReportModels = 20
@@ -34,6 +36,116 @@ const (
 	stateUnknown     = "unknown"
 	stateDrifted     = "drifted"
 )
+
+// probeTimeout bounds the probe of one model.
+var probeTimeout = 5 * time.Second
+
+// prober is what an evaluator that can be checked without a decision has.
+type prober interface {
+	Probe(ctx context.Context) error
+}
+
+// validProbeToken is a token Studio made: lowercase hex, at most 64 bytes.
+func validProbeToken(t string) bool {
+	if t == "" || len(t) > 64 {
+		return false
+	}
+	for i := 0; i < len(t); i++ {
+		if c := t[i]; (c < '0' || c > '9') && (c < 'a' || c > 'f') {
+			return false
+		}
+	}
+	return true
+}
+
+// noteProbe is told the token the answer of Studio carried (empty when
+// none), and at every poll. A token that is new starts a probe round in the
+// background; it never waits for the round, so neither the poll nor a
+// decision is held up. A round is run for a token once, and one round runs
+// at a time: a token that comes while a round is running is picked up by a
+// later poll. With verdict.evaluators.probe.interval above 0 a round also
+// starts when that time has passed since the last one.
+func (r *Runtime) noteProbe(token string) {
+	h := r.health
+	if h == nil {
+		return
+	}
+	now := time.Now()
+	if r.now != nil {
+		now = r.now()
+	}
+	h.mu.Lock()
+	if h.probing {
+		h.mu.Unlock()
+		return
+	}
+	switch {
+	case validProbeToken(token) && token != h.lastToken:
+		h.lastToken = token
+	case h.probeEvery > 0 && now.Sub(h.lastRound) >= h.probeEvery:
+		token = "" // periodic: nothing to echo
+	default:
+		h.mu.Unlock()
+		return
+	}
+	h.probing, h.lastRound = true, now
+	h.mu.Unlock()
+	go r.probeRound(token)
+}
+
+// probeRound probes every bound model that can be probed, all at once, each
+// with probeTimeout, and records what each found. A probe that fails or
+// does not answer in time is a failed probe: the model is unreachable.
+func (r *Runtime) probeRound(token string) {
+	h := r.health
+	bound, _ := r.modelNames()
+	reg, _ := r.loadOptions.Compile.Evaluators.(interface {
+		Evaluator(string) (evaluator.Evaluator, bool)
+	})
+	var wg sync.WaitGroup
+	for name, isBound := range bound {
+		if !isBound || reg == nil {
+			continue
+		}
+		e, ok := reg.Evaluator(name)
+		if !ok {
+			continue
+		}
+		p, ok := e.(prober)
+		if !ok {
+			continue
+		}
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			ctx, cancel := context.WithTimeout(context.Background(), probeTimeout)
+			defer cancel()
+			done := make(chan error, 1)
+			go func() { done <- p.Probe(ctx) }()
+			var err error
+			select {
+			case err = <-done:
+			case <-ctx.Done():
+				err = ctx.Err() // a probe that ignores its context is not waited for
+			}
+			h.mu.Lock()
+			m := h.by[name]
+			if m == nil {
+				m = &modelState{Breaker: "closed"}
+				h.by[name] = m
+			}
+			m.Probe = &probeResult{OK: err == nil, At: time.Now()}
+			h.mu.Unlock()
+		}()
+	}
+	wg.Wait()
+	h.mu.Lock()
+	if token != "" {
+		h.echo = token
+	}
+	h.probing = false
+	h.mu.Unlock()
+}
 
 // probeResult is what the last light probe of a model found. The probe
 // itself is run on request or at verdict.evaluators.probe.interval.
@@ -109,6 +221,13 @@ type modelHealth struct {
 	mu         sync.Mutex
 	by         map[string]*modelState
 	probeEvery time.Duration // verdict.evaluators.probe.interval; 0 is on request only
+
+	// The probe round (a check from Studio, or the interval). One round at
+	// a time; a token is handled once.
+	probing   bool
+	lastToken string // the last token a round was started for
+	echo      string // the token of the last finished round, reported as "t"
+	lastRound time.Time
 }
 
 func newModelHealth(probeEvery time.Duration) *modelHealth {
@@ -252,7 +371,14 @@ func (r *Runtime) modelReport() []byte {
 		}
 		return items[i].e.N < items[j].e.N
 	})
-	const head, tail = `{"m":[`, `],"more":`
+	r.health.mu.Lock()
+	echo := r.health.echo
+	r.health.mu.Unlock()
+	const head = `{"m":[`
+	tail := `],"more":`
+	if echo != "" {
+		tail = `],"t":"` + echo + `","more":`
+	}
 	out := []byte(head)
 	kept := 0
 	for _, it := range items {

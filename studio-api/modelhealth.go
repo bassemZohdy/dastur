@@ -52,6 +52,7 @@ type ModelReport struct {
 	LatencyMs int    `json:"latencyMs,omitempty"`
 	Identity  string `json:"identity,omitempty"` // the model id that last answered
 	Probe     string `json:"probe,omitempty"`    // ok, fail or none
+	Token     string `json:"token,omitempty"`    // the check request the node echoed, when it did
 }
 
 // parseModelsHeader reads the header a node reports its models in. The
@@ -66,9 +67,13 @@ func parseModelsHeader(header string) []ModelReport {
 	}
 	var in struct {
 		M []json.RawMessage `json:"m"`
+		T string            `json:"t"`
 	}
 	if json.Unmarshal([]byte(header), &in) != nil {
 		return nil
+	}
+	if !validCheckToken(in.T) {
+		in.T = "" // a node that echoes no token, or a malformed one, answered no check
 	}
 	var out []ModelReport
 	seen := map[string]bool{}
@@ -96,7 +101,7 @@ func parseModelsHeader(header string) []ModelReport {
 			continue
 		}
 		seen[name] = true
-		r := ModelReport{Name: name, State: e.S, Identity: cleanText(e.I), Probe: "none"}
+		r := ModelReport{Name: name, State: e.S, Identity: cleanText(e.I), Probe: "none", Token: in.T}
 		if e.C != nil {
 			r.Calls = uint64(*e.C)
 		}
@@ -151,6 +156,14 @@ type ModelHealth struct {
 	Nodes       map[string]int `json:"nodes"`             // instances per state
 	Drift       []string       `json:"drifted,omitempty"` // the instances whose model is not the pinned one
 	Reported    time.Time      `json:"reported"`          // the latest report
+	// Checked: a node answered the latest check request of the environment
+	// (FEAT-022.5); CheckedAt is when that request was made and
+	// CheckedNodes how many nodes answered it.
+	Checked      bool       `json:"checked"`
+	CheckedAt    *time.Time `json:"checkedAt,omitempty"`
+	CheckedNodes int        `json:"checkedNodes,omitempty"`
+
+	tokens map[string]int // nodes by the token they echoed
 }
 
 // aggregate folds the reports of the instances into one entry for each
@@ -183,6 +196,12 @@ func aggregate(reports []runtimeModels, now time.Time, pollSeconds int) []ModelH
 				state = ModelUnknown
 			}
 			h.Nodes[state]++
+			if m.Token != "" && !stale {
+				if h.tokens == nil {
+					h.tokens = map[string]int{}
+				}
+				h.tokens[m.Token]++
+			}
 			if modelSeverity[state] > modelSeverity[h.State] {
 				h.State = state
 			}
@@ -226,7 +245,21 @@ func (s *Service) modelHealth(ctx context.Context) ([]ModelHealth, *Error) {
 			reports = append(reports, runtimeModels{Instance: r.ID, Environment: r.Environment, Reported: r.LastSeen, PollSeconds: r.PollSeconds, Models: r.Models})
 		}
 	}
-	return aggregate(reports, now, 0), nil
+	out := aggregate(reports, now, 0)
+	checks := map[string]*ModelCheck{}
+	for i := range out {
+		env := out[i].Environment
+		c, seen := checks[env]
+		if !seen {
+			c = s.latestCheck(ctx, env)
+			checks[env] = c
+		}
+		if c != nil && out[i].tokens[c.Token] > 0 {
+			at := c.At
+			out[i].Checked, out[i].CheckedAt, out[i].CheckedNodes = true, &at, out[i].tokens[c.Token]
+		}
+	}
+	return out, nil
 }
 
 // visibleModels is the set of models the caller may see the health of, or
@@ -337,6 +370,7 @@ func (s *Service) EnvironmentModels(ctx context.Context, env string) ([]ModelHea
 }
 
 func (s *Service) modelHealthRoutes(api func(string, string, func(http.ResponseWriter, *http.Request) (int, any, *Error))) {
+	s.modelCheckRoutes(api)
 	api("GET /v1/models/{name}/health", PermRead, func(_ http.ResponseWriter, r *http.Request) (int, any, *Error) {
 		name := r.PathValue("name")
 		if !validID(name) {

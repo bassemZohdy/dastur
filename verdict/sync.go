@@ -39,6 +39,7 @@ type Fetched struct {
 	ETag      string
 	Hash      string // the hash the source announces, or empty
 	Signature string // the detached signature of Raw (ADR-018), or empty
+	Probe     string // the token of a check from Studio (X-Dastur-Probe), or empty
 }
 
 // ErrNoBundle means the source has no bundle yet.
@@ -102,9 +103,10 @@ func (s *HTTPSource) Fetch(ctx context.Context, etag string) (Fetched, error) {
 	}
 	defer resp.Body.Close()
 	telemetry.Annotate(req.Context(), attribute.Int("http.response.status_code", resp.StatusCode))
+	probe := resp.Header.Get(headerProbe)
 	switch resp.StatusCode {
 	case http.StatusNotModified:
-		return Fetched{Unchanged: true}, nil
+		return Fetched{Unchanged: true, Probe: probe}, nil
 	case http.StatusOK:
 		raw, err := io.ReadAll(io.LimitReader(resp.Body, s.MaxBytes+1))
 		if err != nil {
@@ -113,13 +115,13 @@ func (s *HTTPSource) Fetch(ctx context.Context, etag string) (Fetched, error) {
 		if int64(len(raw)) > s.MaxBytes {
 			return Fetched{}, &rejected{fmt.Errorf("the bundle is larger than the limit of %d bytes", s.MaxBytes)}
 		}
-		return Fetched{Raw: raw, ETag: resp.Header.Get("ETag"), Hash: resp.Header.Get("X-Bundle-Hash"), Signature: resp.Header.Get(sign.Header)}, nil
+		return Fetched{Raw: raw, ETag: resp.Header.Get("ETag"), Hash: resp.Header.Get("X-Bundle-Hash"), Signature: resp.Header.Get(sign.Header), Probe: probe}, nil
 	case http.StatusNotFound:
 		body, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
 		if strings.Contains(string(body), "ENDPOINT_DISABLED") {
 			return Fetched{}, errors.New("the bundle endpoint is switched off")
 		}
-		return Fetched{}, ErrNoBundle
+		return Fetched{Probe: probe}, ErrNoBundle
 	case http.StatusUnauthorized:
 		return Fetched{}, errors.New("the bundle endpoint refused the API key (401)")
 	}
@@ -215,6 +217,7 @@ func (r *Runtime) SyncOnce(ctx context.Context) (string, error) {
 
 func (r *Runtime) syncOnce(ctx context.Context, etag string) (string, error) {
 	f, err := r.source.Fetch(ctx, etag)
+	r.noteProbe(f.Probe) // never waits: a round runs in the background
 	var rej *rejected
 	switch {
 	case errors.Is(err, ErrNoBundle):
