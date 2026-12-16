@@ -1,6 +1,6 @@
 # ADR-045: Project name
 
-- Status: Proposed
+- Status: Accepted (decided by the owner on 2026-12-16; applied by FEAT-019)
 - Date: 2026-12-15
 - Decision ID: D41
 - Related: ADR-014, ADR-033, ADR-035, ADR-039
@@ -8,7 +8,7 @@
 
 ## Context
 
-The owner is revisiting the name "Policy Manager" from scratch before anything is published. This record prepares that decision. It decides nothing and renames nothing. Every figure below was measured on 2026-12-15 on the commit this record is part of.
+The owner is revisiting the name "Policy Manager" from scratch before anything is published. This record prepared that decision and was accepted on 2026-12-16 with the name **Dastur** (see Decision). The sections up to Recommendation are the analysis as it stood on 2026-12-15; their figures were measured on that date on the commit this record first appeared in. The checks made for Dastur on 2026-12-16 are in their own section. Accepting the record renames nothing by itself: the rename is applied by FEAT-019 on a branch.
 
 ### What the name must do
 
@@ -67,7 +67,7 @@ The cheapest moment for any rename is now. After the first publish the Go module
 
 ## Candidates
 
-Nine coined names, chosen to be short, pronounceable and not an existing well-known product. Real dictionary words that I tried first (polity, precept, tenet, gavel, ordinal, praetor, charta, tessera, canonic, mandato, provision, dictio) were rejected because npm, PyPI or GitHub already hold them with real projects. Names with a visible near-collision are marked.
+Nine coined names, chosen to be short, pronounceable and not an existing well-known product, followed by four names the owner suggested (Hukm, Krar, Qarar and Dastur). Real dictionary words that I tried first (polity, precept, tenet, gavel, ordinal, praetor, charta, tessera, canonic, mandato, provision, dictio) were rejected because npm, PyPI or GitHub already hold them with real projects. Names with a visible near-collision are marked.
 
 | Name | Rationale |
 |---|---|
@@ -83,6 +83,7 @@ Nine coined names, chosen to be short, pronounceable and not an existing well-kn
 | **Hukm** | Suggested by the owner (2026-12-15). Arabic *hukm*, a ruling or judgment; the same root means "command" or "law" in Hindi, Urdu, Persian, Turkish and Indonesian. Four letters, so a short CLI name, and it fits Verdict. Risks: English speakers may say it "hook-um"; in Islamic jurisprudence *hukm* is a ruling on what is allowed or forbidden, which some audiences will read first; "command" can sound authoritarian. The GitHub user and the Docker Hub user `hukm` already exist. |
 | **Krar** | Suggested by the owner (2026-12-15). Arabic *qarar* (قرار), a decision or resolution, written in the Latin letters the owner chose; the closest meaning to the product's output. Four letters, short CLI name. Risks: a *krar* is also an Ethiopian and Eritrean lyre, so searches mix both meanings; the spelling hides the Arabic *q*, so Arabic readers may not see the word; the GitHub user and the Docker Hub user `krar` already exist. |
 | **Qarar** | Suggested by the owner (2026-12-15). The correct Latin spelling of Arabic *qarar* (قرار), a decision or resolution; the same meaning as Krar without losing the Arabic *q*. Risks: the PyPI name `qarar` is taken by a decision-model library ("Arabic-first typed-decision models", version 1.0.2), which is the same field; the GitHub user and the Docker Hub user `qarar` exist; English readers may not know how to say the *q*. |
+| **Dastur** | Suggested by the owner (2026-12-15). Arabic *dustur* (دستور), written *dastur* in Persian and Urdu: a constitution, a body of rules or guidelines; in Persian and Urdu also a custom or a command. Five letters, easy to say in Arabic, Persian and Urdu, no religious sense, and it fits a product that holds and applies rules; "Dastur Verdict" reads well. Risks: Arabic readers hear "constitution" first, which is grander and more official than a versioned, changeable rule set; the name does not say "policy", so it is always written with a descriptor; the Persian and Urdu sense of "command" can suggest enforcement, which Verdict does not do (the caller enforces); `dastur.io` is a live time-tracking product (SANAM APP LLC); a French company holds the near-name Dastra in the software and compliance classes; an Indian engineering firm holds registered `dastur` marks including class 42 in India. In Uzbek, *dastur* means a program, so searches there return unrelated software. |
 
 ## Availability
 
@@ -102,6 +103,7 @@ All lookups were read-only and made on 2026-12-15 from one machine. Nothing was 
 | hukm | 404 free (`@hukm/cli` also 404) | 404 free | 84; `NoorBayan/Hukm` 16, `ahmedio3/HukmAi` 1, `hukmaram28/hukmaram28.github.io` 1 | **200 taken** / 308 (GitHub user `hukm` also exists) | taken (`ns1.namefind.com`) | taken (`ns1.rmrf.network`) | none (probably free, unconfirmed) |
 | krar | 404 free (`@krar/cli` also 404) | 404 free | 271 (mostly longer names that contain it); `MasiaVittorio/krarkulator` 6, `mpope9/krarup` 6, `slash-mnt/helm-krar` 3 | **200 taken** / 308 (GitHub user `krar` also exists) | taken (`ns50.domaincontrol.com`) | none (probably free, unconfirmed) | none (probably free, unconfirmed) |
 | qarar | 404 free (`@qarar/cli` also 404) | **200 taken** (a decision-model library, 1.0.2) | 168; `MrGolden1/Inja-qarar-nemigirad` 48, `abuwalid1998/QARAR` 1, `arahmanyasin099-ops/qarar` 1 | **200 taken** / 308 (GitHub user `qarar` also exists, created 2012) | taken (`ns2.sawsells.com`) | none (probably free, unconfirmed) | taken (`dns1.registrar-servers.com`) |
+| dastur (checked 2026-12-16, see the section below) | 404 free (`@dastur/cli` 404; no `@dastur` scope or user found) | 404 free | repository search shows only Uzbek-language repositories (*dastur* is "program" there); GitHub user `dastur` exists (one "hello-world" repository), `dastur-dev` is free | **user `dastur` exists** (no repositories) | resolves, but the connection was closed, so the content is unknown | **registered by the owner at Cloudflare on 2026-12-16** | **taken** (live time-tracking product) |
 
 How to read it:
 
@@ -111,6 +113,16 @@ How to read it:
 - DNS: `dig +short NS <name>.<tld>`. A nameserver answer means the domain is registered. "none" means probably free but unconfirmed: a domain can be registered without nameservers, reserved, or on hold. A registrar check is still required before anyone relies on a domain.
 
 Not verified: GHCR (needs authentication), Maven Central group ownership (needs a domain), crates.io (not needed), the Homebrew formula namespace, other `.com` alternatives (`get<name>.com`, `<name>hq.com`), trademark registers (USPTO, EUIPO, WIPO), non-English meanings, and whether a name collides with a private or closed-source product. Search engines were not queried. The CLI binary names below were not checked for collisions on `PATH` of common distributions.
+
+## Dastur: checks of 2026-12-16
+
+Made after the owner named Dastur, from the owner's browser and from the session's search tools. Nothing was created or logged into.
+
+- **Domain.** `dastur.dev` was not registered at the start of the day (the `.dev` registry's RDAP answered 404). The owner then registered it at Cloudflare: RDAP shows registration on 2026-12-16 06:08 UTC, expiry 2027-12-16 and Cloudflare name servers. A cost comparison of registrars (Cloudflare, Porkbun, Spaceship, Dynadot, Namecheap, GoDaddy) put Cloudflare at about $8.20 for the first year and $12.20 a year to renew. `dastur.io` is taken by a live time-tracking product. `dastur.com` resolves but the connection was closed, so its content is unknown. `dastor.dev` (a spelling slip in the request) is not registered and is not used.
+- **Registries and handles.** npm and PyPI names `dastur`, `dastur-cli`, `dastur-core`, `dastur-studio` and `dastur-policy-engine` are free (404); no npm scope or user `dastur` was found. On GitHub the user `dastur` exists with one "hello-world" repository; the organisation name `dastur-dev` is free (404), as are `dasturdev` and `getdastur`. On Docker Hub the user `dastur` exists with no repositories, so images are published to GHCR under the GitHub organisation instead.
+- **Trademark search, WIPO Global Brand Database, brand name containing "dastur", 18 records.** Almost all are Indian national marks in food, clothing, restaurants and similar. Relevant for software: M.N. Dastur & Company (India) holds registered `dastur` and `D DASTUR` marks, including class 42 (registered 2012 and 2015) and classes 35, 36 and 37. No record was found in the UAE or Saudi Arabia, but whether those registers are among the database's sources was not confirmed. A search for the near-name "dastra" found a registered French mark and an international registration (in force since 2025-09-30) held by the French company Dastra, in classes 42 and 45, designating the EU, the UK, Switzerland and others; the list shown did not include the UAE, Saudi Arabia or the United States.
+- **Web.** No policy engine, rules engine or Gulf software company named Dastur turned up; the policy-engine results were category pages of other products.
+- **Not verified.** The UAE and Saudi trademark registers directly, trademarks for variants such as "Dastur Studio", the content of `dastur.com`, a GHCR or Maven Central claim, and any private or closed product. This is not a trademark clearance; it has to be done, for the UAE, Saudi Arabia and the markets served, before the first publish.
 
 ## Recommendation
 
@@ -144,22 +156,41 @@ Steps 2, 4, 5, 6 and 8 are mechanical (`git grep -l` plus `sed`, with a compile 
 
 ## Decision
 
-Not decided. The owner chooses between keeping the name (A), moving only the owner-specific parts (C) or renaming (B) and, for B, the name, the CLI binary and the prefix.
+Decided by the owner on 2026-12-16: **option B, rename to Dastur.** Dastur was suggested by the owner and was not one of the three recommended names; the recommendation above stays as the analysis of 2026-12-15.
+
+| Point | Decision |
+|---|---|
+| Product name | **Dastur** (Arabic دستور). In prose "Dastur", in identifiers `dastur`. It is always written with a descriptor where the reader may not know it ("Dastur, a policy platform"), because the name does not say "policy". A single policy stays "a policy"; Dastur names the platform, not one rule set. |
+| Component names | Unchanged in prose: Studio, Verdict, Core and Registry (ADR-014), read as Dastur Studio, Dastur Verdict and so on. |
+| Go module path | `github.com/dastur-dev/dastur`. The GitHub organisation `dastur-dev` has to exist and hold the repository before the first publish; the owner creates it. |
+| Environment prefix | `DASTUR_` replaces `PM_`; `PM_` is not kept as a fallback because nothing is published. |
+| CLI binary | `dastur` replaces `pm`, with no alias. |
+| Domain | `dastur.dev`, registered by the owner at Cloudflare on 2026-12-16. |
+| CRD group | `dastur.dev` replaces `policymanager.bassem.dev`. |
+| Java package and Maven group | `dev.dastur`; Maven Central needs a proof of control of `dastur.dev`, which the owner can give through a DNS record. |
+| Artifact names | The `policy-manager-` prefix of ADR-014 becomes `dastur-` (for example `dastur-verdict`, `dastur-studio`). Images go to GHCR under the GitHub organisation (the Docker Hub user `dastur` is taken). The Python and TypeScript SDKs are published as `dastur`. |
 
 ## Consequences
 
-- Until this record is accepted, nothing is published and no artifact name is final; FEAT-014.5 stays blocked.
-- Once accepted, ADR-014's `policy-manager-` prefix is superseded for artifact names; its short component names (Studio, Verdict, Core, Registry) stay unless the owner says otherwise.
+- Nothing is published yet, so the rename is paid once and now. It is applied by FEAT-019 on a branch, following the rename plan above; FEAT-014.5 (the TypeScript SDK name) is part of the same change.
+- ADR-014's `policy-manager-` prefix is superseded for artifact names by this record; its short component names stay. ADR-014 and the other accepted records keep the old name in their text and carry a note pointing here.
+- The name is not cleared as a trademark. Before the first publish the owner has to run the UAE and Saudi register searches (software classes 9 and 42, and the compliance class 45) and look again at Dastra (France, EU) and M.N. Dastur & Company (India, class 42). If either blocks use in a market the product is sold in, the name can still be changed at the cost listed above, but not after the first publish of the Go module, the Maven group and the CRD group.
+- `dastur.io` belongs to another product in an unrelated field (time tracking). Documentation and the README must always use `dastur.dev`, so that the two are not mixed up.
+- The GitHub user `dastur` and the Docker Hub user `dastur` belong to others; the project uses the organisation `dastur-dev` and GHCR.
 
 ## Alternatives considered
 
 The options above. Descriptive, domain-specific names such as "policy-platform" were not proposed: they are generic and would repeat the problem of the current name.
 
-## The owner has to confirm
+## The owner's confirmations
 
-1. Keep (A), move only the owner-specific parts (C), or rename (B)?
-2. If renaming: which name, from the recommended three or another.
-3. The CLI binary: `pm` stays, or a new short name (for example the first letters of the new name). Not checked for collisions.
-4. The env prefix: `PM_` stays, or follows the name.
-5. The domain and the GitHub owner that the CRD group, the Maven group and the Go module path will use.
-6. Confirm the registrar and trademark checks before the first publish.
+Answered by the owner on 2026-12-16:
+
+1. Keep (A), move only the owner-specific parts (C), or rename (B): **rename (B)**.
+2. Which name: **Dastur**.
+3. The CLI binary: **`dastur`**. It was not checked for collisions on the `PATH` of common distributions.
+4. The env prefix: **`DASTUR_`**.
+5. The domain and the GitHub owner: the domain **`dastur.dev`** (registered) and the GitHub organisation **`dastur-dev`**, which the Go module path, the CRD group and the Maven group follow.
+6. The registrar check is done (the domain is registered). The trademark checks are not and stay required before the first publish.
+
+Still the owner's to do: create the GitHub organisation `dastur-dev` and move the repository into it, add the DNS record Maven Central asks for when the Java SDK is first published, and run the trademark searches.

@@ -79,7 +79,8 @@
   - Done when: `go test ./cli/... ./studio-api/...` passes and docs/import-export.md describes the supported subset
   - Links: Ref: docs/adr/044-policy-importers.md · Lane: portability
   - State: next: decompose
-- [ ] **FEAT-019** · P1 · low · Decide the project name before anything is published (ADR-045 proposes candidates; the owner picks)
-  - Done when: `grep -c "^- Status: Proposed" docs/adr/045-project-name.md` prints 1
-  - Links: Ref: tier=cheap; files=docs/adr/045-project-name.md,docs/adr/014-component-names.md · Lane: release
+- [ ] **FEAT-019** · P1 · mid · Apply the project name Dastur before anything is published (decided in ADR-045 on 2026-12-16): module path, DASTUR_ prefix, dastur command, CRD and Maven groups, artifact names, SDK names, prose
+  - Done when: `bash .todo/check.sh` passes and `grep -rIlE "policy-manager|policymanager|dev[.]bassem|bassem[.]dev" . --exclude-dir=.git --exclude-dir=adr --exclude=CHANGELOG.md` prints nothing
+  - Links: Ref: tier=mid; files=docs/adr/045-project-name.md,go.mod,cli/cmd,deploy,sdk · Lane: release
+  - State: in progress: branch rename-dastur, not yet merged; needs the GitHub organisation dastur-dev first
 

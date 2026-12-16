@@ -1,6 +1,6 @@
 # ADR-014: Component names
 
-- Status: Accepted
+- Status: Accepted (the `policy-manager-` artifact prefix is superseded by ADR-045 on 2026-12-16: published artifacts use `dastur-`; the short component names stay)
 - Date: 2026-12-09
 - Decision ID: D10
 - Related: ADR-002
