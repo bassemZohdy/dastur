@@ -1607,6 +1607,27 @@ paths:
         external is refused (`NOT_EXTERNAL`, 409). Studio must tell people
         apart (`studio.auth.mode` oidc), else 409. A model that already has
         the approval is returned as it is.
+
+        The body names the version the approver read, `{"version": N}`
+        (required, a positive integer; else 422). If the latest stored
+        version is another one, because the author stored a change after
+        the review, the approval is refused (`CONFLICT`, 409, the message
+        names the latest version) and nothing is stored. The check is made
+        in the same transaction as the write.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [version]
+              properties:
+                version:
+                  type: integer
+                  minimum: 1
+                  description: The version of the model that is being approved.
+            example: { version: 1 }
       responses:
         '200':
           description: The declaration with its approval.
@@ -1617,6 +1638,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/InvalidPolicy' }
   /v1/outcome-types:
     get:
       tags: [profiles]

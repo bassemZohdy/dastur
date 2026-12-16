@@ -288,15 +288,15 @@ func TestExternalModelIsApprovedByAnotherPerson(t *testing.T) {
 		}
 
 		// Whoever stored the version cannot approve it, even with the role.
-		if s, m, _, _ := dana.do("POST", "/v1/models/scripted-classifier/approve-external", nil); s != 403 {
+		if s, m, _, _ := dana.do("POST", "/v1/models/scripted-classifier/approve-external", approveVersion(1)); s != 403 {
 			t.Errorf("an author without the role: %d %v", s, m)
 		}
-		if s, m, _, _ := rae.do("POST", "/v1/models/nothing-here/approve-external", nil); s != 404 {
+		if s, m, _, _ := rae.do("POST", "/v1/models/nothing-here/approve-external", approveVersion(1)); s != 404 {
 			t.Errorf("an unknown model: %d %v", s, m)
 		}
 
 		// A different person who may review records both names, as a new version.
-		s, m, _, raw := rae.do("POST", "/v1/models/scripted-classifier/approve-external", nil)
+		s, m, _, raw := rae.do("POST", "/v1/models/scripted-classifier/approve-external", approveVersion(1))
 		a, _ := m["externalApproval"].(map[string]any)
 		if s != 200 || m["version"] != float64(2) || a["requestedBy"] != "dana" || a["approvedBy"] != "rae" {
 			t.Fatalf("approve: %d %s", s, raw)
@@ -306,7 +306,7 @@ func TestExternalModelIsApprovedByAnotherPerson(t *testing.T) {
 			t.Errorf("after the approval: %d", s)
 		}
 		// Asking again changes nothing.
-		if s, m, _, _ := sam.do("POST", "/v1/models/scripted-classifier/approve-external", nil); s != 200 || m["version"] != float64(2) {
+		if s, m, _, _ := sam.do("POST", "/v1/models/scripted-classifier/approve-external", approveVersion(2)); s != 200 || m["version"] != float64(2) {
 			t.Errorf("again: %d %v", s, m)
 		}
 		if s, m, _, _ := sam.do("GET", "/v1/audit", nil); s == 200 && !strings.Contains(fmt.Sprint(m), "model.approve-external") {
@@ -332,6 +332,42 @@ func TestExternalModelIsApprovedByAnotherPerson(t *testing.T) {
 	})
 }
 
+// approveVersion is the body of an approval: the version being approved.
+func approveVersion(v int) map[string]any { return map[string]any{"version": v} }
+
+// The approver names the version they read; a version stored since is refused
+// and nothing is stored.
+func TestApprovalNamesTheVersionBeingApproved(t *testing.T) {
+	eachStore(t, func(t *testing.T, store Store) {
+		dana, rae, _ := externalStudio(t, store)
+		external := func(m map[string]any) { m["locality"] = "external" }
+		// The author stores a changed version after the reviewer read version 1.
+		if s, m, _, raw := dana.do("PUT", "/v1/models/scripted-classifier", screenerModel(func(m map[string]any) { external(m); m["notes"] = "changed after review" })); s != 200 || m["version"] != float64(2) {
+			t.Fatalf("second version: %d %s", s, raw)
+		}
+		s, m, _, raw := rae.do("POST", "/v1/models/scripted-classifier/approve-external", approveVersion(1))
+		if s != 409 || code(m) != "CONFLICT" || !strings.Contains(string(raw), "2") {
+			t.Fatalf("stale version: %d %s", s, raw)
+		}
+		if _, m, _, _ := rae.do("GET", "/v1/models/scripted-classifier", nil); m["version"] != float64(2) || m["externalApproval"] != nil {
+			t.Errorf("nothing stored: %v", m)
+		}
+		// Missing body, missing version, a version that is not positive.
+		for _, body := range []any{nil, map[string]any{}, approveVersion(0), approveVersion(-1)} {
+			if s, m, _, raw := rae.do("POST", "/v1/models/scripted-classifier/approve-external", body); s != 422 || !strings.Contains(string(raw), "version") {
+				t.Errorf("body %v: %d %v %s", body, s, m, raw)
+			}
+		}
+		if _, m, _, _ := rae.do("GET", "/v1/models/scripted-classifier", nil); m["version"] != float64(2) {
+			t.Errorf("nothing stored: %v", m)
+		}
+		// The right version is approved.
+		if s, m, _, raw := rae.do("POST", "/v1/models/scripted-classifier/approve-external", approveVersion(2)); s != 200 || m["version"] != float64(3) || m["externalApproval"] == nil {
+			t.Errorf("the latest version: %d %s", s, raw)
+		}
+	})
+}
+
 func TestSelfApprovalAndInternalModels(t *testing.T) {
 	eachStore(t, func(t *testing.T, store Store) {
 		iss := authntest.New(oidcAudience)
@@ -342,13 +378,13 @@ func TestSelfApprovalAndInternalModels(t *testing.T) {
 		other := c.as(iss, "rae", "reviewer")
 		both.do("PUT", "/v1/models/ext", screenerModel(func(m map[string]any) { m["locality"] = "external" }))
 		both.do("PUT", "/v1/models/int", screenerModel(nil))
-		if s, m, _, _ := both.do("POST", "/v1/models/ext/approve-external", nil); s != 403 || code(m) != "SELF_APPROVAL" {
+		if s, m, _, _ := both.do("POST", "/v1/models/ext/approve-external", approveVersion(1)); s != 403 || code(m) != "SELF_APPROVAL" {
 			t.Errorf("self approval: %d %v", s, m)
 		}
-		if s, m, _, _ := other.do("POST", "/v1/models/int/approve-external", nil); s != 409 || code(m) != "NOT_EXTERNAL" {
+		if s, m, _, _ := other.do("POST", "/v1/models/int/approve-external", approveVersion(1)); s != 409 || code(m) != "NOT_EXTERNAL" {
 			t.Errorf("internal: %d %v", s, m)
 		}
-		if s, m, _, _ := other.do("POST", "/v1/models/ext/approve-external", nil); s != 200 {
+		if s, m, _, _ := other.do("POST", "/v1/models/ext/approve-external", approveVersion(1)); s != 200 {
 			t.Errorf("another person: %d %v", s, m)
 		}
 	})
@@ -357,7 +393,7 @@ func TestSelfApprovalAndInternalModels(t *testing.T) {
 func TestApprovedModelRoundTripsThroughExportAndImport(t *testing.T) {
 	eachStore(t, func(t *testing.T, store Store) {
 		dana, rae, _ := externalStudio(t, store)
-		rae.do("POST", "/v1/models/scripted-classifier/approve-external", nil)
+		rae.do("POST", "/v1/models/scripted-classifier/approve-external", approveVersion(1))
 		s, _, _, file := dana.do("GET", "/v1/export", nil)
 		if s != 200 || !strings.Contains(string(file), "approvedBy") {
 			t.Fatalf("export: %d %s", s, file)

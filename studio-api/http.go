@@ -980,7 +980,7 @@ func Handler(s *Service, o HandlerOptions) http.Handler {
 	})
 	// The approval of an external model: a second person with the review
 	// permission, who did not store the latest version.
-	api("POST /v1/models/{id}/approve-external", PermReview, func(_ http.ResponseWriter, r *http.Request) (int, any, *Error) {
+	api("POST /v1/models/{id}/approve-external", PermReview, func(w http.ResponseWriter, r *http.Request) (int, any, *Error) {
 		name := r.PathValue("id")
 		if !validID(name) {
 			return 0, nil, errf(CodeNotFound, "there is no model '%s'", name)
@@ -988,7 +988,16 @@ func Handler(s *Service, o HandlerOptions) http.Handler {
 		if !identityOf(r.Context()).CanEverywhere(PermReview) {
 			return 0, nil, errf(CodeForbidden, "this needs the permission '%s' without a namespace limit: a model is shared by every namespace", PermReview)
 		}
-		d, e := s.ApproveExternalModel(r.Context(), name)
+		var in struct {
+			Version int `json:"version"`
+		}
+		if e := decodeBody(w, r, o.MaxRequestBytes, true, &in); e != nil {
+			return 0, nil, e
+		}
+		if in.Version < 1 {
+			return 0, nil, errf(CodeInvalid, `the request body must be {"version": N}, the version of the model being approved, a positive integer`)
+		}
+		d, e := s.ApproveExternalModel(r.Context(), name, in.Version)
 		return 200, d, e
 	})
 	// Export and import of policies (TASK-031). An export is what the

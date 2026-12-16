@@ -321,8 +321,11 @@ const ActionModelApprove = "model.approve-external"
 // ApproveExternalModel records the approval of an external model by the
 // caller, as a new version: the person who stored the latest version asked
 // for it, the caller approves it, and they must be different people. A later
-// change to the declaration is a new version without the approval.
-func (s *Service) ApproveExternalModel(ctx context.Context, name string) (*model.Declaration, *Error) {
+// change to the declaration is a new version without the approval. The
+// approver names the version they read; if the latest stored version is
+// another (it changed since), the approval is refused with CONFLICT. The
+// check is in the same transaction as the write.
+func (s *Service) ApproveExternalModel(ctx context.Context, name string, version int) (*model.Declaration, *Error) {
 	var out *model.Declaration
 	err := s.Store.Update(ctx, func(tx Tx) error {
 		cur, err := tx.Model(name)
@@ -335,6 +338,9 @@ func (s *Service) ApproveExternalModel(ctx context.Context, name string) (*model
 		prev, err := model.Parse(cur)
 		if err != nil {
 			return fmt.Errorf("the stored model %s: %w", name, err)
+		}
+		if prev.Version != version {
+			return errf(CodeConflict, "the latest version of model '%s' is %d, not %d; read it and approve that version", name, prev.Version, version)
 		}
 		if prev.Locality != "external" {
 			return errf(CodeNotExternal, "model '%s' is internal; only an external model needs an approval", name)
