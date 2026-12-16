@@ -289,6 +289,11 @@
                       "description": "Serve the OpenID AuthZEN access evaluation API on this interface: POST /access/v1/evaluation, and POST /access/v1/evaluations when endpoints.batch is on (FR-8.14, ADR-029). Each request is evaluated by the policy that interfaces.http.authzen maps it to, and answered with a boolean. When false the routes do not exist.",
                       "type": "boolean",
                       "default": false
+                    },
+                    "admission": {
+                      "description": "Serve the Kubernetes validating admission webhook on this interface: POST /admission/v1/review (FEAT-011, ADR-042, spec/admission.md). The API server sends an AdmissionReview v1, the policy that interfaces.http.admission maps the resource to answers allowed or denied. Authentication is the listener's auth.mode: mtls is recommended, apiKey is the bearer token, jwt, or none (refused on a non-loopback address unless acknowledged). When false the route does not exist.",
+                      "type": "boolean",
+                      "default": false
                     }
                   }
                 },
@@ -372,6 +377,50 @@
                         },
                         "onEscalate": {
                           "description": "The answer when the policy asks for the decision to be escalated (ESCALATE): error, deny, or allow-with-warning. Empty: deny, the answer this adapter has always given.",
+                          "type": "string",
+                          "enum": ["", "error", "deny", "allow-with-warning"],
+                          "default": ""
+                        }
+                      }
+                    }
+                  }
+                },
+                "admission": {
+                  "description": "How the Kubernetes admission webhook maps a request to a policy. Used when adapters.admission is on.",
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "policy": {
+                      "description": "The default policy: it answers every resource that admission.policies does not name. Its input is the AdmissionRequest (spec/admission.md). Required when adapters.admission is on.",
+                      "type": "string",
+                      "pattern": "^([a-z][a-z0-9]*(-[a-z0-9]+)*)?$",
+                      "default": ""
+                    },
+                    "policies": {
+                      "description": "Policies by resource, as resource=policy entries separated by commas, for example deployments.apps=deploy-guard,pods=pod-guard,pods/exec=exec-guard. A key is a resource as kubectl names it (pods for the core group, deployments.apps for a named group) with no version, or resource/subresource. The order is resource/subresource, then resource, then admission.policy.",
+                      "type": "string",
+                      "pattern": "^\\s*([^=,\\s]+\\s*=\\s*[a-z][a-z0-9]*(-[a-z0-9]+)*\\s*(,\\s*[^=,\\s]+\\s*=\\s*[a-z][a-z0-9]*(-[a-z0-9]+)*\\s*)*)?$",
+                      "default": ""
+                    },
+                    "behavior": {
+                      "description": "What this adapter answers its caller. Each setting is empty (unset) or one of its values; a value set here wins over the one in the bundle (docs/adapter-behavior.md). No setting changes what a policy decides. Verdict logs the effective values at start.",
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "onShadowOnly": {
+                          "description": "The answer for a policy that has only a shadow version: allow (allowed; what it would have said is in the decision record), deny, or error. Empty: allow.",
+                          "type": "string",
+                          "enum": ["", "allow", "deny", "error"],
+                          "default": ""
+                        },
+                        "onIndeterminate": {
+                          "description": "The answer when the policy could not be evaluated (INDETERMINATE): error (an HTTP error, so the webhook's failurePolicy decides), deny, or allow-with-warning (allowed, with a warning). Empty: error.",
+                          "type": "string",
+                          "enum": ["", "error", "deny", "allow-with-warning"],
+                          "default": ""
+                        },
+                        "onEscalate": {
+                          "description": "The answer when the policy asks for the decision to be escalated (ESCALATE): error (an HTTP error, so the webhook's failurePolicy decides), deny, or allow-with-warning. Empty: error.",
                           "type": "string",
                           "enum": ["", "error", "deny", "allow-with-warning"],
                           "default": ""

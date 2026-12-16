@@ -17,7 +17,7 @@ An adapter maps a decision onto the protocol of its caller: AuthZEN answers a bo
 
 Each setting is resolved on its own, and the first layer that sets it wins:
 
-1. Platform configuration: `verdict.interfaces.http.authzen.behavior.*`, `verdict.interfaces.http.guardrail.behavior.*` and `verdict.interfaces.grpc.extAuthz.behavior.*` (see [configuration.md](configuration.md)). Empty means unset.
+1. Platform configuration: `verdict.interfaces.http.authzen.behavior.*`, `verdict.interfaces.http.guardrail.behavior.*`, `verdict.interfaces.http.admission.behavior.*` and `verdict.interfaces.grpc.extAuthz.behavior.*` (see [configuration.md](configuration.md)). Empty means unset.
 2. The bundle, set in Studio with the policy or namespace (FEAT-017.2, not built yet).
 3. The default of the adapter.
 

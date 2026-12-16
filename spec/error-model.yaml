@@ -48,6 +48,16 @@ errors:
     scope: interface
     http: 504
     grpc: DEADLINE_EXCEEDED
+  - code: INDETERMINATE
+    situation: The policy could not be evaluated, and an adapter whose protocol has no answer for that returns an error instead of a decision (the admission adapter, onIndeterminate error)
+    scope: interface
+    http: 500
+    grpc: INTERNAL
+  - code: ESCALATE
+    situation: The policy asks for the decision to be escalated, and an adapter whose protocol has no answer for that returns an error instead of a decision (the admission adapter, onEscalate error)
+    scope: interface
+    http: 500
+    grpc: INTERNAL
   - code: INTERNAL
     situation: An unexpected failure. The response carries no detail; the log does
     scope: decision

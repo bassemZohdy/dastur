@@ -100,12 +100,17 @@ func ResolveOver(def AdapterBehavior, platform, bundle *AdapterBehavior) Adapter
 // under prefix.behavior and resolves it over the adapter's default. The
 // bundle layer is not built yet (FEAT-017.2).
 func (r *Runtime) behaviorOf(prefix string) AdapterBehavior {
+	return r.behaviorOver(YesNoDefaults, prefix)
+}
+
+// behaviorOver is behaviorOf with the default of one adapter.
+func (r *Runtime) behaviorOver(def AdapterBehavior, prefix string) AdapterBehavior {
 	p := &AdapterBehavior{
 		OnShadowOnly:    r.cfg.String(prefix + ".behavior.onShadowOnly"),
 		OnIndeterminate: r.cfg.String(prefix + ".behavior.onIndeterminate"),
 		OnEscalate:      r.cfg.String(prefix + ".behavior.onEscalate"),
 	}
-	return ResolveOver(YesNoDefaults, p, nil)
+	return ResolveOver(def, p, nil)
 }
 
 // logBehavior says at start what each enabled yes/no adapter answers.
