@@ -401,3 +401,59 @@ func TestAdapterBehaviorRefusesUnknownValue(t *testing.T) {
 		t.Error("allow is not an answer for ESCALATE")
 	}
 }
+
+// FEAT-017.2: the adapters member of the policy that answers is the bundle
+// layer of each existing adapter, and platform configuration wins over it.
+func TestAdapterBehaviorFromBundle(t *testing.T) {
+	const key = "behavior-key-0123456789abcdef"
+	for _, tc := range []struct {
+		name     string
+		platform []string
+		want     answerKind
+	}{
+		{"the bundle layer applies", nil, said},
+		{"platform configuration wins", []string{"DENY"}, refuse},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			env := []string{"DASTUR_VERDICT_INTERFACES_HTTP_ENABLED=true", "DASTUR_VERDICT_INTERFACES_GRPC_ENABLED=true",
+				"DASTUR_VERDICT_INTERFACES_HTTP_ADAPTERS_AUTHZEN=true", "DASTUR_VERDICT_INTERFACES_HTTP_ADAPTERS_GUARDRAIL=true", "DASTUR_VERDICT_INTERFACES_GRPC_ADAPTERS_EXT_AUTHZ=true",
+				"DASTUR_VERDICT_INTERFACES_HTTP_AUTHZEN_POLICIES=indet=indeterminate",
+				"DASTUR_VERDICT_INTERFACES_HTTP_GUARDRAIL_POLICIES=indet=indeterminate",
+				"DASTUR_VERDICT_INTERFACES_HTTP_AUTH_MODE=apiKey", "DASTUR_VERDICT_INTERFACES_HTTP_AUTH_API_KEY=" + key,
+				"DASTUR_VERDICT_INTERFACES_GRPC_AUTH_MODE=apiKey", "DASTUR_VERDICT_INTERFACES_GRPC_AUTH_API_KEY=" + key}
+			for _, v := range tc.platform {
+				for _, p := range []string{"HTTP_AUTHZEN", "HTTP_GUARDRAIL", "GRPC_EXT_AUTHZ"} {
+					env = append(env, "DASTUR_VERDICT_INTERFACES_"+p+"_BEHAVIOR_ON_INDETERMINATE="+strings.ToLower(v))
+				}
+			}
+			rt, src, _ := start(t, env...)
+			doc := behaviorPolicy(t, "indeterminate", "enforce", "error")
+			warn := map[string]any{"onIndeterminate": "allow-with-warning"}
+			doc["adapters"] = map[string]any{"authzen": warn, "guardrail": warn, "extAuthz": warn}
+			src.Set(buildBundle(t, doc))
+			rt.SyncOnce(context.Background())
+
+			s, m, _ := httpDo(t, "POST", "http://"+rt.Addr(InterfaceHTTP)+authzenEvaluation, key, map[string]any{"subject": map[string]any{"type": "user", "id": "a"}, "resource": map[string]any{"type": "indet", "id": "1"}, "action": map[string]any{"name": "read"}})
+			if got := map[bool]answerKind{true: said, false: refuse}[s == 200 && m["decision"] == true]; got != tc.want {
+				t.Errorf("authzen: %s, want %s: %v", got, tc.want, m)
+			}
+			s, m, _ = httpDo(t, "POST", "http://"+rt.Addr(InterfaceHTTP)+guardrailCheck, key, map[string]any{"stage": "indet"})
+			if got := map[bool]answerKind{true: said, false: refuse}[s == 200 && m["action"] == "allow"]; got != tc.want {
+				t.Errorf("guardrail: %s, want %s: %v", got, tc.want, m)
+			}
+			conn, err := grpc.NewClient(rt.Addr(InterfaceGRPC), grpc.WithTransportCredentials(insecure.NewCredentials()))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer conn.Close()
+			ctx := metadata.AppendToOutgoingContext(context.Background(), "authorization", "Bearer "+key)
+			resp, err := authv3.NewAuthorizationClient(conn).Check(ctx, checkRequest("GET", "/x", nil, map[string]string{"policy": "indeterminate"}))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := map[bool]answerKind{true: said, false: refuse}[resp.GetOkResponse() != nil]; got != tc.want {
+				t.Errorf("ext_authz: %s, want %s: %v", got, tc.want, resp)
+			}
+		})
+	}
+}

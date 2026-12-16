@@ -497,6 +497,44 @@ function Fallbacks({ doc, update, issues }: { doc: Doc; update: Update; issues: 
   );
 }
 
+// What each adapter answers its caller where its protocol cannot express the
+// decision. Stored in the policy, so it is reviewed and signed with it; the
+// platform configuration of a Verdict can still override it.
+const ADAPTERS: { name: string; label: string }[] = [
+  { name: 'authzen', label: 'AuthZEN' },
+  { name: 'guardrail', label: 'Guardrail webhook' },
+  { name: 'extAuthz', label: 'Envoy ext_authz' },
+  { name: 'admission', label: 'Kubernetes admission' },
+  { name: 'opa', label: 'OPA-style endpoint' },
+];
+const ADAPTER_SETTINGS: { key: string; label: string; values: string[] }[] = [
+  { key: 'onShadowOnly', label: 'Only a shadow version', values: ['allow', 'deny', 'error'] },
+  { key: 'onIndeterminate', label: 'INDETERMINATE', values: ['error', 'deny', 'allow-with-warning'] },
+  { key: 'onEscalate', label: 'ESCALATE', values: ['error', 'deny', 'allow-with-warning'] },
+  { key: 'resultShape', label: 'Shape of the answer', values: ['value', 'boolean'] },
+];
+
+function Adapters({ doc, update, issues }: { doc: Doc; update: Update; issues: Issue[] }) {
+  const set = (adapter: string, key: string, v: string) => update(d => {
+    const all: Doc = isObject(d.adapters) ? d.adapters : {};
+    const one: Doc = isObject(all[adapter]) ? all[adapter] : {};
+    if (v) one[key] = v; else delete one[key];
+    if (Object.keys(one).length) all[adapter] = one; else delete all[adapter];
+    if (Object.keys(all).length) d.adapters = all; else delete d.adapters;
+  });
+  return (
+    <Section title="Answers to callers" issues={issues}
+      description="What each adapter says where its protocol has no answer for the decision. Not set: the namespace default, then the adapter default. They never change what the policy decides, and a Verdict's own configuration overrides them.">
+      <div class="grid">
+        {ADAPTERS.flatMap(a => ADAPTER_SETTINGS.filter(s => s.key !== 'resultShape' || a.name === 'opa').map(s => (
+          <SelectField key={a.name + s.key} label={`${a.label}: ${s.label}`} value={doc.adapters?.[a.name]?.[s.key] ?? ''} onChange={v => set(a.name, s.key, v)}
+            options={[{ value: '', label: 'Not set' }, ...s.values.map(v => ({ value: v, label: v }))]} />
+        )))}
+      </div>
+    </Section>
+  );
+}
+
 export function PolicyForm({ doc, update, issues }: { doc: Doc; update: Update; issues: Issue[] }) {
   const under = (...prefixes: string[]) => issues.filter(i => prefixes.some(p => i.path === p || i.path.startsWith(p + '/')));
   const [shared, setShared] = useState<SharedOutcomeType[]>([]);
@@ -512,6 +550,7 @@ export function PolicyForm({ doc, update, issues }: { doc: Doc; update: Update; 
       <OutcomeType doc={doc} update={update} issues={under('/outcomeType')} shared={shared} />
       <Rules doc={doc} update={update} issues={under('/body')} policies={policies} />
       <Fallbacks doc={doc} update={update} issues={under('/default', '/onIndeterminate')} />
+      <Adapters doc={doc} update={update} issues={under('/adapters')} />
     </div>
   );
 }

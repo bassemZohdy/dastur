@@ -251,13 +251,13 @@ func (r *Runtime) Start(ctx context.Context) (err error) {
 		}
 	}()
 	r.log.Info("effective configuration", "config", r.cfg.Masked())
-	for _, a := range []struct{ on, name, prefix string }{
-		{"interfaces.http.adapters.authzen", InterfaceAuthZEN, "interfaces.http.authzen"},
-		{"interfaces.http.adapters.guardrail", InterfaceGuardrail, "interfaces.http.guardrail"},
-		{"interfaces.grpc.adapters.extAuthz", InterfaceExtAuthz, "interfaces.grpc.extAuthz"},
+	for _, a := range []struct{ on, name, key, prefix string }{
+		{"interfaces.http.adapters.authzen", InterfaceAuthZEN, "authzen", "interfaces.http.authzen"},
+		{"interfaces.http.adapters.guardrail", InterfaceGuardrail, "guardrail", "interfaces.http.guardrail"},
+		{"interfaces.grpc.adapters.extAuthz", InterfaceExtAuthz, "extAuthz", "interfaces.grpc.extAuthz"},
 	} {
 		if r.cfg.Bool(a.on) {
-			r.logBehavior(a.name, r.behaviorOf(a.prefix))
+			r.logBehavior(a.name, r.behaviorOf(a.key, a.prefix).effective())
 		}
 	}
 	if r.verifier != nil {

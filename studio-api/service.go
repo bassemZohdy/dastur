@@ -649,6 +649,13 @@ func (s *Service) publishChecked(ctx context.Context, tx Tx, id string, revision
 	if err != nil {
 		return nil, err
 	}
+	// The adapter defaults of the namespace are copied into the version, so
+	// what it carries is what was reviewed and signed (FEAT-017.2).
+	if merged, changed := s.withAdapterDefaults(draftDoc); changed {
+		if raw, err = setTopLevel(raw, "adapters", merged); err != nil {
+			return nil, err
+		}
+	}
 	// An agent leaf enforces only after a second person approved exactly
 	// this publish (FR-6.4, ADR-033). The version carries the record.
 	agentReview := compiledDraft.NeedsAgentReview()

@@ -178,3 +178,9 @@ cases:
 - file: child-indeterminate-outcome-not-in-enum.yaml
   layer: semantic
   reason: the outcome used for a child that cannot decide is of the policy outcome type (ADR-041)
+- file: adapter-setting-bad-value.yaml
+  layer: schema
+  reason: a setting of adapters is outside the closed set of its values
+- file: adapter-unknown-name.yaml
+  layer: schema
+  reason: adapters names an adapter that does not exist

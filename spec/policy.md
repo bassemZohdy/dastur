@@ -25,6 +25,7 @@ which Studio assigns on publish. Unknown fields are rejected.
 | `mode` | `enforce`, `shadow` or `advisory`. See [Modes](#modes). |
 | `namespace` | Optional. The namespace the policy belongs to (ADR-024). Fixed when the policy is created. It does not change a decision; Studio uses it for access and for the constraints of the namespace, which are checked with every validation (`UNKNOWN_NAMESPACE`, `NAMESPACE_CONSTRAINT`), and again for every policy that refers to a policy when that one is published or promoted. |
 | `log` | Optional. `redact` lists what the policy keeps out of the decision log; see "Decision log" below. |
+| `adapters` | Optional. What each adapter answers its caller where the protocol cannot express the decision; see [Adapter settings](#adapter-settings). |
 
 ## Semantic rules
 
@@ -546,6 +547,12 @@ every runtime that decides with the policy hides the same values.
 
 Redaction applies to the record handed to a decision sink, and to nothing
 else: the decision, and the output the caller receives, are never changed.
+
+## Adapter settings
+
+`adapters` maps an adapter name (`authzen`, `guardrail`, `extAuthz`, `admission`, `opa`) to `{ onShadowOnly?, onIndeterminate?, onEscalate?, resultShape? }`, the settings of docs/adapter-behavior.md with the same closed sets of values. An unknown adapter name, setting or value is a `SCHEMA` error. The member is part of the document, so it is versioned, reviewed, signed and part of the content hash of the bundle like the rest of the policy.
+
+It changes what an adapter says to its caller and nothing a policy decides: Core's evaluation does not read it. A namespace may hold defaults in the same shape (`namespaces[].adapters`); Studio copies the namespace default of each setting the policy leaves unset into the version when it is published. Verdict's platform configuration overrides the bundle (ADR-007 amendment).
 
 ## The language `cel@1`
 

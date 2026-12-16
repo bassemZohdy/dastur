@@ -23,12 +23,12 @@ const (
 )
 
 type authzen struct {
-	behavior AdapterBehavior
+	behavior adapterSetting
 	policy   string            // answers when the resource type is not listed
 	byType   map[string]string // resource type -> policy
 }
 
-func newAuthzen(policy, policies string, behavior AdapterBehavior) *authzen {
+func newAuthzen(policy, policies string, behavior adapterSetting) *authzen {
 	a := &authzen{policy: policy, byType: map[string]string{}, behavior: behavior}
 	for _, entry := range strings.Split(policies, ",") {
 		if k, v, ok := strings.Cut(entry, "="); ok {

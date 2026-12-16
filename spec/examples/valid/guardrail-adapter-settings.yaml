@@ -1,0 +1,22 @@
+# Adapter behavior stored with the policy (FEAT-017.2): what the guardrail
+# and ext_authz adapters answer when this policy cannot say yes or no.
+id: tool-call-limits
+scope: { kind: agent-tool }
+inputSchema:
+  type: object
+  required: [tool]
+  properties:
+    tool: { type: string }
+language: cel@1
+outcomeType: { kind: enum, values: [ALLOW, DENY], closed: DENY }
+body:
+  kind: rule
+  id: no-shell
+  when: input.tool == "shell"
+  then: { outcome: DENY, reason: The shell tool is not allowed }
+default: { outcome: ALLOW }
+onIndeterminate: escalate
+mode: enforce
+adapters:
+  guardrail: { onIndeterminate: deny, onEscalate: allow-with-warning }
+  extAuthz: { onShadowOnly: allow }

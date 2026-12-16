@@ -11,6 +11,10 @@ namespaces:
     description: Fees and limits
     constraints:
       modes: [enforce, shadow]
+    # Defaults for the adapters of its policies (FEAT-017.2); a policy's
+    # own adapters member wins, field by field.
+    adapters:
+      authzen: { onIndeterminate: deny }
   - id: support
     description: Agent-assisted replies
     constraints:

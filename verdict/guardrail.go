@@ -21,12 +21,12 @@ const (
 )
 
 type guardrail struct {
-	behavior AdapterBehavior
+	behavior adapterSetting
 	policy   string            // answers when the stage is not listed
 	byStage  map[string]string // stage -> policy
 }
 
-func newGuardrail(policy, policies string, behavior AdapterBehavior) *guardrail {
+func newGuardrail(policy, policies string, behavior adapterSetting) *guardrail {
 	g := &guardrail{policy: policy, byStage: map[string]string{}, behavior: behavior}
 	for _, entry := range strings.Split(policies, ",") {
 		if k, v, ok := strings.Cut(entry, "="); ok {
