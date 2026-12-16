@@ -6,6 +6,7 @@
 #   image: dastur/verdict:latest   the Verdict image you run
 #   __CA_BUNDLE__                  base64 of the CA that signed the serving
 #                                  certificate (ca.crt of the verdict-tls secret)
+#   __TRUSTED_KEYS__               the public key of Studio's bundle signing key
 #   the sync URL and key           where Verdict gets its bundle (Studio)
 # and create the secret verdict-tls (tls.crt, tls.key, ca.crt) and the secret
 # verdict-sync (api-key) in the namespace verdict-system.
@@ -37,12 +38,17 @@ spec:
         - name: verdict
           image: dastur/verdict:latest
           env:
-            # The bundle: from Studio, polled every 10 s.
+            # The bundle: from Studio, polled every 10 s. Use an https URL that
+            # Studio's certificate authority can verify outside a test cluster.
             - { name: DASTUR_VERDICT_SYNC_URL, value: "http://studio.policies.svc:8081/v1/bundles/latest" }
             - name: DASTUR_VERDICT_SYNC_API_KEY
               valueFrom: { secretKeyRef: { name: verdict-sync, key: api-key } }
-            - { name: DASTUR_VERDICT_SYNC_ALLOW_UNSIGNED, value: "true" }  # set trustedKeys in production
-            # The listener: TLS, and only the API server (a client certificate from the CA) may call.
+            # Bundles must be signed: put the public key of Studio's signing key here. Left as it is,
+            # Verdict refuses to start, which is the safe way to forget it.
+            - { name: DASTUR_VERDICT_SYNC_TRUSTED_KEYS, value: "__TRUSTED_KEYS__" }
+            # The listener: TLS, and only the API server (a client certificate from the client CA) may call.
+            # Use a client CA that signs nothing but the API server's admission client certificate:
+            # any certificate this CA signs may call the webhook. The test cluster reuses one CA.
             - { name: DASTUR_VERDICT_INTERFACES_HTTP_LISTEN, value: "0.0.0.0:8443" }
             - { name: DASTUR_VERDICT_INTERFACES_HTTP_TLS_ENABLED, value: "true" }
             - { name: DASTUR_VERDICT_INTERFACES_HTTP_TLS_CERT_FILE, value: /tls/tls.crt }

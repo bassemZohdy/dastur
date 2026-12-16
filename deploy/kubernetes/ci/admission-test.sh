@@ -173,6 +173,7 @@ ca_bundle=$(base64 <"$work/ca.crt" | tr -d '\n')
 sed -e "s#image: dastur/verdict:latest#image: $VERDICT_IMAGE#" \
     -e "s#__CA_BUNDLE__#$ca_bundle#" \
     -e "s#^  replicas: 2#  replicas: 1#" \
+    -e 's#^\( *\)- { name: DASTUR_VERDICT_SYNC_TRUSTED_KEYS.*#\1- { name: DASTUR_VERDICT_SYNC_ALLOW_UNSIGNED, value: "true" }  \# the CI Studio does not sign#' \
     deploy/kubernetes/admission-webhook.yaml | $K apply -f -
 if [ "$AUTH" = bearer ]; then
   $VS set env deploy/verdict DASTUR_VERDICT_INTERFACES_HTTP_AUTH_MODE=apiKey \
