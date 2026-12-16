@@ -16,14 +16,14 @@ export function Field(props: { label: string; hint?: string; children: (id: stri
 
 export function TextField(props: {
   label: string; value: string; onChange: (v: string) => void; hint?: string; placeholder?: string;
-  readOnly?: boolean; code?: boolean; multiline?: boolean; wide?: boolean;
+  readOnly?: boolean; code?: boolean; multiline?: boolean; wide?: boolean; list?: string;
 }) {
   return (
     <Field label={props.label} hint={props.hint} wide={props.wide}>
       {id => props.multiline
         ? <textarea id={id} class={props.code ? 'code' : ''} rows={Math.min(8, Math.max(2, props.value.split('\n').length))} value={props.value}
             placeholder={props.placeholder} spellcheck={!props.code} onInput={e => props.onChange((e.target as HTMLTextAreaElement).value)} />
-        : <input id={id} type="text" class={props.code ? 'code' : ''} value={props.value} placeholder={props.placeholder} readOnly={props.readOnly}
+        : <input id={id} type="text" class={props.code ? 'code' : ''} value={props.value} placeholder={props.placeholder} readOnly={props.readOnly} list={props.list}
             spellcheck={!props.code} onInput={e => props.onChange((e.target as HTMLInputElement).value)} />}
     </Field>
   );
