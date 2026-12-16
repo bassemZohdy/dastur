@@ -258,6 +258,9 @@ func (p *Policy) askLeaf(n *node, in evalInput) result {
 	if e, params, ok := evaluator.StandInFor(parent, n.id); ok {
 		ev, req.Params, standIn = e, params, true
 	}
+	if l.disabled && !standIn {
+		return ind(CauseEvaluatorUnavailable, "model %s is disabled", l.name)
+	}
 	if ev == nil {
 		return ind(CauseEvaluatorUnavailable, "evaluator %s is not available here", l.name)
 	}

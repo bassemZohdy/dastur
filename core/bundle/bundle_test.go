@@ -289,3 +289,53 @@ func TestModelsAreSigned(t *testing.T) {
 		}
 	}
 }
+
+// The bundle's declarations are what its policies are compiled against
+// (FEAT-021.5): a label that is no question of the model refuses the bundle.
+func TestBundleCompilesPoliciesAgainstItsModels(t *testing.T) {
+	policy := func(label string) map[string]any {
+		doc, err := core.ParseDocument("p.yaml", []byte(`
+id: fraud-check
+version: 1
+scope: {kind: agent-action}
+inputSchema: {type: object}
+language: cel@1
+outcomeType: {kind: enum, values: [ALLOW, DENY], closed: DENY, open: ALLOW}
+body:
+  kind: ruleSet
+  combinator: first-match
+  rules:
+    - kind: evaluator
+      id: fraud
+      evaluator: fraud-signal
+      type: classifier
+      timeout: 800ms
+      classify:
+        text: message.text
+        labels:
+          - {label: `+label+`, atLeast: 0.8, then: {outcome: DENY, reason: Fraud}}
+default: {outcome: ALLOW}
+onIndeterminate: fail-closed
+mode: enforce
+`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return doc
+	}
+	models := []map[string]any{declaration(t, "fraud-signal.yaml")}
+	good, _, err := BuildFull("default", 1, []map[string]any{policy("channel:web")}, models)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Load(good, cel, LoadOptions{}); err != nil {
+		t.Fatalf("a label of the model: %v", err)
+	}
+	bad, _, err := BuildFull("default", 1, []map[string]any{policy("channel:post")}, models)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Load(bad, cel, LoadOptions{}); err == nil || !strings.Contains(err.Error(), "is not a question of model fraud-signal") {
+		t.Fatalf("a label that is not a question: %v", err)
+	}
+}

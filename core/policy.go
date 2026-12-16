@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/bassemZohdy/dastur/core/model"
 	"math"
 	"sort"
 	"strings"
@@ -86,6 +87,14 @@ type Options struct {
 	// NeedsAgentReview. Set where such a policy is written and waits for
 	// its review; a runtime leaves it unset and refuses the policy.
 	AgentReviewPending bool
+	// Models are the declarations of the models that leaves name, by name
+	// (FEAT-021.5; the bundle carries them). A leaf whose evaluator is
+	// declared is checked against it: the type for its kind, the classify
+	// labels against its questions, the approval of an external model. A
+	// disabled model is not asked and resolves through onUnavailable. An
+	// evaluator without a declaration is unchanged; a declaration that no
+	// leaf uses is no error.
+	Models map[string]*model.Declaration
 }
 
 // MaxEvaluatorTimeout is the longest timeout a leaf may ask for.
@@ -235,6 +244,7 @@ type leafEval struct {
 	failures int                // consecutive failures that open the circuit
 	cooldown time.Duration      // how long it stays open
 	unavail  *unavailable       // nil: the leaf is INDETERMINATE when it does not answer
+	disabled bool               // its model is declared disabled: it is not asked
 
 	mu        sync.Mutex
 	failed    int
@@ -657,6 +667,11 @@ func Compile(doc map[string]any, engines engine.Resolver, opts Options) (*Policy
 				agents = append(agents, n.id)
 			}
 			l.compileUnavailable(raw, path, p, opts, fail)
+			var asked []string
+			if l.classify != nil {
+				asked = l.classify.labels
+			}
+			l.applyModel(opts, path+"/evaluator", asked, fail)
 			if opts.Evaluators != nil {
 				ev, ok := opts.Evaluators.Evaluator(l.name)
 				switch {
@@ -675,6 +690,11 @@ func Compile(doc map[string]any, engines engine.Resolver, opts Options) (*Policy
 			}
 			n.leaf = l
 			p.leaves = append(p.leaves, Leaf{Node: n.id, Evaluator: l.name, Type: l.typ})
+			// The fallback of onUnavailable is asked when the evaluator
+			// does not answer, so it is a leaf of the policy too.
+			if l.unavail != nil && l.unavail.fallback != nil {
+				p.leaves = append(p.leaves, Leaf{Node: n.id, Evaluator: l.unavail.fallback.name, Type: l.typ})
+			}
 			return n
 		}
 		if raw["kind"] == "table" {

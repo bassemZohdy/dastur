@@ -413,7 +413,17 @@ func Load(raw []byte, engines engine.Resolver, opts LoadOptions) (*Loaded, error
 		}
 		l.models = append(l.models, d)
 	}
-	linker := &core.Linker{Engines: engines, Options: opts.Compile, Lookup: func(id string) (map[string]any, error) { return answering[id], nil }}
+	// The declarations travel in the bundle, so what the policies are
+	// checked against is what the bundle holds, whatever the caller set.
+	compile := opts.Compile
+	compile.Models = nil
+	if len(l.models) > 0 {
+		compile.Models = make(map[string]*model.Declaration, len(l.models))
+		for _, d := range l.models {
+			compile.Models[d.Name] = d
+		}
+	}
+	linker := &core.Linker{Engines: engines, Options: compile, Lookup: func(id string) (map[string]any, error) { return answering[id], nil }}
 	var problems []string
 	for _, e := range entries {
 		p, issues := linker.Compile(e.doc)
