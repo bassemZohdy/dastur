@@ -5,7 +5,8 @@ export interface Validation { valid: boolean; issues: Issue[] }
 export type Doc = Record<string, any>;
 export interface Draft { id: string; revision: number; basedOnVersion?: number; document: Doc; updatedAt?: string; validation: Validation }
 export interface PolicySummary { id: string; namespace?: string; description?: string; owner?: string; scopeKind?: string; latestVersion?: number; hasDraft: boolean; retired?: boolean; draftValid?: boolean; updatedAt?: string; deployed?: { environment: string; version: number; mode: string; answering?: number }[] }
-export interface VersionSummary { id: string; version: number; publishedAt: string; bundle: string; mode: string }
+export interface ModelWarning { model: string; state: string; nodes?: Record<string, number> }
+export interface VersionSummary { id: string; version: number; publishedAt: string; bundle: string; mode: string; modelWarnings?: ModelWarning[] }
 export interface Version extends VersionSummary { document: Doc }
 export interface Profile { id: string; name: string; description: string; builtIn: boolean; template: Doc; authorMustSet?: { field: string; hint: string; example: unknown }[] }
 // A node that refers to another policy also carries that policy's own trace.
@@ -101,7 +102,7 @@ export interface ModelDeclaration {
   disabled?: boolean; externalApproval?: { requestedBy: string; approvedBy: string; review?: string }; notes?: string;
 }
 export type ModelState = 'healthy' | 'degraded' | 'unreachable' | 'unbound' | 'unknown' | 'drifted';
-export interface ModelHealth { name: string; environment: string; state: ModelState; nodes: Record<string, number>; drifted?: string[]; reported: string }
+export interface ModelHealth { name: string; environment: string; state: ModelState; nodes: Record<string, number>; drifted?: string[]; reported: string; checked?: boolean; checkedAt?: string; checkedNodes?: number }
 
 export class ApiError extends Error {
   constructor(public status: number, public code: string, message: string, public details?: { issues?: Issue[] }) {
@@ -233,7 +234,7 @@ export const api = {
   retire: (id: string) => call<PolicySummary>('POST', `/v1/policies/${id}/retire`),
   unretire: (id: string) => call<PolicySummary>('POST', `/v1/policies/${id}/unretire`),
   rollBackEnvironment: (environment: string) => call<Environment>('POST', `/v1/environments/${environment}/rollback`),
-  promote: (id: string, version: number, environment: string) => call<{ bundle: string } | Review>('POST', `/v1/policies/${id}/promote`, { version, environment }),
+  promote: (id: string, version: number, environment: string) => call<{ bundle: string; modelWarnings?: ModelWarning[] } | Review>('POST', `/v1/policies/${id}/promote`, { version, environment }),
   listReviews: (policy?: string, status?: string) => {
     const params = new URLSearchParams();
     if (policy) params.set('policy', policy);
@@ -264,5 +265,8 @@ export const api = {
   getModel: (name: string) => call<ModelDeclaration>('GET', `/v1/models/${encodeURIComponent(name)}`),
   getModelHealth: (name: string) => call<{ model: string; environments: ModelHealth[] }>('GET', `/v1/models/${encodeURIComponent(name)}/health`).then(r => r.environments),
   listEnvironmentModels: (environment: string) => call<{ environment: string; models: ModelHealth[] }>('GET', `/v1/environments/${encodeURIComponent(environment)}/models`).then(r => r.models),
+  putModel: (name: string, body: unknown) => call<ModelDeclaration>('PUT', `/v1/models/${encodeURIComponent(name)}`, body),
+  approveModel: (name: string, version: number) => call<ModelDeclaration>('POST', `/v1/models/${encodeURIComponent(name)}/approve-external`, { version }),
+  checkModels: (environment: string) => call<{ environment: string; token: string; at: string }>('POST', `/v1/environments/${encodeURIComponent(environment)}/models/check`),
   listProfiles: () => call<{ profiles: Profile[] }>('GET', '/v1/profiles').then(r => r.profiles),
 };

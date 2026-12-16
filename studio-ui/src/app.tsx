@@ -3,10 +3,10 @@ import type { ComponentChildren } from 'preact';
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { ApiError, api, can, canAnywhere, isReview, canEverywhere, canIn, clearToken, hasToken, setCurrentNamespace, setPermissions, setToken, setUnauthenticatedHandler } from './api';
 import { finishSignIn, returning, startSignIn } from './auth';
-import type { AuthInfo, Session, TraceNode, DecisionFilter, DecisionSummary, Analytics, Override, ReplayAnswer, ReplayReport, StoredDecision, Environment, Namespace, Review, Runtime, AuditEntry, Change, Doc, Draft, Issue, Output, PolicySummary, StandIns, Profile, TestCase, TestReport, Validation, Version, VersionSummary } from './api';
+import type { AuthInfo, Session, TraceNode, DecisionFilter, DecisionSummary, Analytics, Override, ReplayAnswer, ReplayReport, StoredDecision, Environment, Namespace, Review, Runtime, AuditEntry, Change, Doc, Draft, Issue, Output, PolicySummary, StandIns, Profile, TestCase, TestReport, Validation, Version, VersionSummary, ModelWarning } from './api';
 import { IssueList, JsonField, SelectField, TextField } from './fields';
 import { PolicyForm } from './form';
-import { Models } from './models';
+import { Models, ModelWarnings } from './models';
 import { OutcomeTypes } from './outcometypes';
 import { Overview } from './overview';
 import { ExportButton, ImportPolicies, RulesTransfer } from './transfer';
@@ -26,6 +26,13 @@ function useRoute(): [string, (to: string) => void] {
 
 function message(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
+}
+
+// A publish or promotion that a model's health refuses: the API message
+// names the model and its state.
+function publishMessage(e: unknown): string {
+  if (e instanceof ApiError && e.code === 'MODEL_UNHEALTHY') return `Refused, nothing changed: ${e.message}`;
+  return message(e);
 }
 
 function when(iso?: string): string {
@@ -589,6 +596,7 @@ function History({ id, refresh, draftRevision, restored, reviewed, environments 
   const [promoted, setPromoted] = useState(0);
   const [retired, setRetired] = useState(false);
   const [notice, setNotice] = useState('');
+  const [modelWarnings, setModelWarnings] = useState<ModelWarning[]>([]);
   const [open, setOpen] = useState<Version | null>(null);
   const [changes, setChanges] = useState<{ title: string; list: Change[] } | null>(null);
   const [audit, setAudit] = useState<AuditEntry[] | null>(null);
@@ -613,12 +621,13 @@ function History({ id, refresh, draftRevision, restored, reviewed, environments 
     const shadow = versions?.find(x => x.version === v)?.mode === 'shadow';
     const effect = shadow ? ' It is in shadow mode: it will be evaluated and logged there, and the version that answers callers stays.' : (now ? ` It replaces version ${now} there.` : '');
     if (!confirm(`Make version ${v} of ${id} active in ${to}?${effect} Runtimes of ${to} pick it up at their next poll.`)) return;
-    setError(''); setNotice('');
+    setError(''); setNotice(''); setModelWarnings([]);
     api.promote(id, v, to).then(async r => {
       setPromoted(n => n + 1);
+      if (!isReview(r)) setModelWarnings(r.modelWarnings ?? []);
       if (isReview(r)) { setNotice(`Review ${r.id} asks to promote version ${v} to ${to}. It happens when a second person approves it.`); return; }
       setNotice(`Version ${v} is active in ${to}.${await staged(to)}`);
-    }).catch(e => setError(message(e)));
+    }).catch(e => setError(publishMessage(e)));
   };
   const retire = () => {
     if (!confirm(`Retire ${id}? It leaves the bundle of every environment at once, so runtimes stop evaluating it at their next poll. Its versions and activity stay, and publishing it again brings it back.`)) return;
@@ -672,6 +681,7 @@ function History({ id, refresh, draftRevision, restored, reviewed, environments 
       <p class="section-note">A published version never changes. Publishing a draft adds the next one{names.length > 1 ? ` and makes it active in ${names[0]}. The other environments (${names.slice(1).join(', ')}) keep their version until one is promoted to them, in that order` : ''}.</p>
       {error && <p class="field-error" role="alert">{error}</p>}
       {notice && <p class="notice" role="status">{notice}</p>}
+      <ModelWarnings list={modelWarnings} />
       {retired && <p class="notice" role="note">This policy is retired: it is in no environment. Publishing a new version brings it back.</p>}
       {can('publish') && versions && versions.length > 0 && (retired
         ? <p><button type="button" class="quiet" onClick={unretire}>Lift the retirement</button></p>
@@ -743,6 +753,7 @@ function Editor(props: { id: string; go: (to: string) => void; changed: () => vo
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [modelWarnings, setModelWarnings] = useState<ModelWarning[]>([]);
   const [history, setHistory] = useState(0);
   const seq = useRef(0);
 
@@ -791,10 +802,10 @@ function Editor(props: { id: string; go: (to: string) => void; changed: () => vo
   const errors = issues.filter(i => i.severity === 'error').length;
   const warnings = issues.filter(i => i.severity === 'warning');
   const act = async (label: string, fn: () => Promise<void>) => {
-    setBusy(label); setError(''); setNotice('');
+    setBusy(label); setError(''); setNotice(''); setModelWarnings([]);
     try { await fn(); } catch (e) {
       if (e instanceof ApiError && e.code === 'CONFLICT') setError('Someone else changed this draft since you opened it. Copy what you need from the raw view, then reload to see their version.');
-      else if (e instanceof ApiError && e.code === 'INVALID_POLICY') { setError('The draft has errors and was not published. Nothing changed.'); if (e.details?.issues) setValidation({ valid: false, issues: e.details.issues }); } else if (e instanceof ApiError && e.code === 'TESTS_FAILED') setError(`Not published, and nothing changed: ${e.message}. Open the Test tab to see the saved test cases.`); else setError(message(e));
+      else if (e instanceof ApiError && e.code === 'INVALID_POLICY') { setError('The draft has errors and was not published. Nothing changed.'); if (e.details?.issues) setValidation({ valid: false, issues: e.details.issues }); } else if (e instanceof ApiError && e.code === 'TESTS_FAILED') setError(`Not published, and nothing changed: ${e.message}. Open the Test tab to see the saved test cases.`); else setError(publishMessage(e));
     } finally { setBusy(''); }
   };
   const save = async (): Promise<Draft> => {
@@ -813,6 +824,7 @@ function Editor(props: { id: string; go: (to: string) => void; changed: () => vo
       return;
     }
     await load(); setHistory(h => h + 1); props.changed();
+    setModelWarnings(v.modelWarnings ?? []);
     const envs = props.environments;
     const steps = await staged(envs[0]?.name ?? '');
     setNotice(envs.length > 1
@@ -848,6 +860,7 @@ function Editor(props: { id: string; go: (to: string) => void; changed: () => vo
       {!can('write') && <p class="section-note" role="note">{can('publish') ? 'Your role publishes drafts and cannot change them. Changes you make here cannot be saved.' : 'You can read this policy. Your role does not let you change it; changes you make here cannot be saved.'}</p>}
       <div aria-live="polite">
         {notice && <p class="notice">{notice}</p>}
+        <ModelWarnings list={modelWarnings} />
         {error && <p class="field-error" role="alert">{error}</p>}
       </div>
       <p class={errors ? 'validity bad' : 'validity good'} role="status">
