@@ -1162,6 +1162,12 @@
           "pattern": "^[a-z][a-z0-9-]*(,[a-z][a-z0-9-]*)*$",
           "default": "default"
         },
+        "modelCheck": {
+          "description": "What a publish or a promotion into an environment does when a model its policy uses is not healthy there, as environment=warn|block entries separated by commas, for example prod=block. A model that is unbound, unreachable, degraded or drifted on any node of the environment is reported as modelWarnings in the answer and the audit entry; with block the change is refused with MODEL_UNHEALTHY, naming the model. A model no node reports on (or only stale reports) is a warning with the state unknown and never a block. A rollback is never refused for model health. An environment that is not listed warns.",
+          "type": "string",
+          "pattern": "^\\s*([a-z][a-z0-9-]*\\s*=\\s*(warn|block)\\s*(,\\s*[a-z][a-z0-9-]*\\s*=\\s*(warn|block)\\s*)*)?$",
+          "default": ""
+        },
         "evaluators": {
           "type": "object",
           "additionalProperties": false,

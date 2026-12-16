@@ -50,6 +50,9 @@ type (
 		// InitialShare: a change to this environment first goes to this
 		// percent of its runtimes (ADR-027). Absent when it goes to all.
 		InitialShare int `json:"initialShare,omitempty"`
+		// ModelCheck: warn or block, what a publish or promotion does when
+		// a model its policy uses is not healthy here (studio.modelCheck).
+		ModelCheck string `json:"modelCheck"`
 		// Rollout is the rollout in progress, if any.
 		Rollout *RolloutView `json:"rollout,omitempty"`
 	}
@@ -62,6 +65,9 @@ type (
 		// ModelChanges lists the model declarations that this promotion
 		// brings, changes or takes out of the environment's bundle.
 		ModelChanges []string `json:"modelChanges,omitempty"`
+		// ModelWarnings lists the models the policy uses that are not
+		// healthy in the environment (FEAT-022.3).
+		ModelWarnings []ModelWarning `json:"modelWarnings,omitempty"`
 	}
 )
 
@@ -368,8 +374,16 @@ func (s *Service) promoteTx(ctx context.Context, tx Tx, id string, version int, 
 	} else if len(issues) > 0 {
 		return nil, invalid(Validation{Issues: issues}, "the change")
 	}
+	pdoc, err := core.ParseDocument(id+".json", v.Document)
+	if err != nil {
+		return nil, err
+	}
+	warnings, err := s.modelWarnings(ctx, tx, environment, active, pdoc)
+	if err != nil {
+		return nil, err
+	}
 	if dryRun {
-		return &PromotionView{ID: id, Version: version, Environment: environment, ModelChanges: changes}, nil
+		return &PromotionView{ID: id, Version: version, Environment: environment, ModelChanges: changes, ModelWarnings: warnings}, nil
 	}
 	stable, err := tx.CurrentBundle(environment)
 	if err != nil {
@@ -394,6 +408,9 @@ func (s *Service) promoteTx(ctx context.Context, tx Tx, id string, version int, 
 	if len(changes) > 0 {
 		details["modelChanges"] = changes
 	}
+	if len(warnings) > 0 {
+		details["modelWarnings"] = warningDetails(warnings)
+	}
 	if share < 100 {
 		details["rolloutShare"] = share
 	}
@@ -406,7 +423,7 @@ func (s *Service) promoteTx(ctx context.Context, tx Tx, id string, version int, 
 	if err := s.audit(ctx, tx, ActionPromote, id, details); err != nil {
 		return nil, err
 	}
-	return &PromotionView{ID: id, Version: version, Environment: environment, Bundle: hash, ModelChanges: changes}, nil
+	return &PromotionView{ID: id, Version: version, Environment: environment, Bundle: hash, ModelChanges: changes, ModelWarnings: warnings}, nil
 }
 
 // Initialize prepares a Registry that was filled before environments
@@ -450,7 +467,7 @@ func (s *Service) ListEnvironments(ctx context.Context) ([]EnvironmentView, *Err
 			if err != nil {
 				return err
 			}
-			e := EnvironmentView{Name: name, Policies: len(active)}
+			e := EnvironmentView{Name: name, Policies: len(active), ModelCheck: s.modelCheck(name)}
 			b, err := tx.CurrentBundle(name)
 			if err != nil {
 				return err

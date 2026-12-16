@@ -105,6 +105,9 @@ type (
 		// ModelChanges lists the model declarations that this publish
 		// brings, changes or takes out of the bundle of the environment.
 		ModelChanges []string `json:"modelChanges,omitempty"`
+		// ModelWarnings lists the models this policy uses that are not
+		// healthy in the environment it goes to (FEAT-022.3).
+		ModelWarnings []ModelWarning `json:"modelWarnings,omitempty"`
 	}
 	VersionView struct {
 		VersionSummary
@@ -145,6 +148,9 @@ type Service struct {
 	// RolloutShares: the environments that take a change in steps, and
 	// the percent of their runtimes that get it first (ADR-027).
 	RolloutShares map[string]int
+	// ModelChecks: the environments whose publish and promotion are refused
+	// when a model the policy uses is not healthy there (modelCheck: block).
+	ModelChecks map[string]string
 }
 
 func (s *Service) announce(environment, hash string) {
@@ -724,8 +730,12 @@ func (s *Service) publishChecked(ctx context.Context, tx Tx, id string, revision
 	} else if len(issues) > 0 {
 		return nil, invalid(Validation{Issues: issues}, "the change")
 	}
+	warnings, err := s.modelWarnings(ctx, tx, env, active, doc)
+	if err != nil {
+		return nil, err
+	}
 	if dryRun {
-		return &VersionSummary{ID: id, Version: next, Mode: fmt.Sprint(doc["mode"]), agentReview: agentReview, ModelChanges: changes}, nil
+		return &VersionSummary{ID: id, Version: next, Mode: fmt.Sprint(doc["mode"]), agentReview: agentReview, ModelChanges: changes, ModelWarnings: warnings}, nil
 	}
 	stable, err := tx.CurrentBundle(env)
 	if err != nil {
@@ -773,6 +783,9 @@ func (s *Service) publishChecked(ctx context.Context, tx Tx, id string, revision
 	if len(changes) > 0 {
 		details["modelChanges"] = changes
 	}
+	if len(warnings) > 0 {
+		details["modelWarnings"] = warningDetails(warnings)
+	}
 	if share < 100 {
 		details["rolloutShare"] = share
 	}
@@ -785,7 +798,7 @@ func (s *Service) publishChecked(ctx context.Context, tx Tx, id string, revision
 	if err := s.audit(ctx, tx, ActionPublish, id, details); err != nil {
 		return nil, err
 	}
-	return &VersionSummary{ID: id, Version: next, PublishedAt: now, Bundle: hash, Mode: fmt.Sprint(doc["mode"]), ModelChanges: changes}, nil
+	return &VersionSummary{ID: id, Version: next, PublishedAt: now, Bundle: hash, Mode: fmt.Sprint(doc["mode"]), ModelChanges: changes, ModelWarnings: warnings}, nil
 }
 
 // errAgentReview: the draft has an agent leaf and mode enforce, and the

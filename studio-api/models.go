@@ -413,7 +413,7 @@ func (s *Service) checkModelUsers(tx Tx, d *model.Declaration) *Error {
 	if err != nil {
 		return internal(err)
 	}
-	compile := func(env string, active map[string]int, doc map[string]any, models map[string]*model.Declaration) (core.Issues, error) {
+	compile := func(env string, active map[string]int, doc map[string]any, models map[string]*model.Declaration) (*core.Policy, core.Issues, error) {
 		opts := core.Options{MaxRules: s.MaxRules, OutcomeTypes: map[string]map[string]any{}, Evaluators: s.Evaluators, AgentReviewPending: true, Models: models}
 		for name, o := range types {
 			opts.OutcomeTypes[name] = o.definition()
@@ -440,26 +440,49 @@ func (s *Service) checkModelUsers(tx Tx, d *model.Declaration) *Error {
 			}
 			return core.ParseDocument(id+".json", v.Document)
 		}}
-		_, issues := linker.Compile(doc)
-		return issues, lookupErr
+		p, issues := linker.Compile(doc)
+		return p, issues, lookupErr
 	}
 	var found core.Issues
 	seen := map[string]bool{}
 	check := func(label, env string, active map[string]int, doc map[string]any) error {
-		if !usesModel(doc, d.Name) {
+		direct := usesModel(doc, d.Name)
+		if !direct && !hasPolicyRef(doc["body"]) {
 			return nil
 		}
-		if before, err := compile(env, active, doc, current); err != nil || before.HasErrors() {
-			return err
-		}
-		after, err := compile(env, active, doc, proposed)
+		pBefore, before, err := compile(env, active, doc, current)
 		if err != nil {
 			return err
 		}
-		for _, is := range after {
-			if is.Severity == "error" {
-				found = append(found, core.Issue{Severity: "error", Code: is.Code, Path: "/", Message: fmt.Sprintf("%s would stop compiling with this declaration (%s): %s", label, is.Path, is.Message)})
+		pAfter, after, err := compile(env, active, doc, proposed)
+		if err != nil {
+			return err
+		}
+		if !direct && !referencesUse(pAfter, d.Name) && !referencesUse(pBefore, d.Name) {
+			return nil
+		}
+		if !before.HasErrors() {
+			for _, is := range after {
+				if is.Severity == "error" {
+					found = append(found, core.Issue{Severity: "error", Code: is.Code, Path: "/", Message: fmt.Sprintf("%s would stop compiling with this declaration (%s): %s", label, is.Path, is.Message)})
+				}
 			}
+		}
+		// The namespace's constraints on models (external, onUnavailable)
+		// are judged against the declarations too, also for a policy that
+		// did not compile before (a draft waiting for this approval): an
+		// edit that makes a policy break them is refused, as a publish of
+		// it would be. What already broke them under the current
+		// declarations is not blamed on this edit.
+		was := map[string]bool{}
+		for _, i := range s.namespaceIssues(doc, pBefore, current) {
+			was[i.Code+"|"+i.Path+"|"+i.Message] = true
+		}
+		for _, i := range s.namespaceIssues(doc, pAfter, proposed) {
+			if i.Severity != "error" || (i.Code != "NAMESPACE_MODEL_EXTERNAL" && i.Code != "NAMESPACE_ON_UNAVAILABLE") || was[i.Code+"|"+i.Path+"|"+i.Message] {
+				continue
+			}
+			found = append(found, core.Issue{Severity: "error", Code: i.Code, Path: "/", Message: fmt.Sprintf("%s would break its namespace with this declaration (%s): %s", label, i.Path, i.Message)})
 		}
 		return nil
 	}
@@ -532,4 +555,27 @@ func (s *Service) checkModelUsers(tx Tx, d *model.Declaration) *Error {
 		return invalid(Validation{Issues: found}, "the model declaration")
 	}
 	return nil
+}
+
+// referencesUse says whether a policy reaches a leaf that names the model
+// through the policies it refers to, to any depth.
+func referencesUse(p *core.Policy, name string) bool {
+	if p == nil {
+		return false
+	}
+	seen := map[*core.Policy]bool{}
+	var walk func(refs []*core.Policy) bool
+	walk = func(refs []*core.Policy) bool {
+		for _, r := range refs {
+			if seen[r] {
+				continue
+			}
+			seen[r] = true
+			if usesModel(r.Doc, name) || walk(r.References()) {
+				return true
+			}
+		}
+		return false
+	}
+	return walk(p.References())
 }

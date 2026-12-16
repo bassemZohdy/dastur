@@ -30,6 +30,7 @@
             "FORBIDDEN",
             "SELF_APPROVAL",
             "NOT_EXTERNAL",
+            "MODEL_UNHEALTHY",
             "CONFLICT",
             "INVALID_POLICY",
             "NAMESPACE_MODEL_EXTERNAL",

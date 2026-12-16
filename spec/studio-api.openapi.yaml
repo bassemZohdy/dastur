@@ -392,6 +392,15 @@ paths:
         success the next version number is assigned, the test cases are
         frozen with the version (`getVersionTests`), the bundle is rebuilt
         from the latest version of every policy, and the draft is removed.
+        Model health is checked in the environment the change goes to: for
+        each model the policy uses (also through the policies it refers to),
+        a node that reports it unbound, unreachable, degraded or drifted
+        gives a `modelWarnings` entry in the answer and in the audit entry;
+        no report, or only stale ones, is a warning with the state `unknown`.
+        With `studio.modelCheck` set to `block` for the environment, a model in
+        one of the first four states refuses the change with `MODEL_UNHEALTHY`
+        (409, the message names the model) and nothing changes; `unknown`
+        never blocks. A rollback is never refused for model health.
       requestBody:
         required: false
         content:
@@ -2035,6 +2044,15 @@ paths:
         without a new one. Into a later environment only a version that
         was active in the environment before it (`CONFLICT` otherwise).
         Promoting the version that is already active changes nothing.
+        Model health is checked in the environment the change goes to: for
+        each model the policy uses (also through the policies it refers to),
+        a node that reports it unbound, unreachable, degraded or drifted
+        gives a `modelWarnings` entry in the answer and in the audit entry;
+        no report, or only stale ones, is a warning with the state `unknown`.
+        With `studio.modelCheck` set to `block` for the environment, a model in
+        one of the first four states refuses the change with `MODEL_UNHEALTHY`
+        (409, the message names the model) and nothing changes; `unknown`
+        never blocks. A rollback is never refused for model health.
       requestBody:
         required: true
         content:
@@ -2069,7 +2087,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
-          description: The version was never active in the environment before this one (`CONFLICT`).
+          description: The version was never active in the environment before this one (`CONFLICT`), or the environment blocks on model health and a model the policy uses is not healthy there (`MODEL_UNHEALTHY`).
           content:
             application/json:
               schema: { $ref: 'error.schema.json' }
@@ -2804,6 +2822,7 @@ components:
         policies: { type: integer, minimum: 0, description: How many policies are active in the environment. }
         bundle: { type: string, pattern: '^sha256:[0-9a-f]{64}$' }
         updatedAt: { type: string, format: date-time }
+        modelCheck: { enum: [warn, block], description: 'What a publish or promotion into this environment does when a model its policy uses is not healthy here (`studio.modelCheck`): warn (default) or block with `MODEL_UNHEALTHY`. A rollback is never refused.' }
         initialShare: { type: integer, minimum: 1, maximum: 99, description: 'A change to this environment first reaches this percent of its runtimes (`studio.distribution.rollout.initialShare`). Absent when it reaches all at once.' }
         rollout:
           type: object
@@ -3113,6 +3132,8 @@ components:
         version: { type: integer, minimum: 1 }
         environment: { type: string }
         bundle: { type: string, pattern: '^sha256:[0-9a-f]{64}$', description: The bundle of the environment after the promotion. }
+        modelChanges: { type: array, items: { type: string }, description: 'The model declarations this change brings, changes or takes out of the environment''s bundle.' }
+        modelWarnings: { type: array, items: { $ref: '#/components/schemas/ModelWarning' }, description: 'The models the policy uses that are not healthy in the environment it goes to (unbound, unreachable, degraded or drifted on a node, or unknown when no node reports it). The change went through; with studio.modelCheck block for the environment a model that is not unknown refuses it with `MODEL_UNHEALTHY`. The same list is in the audit entry.' }
     VersionSummary:
       type: object
       additionalProperties: false
@@ -3123,6 +3144,16 @@ components:
         publishedAt: { type: string, format: date-time }
         bundle: { type: string, pattern: '^sha256:[0-9a-f]{64}$', description: The bundle of the first environment that this publish produced. }
         mode: { enum: [enforce, shadow, advisory], description: 'The mode this version was published in. A shadow version is evaluated and logged and gives no verdict; an advisory version answers and marks its answer as not binding.' }
+        modelChanges: { type: array, items: { type: string }, description: 'The model declarations this change brings, changes or takes out of the environment''s bundle.' }
+        modelWarnings: { type: array, items: { $ref: '#/components/schemas/ModelWarning' }, description: 'The models the policy uses that are not healthy in the environment it goes to (unbound, unreachable, degraded or drifted on a node, or unknown when no node reports it). The change went through; with studio.modelCheck block for the environment a model that is not unknown refuses it with `MODEL_UNHEALTHY`. The same list is in the audit entry.' }
+    ModelWarning:
+      type: object
+      additionalProperties: false
+      required: [model, state]
+      properties:
+        model: { type: string }
+        state: { enum: [unbound, unreachable, degraded, drifted, unknown], description: 'The worst state of the model on any node of the environment; unknown when no node reports it or its reports are older than three poll intervals.' }
+        nodes: { type: object, additionalProperties: { type: integer, minimum: 0 }, description: 'How many nodes are in each state.' }
     Version:
       type: object
       additionalProperties: false
