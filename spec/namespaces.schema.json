@@ -60,6 +60,24 @@
                 "description": "true: a policy of this namespace may have an agent leaf only in shadow or advisory mode, even where a review would approve it (ADR-033).",
                 "type": "boolean"
               },
+              "models": {
+                "description": "What leaves of a policy of this namespace may do with declared models (FEAT-022.4). Checked for the leaves of referenced policies and for fallback evaluators too.",
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "forbidExternal": {
+                    "description": "true: a leaf may not use a model declared with locality external (NAMESPACE_MODEL_EXTERNAL).",
+                    "type": "boolean"
+                  },
+                  "requireOnUnavailable": {
+                    "description": "The onUnavailable modes a leaf may have; a leaf without onUnavailable counts as indeterminate (NAMESPACE_ON_UNAVAILABLE).",
+                    "type": "array",
+                    "minItems": 1,
+                    "uniqueItems": true,
+                    "items": { "enum": ["indeterminate", "skip", "fixed", "fallback"] }
+                  }
+                }
+              },
               "modes": {
                 "description": "The modes a policy of this namespace may be published in.",
                 "type": "array",

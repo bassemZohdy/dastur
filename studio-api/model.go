@@ -360,7 +360,7 @@ func (s *Service) compileTx(tx Tx, doc map[string]any) (*core.Policy, Validation
 	}
 	// What the policy's namespace requires (FR-7.8). Errors: a draft that
 	// breaks a constraint is invalid, so it cannot be published.
-	issues = append(issues, s.namespaceIssues(doc, p)...)
+	issues = append(issues, s.namespaceIssues(doc, p, opts.Models)...)
 	return p, Validation{Valid: !issues.HasErrors(), Issues: issues}
 }
 

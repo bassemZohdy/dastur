@@ -37,6 +37,7 @@ Forces:
 - `modes`: the modes a policy may be published in.
 - `allowedEvaluators`: the evaluators that leaves of the policy may name (ADR-030). A leaf naming another is an error at its `/evaluator` path.
 - `forbidAgentEnforcement`: a policy with an agent leaf may not be in mode enforce (ADR-033), even where a review would approve it.
+- `models: {forbidExternal, requireOnUnavailable}` (FEAT-022.4): `forbidExternal` refuses a leaf that uses a model declared `locality: external` (`NAMESPACE_MODEL_EXTERNAL`); `requireOnUnavailable` lists the `onUnavailable` modes (`indeterminate`, `skip`, `fixed`, `fallback`) a leaf may have, a leaf without one counting as `indeterminate` (`NAMESPACE_ON_UNAVAILABLE`). Fallback evaluators and the leaves of referenced policies are checked like the leaves themselves.
 
 **A role can be limited to one namespace**, written `role@namespace` in the roles claim. It gives the role's permissions for the policies of that namespace only:
 

@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/bassemZohdy/dastur/core"
+	"github.com/bassemZohdy/dastur/core/model"
 	"github.com/bassemZohdy/dastur/spec"
 )
 
@@ -40,6 +41,17 @@ type NamespaceConstraints struct {
 	AllowedEvaluators []string `json:"allowedEvaluators,omitempty"`
 	// ForbidAgentEnforcement: an agent leaf only in shadow or advisory mode.
 	ForbidAgentEnforcement bool `json:"forbidAgentEnforcement,omitempty"`
+	// Models limits how leaves use declared models (FEAT-022.4).
+	Models *ModelConstraints `json:"models,omitempty"`
+}
+
+// ModelConstraints are the namespace constraints for models. ForbidExternal
+// refuses a leaf (or fallback) whose model is declared locality external;
+// RequireOnUnavailable lists the onUnavailable modes a leaf may have (absent
+// means indeterminate); empty means any.
+type ModelConstraints struct {
+	ForbidExternal       bool     `json:"forbidExternal,omitempty"`
+	RequireOnUnavailable []string `json:"requireOnUnavailable,omitempty"`
 }
 
 // NamespaceSchema is the schema of the namespaces file.
@@ -125,7 +137,7 @@ func (s *Service) ListNamespaces(context.Context) ([]Namespace, *Error) {
 // namespaceIssues checks what the policy's namespace requires. doc is the
 // document; p is the compiled policy, or nil when it did not compile, in
 // which case only what the document alone shows is checked.
-func (s *Service) namespaceIssues(doc map[string]any, p *core.Policy) core.Issues {
+func (s *Service) namespaceIssues(doc map[string]any, p *core.Policy, models map[string]*model.Declaration) core.Issues {
 	name, ok := doc["namespace"].(string)
 	if !ok || name == "" {
 		return nil
@@ -161,6 +173,14 @@ func (s *Service) namespaceIssues(doc map[string]any, p *core.Policy) core.Issue
 			}
 			out = append(out, fail("NAMESPACE_CONSTRAINT", where, "namespace %s allows the evaluators %s, and this policy names %s%s", name, strings.Join(c.AllowedEvaluators, ", "), l.name, via))
 		}
+		if mc := c.Models; mc != nil {
+			if d := models[l.name]; mc.ForbidExternal && d != nil && d.Locality == "external" {
+				out = append(out, fail("NAMESPACE_MODEL_EXTERNAL", l.path, "namespace %s forbids external models, and this policy uses the external model %s%s", name, l.name, via))
+			}
+			if len(mc.RequireOnUnavailable) > 0 && !l.fallback && !slices.Contains(mc.RequireOnUnavailable, l.unavail) {
+				out = append(out, fail("NAMESPACE_ON_UNAVAILABLE", l.path+"/onUnavailable", "namespace %s requires onUnavailable to be one of %s, and the leaf %s uses %s%s", name, strings.Join(mc.RequireOnUnavailable, ", "), l.name, l.unavail, via))
+			}
+		}
 		// An agent leaf of a referenced policy enforces when the policy
 		// that refers to it does: the referencing mode decides.
 		if c.ForbidAgentEnforcement && l.typ == "agent" && mode == core.ModeEnforce {
@@ -174,7 +194,7 @@ func (s *Service) namespaceIssues(doc map[string]any, p *core.Policy) core.Issue
 	// they are judged too, to any depth. Where the references could not be
 	// resolved the leaves cannot be seen, so a constrained namespace
 	// refuses the reference (fail closed).
-	if len(c.AllowedEvaluators) > 0 || c.ForbidAgentEnforcement || len(c.IndeterminateOutcome) > 0 {
+	if len(c.AllowedEvaluators) > 0 || c.ForbidAgentEnforcement || c.Models != nil || len(c.IndeterminateOutcome) > 0 {
 		if p == nil {
 			if hasPolicyRef(doc["body"]) {
 				out = append(out, fail("NAMESPACE_CONSTRAINT", "/body", "namespace %s limits what a policy may do, and this policy refers to another policy that could not be resolved, so what it holds cannot be checked", name))
@@ -364,7 +384,7 @@ func (s *Service) referrerNamespaceIssues(tx Tx, environment string, active map[
 			if id != changed && !reaches(p.References()) {
 				continue
 			}
-			for _, i := range s.namespaceIssues(doc, p) {
+			for _, i := range s.namespaceIssues(doc, p, opts.Models) {
 				if i.Severity != "error" {
 					continue
 				}
@@ -380,7 +400,12 @@ func (s *Service) referrerNamespaceIssues(tx Tx, environment string, active map[
 	return out, nil
 }
 
-type docLeaf struct{ path, name, typ string }
+// docLeaf is an evaluator leaf of a document: unavail is its onUnavailable
+// mode (indeterminate when absent), fallback marks the fallback evaluator.
+type docLeaf struct {
+	path, name, typ, unavail string
+	fallback                 bool
+}
 
 type childOutcome struct {
 	path  string
@@ -503,12 +528,21 @@ func evaluatorLeaves(v any, path string) []docLeaf {
 		if n["kind"] == "evaluator" {
 			name, _ := n["evaluator"].(string)
 			typ, _ := n["type"].(string)
-			out = append(out, docLeaf{path, name, typ})
+			mode := "indeterminate"
+			switch u := n["onUnavailable"].(type) {
+			case map[string]any:
+				if m, _ := u["mode"].(string); m != "" {
+					mode = m
+				}
+			case string:
+				mode = u
+			}
+			out = append(out, docLeaf{path: path, name: name, typ: typ, unavail: mode})
 			// The fallback of onUnavailable is asked when the evaluator
 			// does not answer: it is a leaf of the same type.
 			if u, ok := n["onUnavailable"].(map[string]any); ok && u["mode"] == "fallback" {
 				if fb, _ := u["fallback"].(string); fb != "" {
-					out = append(out, docLeaf{path + "/onUnavailable/fallback", fb, typ})
+					out = append(out, docLeaf{path: path + "/onUnavailable/fallback", name: fb, typ: typ, unavail: "indeterminate", fallback: true})
 				}
 			}
 		}

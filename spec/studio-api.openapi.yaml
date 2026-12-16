@@ -2687,6 +2687,13 @@ components:
             indeterminateOutcome: { type: array, description: 'A policy that cannot be evaluated must answer one of these outcomes; `error` and `escalate` do not satisfy it.' }
             allowedEvaluators: { type: array, items: { type: string }, description: The evaluators the leaves of a policy may name. }
             forbidAgentEnforcement: { type: boolean, description: An agent leaf is allowed only in shadow or advisory mode. }
+            models:
+              type: object
+              additionalProperties: false
+              description: What leaves may do with declared models (NAMESPACE_MODEL_EXTERNAL, NAMESPACE_ON_UNAVAILABLE).
+              properties:
+                forbidExternal: { type: boolean, description: A leaf may not use a model declared external. }
+                requireOnUnavailable: { type: array, items: { type: string, enum: [indeterminate, skip, fixed, fallback] }, description: The onUnavailable modes a leaf may have; absent counts as indeterminate. }
             modes:
               type: array
               description: The modes a policy may be published in.

@@ -112,3 +112,7 @@ Aliases such as `jev-latest` move when a release ships. A declaration pins a ver
 ## 7. What is not verified
 
 The `systemone` adapter was written from the TypeSafe documentation (docs.typesafe.ai, read on 2026-12-16) and tested against a stand-in server that behaves as that documentation says. On 2026-12-16 it was also run once against the real Jev API (`TestSystemOneLive`, opt-in: `DASTUR_TEST_LIVE_JEV=1 TYPESAFE_API_KEY=... go test ./evaluators -run TestSystemOneLive -v`): the probe, a yes-no, a choice and a score question came back as documented, from `jev-1.14.0`. What the run does not cover: a rate limit (`429`, a failure like any other, with no retry), a large state, images, `box` questions and other Jev versions. Run a new model in shadow mode first, watching for a different response shape or a `model` that differs from the pin. Health aggregation in Studio, publish-time warnings, and the `openai` and `kserve` protocols are later stages.
+
+## Namespace constraints for models
+
+A namespace can set `constraints.models` (ADR-024): `forbidExternal: true` refuses a leaf, or a fallback evaluator, that uses a model declared `locality: external` (`NAMESPACE_MODEL_EXTERNAL`), and `requireOnUnavailable: [indeterminate|skip|fixed|fallback]` refuses a leaf whose `onUnavailable` mode is not listed, a leaf without one counting as `indeterminate` (`NAMESPACE_ON_UNAVAILABLE`). Both are checked at validation and publish, also for the policies a policy refers to.

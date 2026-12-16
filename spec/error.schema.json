@@ -32,6 +32,8 @@
             "NOT_EXTERNAL",
             "CONFLICT",
             "INVALID_POLICY",
+            "NAMESPACE_MODEL_EXTERNAL",
+            "NAMESPACE_ON_UNAVAILABLE",
             "TESTS_FAILED",
             "OVERLOADED"
           ]

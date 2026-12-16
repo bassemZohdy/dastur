@@ -98,6 +98,16 @@ errors:
     scope: studio
     http: 422
     grpc: FAILED_PRECONDITION
+  - code: NAMESPACE_MODEL_EXTERNAL
+    situation: A leaf uses a model declared external in a namespace whose constraint models.forbidExternal is set; the draft is refused as invalid
+    scope: studio
+    http: 422
+    grpc: FAILED_PRECONDITION
+  - code: NAMESPACE_ON_UNAVAILABLE
+    situation: A leaf's onUnavailable mode (absent means indeterminate) is not in the namespace's models.requireOnUnavailable; the draft is refused as invalid
+    scope: studio
+    http: 422
+    grpc: FAILED_PRECONDITION
   - code: TESTS_FAILED
     situation: A saved test case of the policy fails against the draft, so the draft is not published
     scope: studio
