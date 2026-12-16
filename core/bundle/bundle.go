@@ -25,6 +25,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -223,6 +224,34 @@ type Loaded struct {
 	active   map[string]int
 	shadows  map[string][]*core.Policy
 	count    int
+}
+
+var notBound = regexp.MustCompile(`there is no evaluator named (\S+) here`)
+
+// UnboundError is the refusal of a bundle whose policies use evaluators
+// (models) this Verdict has no binding for. It names them, nothing else
+// about them: no address, no token.
+type UnboundError struct {
+	Evaluators []string // sorted
+	err        error
+}
+
+func (e *UnboundError) Error() string {
+	return "evaluators not bound here: " + strings.Join(e.Evaluators, ", ") + "; " + e.err.Error()
+}
+func (e *UnboundError) Unwrap() error { return e.err }
+
+// Policies returns the policies that decide or run in shadow: for each id
+// its answering version and its shadow versions.
+func (l *Loaded) Policies() []*core.Policy {
+	var out []*core.Policy
+	for id, versions := range l.policies {
+		if p := versions[l.active[id]]; p != nil {
+			out = append(out, p)
+		}
+		out = append(out, l.shadows[id]...)
+	}
+	return out
 }
 
 // Policy returns one policy. version 0 asks for the active version, which
@@ -425,9 +454,17 @@ func Load(raw []byte, engines engine.Resolver, opts LoadOptions) (*Loaded, error
 	}
 	linker := &core.Linker{Engines: engines, Options: compile, Lookup: func(id string) (map[string]any, error) { return answering[id], nil }}
 	var problems []string
+	unbound := map[string]bool{}
 	for _, e := range entries {
 		p, issues := linker.Compile(e.doc)
 		if issues.HasErrors() {
+			for _, is := range issues {
+				if is.Code == "EVALUATOR_NOT_FOUND" {
+					if m := notBound.FindStringSubmatch(is.Message); m != nil {
+						unbound[m[1]] = true
+					}
+				}
+			}
 			problems = append(problems, fmt.Sprintf("%s@%d: %s", e.ID, e.Version, issues.Error()))
 			continue
 		}
@@ -441,7 +478,16 @@ func Load(raw []byte, engines engine.Resolver, opts LoadOptions) (*Loaded, error
 		l.count++
 	}
 	if len(problems) > 0 {
-		return nil, fmt.Errorf("bundle: rejected, %d invalid policies: %s", len(problems), strings.Join(problems, " | "))
+		err := fmt.Errorf("bundle: rejected, %d invalid policies: %s", len(problems), strings.Join(problems, " | "))
+		if len(unbound) > 0 {
+			names := make([]string, 0, len(unbound))
+			for n := range unbound {
+				names = append(names, n)
+			}
+			sort.Strings(names)
+			return nil, &UnboundError{Evaluators: names, err: err}
+		}
+		return nil, err
 	}
 	// The version that answers for a policy is its highest version that is
 	// not in shadow mode. Its shadow versions are evaluated next to it,

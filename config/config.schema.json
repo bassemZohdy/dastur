@@ -126,7 +126,7 @@
               "default": ""
             },
             "reload": {
-              "description": "Read the evaluators file again when Verdict gets SIGHUP and when the file changes (checked at sync.interval), and bind the leaves of active policies to the new addresses, without a restart. A file that cannot be read or is not valid changes nothing: the earlier bindings stay, the error is logged and verdict_evaluators_reload_failed is 1. A call in flight finishes against the binding it started with; a binding that is removed makes its leaves unavailable (cause EVALUATOR_UNAVAILABLE), answered by the leaf's own rule for that. Read at startup.",
+              "description": "Read the evaluators file again when Verdict gets SIGHUP and when the file changes (checked at sync.interval), and bind the leaves of active policies to the new addresses, without a restart. A file that cannot be read or is not valid changes nothing: the earlier bindings stay, the error is logged and verdict_evaluators_reload_failed is 1. A call in flight finishes against the binding it started with; a file that would unbind or change the type of an evaluator an active policy uses, or bind one that no longer accepts the leaf's params, is refused as a whole in the same way (the leaf and evaluator are named). Read at startup.",
               "type": "boolean",
               "default": true
             }

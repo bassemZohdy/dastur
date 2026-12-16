@@ -1,0 +1,105 @@
+# Models
+
+A model is an evaluator that Studio knows by name and describes. Policies still reach it through an evaluator leaf (ADR-030, ADR-031); what is added is a declaration that travels in the bundle, a stated behavior when the model does not answer, and a check that the node binds what the bundle needs. The decisions are ADR-046 and ADR-047; the design is `docs/superpowers/specs/2026-12-16-model-management-design.md`.
+
+Two things are kept apart on purpose:
+
+- The declaration says what the model is. It is in Studio, in the signed bundle, and holds no address and no credential.
+- The binding says where it is and how to call it. It is in the evaluators file of each Verdict node, with the credential read from the node's environment or a file.
+
+## 1. The declaration
+
+A declaration (`spec/models.md`, `spec/model.schema.json`) has a `name` (the evaluator name a leaf uses), a `version`, a `kind` (`llm` or `system-one`), a `locality` (`internal` or `external`), the `questions` a system-one model answers, `defaults` (timeout, breaker, `onUnavailable`), an optional `disabled`, and `notes`.
+
+```yaml
+name: fraud-signal
+version: 3
+kind: system-one
+locality: external
+pinnedModel: jev-1.14.0        # a versioned id, never jev-latest or jev-preview
+questions:
+  - {id: is-fraud, type: yes-no, instructions: Does the transaction show signs of fraud?}
+  - {id: channel, type: choice, instructions: Through which channel?, options: [web, mobile, branch]}
+defaults:
+  timeout: 800ms
+  breaker: {failures: 5, cooldown: 30s}
+  onUnavailable: indeterminate
+```
+
+`defaults` are copied into a leaf when it is added in Studio. They are not inherited at run time: the leaf in the policy is what decides (ADR-030). A model with `disabled: true` is never asked; its leaves are unavailable.
+
+A leaf that names an evaluator with no declaration in the bundle works as it did before: the declaration is optional, and a declaration that no policy uses needs no binding.
+
+## 2. The binding on the node
+
+The binding is an entry of the evaluators file (`DASTUR_VERDICT_EVALUATORS_FILE`, `spec/evaluators.schema.json`). For Jev of TypeSafe AI, protocol `systemone`:
+
+```yaml
+evaluators:
+  - name: fraud-signal            # the declaration's name
+    type: classifier
+    protocol: systemone
+    url: https://api.example-jev-host.invalid   # the node calls POST {url}/v1/systemone
+    bearerTokenEnv: JEV_API_KEY   # the name of the variable; the key is never in the file
+    version: "1"
+```
+
+Use `bearerTokenEnv` or `bearerTokenFile`. A variable that is not set makes the file invalid, and the node says so at start. When no declaration in the bundle pins the model, the entry can carry `model: jev-1.14.0`.
+
+A bundle is refused when a policy in it uses an evaluator with no binding. The error, the `verdict_bundle_unbound_evaluators` metric label and the `lastError` of the next report all name the missing evaluators, for example `evaluators not bound here: fraud-signal`. They name nothing else: no address, no token. The bundle in use stays as it was.
+
+## 3. The leaf and `onUnavailable`
+
+A classifier leaf names the evaluator, the input field it sends (`classify.text`, and for a system-one model `params.state`: only the fields listed are sent, never the whole input), its labels and thresholds, and what happens when the model does not answer:
+
+```yaml
+- kind: evaluator
+  id: fraud-check
+  evaluator: fraud-signal
+  type: classifier
+  timeout: 800ms
+  params: {state: [amount, currency, channel]}
+  classify:
+    text: transaction.summary
+    labels:
+      - {label: is-fraud, atLeast: 0.9, then: {outcome: DENY, reason: Likely fraud}}
+  onUnavailable:
+    mode: fixed
+    outcome: REVIEW
+    reason: The fraud model is not available, a person reviews
+```
+
+"Unavailable" is every case where the leaf gets no usable answer: timeout, error, a bad answer, an open breaker, no binding, and a disabled model. The mode says what the leaf is then:
+
+| Mode | The leaf is |
+| --- | --- |
+| `indeterminate` (default) | INDETERMINATE, with the cause. The policy's `onIndeterminate` decides; fail closed by default |
+| `skip` | NOT_APPLICABLE; the trace names the cause. The rules after it decide |
+| `fixed` | FIRED with the stated `outcome` (and `reason`); the trace has `unavailable: true` |
+| `fallback` | the answer of another evaluator of the same type (`fallback: other-name`), asked once. If it also fails, INDETERMINATE |
+
+`fixed` and `skip` are business decisions: use them only where "the model is down" has a safe known answer.
+
+## 4. External models and approval
+
+A model with `locality: external` sends data outside your boundary. A policy may use it only when its declaration has `externalApproval: {requestedBy, approvedBy, review?}` with two different people, as `agentEnforcement` does (ADR-033). Without it the policy does not compile (`MODEL_EXTERNAL_APPROVAL`). Jev is hosted by TypeSafe AI, so it is external; put the data-handling terms in `notes`.
+
+## 5. Reload, and what makes it refuse
+
+Verdict reads the evaluators file again on SIGHUP and when the file changes (`DASTUR_VERDICT_EVALUATORS_RELOAD`). Before the new bindings replace the old ones, every leaf of every active policy (the answering version and its shadows, with fallbacks) is checked against the new file:
+
+- the evaluator is there,
+- its type is the type the leaf needs,
+- it accepts the leaf's params.
+
+If any check fails, the whole reload is refused. The old bindings stay and keep answering, the error is logged and kept for `EvaluatorsError`, and `verdict_evaluators_reload_failed` is 1. The error names the policy, the leaf and the evaluator, and nothing of the file. A file that cannot be read or is not valid is refused the same way.
+
+So a reload can change an address, a token or a version, and can add or remove evaluators that no active policy uses. It cannot remove or retype one that is in use. To retire a model, publish the policy that stops using it, then remove the binding. A call in flight finishes against the binding it started with.
+
+## 6. Drift and pinning
+
+Aliases such as `jev-latest` move when a release ships. A declaration pins a versioned id (`pinnedModel`), and an alias is refused for a system-one model (`MODEL_ALIAS_PIN`). Each response names the model that answered; if it is not the pin, the leaf is unavailable with cause `MODEL_DRIFT`, answered by its `onUnavailable`. The probe is `GET /v1/models`. To move to a new version, publish a declaration with the new pin; do not let it move by itself.
+
+## 7. What is not verified
+
+The `systemone` adapter was written from the TypeSafe documentation (docs.typesafe.ai, read on 2026-12-16) and tested against a stand-in server that behaves as that documentation says. It has not been run against the real Jev API. The first real call needs the owner's key and should be run in shadow mode first, watching for a different response shape, a rate limit (`429`, which is a failure like any other, with no retry), or a `model` that differs from the pin. Health aggregation in Studio, publish-time warnings, and the `openai` and `kserve` protocols are later stages.

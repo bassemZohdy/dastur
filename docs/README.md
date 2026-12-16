@@ -8,6 +8,7 @@
 | [import-export.md](import-export.md) and [../examples/README.md](../examples/README.md) | Moving policies in and out, and ready-made examples |
 | [gitops.md](gitops.md), [kubernetes.md](kubernetes.md) | Publishing policies from Git with `dastur sync`, or from a `Policy` object |
 | [opa-compatibility.md](opa-compatibility.md) | Calling Dastur's decision endpoint from an existing OPA client: what it covers, how to turn it on, and what changes |
+| [models.md](models.md) | Declaring a model in Studio, binding it on a node, what a leaf does when it is unavailable, reload and drift |
 | [adapter-behavior.md](adapter-behavior.md) | What an adapter answers for a shadow-only policy, INDETERMINATE and ESCALATE, and who sets it |
 | [mirror.md](mirror.md), [ecosystem.md](ecosystem.md) | The bundle mirror, and how all the Phase 5 parts fit together |
 | [embedding.md](embedding.md), [../sdk/README.md](../sdk/README.md) | Deciding in a Go process, and the client SDKs |

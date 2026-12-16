@@ -256,6 +256,9 @@ type Leaf struct {
 	Node      string `json:"node"`
 	Evaluator string `json:"evaluator"`
 	Type      string `json:"type"`
+	// Params are what the leaf passes to the evaluator, kept so a reload
+	// can check them against the evaluator it would bind.
+	Params map[string]any `json:"-"`
 }
 
 // Leaves are the evaluator leaves of the policy, in document order.
@@ -689,11 +692,11 @@ func Compile(doc map[string]any, engines engine.Resolver, opts Options) (*Policy
 				}
 			}
 			n.leaf = l
-			p.leaves = append(p.leaves, Leaf{Node: n.id, Evaluator: l.name, Type: l.typ})
+			p.leaves = append(p.leaves, Leaf{Node: n.id, Evaluator: l.name, Type: l.typ, Params: l.params})
 			// The fallback of onUnavailable is asked when the evaluator
 			// does not answer, so it is a leaf of the policy too.
 			if l.unavail != nil && l.unavail.fallback != nil {
-				p.leaves = append(p.leaves, Leaf{Node: n.id, Evaluator: l.unavail.fallback.name, Type: l.typ})
+				p.leaves = append(p.leaves, Leaf{Node: n.id, Evaluator: l.unavail.fallback.name, Type: l.typ, Params: l.params})
 			}
 			return n
 		}
