@@ -1,11 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/"
+             xmlns:camunda="http://camunda.org/schema/1.0/dmn"
+             xmlns:operaton="http://operaton.org/schema/1.0/dmn"
              id="transfer-approval-definitions"
              name="Transfer approval"
              namespace="https://dastur.example/test/transfer-approval">
   <!-- Hit policy UNIQUE. Amounts over 10000 match no rule on purpose: the
        engine answers with an empty list, which is NOT_APPLICABLE. -->
-  <decision id="transfer-approval" name="Transfer approval">
+  <decision id="transfer-approval" name="Transfer approval" camunda:historyTimeToLive="1" operaton:historyTimeToLive="1">
     <decisionTable id="transfer-approval-table" hitPolicy="UNIQUE">
       <input id="amount-input" label="Amount">
         <inputExpression id="amount-expression" typeRef="integer">

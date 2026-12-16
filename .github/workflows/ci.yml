@@ -83,7 +83,7 @@ jobs:
         with:
           go-version-file: go.mod
       - name: Start the DMN engine
-        run: docker run --detach --name dmn-engine --env LOGGING_LEVEL_ORG_OPERATON=DEBUG --publish 127.0.0.1:8080:8080 operaton/operaton:2.2.2
+        run: docker run --detach --name dmn-engine --publish 127.0.0.1:8080:8080 operaton/operaton:2.2.2
       - name: Wait for the REST API
         run: |
           for i in $(seq 1 90); do
@@ -93,34 +93,6 @@ jobs:
           docker logs dmn-engine
           echo "the DMN engine did not come up" >&2
           exit 1
-      - name: Probe which part of the table the engine rejects
-        continue-on-error: true
-        run: |
-          post() {
-            printf '%s: ' "$1"
-            curl --silent --show-error --max-time 30 --write-out ' [HTTP %{http_code}]\n' \
-              --form "deployment-name=probe-$1" --form "data=@$2;filename=probe-$1.dmn" \
-              http://127.0.0.1:8080/engine-rest/deployment/create | cut -c1-300
-          }
-          f=evaluators/testdata/dmn/transfer-approval.dmn
-          cat > "$RUNNER_TEMP/minimal.dmn" <<'XML'
-          <?xml version="1.0" encoding="UTF-8"?>
-          <definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/" id="d" name="d" namespace="https://example/d">
-            <decision id="dec" name="dec">
-              <decisionTable id="t">
-                <input id="i"><inputExpression id="e" typeRef="integer"><text>amount</text></inputExpression></input>
-                <output id="o" name="decision" typeRef="string"/>
-                <rule id="r"><inputEntry id="ie"><text>&lt; 1000</text></inputEntry><outputEntry id="oe"><text>"ALLOW"</text></outputEntry></rule>
-              </decisionTable>
-            </decision>
-          </definitions>
-          XML
-          sed -i 's/^          //' "$RUNNER_TEMP/minimal.dmn"
-          post minimal "$RUNNER_TEMP/minimal.dmn"
-          sed 's/ hitPolicy="UNIQUE"//' "$f" > "$RUNNER_TEMP/nohit.dmn"; post no-hitpolicy "$RUNNER_TEMP/nohit.dmn"
-          sed 's/\[1000\.\.10000\]/>= 1000/' "$f" > "$RUNNER_TEMP/norange.dmn"; post no-range "$RUNNER_TEMP/norange.dmn"
-          sed 's/ label="[^"]*"//g' "$f" > "$RUNNER_TEMP/nolabel.dmn"; post no-labels "$RUNNER_TEMP/nolabel.dmn"
-          post as-is "$f"
       - name: Leaves answered by a DMN engine and a classifier process
         run: DASTUR_TEST_DMN=http://127.0.0.1:8080/engine-rest go test -count=1 -v ./evaluators/...
       - name: Engine log on failure

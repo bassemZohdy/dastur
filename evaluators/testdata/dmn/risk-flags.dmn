@@ -1,11 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/"
+             xmlns:camunda="http://camunda.org/schema/1.0/dmn"
+             xmlns:operaton="http://operaton.org/schema/1.0/dmn"
              id="risk-flags-definitions"
              name="Risk flags"
              namespace="https://dastur.example/test/risk-flags">
   <!-- Hit policy COLLECT: every rule that matches gives a result, so an
        amount of 5000 or more gives two, which a leaf refuses. -->
-  <decision id="risk-flags" name="Risk flags">
+  <decision id="risk-flags" name="Risk flags" camunda:historyTimeToLive="1" operaton:historyTimeToLive="1">
     <decisionTable id="risk-flags-table" hitPolicy="COLLECT">
       <input id="flags-amount-input" label="Amount">
         <inputExpression id="flags-amount-expression" typeRef="integer">
