@@ -59,9 +59,6 @@
   - [ ] **FEAT-014.4** · low · Turn the Unreleased section of CHANGELOG.md into the 0.1.0 release notes
     - Done when: `grep -c "## \[0.1.0\]" CHANGELOG.md` prints 1 and `bash .todo/todo-lint.sh TODO.md CHANGELOG.md` passes
     - Links: Depends: FEAT-014.2, FEAT-014.3 · Ref: tier=cheap; files=CHANGELOG.md,VERSION
-  - [ ] **FEAT-014.5** · low · Rename the TypeScript SDK package after the project name is decided (FEAT-019)
-    - Done when: `bash sdk/check.sh` passes and `grep -c "policy-manager\"" sdk/typescript/package.json` prints 0
-    - Links: Depends: FEAT-019 · Ref: tier=cheap; files=sdk/typescript/package.json,sdk/typescript/README.md,sdk/versions.sh,docs/releasing.md
 - [ ] **FEAT-015** · P2 · high · Only if wanted: Kafka or NATS adapter, OpenFeature provider, Rust runtime or SDK, .NET SDK
   - Done when: `bash .todo/check.sh` passes and each chosen item has an Accepted ADR
   - Links: Ref: docs/adr/017-runtime-flavors-and-performance-budget.md · Lane: reach
@@ -79,8 +76,4 @@
   - Done when: `go test ./cli/... ./studio-api/...` passes and docs/import-export.md describes the supported subset
   - Links: Ref: docs/adr/044-policy-importers.md · Lane: portability
   - State: next: decompose
-- [ ] **FEAT-019** · P1 · mid · Apply the project name Dastur before anything is published (decided in ADR-045 on 2026-12-16): module path, DASTUR_ prefix, dastur command, CRD and Maven groups, artifact names, SDK names, prose
-  - Done when: `bash .todo/check.sh` passes and `grep -rIlE "policy-manager|policymanager|dev[.]bassem|bassem[.]dev" . --exclude-dir=.git --exclude-dir=adr --exclude=CHANGELOG.md` prints nothing
-  - Links: Ref: tier=mid; files=docs/adr/045-project-name.md,go.mod,cli/cmd,deploy,sdk · Lane: release
-  - State: in progress: branch rename-dastur pushed with the rename applied; waits for CI (the Go build was not run before the push) and the GitHub organisation dastur-dev
 
