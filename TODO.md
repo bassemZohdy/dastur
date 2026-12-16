@@ -43,3 +43,33 @@
 - [ ] **FEAT-020** · P2 · mid · An allowlist of client certificate subjects for the listener's mtls mode, so the admission webhook can pin the API server's certificate
   - Done when: `go test ./verdict/... ./config/...` passes and `go run ./config/cmd/configdoc` leaves no diff
   - Links: Ref: tier=mid; files=verdict/auth.go,config/config.schema.json,docs/kubernetes.md; docs=docs/adr/041-listener-authentication.md · Lane: adapters
+- [ ] **FEAT-021** · P1 · high · Models declared in Studio, bound on the node, used by classifier and agent leaves (stages 0 and 1)
+  - Done when: `go test ./core/... ./evaluators/... ./verdict/... ./studio-api/... ./cli/...` passes and docs/models.md exists
+  - Links: Ref: docs/superpowers/plans/2026-12-16-model-management-stage-0-1.md · Lane: models
+  - [ ] **FEAT-021.1** · low · Three Proposed ADRs: models as declared evaluators, unavailability and external models, health reporting
+    - Done when: `grep -c "^- Status: Proposed" docs/adr/046-models-as-declared-evaluators.md` prints 1 and `bash .todo/check.sh` passes
+    - Links: Ref: tier=mid; files=docs/adr/046-models-as-declared-evaluators.md,docs/adr/047-model-unavailability-and-external-models.md,docs/adr/048-model-health-reporting.md,docs/adr/README.md,README.md; docs=docs/superpowers/specs/2026-12-16-model-management-design.md
+  - [ ] **FEAT-021.2** · mid · The model declaration: schema, examples and core/model Parse and Validate
+    - Done when: `go test ./core/model/... ./spec/...` passes
+    - Links: Ref: tier=mid; files=spec/model.schema.json,spec/models.md,core/model/model.go; docs=docs/superpowers/plans/2026-12-16-model-management-stage-0-1.md
+  - [ ] **FEAT-021.3** · mid · The bundle carries declarations: manifest Models, BuildFull, Loaded.Models
+    - Done when: `go test ./core/bundle/...` passes
+    - Links: Depends: FEAT-021.2 · Ref: tier=mid; files=core/bundle/bundle.go; docs=docs/adr/012-storage-and-bundle-format.md
+  - [ ] **FEAT-021.4** · mid · onUnavailable on the evaluator leaf: indeterminate, skip, fixed, fallback
+    - Done when: `go test ./core/... ./spec/...` passes
+    - Links: Ref: tier=mid; files=core/policy.go,spec/policy.schema.json,spec/policy.md; docs=docs/adr/030-evaluator-leaves.md
+  - [ ] **FEAT-021.5** · mid · Model-aware compile: kind to leaf type, question labels, disabled, external approval
+    - Done when: `go test ./core/...` passes
+    - Links: Depends: FEAT-021.2, FEAT-021.3, FEAT-021.4 · Ref: tier=mid; files=core/policy.go,core/bundle/bundle.go; docs=docs/adr/033-agent-leaves-and-reviewed-enforcement.md
+  - [ ] **FEAT-021.6** · high · Reloadable bindings: swappable registry, leaf resolves by name per call, reload on SIGHUP and file change
+    - Done when: `go test ./core/... ./evaluators/... ./verdict/... ./config/...` passes and `go run ./config/cmd/configdoc` leaves no diff
+    - Links: Ref: tier=strong; files=core/evaluator/evaluator.go,core/policy.go,evaluators/evaluators.go,verdict/runtime.go; docs=docs/adr/031-evaluators-over-http.md
+  - [ ] **FEAT-021.7** · high · The systemone protocol adapter for Jev, tested against a stand-in server
+    - Done when: `go test ./evaluators/...` passes
+    - Links: Depends: FEAT-021.2, FEAT-021.6 · Ref: tier=strong; files=evaluators/systemone.go,spec/evaluators.schema.json; docs=docs/superpowers/specs/2026-12-16-model-management-design.md
+  - [ ] **FEAT-021.8** · high · Studio stores and ships declarations: store, API, export, pm sync
+    - Done when: `go test ./studio-api/... ./cli/...` passes
+    - Links: Depends: FEAT-021.2, FEAT-021.3, FEAT-021.5 · Ref: tier=strong; files=studio-api/models.go,studio-api/store.go,studio-api/postgres.go,cli; docs=docs/gitops.md
+  - [ ] **FEAT-021.9** · mid · The refusal names the missing models, and the guide docs/models.md
+    - Done when: `go test ./verdict/...` passes and `grep -c "models.md" docs/README.md` prints 1
+    - Links: Depends: FEAT-021.6, FEAT-021.7 · Ref: tier=mid; files=verdict/sync.go,docs/models.md,docs/README.md
