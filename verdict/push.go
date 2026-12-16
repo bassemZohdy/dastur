@@ -45,6 +45,9 @@ func (r *Runtime) describe() map[string]string {
 	if b := r.svc.Bundle(); b != nil {
 		h[headerBundle] = b.Hash
 	}
+	if m := r.modelReport(); m != nil {
+		h[headerModels] = string(m)
+	}
 	if a := r.reported(); len(a) > 0 {
 		if b, err := json.Marshal(a); err == nil {
 			h[headerAdapters] = string(b)

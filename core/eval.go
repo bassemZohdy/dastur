@@ -278,6 +278,7 @@ func (p *Policy) askLeaf(n *node, in evalInput) result {
 		return ind(CauseEvaluatorUnavailable, "evaluator %s is not available here", l.name)
 	}
 	if !standIn && !l.allow(time.Now()) {
+		l.observe(evaluator.Outcome{Refused: true, Open: true})
 		return ind(CauseEvaluatorUnavailable, "evaluator %s failed %d times in a row and is not asked again for %s", l.name, l.failures, l.cooldown)
 	}
 	ctx, cancel := context.WithTimeout(parent, l.timeout)
@@ -299,6 +300,7 @@ func (p *Policy) askLeaf(n *node, in evalInput) result {
 		done <- answer{res, err}
 	}()
 	var a answer
+	began := time.Now()
 	select {
 	case a = <-done:
 	case <-ctx.Done():
@@ -309,16 +311,23 @@ func (p *Policy) askLeaf(n *node, in evalInput) result {
 	}
 	if a.err != nil {
 		// A call its caller cancelled says nothing about the evaluator.
+		timedOut := errors.Is(a.err, context.DeadlineExceeded) || ctx.Err() == context.DeadlineExceeded
 		if !standIn && !errors.Is(parent.Err(), context.Canceled) {
-			l.record(false, time.Now())
+			open := l.record(false, time.Now())
+			cause := "error"
+			if timedOut {
+				cause = "timeout"
+			}
+			l.observe(evaluator.Outcome{Cause: cause, Latency: time.Since(began), Open: open})
 		}
-		if errors.Is(a.err, context.DeadlineExceeded) || ctx.Err() == context.DeadlineExceeded {
+		if timedOut {
 			return ind(CauseEvaluatorTimeout, "evaluator %s did not answer within %s", l.name, l.timeout)
 		}
 		return ind(CauseEvaluatorError, "evaluator %s: %v", l.name, a.err)
 	}
 	if !standIn {
 		l.record(true, time.Now())
+		l.observe(evaluator.Outcome{OK: true, Latency: time.Since(began), Model: a.res.Model})
 	}
 	if c := l.classify; c != nil {
 		// Only the labels the policy asks about are kept: what else a
@@ -421,16 +430,28 @@ func (l *leafEval) allow(now time.Time) bool {
 	return true
 }
 
-func (l *leafEval) record(ok bool, now time.Time) {
+// record notes the outcome of a call for the circuit, and says whether the
+// circuit is open now.
+func (l *leafEval) record(ok bool, now time.Time) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if ok {
 		l.failed = 0
-		return
+		return false
 	}
 	l.failed++
 	if l.failed >= l.failures {
 		l.openUntil = now.Add(l.cooldown)
+		return true
+	}
+	return false
+}
+
+// observe tells whoever watches the evaluators how a call went. It is a
+// counter on the side: it does not touch the answer.
+func (l *leafEval) observe(o evaluator.Outcome) {
+	if w, ok := l.res.(evaluator.Observer); ok {
+		w.Observe(l.name, o)
 	}
 }
 
