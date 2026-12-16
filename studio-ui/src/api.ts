@@ -37,7 +37,7 @@ export interface AuditEntry { seq: number; time: string; actor: string; action: 
 export interface SignIn { authorizationEndpoint: string; clientId: string; scopes: string }
 export interface AuthInfo { mode: 'token' | 'oidc' | 'none'; signIn?: SignIn }
 export interface Session { token?: string; expiresAt?: string; actor: string; roles: string[]; permissions: string[]; namespacePermissions?: Record<string, string[]> }
-export interface Namespace { id: string; description?: string; constraints?: { defaultOutcome?: unknown[]; indeterminateOutcome?: unknown[]; modes?: string[] } }
+export interface Namespace { id: string; description?: string; constraints?: { defaultOutcome?: unknown[]; indeterminateOutcome?: unknown[]; modes?: string[] }; adapters?: Record<string, Record<string, string>> }
 export type Permission = 'read' | 'write' | 'publish' | 'audit' | 'review' | 'configure';
 export interface Review {
   id: number; kind: 'publish' | 'promote'; policy: string; namespace?: string; revision?: number; version?: number; environment?: string;

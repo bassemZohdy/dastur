@@ -75,6 +75,18 @@
               }
             }
           },
+          "adapters": {
+            "description": "Defaults for the policies of this namespace: what an adapter answers its caller for a decision the caller's protocol cannot express (ADR-007 amendment, FEAT-017, docs/adapter-behavior.md). One entry per adapter name. Studio copies a default into a version when it is published, so it is signed with the policy. It never changes what the policy decides; Verdict's platform configuration overrides it. A policy's own setting wins over this default, field by field.",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "authzen": { "$ref": "#/$defs/adapterBehavior" },
+              "guardrail": { "$ref": "#/$defs/adapterBehavior" },
+              "extAuthz": { "$ref": "#/$defs/adapterBehavior" },
+              "admission": { "$ref": "#/$defs/adapterBehavior" },
+              "opa": { "$ref": "#/$defs/adapterBehavior" }
+            }
+          },
           "review": {
             "description": "required: a publish or a promotion of a policy of this namespace waits for the approval of a second person with the review permission (ADR-025). Needs studio.auth.mode oidc, so that people can be told apart.",
             "enum": [
@@ -82,6 +94,19 @@
             ]
           }
         }
+      }
+    }
+  },
+  "$defs": {
+    "adapterBehavior": {
+      "description": "The settings of one adapter. Each is optional; an unset one falls to the next layer.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "onShadowOnly": { "description": "The policy has only a shadow version.", "enum": ["allow", "deny", "error"] },
+        "onIndeterminate": { "description": "The policy could not be evaluated (INDETERMINATE).", "enum": ["error", "deny", "allow-with-warning"] },
+        "onEscalate": { "description": "The policy asks for the decision to be escalated (ESCALATE).", "enum": ["error", "deny", "allow-with-warning"] },
+        "resultShape": { "description": "Only for the OPA-style endpoint: the whole result, or only a boolean.", "enum": ["value", "boolean"] }
       }
     }
   }

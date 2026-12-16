@@ -134,6 +134,38 @@ type Policy struct {
 // the versions that answer where it runs.
 func (p *Policy) References() []*Policy { return p.refs }
 
+// AdapterSettings are the settings of one adapter in the adapters member of
+// a policy (ADR-007 amendment, FEAT-017.2). An empty field is unset. They
+// say what an adapter answers its caller; evaluation never reads them.
+type AdapterSettings struct {
+	OnShadowOnly    string `json:"onShadowOnly,omitempty"`
+	OnIndeterminate string `json:"onIndeterminate,omitempty"`
+	OnEscalate      string `json:"onEscalate,omitempty"`
+	ResultShape     string `json:"resultShape,omitempty"`
+}
+
+// AdapterNames are the adapters that have settings.
+var AdapterNames = []string{"authzen", "guardrail", "extAuthz", "admission", "opa"}
+
+// Adapter is what the policy sets for the named adapter, or nil.
+func (p *Policy) Adapter(name string) *AdapterSettings {
+	if p == nil {
+		return nil
+	}
+	return AdapterSettingsOf(p.Doc, name)
+}
+
+// AdapterSettingsOf reads the settings of one adapter from a document.
+func AdapterSettingsOf(doc map[string]any, name string) *AdapterSettings {
+	all, _ := doc["adapters"].(map[string]any)
+	m, ok := all[name].(map[string]any)
+	if !ok {
+		return nil
+	}
+	str := func(k string) string { v, _ := m[k].(string); return v }
+	return &AdapterSettings{OnShadowOnly: str("onShadowOnly"), OnIndeterminate: str("onIndeterminate"), OnEscalate: str("onEscalate"), ResultShape: str("resultShape")}
+}
+
 // OutcomeTypeName is the shared outcome type the policy names, or "".
 func (p *Policy) OutcomeTypeName() string {
 	ot, _ := p.Doc["outcomeType"].(map[string]any)

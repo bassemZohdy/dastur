@@ -125,3 +125,40 @@ func TestBadBundlesAreRejectedWhole(t *testing.T) {
 		t.Error("a policy without a version cannot be bundled")
 	}
 }
+
+// FEAT-017.2: the adapters member is part of the document, so a change to a
+// setting changes the bundle and its hash, the policy keeps the member, and
+// a value outside the closed sets does not compile.
+func TestAdapterSettingsAreInTheHash(t *testing.T) {
+	with := example(t, "guardrail-adapter-settings.yaml", 1)
+	without := example(t, "guardrail-adapter-settings.yaml", 1)
+	delete(without, "adapters")
+	changed := example(t, "guardrail-adapter-settings.yaml", 1)
+	changed["adapters"].(map[string]any)["guardrail"].(map[string]any)["onIndeterminate"] = "error"
+	hashes := map[string]bool{}
+	for _, d := range []map[string]any{with, without, changed} {
+		_, h, err := Build("default", []map[string]any{d})
+		if err != nil {
+			t.Fatal(err)
+		}
+		hashes[h] = true
+	}
+	if len(hashes) != 3 {
+		t.Errorf("the adapters member must change the hash, got %d distinct of 3", len(hashes))
+	}
+	p, issues := core.Compile(example(t, "guardrail-adapter-settings.yaml", 1), cel, core.Options{})
+	if p == nil {
+		t.Fatal(issues)
+	}
+	if s := p.Adapter("guardrail"); s == nil || s.OnIndeterminate != "deny" || s.OnEscalate != "allow-with-warning" {
+		t.Errorf("guardrail: %+v", s)
+	}
+	if p.Adapter("authzen") != nil {
+		t.Error("authzen sets nothing")
+	}
+	bad := example(t, "guardrail-adapter-settings.yaml", 1)
+	bad["adapters"].(map[string]any)["guardrail"].(map[string]any)["onEscalate"] = "allow"
+	if p, issues := core.Compile(bad, cel, core.Options{}); p != nil || !issues.HasErrors() {
+		t.Error("allow is not an answer for ESCALATE")
+	}
+}

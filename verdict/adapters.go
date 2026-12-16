@@ -10,7 +10,7 @@ import (
 // Adapter behavior (ADR-007 amendment, FEAT-017): how an adapter maps a
 // decision onto the protocol of its caller. No setting changes what a
 // policy decides; they only decide what the adapter says. A setting comes
-// from platform configuration, else from the bundle (Studio, FEAT-017.2),
+// from platform configuration, else from the bundle (the adapters member of the policy that answers, FEAT-017.2),
 // else from the default. docs/adapter-behavior.md explains it.
 
 // Values of the settings.
@@ -96,16 +96,41 @@ func ResolveOver(def AdapterBehavior, platform, bundle *AdapterBehavior) Adapter
 	return out
 }
 
+// adapterSetting is what one adapter knows of its behavior: its default
+// and the platform layer. The bundle layer is read per decision, from the
+// policy that answers (FEAT-017.2).
+type adapterSetting struct {
+	name     string // the adapter's name in the adapters member of a policy
+	def      AdapterBehavior
+	platform *AdapterBehavior
+}
+
+// effective is the behavior without a bundle layer, as logged at start.
+func (a adapterSetting) effective() AdapterBehavior { return ResolveOver(a.def, a.platform, nil) }
+
+// forPolicy resolves the behavior for the policy that answered: platform
+// configuration, else the policy (with the namespace defaults Studio copied
+// into it), else the default.
+func (a adapterSetting) forPolicy(p *core.Policy) AdapterBehavior {
+	var bundle *AdapterBehavior
+	if s := p.Adapter(a.name); s != nil {
+		bundle = &AdapterBehavior{OnShadowOnly: s.OnShadowOnly, OnIndeterminate: s.OnIndeterminate, OnEscalate: s.OnEscalate, ResultShape: s.ResultShape}
+	}
+	return ResolveOver(a.def, a.platform, bundle)
+}
+
+// answer reads a decision under the behavior of the policy that answered.
+func (a adapterSetting) answer(d service.Decision) yesNo { return a.forPolicy(d.Policy).answer(d) }
+
 // behaviorOf reads the platform layer of one adapter from the options
-// under prefix.behavior and resolves it over the adapter's default. The
-// bundle layer is not built yet (FEAT-017.2).
-func (r *Runtime) behaviorOf(prefix string) AdapterBehavior {
+// under prefix.behavior; the bundle layer is added per decision.
+func (r *Runtime) behaviorOf(name, prefix string) adapterSetting {
 	p := &AdapterBehavior{
 		OnShadowOnly:    r.cfg.String(prefix + ".behavior.onShadowOnly"),
 		OnIndeterminate: r.cfg.String(prefix + ".behavior.onIndeterminate"),
 		OnEscalate:      r.cfg.String(prefix + ".behavior.onEscalate"),
 	}
-	return ResolveOver(YesNoDefaults, p, nil)
+	return adapterSetting{name: name, def: YesNoDefaults, platform: p}
 }
 
 // logBehavior says at start what each enabled yes/no adapter answers.

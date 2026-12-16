@@ -20,6 +20,10 @@ type Namespace struct {
 	ID          string                `json:"id"`
 	Description string                `json:"description,omitempty"`
 	Constraints *NamespaceConstraints `json:"constraints,omitempty"`
+	// Adapters are defaults for the adapters of its policies (FEAT-017.2),
+	// by adapter name. A policy's own setting wins; Studio copies a default
+	// into the version when it is published.
+	Adapters map[string]core.AdapterSettings `json:"adapters,omitempty"`
 	// Review "required": a publish or a promotion of a policy of this
 	// namespace waits for the approval of a second person (ADR-025).
 	Review string `json:"review,omitempty"`
@@ -546,4 +550,43 @@ func documentRefers(v any, policy string) bool {
 		}
 	}
 	return false
+}
+
+// withAdapterDefaults gives the document the adapter settings its namespace
+// holds as defaults, for every setting the policy leaves unset. It returns
+// doc's adapters member as it should be, and whether it differs.
+func (s *Service) withAdapterDefaults(doc map[string]any) (map[string]any, bool) {
+	name, _ := doc["namespace"].(string)
+	ns := s.namespace(name)
+	if ns == nil || len(ns.Adapters) == 0 {
+		return nil, false
+	}
+	out := map[string]any{}
+	if own, ok := doc["adapters"].(map[string]any); ok {
+		for k, v := range own {
+			if m, ok := v.(map[string]any); ok {
+				c := map[string]any{}
+				for f, x := range m {
+					c[f] = x
+				}
+				out[k] = c
+			}
+		}
+	}
+	changed := false
+	for adapter, d := range ns.Adapters {
+		m, _ := out[adapter].(map[string]any)
+		if m == nil {
+			m = map[string]any{}
+		}
+		for f, v := range map[string]string{"onShadowOnly": d.OnShadowOnly, "onIndeterminate": d.OnIndeterminate, "onEscalate": d.OnEscalate, "resultShape": d.ResultShape} {
+			if _, set := m[f]; !set && v != "" {
+				m[f], changed = v, true
+			}
+		}
+		if len(m) > 0 {
+			out[adapter] = m
+		}
+	}
+	return out, changed
 }

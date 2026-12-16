@@ -2527,7 +2527,26 @@ components:
               type: array
               description: The modes a policy may be published in.
               items: { enum: [enforce, shadow, advisory] }
+        adapters:
+          type: object
+          description: 'Defaults for the adapter behavior of its policies (FEAT-017.2), by adapter name. A policy''s own `adapters` setting wins, field by field; Studio copies a default into a version when it is published.'
+          additionalProperties: false
+          properties:
+            authzen: { $ref: '#/components/schemas/AdapterBehavior' }
+            guardrail: { $ref: '#/components/schemas/AdapterBehavior' }
+            extAuthz: { $ref: '#/components/schemas/AdapterBehavior' }
+            admission: { $ref: '#/components/schemas/AdapterBehavior' }
+            opa: { $ref: '#/components/schemas/AdapterBehavior' }
         review: { enum: [required], description: 'Present when a publish or a promotion of a policy of this namespace waits for a review.' }
+    AdapterBehavior:
+      type: object
+      additionalProperties: false
+      description: What an adapter answers its caller for a decision its protocol cannot express (docs/adapter-behavior.md). An unset field falls to the next layer. It never changes what a policy decides.
+      properties:
+        onShadowOnly: { enum: [allow, deny, error] }
+        onIndeterminate: { enum: [error, deny, allow-with-warning] }
+        onEscalate: { enum: [error, deny, allow-with-warning] }
+        resultShape: { enum: [value, boolean] }
     Environment:
       type: object
       additionalProperties: false

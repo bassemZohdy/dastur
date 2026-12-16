@@ -1,0 +1,21 @@
+# INVALID (schema): graphql is not an adapter name
+id: tool-call-limits
+scope: { kind: agent-tool }
+inputSchema:
+  type: object
+  required: [tool]
+  properties:
+    tool: { type: string }
+language: cel@1
+outcomeType: { kind: enum, values: [ALLOW, DENY], closed: DENY }
+body:
+  kind: rule
+  id: no-shell
+  when: input.tool == "shell"
+  then: { outcome: DENY, reason: The shell tool is not allowed }
+default: { outcome: ALLOW }
+onIndeterminate: escalate
+mode: enforce
+adapters:
+  graphql: { onEscalate: deny }
+  extAuthz: { onShadowOnly: allow }

@@ -88,6 +88,18 @@
       ]
     },
     "mode": { "enum": ["enforce", "shadow", "advisory"] },
+    "adapters": {
+      "description": "What an adapter answers its caller for a decision the caller's protocol cannot express (ADR-007 amendment, FEAT-017, docs/adapter-behavior.md). One entry per adapter name. It is versioned, reviewed and signed with the policy and travels in the bundle. It never changes what the policy decides; Verdict's platform configuration overrides it. A value that is not set is decided by the namespace, then by the adapter's default.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "authzen": { "$ref": "#/$defs/adapterBehavior" },
+        "guardrail": { "$ref": "#/$defs/adapterBehavior" },
+        "extAuthz": { "$ref": "#/$defs/adapterBehavior" },
+        "admission": { "$ref": "#/$defs/adapterBehavior" },
+        "opa": { "$ref": "#/$defs/adapterBehavior" }
+      }
+    },
     "log": {
       "description": "What this policy keeps out of the decision log (FR-5.3). It never changes a decision or what the caller receives.",
       "type": "object",
@@ -156,6 +168,17 @@
     }
   ],
   "$defs": {
+    "adapterBehavior": {
+      "description": "The settings of one adapter. Each is optional; an unset one falls to the next layer.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "onShadowOnly": { "description": "The policy has only a shadow version.", "enum": ["allow", "deny", "error"] },
+        "onIndeterminate": { "description": "The policy could not be evaluated (INDETERMINATE).", "enum": ["error", "deny", "allow-with-warning"] },
+        "onEscalate": { "description": "The policy asks for the decision to be escalated (ESCALATE).", "enum": ["error", "deny", "allow-with-warning"] },
+        "resultShape": { "description": "Only for the OPA-style endpoint: the whole result, or only a boolean.", "enum": ["value", "boolean"] }
+      }
+    },
     "priority": {
       "description": "Only for a child of a rule set with combinator priority: children are tried from the highest priority to the lowest, in document order among equals. Defaults to 0.",
       "type": "integer",

@@ -35,7 +35,7 @@ type extAuthz struct {
 	authv3.UnimplementedAuthorizationServer
 	r        *Runtime
 	policy   string // answers when the route names none
-	behavior AdapterBehavior
+	behavior adapterSetting
 }
 
 // Check answers one request Envoy asks about. It always answers with a
