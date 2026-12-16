@@ -70,6 +70,8 @@ jobs:
         working-directory: ${{ runner.temp }}
       - name: Leaves answered by OPA
         run: DASTUR_TEST_OPA="$RUNNER_TEMP/bin/opa" go test -count=1 -v -run TestAgainstOPA ./evaluators/
+      - name: Verdict's OPA endpoint answered to the opa binary as a client
+        run: DASTUR_TEST_OPA="$RUNNER_TEMP/bin/opa" go test -count=1 -v -run TestAgainstOPAClient ./verdict/
 
   # A real DMN engine and a real classifier process (FR-6.2, FEAT-009.6).
   # The image camunda/camunda-bpm-platform is no longer on Docker Hub, so
