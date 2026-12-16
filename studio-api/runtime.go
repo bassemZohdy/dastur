@@ -157,8 +157,13 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Runtime, error
 	if err != nil {
 		return nil, fmt.Errorf("distribution.rollout.initialShare: %w", err)
 	}
+	checks, err := ParseModelChecks(cfg.String("modelCheck"), environments)
+	if err != nil {
+		return nil, fmt.Errorf("modelCheck: %w", err)
+	}
 	r.svc = &Service{
-		Store: store, Engines: engines, Evaluators: leafEvaluators, Profiles: profiles, Environments: environments, Namespaces: namespaces, ReviewRequired: cfg.Bool("review.required"), ReviewEnvironments: reviewEnvs,
+		ModelChecks: checks,
+		Store:       store, Engines: engines, Evaluators: leafEvaluators, Profiles: profiles, Environments: environments, Namespaces: namespaces, ReviewRequired: cfg.Bool("review.required"), ReviewEnvironments: reviewEnvs,
 		RolloutShares:    shares,
 		DecisionsEnabled: cfg.Bool("decisions.enabled"), DecisionRetention: cfg.Duration("decisions.retention"),
 		MaxPolicyBytes: int(cfg.Int("limits.maxPolicyBytes")), MaxRules: int(cfg.Int("limits.maxRulesPerPolicy")), Now: opts.Now,

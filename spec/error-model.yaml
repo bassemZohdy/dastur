@@ -88,6 +88,11 @@ errors:
     scope: studio
     http: 409
     grpc: ABORTED
+  - code: MODEL_UNHEALTHY
+    situation: A publish or promotion into an environment set to modelCheck block uses a model that is unbound, unreachable, degraded or drifted on a node there; the message names the model
+    scope: studio
+    http: 409
+    grpc: ABORTED
   - code: CONFLICT
     situation: The resource changed since it was read, or already exists
     scope: studio
