@@ -385,3 +385,100 @@ tests:
 		t.Error("a bad stand-in status is refused")
 	}
 }
+
+// A removed binding makes the leaf unavailable, answered by the policy's
+// own rule for what cannot be evaluated; it never panics (FEAT-021.6).
+func TestReloadRemovedBindingMakesLeafUnavailable(t *testing.T) {
+	f := &fake{typ: evaluator.TypeEngine}
+	f.set(deny)
+	reg := evaluator.NewRegistry(f)
+	p, issues := compileLeaf(t, engineLeaf, "enforce", reg)
+	if p == nil {
+		t.Fatal(issues)
+	}
+	if out := p.Evaluate(map[string]any{}); out.Outcome != "DENY" || out.Reason != "Too risky" {
+		t.Fatalf("bound: %+v", out)
+	}
+	reg.Replace(evaluator.NewRegistry())
+	out := p.Evaluate(map[string]any{})
+	if cause(out) != "EVALUATOR_UNAVAILABLE" || out.Outcome != "DENY" || out.Trace.OnIndeterminateApplied != true {
+		t.Errorf("unbound: %+v", out)
+	}
+	calls := f.calls.Load()
+	// Bound again, to a different type: the policy states the type.
+	g := &fake{typ: evaluator.TypeClassifier}
+	g.set(deny)
+	reg.Replace(evaluator.NewRegistry(g))
+	if out := p.Evaluate(map[string]any{}); cause(out) != "EVALUATOR_UNAVAILABLE" || g.calls.Load() != 0 {
+		t.Errorf("wrong type: %+v", out)
+	}
+	h := &fake{typ: evaluator.TypeEngine}
+	h.set(deny)
+	reg.Replace(evaluator.NewRegistry(h))
+	if out := p.Evaluate(map[string]any{}); out.Outcome != "DENY" || out.Reason != "Too risky" || h.calls.Load() != 1 || f.calls.Load() != calls {
+		t.Errorf("rebound: %+v", out)
+	}
+}
+
+// A call in flight finishes against the evaluator it started with, and
+// the next call goes to the new one.
+func TestReplaceLeavesACallInFlightOnTheOldBinding(t *testing.T) {
+	old := &fake{typ: evaluator.TypeEngine}
+	started, release := make(chan struct{}), make(chan struct{})
+	old.set(func(context.Context) (evaluator.Result, error) {
+		close(started)
+		<-release
+		return evaluator.Result{Status: evaluator.Fired, Outcome: "DENY", Reason: "old"}, nil
+	})
+	reg := evaluator.NewRegistry(old)
+	p, issues := compileLeaf(t, `      evaluator: risk-engine
+      type: engine
+      timeout: 5s
+      breaker: {failures: 2, cooldown: 100ms}`, "enforce", reg)
+	if p == nil {
+		t.Fatal(issues)
+	}
+	done := make(chan core.Output, 1)
+	go func() { done <- p.Evaluate(map[string]any{}) }()
+	<-started
+	next := &fake{typ: evaluator.TypeEngine}
+	next.set(func(context.Context) (evaluator.Result, error) {
+		return evaluator.Result{Status: evaluator.Fired, Outcome: "DENY", Reason: "new"}, nil
+	})
+	reg.Replace(evaluator.NewRegistry(next))
+	if out := p.Evaluate(map[string]any{}); out.Reason != "new" {
+		t.Errorf("the next call: %+v", out)
+	}
+	close(release)
+	if out := <-done; out.Reason != "old" {
+		t.Errorf("the call in flight: %+v", out)
+	}
+}
+
+func TestRegistryReplaceIsSafeForConcurrentLookups(t *testing.T) {
+	a, b := &fake{typ: evaluator.TypeEngine}, &fake{typ: evaluator.TypeEngine}
+	reg := evaluator.NewRegistry(a)
+	stop := make(chan struct{})
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for {
+			select {
+			case <-stop:
+				return
+			default:
+				reg.Evaluator("risk-engine")
+				reg.Names()
+			}
+		}
+	}()
+	for i := 0; i < 1000; i++ {
+		if i%2 == 0 {
+			reg.Replace(evaluator.NewRegistry(b))
+		} else {
+			reg.Replace(evaluator.NewRegistry())
+		}
+	}
+	close(stop)
+	<-done
+}

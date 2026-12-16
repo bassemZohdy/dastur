@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -317,5 +318,192 @@ func TestClassifierLeaf(t *testing.T) {
 	nodes := records[0].Output.Trace.Evaluated
 	if scores := nodes[len(nodes)-1].Scores; scores["prompt-injection"] != 0.97 {
 		t.Errorf("the scores in the decision record: %+v", nodes)
+	}
+}
+
+// startWithEvaluators starts a Verdict that reads its evaluators from file.
+func startWithEvaluators(t *testing.T, file string) (*Runtime, *MemorySource) {
+	t.Helper()
+	cfg, err := config.Load(config.Verdict, config.Source{Env: []string{
+		"DASTUR_VERDICT_SYNC_URL=http://unused.invalid/v1/bundles/latest", "DASTUR_VERDICT_INTERFACES_HTTP_LISTEN=127.0.0.1:0",
+		allowUnsignedFixtures, "DASTUR_VERDICT_INTERFACES_MANAGEMENT_LISTEN=127.0.0.1:0", "DASTUR_VERDICT_SYNC_INTERVAL=1h",
+		"DASTUR_VERDICT_EVALUATORS_FILE=" + file,
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := &MemorySource{}
+	rt, err := New(cfg, Options{Source: src, Decisions: Discard{}, Log: io.Discard})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := rt.Start(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		rt.Shutdown(ctx)
+	})
+	return rt, src
+}
+
+// answering is an evaluator server that always answers with reason.
+func answering(t *testing.T, reason string, asked *int) *httptest.Server {
+	t.Helper()
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		*asked++
+		fmt.Fprintf(w, `{"status":"FIRED","outcome":"DENY","reason":%q}`, reason)
+	}))
+	t.Cleanup(s.Close)
+	return s
+}
+
+func decideOn(t *testing.T, rt *Runtime, policy string) map[string]any {
+	t.Helper()
+	s, out, _ := httpDo(t, "POST", "http://"+rt.Addr(InterfaceHTTP)+"/v1/decide", "", map[string]any{"policy": policy, "input": map[string]any{"tool": "search"}})
+	if s != 200 {
+		t.Fatalf("%s: %d %v", policy, s, out)
+	}
+	return out
+}
+
+const riskLeaf = `{kind: evaluator, id: risk, evaluator: risk-engine, type: engine, timeout: 2s}`
+
+func writeEvaluators(t *testing.T, file, body string) {
+	t.Helper()
+	if err := os.WriteFile(file, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// The next call of a leaf goes to the address the file now gives.
+func TestReloadChangesTheAddress(t *testing.T) {
+	var oldAsked, newAsked int
+	oldSrv, newSrv := answering(t, "from the old", &oldAsked), answering(t, "from the new", &newAsked)
+	file := filepath.Join(t.TempDir(), "evaluators.yaml")
+	writeEvaluators(t, file, "evaluators:\n  - {name: risk-engine, type: engine, protocol: http, url: \""+oldSrv.URL+"\"}\n")
+	rt, src := startWithEvaluators(t, file)
+	src.Set(buildBundle(t, leafPolicy(t, "with-leaf", riskLeaf)))
+	if r, err := rt.SyncOnce(context.Background()); r != "updated" || err != nil {
+		t.Fatalf("sync: %s %v", r, err)
+	}
+	if out := decideOn(t, rt, "with-leaf"); out["reason"] != "from the old" {
+		t.Fatalf("before: %v", out)
+	}
+
+	writeEvaluators(t, file, "evaluators:\n  - {name: risk-engine, type: engine, protocol: http, url: \""+newSrv.URL+"\"}\n")
+	if err := rt.ReloadEvaluators(); err != nil {
+		t.Fatal(err)
+	}
+	if out := decideOn(t, rt, "with-leaf"); out["reason"] != "from the new" || oldAsked != 1 || newAsked != 1 {
+		t.Errorf("after: %v, old asked %d, new asked %d", out, oldAsked, newAsked)
+	}
+
+	// The watcher notices a changed file by itself, and SIGHUP forces a read.
+	writeEvaluators(t, file, "evaluators:\n  - {name: risk-engine, type: engine, protocol: http, url: \""+oldSrv.URL+"\", version: \"2\"}\n")
+	rt.evaluatorsFileChanged()
+	if out := decideOn(t, rt, "with-leaf"); out["reason"] != "from the old" {
+		t.Errorf("the changed file was not read: %v", out)
+	}
+	writeEvaluators(t, file, "evaluators:\n  - {name: risk-engine, type: engine, protocol: http, url: \""+newSrv.URL+"\"}\n")
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	hup := make(chan os.Signal, 1)
+	go rt.WatchEvaluators(ctx, hup)
+	hup <- syscall.SIGHUP
+	deadline := time.Now().Add(3 * time.Second)
+	for decideOn(t, rt, "with-leaf")["reason"] != "from the new" {
+		if time.Now().After(deadline) {
+			t.Fatal("SIGHUP did not read the file")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+// A file that cannot be used changes nothing, and says so.
+func TestReloadWithBrokenFileKeepsOldBindings(t *testing.T) {
+	var asked int
+	srv := answering(t, "still the old", &asked)
+	file := filepath.Join(t.TempDir(), "evaluators.yaml")
+	good := "evaluators:\n  - {name: risk-engine, type: engine, protocol: http, url: \"" + srv.URL + "\"}\n"
+	writeEvaluators(t, file, good)
+	rt, src := startWithEvaluators(t, file)
+	src.Set(buildBundle(t, leafPolicy(t, "with-leaf", riskLeaf)))
+	if r, err := rt.SyncOnce(context.Background()); r != "updated" || err != nil {
+		t.Fatalf("sync: %s %v", r, err)
+	}
+	for _, broken := range []string{"evaluators: [", "evaluators:\n  - {name: risk-engine, type: engine, protocol: carrier-pigeon, url: \"http://h\"}\n", "evaluators:\n  - {name: risk-engine, type: engine, protocol: http, url: \"http://h\", bearerTokenEnv: NO_SUCH_VARIABLE_FOR_DASTUR}\n"} {
+		writeEvaluators(t, file, broken)
+		if err := rt.ReloadEvaluators(); err == nil || rt.EvaluatorsError() == nil {
+			t.Fatalf("a broken file must be an error: %q", broken)
+		}
+		if _, body := mgmtRaw(t, rt, "/metrics"); !strings.Contains(body, "verdict_evaluators_reload_failed 1") {
+			t.Errorf("the metric must report the failure")
+		}
+		if out := decideOn(t, rt, "with-leaf"); out["reason"] != "still the old" {
+			t.Errorf("the old binding must stay: %v", out)
+		}
+	}
+	writeEvaluators(t, file, good)
+	if err := rt.ReloadEvaluators(); err != nil || rt.EvaluatorsError() != nil {
+		t.Errorf("a good file reads again: %v", err)
+	}
+}
+
+// A binding that a reload removes while a bundle that uses it is active:
+// the leaf answers by the policy, and nothing is allowed by accident.
+func TestReloadRemovedBindingMakesLeafUnavailable(t *testing.T) {
+	var asked int
+	srv := answering(t, "bound", &asked)
+	file := filepath.Join(t.TempDir(), "evaluators.yaml")
+	writeEvaluators(t, file, "evaluators:\n  - {name: risk-engine, type: engine, protocol: http, url: \""+srv.URL+"\"}\n")
+	rt, src := startWithEvaluators(t, file)
+	src.Set(buildBundle(t, leafPolicy(t, "with-leaf", riskLeaf)))
+	if r, err := rt.SyncOnce(context.Background()); r != "updated" || err != nil {
+		t.Fatalf("sync: %s %v", r, err)
+	}
+	writeEvaluators(t, file, "evaluators: []\n")
+	if err := rt.ReloadEvaluators(); err != nil {
+		t.Fatal(err)
+	}
+	out := decideOn(t, rt, "with-leaf")
+	why, _ := out["trace"].(map[string]any)["indeterminate"].(map[string]any)
+	if out["outcome"] != "DENY" || why["cause"] != "EVALUATOR_UNAVAILABLE" || asked != 0 {
+		t.Errorf("the leaf must be unavailable and fail closed: %v", out)
+	}
+}
+
+// A bundle that uses an evaluator this Verdict has no binding for is still
+// refused; one that is bound but unused, or listed but not used, loads.
+func TestBundleLoadStillRefusesUnboundModelThatIsUsed(t *testing.T) {
+	var asked int
+	srv := answering(t, "x", &asked)
+	file := filepath.Join(t.TempDir(), "evaluators.yaml")
+	writeEvaluators(t, file, "evaluators:\n  - {name: other, type: engine, protocol: http, url: \""+srv.URL+"\"}\n")
+	rt, src := startWithEvaluators(t, file)
+	src.Set(buildBundle(t, leafPolicy(t, "with-leaf", riskLeaf)))
+	if r, err := rt.SyncOnce(context.Background()); err == nil || !strings.Contains(err.Error(), "risk-engine") {
+		t.Fatalf("the bundle must be refused with the evaluator named: %s %v", r, err)
+	}
+	// A reload that removes a binding does not unload a bundle: it was
+	// accepted when the binding was there. A new bundle is judged by the
+	// bindings of now.
+	writeEvaluators(t, file, "evaluators:\n  - {name: risk-engine, type: engine, protocol: http, url: \""+srv.URL+"\"}\n")
+	if err := rt.ReloadEvaluators(); err != nil {
+		t.Fatal(err)
+	}
+	if r, err := rt.SyncOnce(context.Background()); r != "updated" || err != nil {
+		t.Fatalf("after binding: %s %v", r, err)
+	}
+}
+
+func TestBundleLoadAcceptsUnboundModelThatIsUnused(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "evaluators.yaml")
+	writeEvaluators(t, file, "evaluators: []\n")
+	rt, src := startWithEvaluators(t, file)
+	src.Set(buildBundle(t, examplePolicy(t, "guardrail-agent-tool.yaml", 1)))
+	if r, err := rt.SyncOnce(context.Background()); r != "updated" || err != nil {
+		t.Fatalf("a bundle with no leaf loads without bindings: %s %v", r, err)
 	}
 }
