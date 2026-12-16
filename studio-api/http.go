@@ -267,6 +267,7 @@ func Handler(s *Service, o HandlerOptions) http.Handler {
 		if id := r.Header.Get(HeaderInstance); id != "" {
 			status := RuntimeStatus{ID: id, Environment: environment, Bundle: r.Header.Get(HeaderBundle), LastError: r.Header.Get(HeaderError), Push: r.Header.Get(HeaderPush)}
 			status.Adapters = parseAdapters(r.Header.Get(HeaderAdapters))
+			status.Models = parseModelsHeader(r.Header.Get(HeaderModels))
 			status.StartedAt, _ = time.Parse(time.RFC3339, r.Header.Get(HeaderStarted))
 			status.PollSeconds, _ = strconv.Atoi(r.Header.Get(HeaderInterval))
 			s.RecordRuntime(r.Context(), status)
@@ -1072,6 +1073,7 @@ func Handler(s *Service, o HandlerOptions) http.Handler {
 		list, e := s.ListNamespaces(r.Context())
 		return 200, map[string]any{"namespaces": list}, e
 	})
+	s.modelHealthRoutes(api)
 	api("GET /v1/runtimes", PermRead, func(_ http.ResponseWriter, r *http.Request) (int, any, *Error) {
 		runtimes, e := s.ListRuntimes(r.Context())
 		if e != nil {

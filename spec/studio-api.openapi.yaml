@@ -1515,6 +1515,83 @@ paths:
                     items: { $ref: '#/components/schemas/Model' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/models/{name}/health:
+    parameters:
+      - name: name
+        in: path
+        required: true
+        description: The name of the model.
+        schema: { type: string, pattern: '^[a-z][a-z0-9]*(-[a-z0-9]+)*$', maxLength: 63 }
+    get:
+      tags: [profiles]
+      operationId: getModelHealth
+      x-permission: read
+      summary: The health of a model in each environment
+      description: |
+        What the nodes report of one model, aggregated per environment
+        (FEAT-022.2, ADR-048). A node reports it in the `X-Verdict-Models`
+        header of its bundle poll; Studio never connects to a node. The
+        state is the worst of any node (`unbound`, `drifted`, `unreachable`,
+        `degraded`, `unknown`, `healthy`, worst first); `nodes` counts the
+        nodes in each state. A node whose last report is older than three of
+        its poll intervals counts as `unknown`, whatever it said; a node that
+        reports nothing is not counted. Environments are never mixed.
+        Health is observed and never changes a decision.
+
+        A caller whose role is limited to a namespace sees only a model that
+        a policy of a namespace it can read uses (a draft or a version);
+        for any other model the answer is `404`, as for a model that does
+        not exist. A declared model that no node reports gives an empty list.
+      responses:
+        '200':
+          description: One entry for each environment in which a node reports the model.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [model, environments]
+                properties:
+                  model: { type: string }
+                  environments:
+                    type: array
+                    items: { $ref: '#/components/schemas/ModelHealth' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /v1/environments/{environment}/models:
+    parameters:
+      - name: environment
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      tags: [profiles]
+      operationId: listEnvironmentModels
+      x-permission: read
+      summary: The health of the models in an environment
+      description: |
+        The health of every model that a node of the environment reports,
+        sorted by name, aggregated as in `GET /v1/models/{name}/health`. A
+        caller whose role is limited to a namespace sees only the models
+        that policies of the namespaces it can read use.
+      responses:
+        '200':
+          description: One entry for each model.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [environment, models]
+                properties:
+                  environment: { type: string }
+                  models:
+                    type: array
+                    items: { $ref: '#/components/schemas/ModelHealth' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /v1/models/{id}:
     parameters:
       - name: id
@@ -2938,6 +3015,26 @@ components:
               input: { type: object }
               recorded: { $ref: '#/components/schemas/ReplayAnswer' }
               replayed: { $ref: '#/components/schemas/ReplayAnswer' }
+    ModelHealth:
+      type: object
+      additionalProperties: false
+      required: [name, environment, state, nodes, reported]
+      properties:
+        name: { type: string, maxLength: 64 }
+        environment: { type: string }
+        state:
+          type: string
+          enum: [healthy, degraded, unreachable, unbound, unknown, drifted]
+          description: The worst state of any node.
+        nodes:
+          type: object
+          description: The number of nodes in each state.
+          additionalProperties: { type: integer, minimum: 1 }
+        drifted:
+          type: array
+          description: The instances whose model is not the pinned one.
+          items: { type: string }
+        reported: { type: string, format: date-time, description: The latest report of any node. }
     RuntimeList:
       type: object
       additionalProperties: false
