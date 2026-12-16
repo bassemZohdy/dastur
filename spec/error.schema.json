@@ -22,6 +22,8 @@
             "NO_BUNDLE",
             "ENDPOINT_DISABLED",
             "TIMEOUT",
+            "INDETERMINATE",
+            "ESCALATE",
             "INTERNAL",
             "NOT_FOUND",
             "METHOD_NOT_ALLOWED",

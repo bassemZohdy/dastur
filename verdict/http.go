@@ -140,6 +140,11 @@ func (r *Runtime) decideHandler(auth *authenticator) http.Handler {
 		op = newOPA(r.cfg.String(prefix+".opa.policies"), r.cfg.String(prefix+".opa.resultShapes"), r.behaviorOfOPA(prefix+".opa"))
 	}
 
+	var ad *admission
+	if r.cfg.Bool(prefix + ".adapters.admission") {
+		ad = newAdmission(r.cfg.String(prefix+".admission.policy"), r.cfg.String(prefix+".admission.policies"), r.behaviorOver("admission", DefaultBehavior, prefix+".admission"))
+	}
+
 	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		if op != nil && (req.URL.Path == opaData || strings.HasPrefix(req.URL.Path, opaData+"/")) {
 			op.handle(r, w, req, auth, maxBytes, timeout)
@@ -147,6 +152,12 @@ func (r *Runtime) decideHandler(auth *authenticator) http.Handler {
 		}
 		batch, adapter := false, false
 		switch req.URL.Path {
+		case admissionReview:
+			if ad == nil {
+				fail(w, codeNotFound, "no such route")
+				return
+			}
+			adapter = true
 		case guardrailCheck:
 			if gr == nil {
 				fail(w, codeNotFound, "no such route")
@@ -218,6 +229,10 @@ func (r *Runtime) decideHandler(auth *authenticator) http.Handler {
 				err  *service.Error
 			}
 			res, ok := withTimeout(req.Context(), timeout, func() result {
+				if req.URL.Path == admissionReview {
+					v, perr := ad.serve(r, caller, body)
+					return result{v, perr}
+				}
 				if req.URL.Path == guardrailCheck {
 					v, perr := gr.serve(r, caller, body)
 					return result{v, perr}
@@ -296,7 +311,7 @@ func annotateDecision(ctx context.Context, out core.Output) {
 // make the names of spans unbounded.
 func spanName(req *http.Request) string {
 	switch req.URL.Path {
-	case "/v1/decide", "/v1/decide/batch", guardrailCheck, authzenEvaluation, authzenEvaluations:
+	case "/v1/decide", "/v1/decide/batch", guardrailCheck, admissionReview, authzenEvaluation, authzenEvaluations:
 		return req.Method + " " + req.URL.Path
 	}
 	if strings.HasPrefix(req.URL.Path, opaData+"/") {

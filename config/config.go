@@ -827,6 +827,9 @@ func (c *Config) crossChecks() []string {
 		if c.Bool("interfaces.http.enabled") && c.Bool("interfaces.http.adapters.opa") && strings.TrimSpace(c.String("interfaces.http.opa.policies")) == "" {
 			problems = append(problems, "verdict.interfaces.http.adapters.opa needs a path table to answer with: set verdict.interfaces.http.opa.policies, as path=policy entries")
 		}
+		if c.Bool("interfaces.http.enabled") && c.Bool("interfaces.http.adapters.admission") && c.String("interfaces.http.admission.policy") == "" {
+			problems = append(problems, "verdict.interfaces.http.adapters.admission needs a default policy to answer with: set verdict.interfaces.http.admission.policy (verdict.interfaces.http.admission.policies maps resources to other policies)")
+		}
 		if c.Bool("sync.saveBundle") && (url == "" || file == "") {
 			problems = append(problems, "verdict.sync.saveBundle needs both verdict.sync.url (where bundles come from) and verdict.sync.bundleFile (where to write them)")
 		}

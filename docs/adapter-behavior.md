@@ -19,7 +19,7 @@ The OPA-compatible endpoint (`verdict.interfaces.http.opa.behavior.*`) takes `er
 
 Each setting is resolved on its own, and the first layer that sets it wins:
 
-1. Platform configuration: `verdict.interfaces.http.authzen.behavior.*`, `verdict.interfaces.http.guardrail.behavior.*` and `verdict.interfaces.grpc.extAuthz.behavior.*` (see [configuration.md](configuration.md)). Empty means unset.
+1. Platform configuration: `verdict.interfaces.http.authzen.behavior.*`, `verdict.interfaces.http.guardrail.behavior.*`, `verdict.interfaces.http.admission.behavior.*` and `verdict.interfaces.grpc.extAuthz.behavior.*` (see [configuration.md](configuration.md)). Empty means unset.
 2. The bundle: the `adapters` member of the policy that answers, `adapters: { <adapter>: { onShadowOnly, onIndeterminate, onEscalate, resultShape } }` with the adapter names `authzen`, `guardrail`, `extAuthz`, `admission` and `opa`. It is edited in Studio ("Answers to callers" in the policy editor), is versioned, reviewed and signed with the policy, and a namespace may hold defaults in the same shape (`namespaces[].adapters`), which Studio copies into a version, for each setting the policy leaves unset, when it is published.
 3. The default of the adapter.
 

@@ -125,14 +125,20 @@ func (a adapterSetting) forPolicy(p *core.Policy) AdapterBehavior {
 func (a adapterSetting) answer(d service.Decision) yesNo { return a.forPolicy(d.Policy).answer(d) }
 
 // behaviorOf reads the platform layer of one adapter from the options
-// under prefix.behavior; the bundle layer is added per decision.
+// under prefix.behavior; the bundle layer is added per decision. The adapter
+// answers yes or no unless its own default says otherwise (behaviorOver).
 func (r *Runtime) behaviorOf(name, prefix string) adapterSetting {
+	return r.behaviorOver(name, YesNoDefaults, prefix)
+}
+
+// behaviorOver is behaviorOf with the default of one adapter.
+func (r *Runtime) behaviorOver(name string, def AdapterBehavior, prefix string) adapterSetting {
 	p := &AdapterBehavior{
 		OnShadowOnly:    r.cfg.String(prefix + ".behavior.onShadowOnly"),
 		OnIndeterminate: r.cfg.String(prefix + ".behavior.onIndeterminate"),
 		OnEscalate:      r.cfg.String(prefix + ".behavior.onEscalate"),
 	}
-	return adapterSetting{name: name, def: YesNoDefaults, platform: p}
+	return adapterSetting{name: name, def: def, platform: p}
 }
 
 // logBehavior says at start what each enabled yes/no adapter answers.

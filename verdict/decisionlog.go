@@ -31,6 +31,9 @@ type Record struct {
 	// Shadow marks the record of a shadow version (ADR-023): Output is
 	// what that version said, and the caller did not receive it.
 	Shadow bool `json:"shadow,omitempty"`
+	// DryRun marks a request that asked for a dry run (the admission
+	// adapter): the answer is the same, and no object was stored.
+	DryRun bool `json:"dryRun,omitempty"`
 	// Answered says what the caller did receive for the same request, so
 	// that a shadow version can be compared with the answering one. It is
 	// absent when the policy has no answering version.
@@ -83,18 +86,18 @@ func newDecisionLog(sink DecisionSink, includeInput bool, dropped func()) *decis
 }
 
 // log returns the id of the record, which the caller receives (ADR-040).
-func (l *decisionLog) log(iface, caller string, input map[string]any, out core.Output, redact *core.Redaction, took time.Duration, now time.Time) string {
-	return l.write(iface, caller, input, out, redact, took, now, false, nil)
+func (l *decisionLog) log(iface, caller string, input map[string]any, out core.Output, redact *core.Redaction, took time.Duration, now time.Time, dryRun bool) string {
+	return l.write(iface, caller, input, out, redact, took, now, false, nil, dryRun)
 }
 
 // logShadow records what a shadow version said. answered is what the
 // caller received, when the policy has an answering version.
-func (l *decisionLog) logShadow(iface, caller string, input map[string]any, out core.Output, redact *core.Redaction, took time.Duration, now time.Time, answered *core.Output) {
+func (l *decisionLog) logShadow(iface, caller string, input map[string]any, out core.Output, redact *core.Redaction, took time.Duration, now time.Time, answered *core.Output, dryRun bool) {
 	var a *Answered
 	if answered != nil {
 		a = &Answered{Version: answered.Trace.Version, Status: answered.Status, Outcome: answered.Outcome, Differs: differs(out, *answered)}
 	}
-	l.write(iface, caller, input, out, redact, took, now, true, a)
+	l.write(iface, caller, input, out, redact, took, now, true, a, dryRun)
 }
 
 // differs compares what two versions decided: the status and the outcome.
@@ -108,11 +111,11 @@ func differs(a, b core.Output) bool {
 	return string(x) != string(y)
 }
 
-func (l *decisionLog) write(iface, caller string, input map[string]any, out core.Output, redact *core.Redaction, took time.Duration, now time.Time, shadow bool, answered *Answered) string {
+func (l *decisionLog) write(iface, caller string, input map[string]any, out core.Output, redact *core.Redaction, took time.Duration, now time.Time, shadow bool, answered *Answered, dryRun bool) string {
 	r := Record{ID: l.ids.Next(),
 		Time: now.UTC().Format(time.RFC3339Nano), Interface: iface, Caller: caller,
 		Policy: out.Trace.Policy, Version: out.Trace.Version, Bundle: out.Trace.Bundle,
-		Output: out, LatencyUs: took.Microseconds(), redact: redact, Shadow: shadow, Answered: answered, DecidedBy: out.DecidedBy,
+		Output: out, LatencyUs: took.Microseconds(), redact: redact, Shadow: shadow, DryRun: dryRun, Answered: answered, DecidedBy: out.DecidedBy,
 	}
 	if l.includeInput {
 		r.Input = input

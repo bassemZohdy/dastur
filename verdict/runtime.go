@@ -251,13 +251,17 @@ func (r *Runtime) Start(ctx context.Context) (err error) {
 		}
 	}()
 	r.log.Info("effective configuration", "config", r.cfg.Masked())
-	for _, a := range []struct{ on, name, key, prefix string }{
-		{"interfaces.http.adapters.authzen", InterfaceAuthZEN, "authzen", "interfaces.http.authzen"},
-		{"interfaces.http.adapters.guardrail", InterfaceGuardrail, "guardrail", "interfaces.http.guardrail"},
-		{"interfaces.grpc.adapters.extAuthz", InterfaceExtAuthz, "extAuthz", "interfaces.grpc.extAuthz"},
+	for _, a := range []struct {
+		on, name, key, prefix string
+		def                   AdapterBehavior
+	}{
+		{"interfaces.http.adapters.authzen", InterfaceAuthZEN, "authzen", "interfaces.http.authzen", YesNoDefaults},
+		{"interfaces.http.adapters.guardrail", InterfaceGuardrail, "guardrail", "interfaces.http.guardrail", YesNoDefaults},
+		{"interfaces.http.adapters.admission", InterfaceAdmission, "admission", "interfaces.http.admission", DefaultBehavior},
+		{"interfaces.grpc.adapters.extAuthz", InterfaceExtAuthz, "extAuthz", "interfaces.grpc.extAuthz", YesNoDefaults},
 	} {
 		if r.cfg.Bool(a.on) {
-			r.logBehavior(a.name, r.behaviorOf(a.key, a.prefix).effective())
+			r.logBehavior(a.name, r.behaviorOver(a.key, a.def, a.prefix).effective())
 		}
 	}
 	if r.cfg.Bool("interfaces.http.adapters.opa") {
@@ -438,13 +442,19 @@ func (r *Runtime) decide(iface, caller string, request func() (service.Request, 
 		r.requestError(iface, perr.Code)
 		return d.Output, perr
 	}
-	d.Output.DecisionID = r.record(iface, caller, req.Input, d.Output, d.Policy, d.NoVerdict, d.Shadows, took, r.now())
+	d.Output.DecisionID = r.record(iface, caller, req.Input, d.Output, d.Policy, d.NoVerdict, d.Shadows, took, r.now(), false)
 	return d.Output, nil
 }
 
 // decideFull is decide for an adapter that needs more than the output:
 // the policy that answered, and whether the answer is a verdict at all.
 func (r *Runtime) decideFull(iface, caller string, req service.Request) (service.Decision, *service.Error) {
+	return r.decideFullDry(iface, caller, req, false)
+}
+
+// decideFullDry is decideFull for a request that may be a dry run, which
+// its decision record says.
+func (r *Runtime) decideFullDry(iface, caller string, req service.Request, dryRun bool) (service.Decision, *service.Error) {
 	start := time.Now()
 	d, perr := r.svc.DecideAll(req)
 	took := time.Since(start)
@@ -453,7 +463,7 @@ func (r *Runtime) decideFull(iface, caller string, req service.Request) (service
 		r.requestError(iface, perr.Code)
 		return d, perr
 	}
-	d.Output.DecisionID = r.record(iface, caller, req.Input, d.Output, d.Policy, d.NoVerdict, d.Shadows, took, r.now())
+	d.Output.DecisionID = r.record(iface, caller, req.Input, d.Output, d.Policy, d.NoVerdict, d.Shadows, took, r.now(), dryRun)
 	return d, nil
 }
 
@@ -462,10 +472,10 @@ func (r *Runtime) decideFull(iface, caller string, req service.Request) (service
 // what the caller received instead, and counted by whether the two agree
 // (ADR-023). The answer of a policy that is only in shadow mode is a
 // placeholder and is not logged: its shadow record is the decision.
-func (r *Runtime) record(iface, caller string, input map[string]any, out core.Output, policy *core.Policy, noVerdict bool, shadows []service.Evaluation, took time.Duration, now time.Time) (id string) {
+func (r *Runtime) record(iface, caller string, input map[string]any, out core.Output, policy *core.Policy, noVerdict bool, shadows []service.Evaluation, took time.Duration, now time.Time, dryRun bool) (id string) {
 	r.metrics.inc("verdict_decisions_total", labels("interface", iface, "policy", out.Trace.Policy, "status", out.Status))
 	if !noVerdict {
-		id = r.dlog.log(iface, caller, input, out, policy.Redaction(), took, now)
+		id = r.dlog.log(iface, caller, input, out, policy.Redaction(), took, now, dryRun)
 	}
 	for _, s := range shadows {
 		result, answered := "no-verdict", (*core.Output)(nil)
@@ -476,7 +486,7 @@ func (r *Runtime) record(iface, caller string, input map[string]any, out core.Ou
 			}
 		}
 		r.metrics.inc("verdict_shadow_decisions_total", labels("policy", s.Output.Trace.Policy, "result", result))
-		r.dlog.logShadow(iface, caller, input, s.Output, s.Policy.Redaction(), took, now, answered)
+		r.dlog.logShadow(iface, caller, input, s.Output, s.Policy.Redaction(), took, now, answered, dryRun)
 	}
 	return id
 }
@@ -504,7 +514,7 @@ func (r *Runtime) decideBatch(iface, caller string, parse func() ([]any, *servic
 			r.requestError(iface, br.Err.Code)
 			continue
 		}
-		br.Output.DecisionID = r.record(iface, caller, br.Request.Input, br.Output, br.Policy, br.NoVerdict, br.Shadows, each, now)
+		br.Output.DecisionID = r.record(iface, caller, br.Request.Input, br.Output, br.Policy, br.NoVerdict, br.Shadows, each, now, false)
 	}
 	return results, nil
 }
