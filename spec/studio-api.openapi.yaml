@@ -1898,6 +1898,10 @@ paths:
           in: header
           description: Whether the instance's notification stream is open. Absent when it does not listen for notifications.
           schema: { type: string, enum: [connected, disconnected] }
+        - name: X-Verdict-Adapters
+          in: header
+          description: 'The behavior each enabled adapter of the instance has from platform configuration and defaults, as JSON by adapter name (`authzen`, `guardrail`, `admission`, `extAuthz`, `opa`): `{"admission":{"onShadowOnly":"allow","onIndeterminate":"error","onEscalate":"error"}}`. Studio keeps the known adapters and values and drops the rest.'
+          schema: { type: string, maxLength: 2048 }
       responses:
         '200':
           description: The bundle.
@@ -2043,7 +2047,11 @@ paths:
         A record is the JSON object Verdict writes to its decision log:
         `id`, `time`, `interface`, `caller`, `policy`, `version`, `bundle`,
         `input`, `output` with its trace, `latencyMicros`, and for the
-        record of a shadow version `shadow` and `answered`. Studio keeps
+        record of a shadow version `shadow` and `answered`. A record of an
+        adapter that answered a shadow-only policy, INDETERMINATE or ESCALATE
+        also has `adapterBehavior`: `setting`, `value` and `source`
+        (`platform`, `bundle` or `default`) of the setting that decided what
+        the caller received. Studio keeps
         the record as sent. A record that is malformed, larger than 256 KiB,
         dated more than five minutes ahead or older than the retention is
         counted as rejected and the rest of the batch is stored. A record
@@ -2791,6 +2799,17 @@ components:
         push: { type: string, enum: [connected, disconnected], description: The state of the instance's notification stream. Absent when it does not listen for notifications. }
         lastError: { type: string, description: The error of the instance's last synchronization. Absent when it went well. }
         rollout: { enum: [new, stable], description: 'During a rollout in its environment: whether the instance is meant to have the new bundle or the stable one. `expectedBundle` is that bundle.' }
+        adapters:
+          type: object
+          description: 'What each enabled adapter of the instance answers for a shadow-only policy, INDETERMINATE and ESCALATE, from platform configuration over the default (a policy can still set a value that platform configuration leaves unset). Absent when the instance does not report it.'
+          additionalProperties:
+            type: object
+            additionalProperties: false
+            properties:
+              onShadowOnly: { enum: [allow, deny, error] }
+              onIndeterminate: { enum: [error, deny, allow-with-warning, undefined, 'false'] }
+              onEscalate: { enum: [error, deny, allow-with-warning, undefined, 'false'] }
+              resultShape: { enum: [value, boolean] }
     Review:
       type: object
       additionalProperties: false

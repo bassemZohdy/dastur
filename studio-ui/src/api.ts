@@ -50,6 +50,7 @@ export interface Runtime {
   id: string; environment: string; status: 'healthy' | 'behind' | 'failing' | 'silent';
   bundle?: string; expectedBundle?: string; lastSeen: string; startedAt?: string; pollSeconds?: number;
   push?: 'connected' | 'disconnected'; lastError?: string; rollout?: 'new' | 'stable';
+  adapters?: Record<string, { onShadowOnly?: string; onIndeterminate?: string; onEscalate?: string; resultShape?: string }>;
 }
 export interface DecisionSummary {
   id: string; time: string; environment: string; runtime?: string; policy: string; version: number; status: string; outcome?: string;

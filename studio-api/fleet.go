@@ -2,6 +2,7 @@ package studio
 
 import (
 	"context"
+	"encoding/json"
 	"regexp"
 	"strings"
 	"sync"
@@ -21,6 +22,7 @@ const (
 	HeaderInterval = "X-Verdict-Interval" // poll interval in seconds
 	HeaderError    = "X-Verdict-Error"    // the last synchronization error
 	HeaderPush     = "X-Verdict-Push"     // connected or disconnected
+	HeaderAdapters = "X-Verdict-Adapters" // JSON: the effective platform behavior of each enabled adapter
 )
 
 // Runtime states in the fleet view.
@@ -43,6 +45,48 @@ var (
 	bundleHash = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
 )
 
+// AdapterBehavior is what one adapter of an instance answers for a
+// shadow-only policy, INDETERMINATE and ESCALATE, and the shape of an
+// answer. An unset field is left out.
+type AdapterBehavior struct {
+	OnShadowOnly    string `json:"onShadowOnly,omitempty"`
+	OnIndeterminate string `json:"onIndeterminate,omitempty"`
+	OnEscalate      string `json:"onEscalate,omitempty"`
+	ResultShape     string `json:"resultShape,omitempty"`
+}
+
+var adapterNames = map[string]bool{"authzen": true, "guardrail": true, "admission": true, "extAuthz": true, "opa": true}
+
+var behaviorValues = map[string]bool{"allow": true, "deny": true, "error": true, "allow-with-warning": true, "undefined": true, "false": true, "value": true, "boolean": true}
+
+// parseAdapters reads the header an instance reports its adapter behavior
+// in. Only the known adapters and the values of the closed set are kept.
+func parseAdapters(header string) map[string]AdapterBehavior {
+	if header == "" || len(header) > 2048 {
+		return nil
+	}
+	var in map[string]AdapterBehavior
+	if json.Unmarshal([]byte(header), &in) != nil {
+		return nil
+	}
+	out := map[string]AdapterBehavior{}
+	for name, b := range in {
+		if !adapterNames[name] {
+			continue
+		}
+		for _, v := range []*string{&b.OnShadowOnly, &b.OnIndeterminate, &b.OnEscalate, &b.ResultShape} {
+			if *v != "" && !behaviorValues[*v] {
+				*v = ""
+			}
+		}
+		out[name] = b
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
 // RuntimeView is one runtime instance in the fleet view. Everything but
 // lastSeen, expectedBundle and status is what the instance said itself.
 type RuntimeView struct {
@@ -56,6 +100,9 @@ type RuntimeView struct {
 	PollSeconds    int        `json:"pollSeconds,omitempty"`
 	Push           string     `json:"push,omitempty"`
 	LastError      string     `json:"lastError,omitempty"`
+	// Adapters is the behavior each enabled adapter of the instance has
+	// from platform configuration and defaults (ADR-007 amendment).
+	Adapters map[string]AdapterBehavior `json:"adapters,omitempty"`
 	// Rollout: during a rollout in its environment, whether the instance
 	// is meant to have the new bundle or the stable one.
 	Rollout string `json:"rollout,omitempty"`
@@ -128,7 +175,7 @@ func (s *Service) ListRuntimes(ctx context.Context) ([]RuntimeView, *Error) {
 	for _, r := range all {
 		v := RuntimeView{
 			ID: r.ID, Environment: r.Environment, Bundle: r.Bundle, ExpectedBundle: expected[r.Environment],
-			LastSeen: r.LastSeen, PollSeconds: r.PollSeconds, Push: r.Push, LastError: r.LastError,
+			LastSeen: r.LastSeen, PollSeconds: r.PollSeconds, Push: r.Push, LastError: r.LastError, Adapters: r.Adapters,
 		}
 		if !r.StartedAt.IsZero() {
 			started := r.StartedAt

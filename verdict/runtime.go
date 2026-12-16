@@ -251,25 +251,17 @@ func (r *Runtime) Start(ctx context.Context) (err error) {
 		}
 	}()
 	r.log.Info("effective configuration", "config", r.cfg.Masked())
-	for _, a := range []struct {
-		on, name, key, prefix string
-		def                   AdapterBehavior
-	}{
-		{"interfaces.http.adapters.authzen", InterfaceAuthZEN, "authzen", "interfaces.http.authzen", YesNoDefaults},
-		{"interfaces.http.adapters.guardrail", InterfaceGuardrail, "guardrail", "interfaces.http.guardrail", YesNoDefaults},
-		{"interfaces.http.adapters.admission", InterfaceAdmission, "admission", "interfaces.http.admission", DefaultBehavior},
-		{"interfaces.grpc.adapters.extAuthz", InterfaceExtAuthz, "extAuthz", "interfaces.grpc.extAuthz", YesNoDefaults},
-	} {
+	for _, a := range adapterSpecs {
 		if r.cfg.Bool(a.on) {
-			r.logBehavior(a.name, r.behaviorOver(a.key, a.def, a.prefix).effective())
+			r.logBehavior(a.iface, r.behaviorOver(a.key, a.def, a.prefix))
 		}
 	}
 	if r.cfg.Bool("interfaces.http.adapters.opa") {
-		b := r.behaviorOfOPA("interfaces.http.opa")
-		if err := b.ValidateOPA(); err != nil {
+		s := r.opaSetting("interfaces.http.opa")
+		if err := s.effective().ValidateOPA(); err != nil {
 			return fmt.Errorf("interfaces.http.opa.behavior.%w", err)
 		}
-		r.logBehavior(InterfaceOPA, b)
+		r.logBehavior(InterfaceOPA, s)
 	}
 	if r.verifier != nil {
 		r.log.Info("only signed bundles are accepted", "trustedKeyIds", strings.Join(r.verifier.KeyIDs(), ","))
@@ -475,7 +467,11 @@ func (r *Runtime) decideFullDry(iface, caller string, req service.Request, dryRu
 func (r *Runtime) record(iface, caller string, input map[string]any, out core.Output, policy *core.Policy, noVerdict bool, shadows []service.Evaluation, took time.Duration, now time.Time, dryRun bool) (id string) {
 	r.metrics.inc("verdict_decisions_total", labels("interface", iface, "policy", out.Trace.Policy, "status", out.Status))
 	if !noVerdict {
-		id = r.dlog.log(iface, caller, input, out, policy.Redaction(), took, now, dryRun)
+		var ab *Applied
+		if a, ok := r.settingOf(iface); ok {
+			ab = a.applied(policy, noVerdict, out)
+		}
+		id = r.dlog.log(iface, caller, input, out, policy.Redaction(), took, now, dryRun, ab)
 	}
 	for _, s := range shadows {
 		result, answered := "no-verdict", (*core.Output)(nil)

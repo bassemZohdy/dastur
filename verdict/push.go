@@ -31,6 +31,7 @@ const (
 	headerInterval = "X-Verdict-Interval"
 	headerError    = "X-Verdict-Error"
 	headerPush     = "X-Verdict-Push"
+	headerAdapters = "X-Verdict-Adapters" // JSON: the effective platform behavior of each enabled adapter
 )
 
 // describe is what this instance reports with a bundle request. Nothing
@@ -43,6 +44,11 @@ func (r *Runtime) describe() map[string]string {
 	}
 	if b := r.svc.Bundle(); b != nil {
 		h[headerBundle] = b.Hash
+	}
+	if a := r.reported(); len(a) > 0 {
+		if b, err := json.Marshal(a); err == nil {
+			h[headerAdapters] = string(b)
+		}
 	}
 	r.sync.mu.Lock()
 	if e := r.sync.lastError; e != "" {
