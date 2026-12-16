@@ -218,7 +218,7 @@ Content-Type: application/json
 one error model: `MALFORMED_REQUEST` (400, including a non-v1 request),
 `UNAUTHENTICATED` (401), `POLICY_NOT_FOUND` (404), `NO_BUNDLE` (503) and
 `TIMEOUT` (504). Verdict being unreachable is the same to the API server:
-a failed call. **INDETERMINATE and ESCALATE are not in `error.schema.json`
+a failed call. **INDETERMINATE and ESCALATE were not in `error.schema.json` (added by FEAT-011.3)
 yet; the schema needs them before the adapter is built (to verify in
 FEAT-011.3).**
 

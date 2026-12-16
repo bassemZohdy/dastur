@@ -31,6 +31,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). There is no re
 - **FEAT-011.2** (docs): `spec/admission.md`, the contract of the Kubernetes admission adapter, from ADR-042 and the owner's decisions; not yet built.
 - **FEAT-017.1** (feat): Adapter behavior (`onShadowOnly`, `onIndeterminate`, `onEscalate`) is read from platform configuration for AuthZEN, guardrail and ext_authz, and logged at start. The defaults of these three adapters stay as they were (a no); the new adapters will default to the owner's choices (`docs/adapter-behavior.md`).
 - **FEAT-016** (perf): The operator finds a policy's owning object through an index instead of scanning the cache, so a full pass over 2,000 objects takes about 2 s instead of 16 s and grows linearly.
+- **FEAT-009.6** (test): The DMN leaf runs against a real engine (Operaton, the open fork of Camunda 7) in CI. The engine needs a `historyTimeToLive` on every decision; the test tables carry it.
+- **FEAT-011.3** (feat): `POST /admission/v1/review`, the Kubernetes admission webhook adapter, off by default, with the authentication of the listener, a policy by resource, and the shadow, INDETERMINATE and ESCALATE answers set as in `docs/adapter-behavior.md` (allow, error, error by default). Not yet tried against a real cluster.
+- **FEAT-012.2** (feat): `POST /v1/data/{path}`, an OPA-compatible decision endpoint, off by default, a path table, a result shape per path and OPA's error envelope. A shadow-only policy answers no unless the platform allows it. No OPA client has run against it yet.
+- **FEAT-017.2** (feat): A policy or namespace can carry `adapters` settings for what each adapter answers its caller; they are signed with the policy, edited in Studio and overridden by platform configuration. A namespace default is copied into the version when it is published.
+- Changed: the operator's scale-ratio test now runs alone in CI (`DASTUR_TEST_SCALE_LINEAR=1`), because it failed now and then beside other test packages.
 
 ### Proposed
 

@@ -158,6 +158,8 @@ jobs:
         working-directory: operator/testdata/etcd
       - name: The operator against the API server
         run: DASTUR_TEST_KUBE_APISERVER="$RUNNER_TEMP/bin/kube-apiserver" DASTUR_TEST_ETCD="$RUNNER_TEMP/bin/etcd" go test -count=1 -v -timeout 15m -run 'TestAgainstKubernetes|TestOperatorAtScaleAgainstKubernetes' ./operator/
+      - name: The operator's reconcile time grows linearly
+        run: DASTUR_TEST_SCALE_LINEAR=1 go test -count=1 -v -timeout 10m -run TestOperatorScaleIsLinear ./operator/
 
   # The operator as a pod (TASK-017): the images are built from the
   # Dockerfiles, a kind cluster runs them from the manifests of
