@@ -39,6 +39,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). There is no re
 - **FEAT-011.4** (test): About 70 request vectors for the admission adapter, every row of the mapping in `spec/admission.md`.
 - **FEAT-012** (feat): Includes FEAT-012.3 and FEAT-012.4. The OPA-compatible endpoint has 42 conformance vectors, a test that runs the `opa` binary against it (written without the binary at hand, not yet run) and a guide, `docs/opa-compatibility.md`. The `adapters.opa` setting of a policy reaches it.
 - **FEAT-017** (feat): Includes FEAT-017.3. Verdict logs which adapter settings come from platform configuration and warns when an override widens an answer, a decision record says which setting decided a shadow-only, INDETERMINATE or ESCALATE answer, and the fleet view shows each instance's adapter behavior.
+- **FEAT-011** (feat): Includes FEAT-011.5. The admission webhook is tried in a real kind cluster (1.36.1): a pod with the `owner` label is admitted, one without is refused with the policy's reason, dry-run and `failurePolicy` behave as documented, and mTLS and a bearer token both authenticate the API server's call. `docs/kubernetes.md` has the guide and a manifest. JWT, Kubernetes 1.37, several replicas and certificate rotation are not tried.
 
 ### Proposed
 
