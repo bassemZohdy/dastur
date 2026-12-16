@@ -172,6 +172,7 @@ type RuntimeStatus struct {
 	StartedAt   time.Time
 	PollSeconds int
 	LastSeen    time.Time
+	Adapters    map[string]AdapterBehavior // effective platform behavior of its adapters; nil when not reported
 }
 
 // MaxRuntimes bounds the fleet records, so that whoever holds the bundle

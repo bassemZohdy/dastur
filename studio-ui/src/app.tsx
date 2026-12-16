@@ -1414,7 +1414,7 @@ function Fleet() {
           </p>
           <div class="scroll-x">
             <table class="fleet">
-              <thead><tr><th scope="col">Instance</th><th scope="col">Environment</th><th scope="col">State</th><th scope="col">Bundle</th><th scope="col">Last request</th><th scope="col">Notification</th></tr></thead>
+              <thead><tr><th scope="col">Instance</th><th scope="col">Environment</th><th scope="col">State</th><th scope="col">Bundle</th><th scope="col">Last request</th><th scope="col">Notification</th><th scope="col">Adapters</th></tr></thead>
               <tbody>
                 {list.map(r => (
                   <tr key={r.id}>
@@ -1431,6 +1431,11 @@ function Fleet() {
                     </td>
                     <td>{ago(r.lastSeen, now)}{r.pollSeconds ? <span class="sub">asks every {r.pollSeconds < 120 ? `${r.pollSeconds} s` : `${Math.round(r.pollSeconds / 60)} min`}</span> : null}</td>
                     <td>{r.push === 'connected' ? 'Listening' : r.push === 'disconnected' ? 'Stream down, polling' : 'Polling only'}</td>
+                    <td>
+                      {r.adapters ? Object.entries(r.adapters).map(([name, b]) => (
+                        <span class="sub" key={name}><code>{name}</code> shadow-only {b.onShadowOnly}, indeterminate {b.onIndeterminate}, escalate {b.onEscalate}{b.resultShape ? `, shape ${b.resultShape}` : ''}</span>
+                      )) : <span class="sub">not reported</span>}
+                    </td>
                   </tr>
                 ))}
               </tbody>

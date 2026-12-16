@@ -181,6 +181,8 @@ var migrations = []string{
 		name  text PRIMARY KEY,
 		value text NOT NULL
 	);`,
+	// What an instance's adapters answer, as it reported it (JSON).
+	`ALTER TABLE dastur_runtimes ADD COLUMN adapters text NOT NULL DEFAULT '';`,
 }
 
 // advisoryLock serializes migrations and updates across Studio instances.
@@ -282,11 +284,16 @@ func (s *PostgresStore) ReportRuntime(ctx context.Context, r RuntimeStatus) erro
 		AND NOT EXISTS (SELECT 1 FROM dastur_runtimes WHERE instance_id = $1)`, r.ID, MaxRuntimes); err != nil {
 		return err
 	}
-	_, err := s.db.ExecContext(ctx, `INSERT INTO dastur_runtimes (instance_id, environment, bundle, last_error, push, started_at, poll_seconds, last_seen)
-		VALUES ($1, $2, $3, $4, $5, $6::timestamptz, $7, $8)
+	adapters := ""
+	if len(r.Adapters) > 0 {
+		b, _ := json.Marshal(r.Adapters)
+		adapters = string(b)
+	}
+	_, err := s.db.ExecContext(ctx, `INSERT INTO dastur_runtimes (instance_id, environment, bundle, last_error, push, started_at, poll_seconds, last_seen, adapters)
+		VALUES ($1, $2, $3, $4, $5, $6::timestamptz, $7, $8, $9)
 		ON CONFLICT (instance_id) DO UPDATE SET environment = EXCLUDED.environment, bundle = EXCLUDED.bundle, last_error = EXCLUDED.last_error,
-			push = EXCLUDED.push, started_at = EXCLUDED.started_at, poll_seconds = EXCLUDED.poll_seconds, last_seen = EXCLUDED.last_seen`,
-		r.ID, r.Environment, r.Bundle, r.LastError, r.Push, started, r.PollSeconds, r.LastSeen)
+			push = EXCLUDED.push, started_at = EXCLUDED.started_at, poll_seconds = EXCLUDED.poll_seconds, last_seen = EXCLUDED.last_seen, adapters = EXCLUDED.adapters`,
+		r.ID, r.Environment, r.Bundle, r.LastError, r.Push, started, r.PollSeconds, r.LastSeen, adapters)
 	return err
 }
 
@@ -501,7 +508,7 @@ func (s *PostgresStore) Overrides(ctx context.Context, f OverrideFilter) ([]Over
 }
 
 func (s *PostgresStore) Runtimes(ctx context.Context) ([]RuntimeStatus, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT instance_id, environment, bundle, last_error, push, started_at, poll_seconds, last_seen FROM dastur_runtimes ORDER BY instance_id`)
+	rows, err := s.db.QueryContext(ctx, `SELECT instance_id, environment, bundle, last_error, push, started_at, poll_seconds, last_seen, adapters FROM dastur_runtimes ORDER BY instance_id`)
 	if err != nil {
 		return nil, err
 	}
@@ -510,8 +517,12 @@ func (s *PostgresStore) Runtimes(ctx context.Context) ([]RuntimeStatus, error) {
 	for rows.Next() {
 		var r RuntimeStatus
 		var started sql.NullTime
-		if err := rows.Scan(&r.ID, &r.Environment, &r.Bundle, &r.LastError, &r.Push, &started, &r.PollSeconds, &r.LastSeen); err != nil {
+		var adapters string
+		if err := rows.Scan(&r.ID, &r.Environment, &r.Bundle, &r.LastError, &r.Push, &started, &r.PollSeconds, &r.LastSeen, &adapters); err != nil {
 			return nil, err
+		}
+		if adapters != "" {
+			json.Unmarshal([]byte(adapters), &r.Adapters)
 		}
 		if started.Valid {
 			r.StartedAt = started.Time.UTC()

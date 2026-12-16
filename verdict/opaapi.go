@@ -48,16 +48,10 @@ func newOPA(policies, shapes string, behavior AdapterBehavior) *opa {
 // behaviorOfOPA reads the platform layer of the adapter and resolves it
 // over DefaultBehavior, the owner's defaults (docs/adapter-behavior.md).
 func (r *Runtime) behaviorOfOPA(prefix string) AdapterBehavior {
-	p := &AdapterBehavior{
-		OnShadowOnly:    r.cfg.String(prefix + ".behavior.onShadowOnly"),
-		OnIndeterminate: r.cfg.String(prefix + ".behavior.onIndeterminate"),
-		OnEscalate:      r.cfg.String(prefix + ".behavior.onEscalate"),
-		ResultShape:     r.cfg.String(prefix + ".behavior.resultShape"),
-	}
 	// A shadow-only policy answers no unless the platform says otherwise: an
 	// OPA caller reads {"result": true} as a grant, so allowing is an opt-in
 	// (owner's allow default covers the admission webhook, ADR-042).
-	return ResolveOver(AdapterBehavior{OnShadowOnly: BehaviorDeny, OnIndeterminate: BehaviorError, OnEscalate: BehaviorError, ResultShape: ShapeValue}, p, nil)
+	return r.opaSetting(prefix).effective()
 }
 
 // opaError is OPA's error envelope.

@@ -2,6 +2,7 @@ package verdict
 
 import (
 	"fmt"
+	"log/slog"
 
 	"github.com/bassemZohdy/dastur/core"
 	"github.com/bassemZohdy/dastur/core/service"
@@ -28,10 +29,10 @@ const (
 // AdapterBehavior is the closed set of settings of one adapter. An empty
 // field is unset: the next layer decides.
 type AdapterBehavior struct {
-	OnShadowOnly    string // allow | deny | error: the policy has only a shadow version
-	OnIndeterminate string // error | deny | allow-with-warning
-	OnEscalate      string // error | deny | allow-with-warning
-	ResultShape     string // value | boolean; only the OPA-style endpoint
+	OnShadowOnly    string `json:"onShadowOnly,omitempty"`    // allow | deny | error: the policy has only a shadow version
+	OnIndeterminate string `json:"onIndeterminate,omitempty"` // error | deny | allow-with-warning
+	OnEscalate      string `json:"onEscalate,omitempty"`      // error | deny | allow-with-warning
+	ResultShape     string `json:"resultShape,omitempty"`     // value | boolean; only the OPA-style endpoint
 }
 
 // DefaultBehavior is the default of the owner's decision: a shadow-only
@@ -141,13 +142,165 @@ func (r *Runtime) behaviorOver(name string, def AdapterBehavior, prefix string) 
 	return adapterSetting{name: name, def: def, platform: p}
 }
 
-// logBehavior says at start what each enabled yes/no adapter answers.
-func (r *Runtime) logBehavior(adapter string, b AdapterBehavior) {
+// adapterSpec says where one adapter's settings are: the option that
+// enables it, its interface and its name in a policy, the prefix of its
+// options and its default.
+type adapterSpec struct {
+	on, iface, key, prefix string
+	def                    AdapterBehavior
+}
+
+// adapterSpecs are the adapters that map a decision onto a caller's
+// protocol. The OPA-style endpoint has its own default and is handled by
+// opaSetting.
+var adapterSpecs = []adapterSpec{
+	{"interfaces.http.adapters.authzen", InterfaceAuthZEN, "authzen", "interfaces.http.authzen", YesNoDefaults},
+	{"interfaces.http.adapters.guardrail", InterfaceGuardrail, "guardrail", "interfaces.http.guardrail", YesNoDefaults},
+	{"interfaces.http.adapters.admission", InterfaceAdmission, "admission", "interfaces.http.admission", DefaultBehavior},
+	{"interfaces.grpc.adapters.extAuthz", InterfaceExtAuthz, "extAuthz", "interfaces.grpc.extAuthz", YesNoDefaults},
+}
+
+// opaDefault is the default of the OPA-style endpoint (see behaviorOfOPA).
+var opaDefault = AdapterBehavior{OnShadowOnly: BehaviorDeny, OnIndeterminate: BehaviorError, OnEscalate: BehaviorError, ResultShape: ShapeValue}
+
+// opaSetting is the setting of the OPA-style endpoint. It has no bundle
+// layer: its name matches no member of a policy.
+func (r *Runtime) opaSetting(prefix string) adapterSetting {
+	return adapterSetting{name: "", def: opaDefault, platform: &AdapterBehavior{
+		OnShadowOnly:    r.cfg.String(prefix + ".behavior.onShadowOnly"),
+		OnIndeterminate: r.cfg.String(prefix + ".behavior.onIndeterminate"),
+		OnEscalate:      r.cfg.String(prefix + ".behavior.onEscalate"),
+		ResultShape:     r.cfg.String(prefix + ".behavior.resultShape"),
+	}}
+}
+
+// settingOf is the setting of the adapter behind an interface.
+func (r *Runtime) settingOf(iface string) (adapterSetting, bool) {
+	if iface == InterfaceOPA {
+		return r.opaSetting("interfaces.http.opa"), true
+	}
+	for _, a := range adapterSpecs {
+		if a.iface == iface {
+			return r.behaviorOver(a.key, a.def, a.prefix), true
+		}
+	}
+	return adapterSetting{}, false
+}
+
+// reported is the effective platform behavior of every enabled adapter,
+// by the name it has in a policy, as sent to Studio's fleet view.
+func (r *Runtime) reported() map[string]AdapterBehavior {
+	out := map[string]AdapterBehavior{}
+	for _, a := range adapterSpecs {
+		if r.cfg.Bool(a.on) {
+			out[a.key] = r.behaviorOver(a.key, a.def, a.prefix).effective()
+		}
+	}
+	if r.cfg.Bool("interfaces.http.adapters.opa") {
+		out["opa"] = r.opaSetting("interfaces.http.opa").effective()
+	}
+	return out
+}
+
+// Layers a setting can come from.
+const (
+	SourcePlatform = "platform"
+	SourceBundle   = "bundle"
+	SourceDefault  = "default"
+)
+
+// settings lists the three settings that decide what an adapter answers
+// for a decision that is not a yes, with their place in AdapterBehavior.
+var settings = []struct {
+	name string
+	of   func(*AdapterBehavior) string
+}{
+	{"onShadowOnly", func(b *AdapterBehavior) string { return b.OnShadowOnly }},
+	{"onIndeterminate", func(b *AdapterBehavior) string { return b.OnIndeterminate }},
+	{"onEscalate", func(b *AdapterBehavior) string { return b.OnEscalate }},
+}
+
+// sourceOf says which layer decides one setting: platform configuration,
+// the policy that answered, or the default. get picks the setting.
+func (a adapterSetting) sourceOf(p *core.Policy, get func(*AdapterBehavior) string) string {
+	if a.platform != nil && get(a.platform) != "" {
+		return SourcePlatform
+	}
+	if s := p.Adapter(a.name); s != nil && get(&AdapterBehavior{OnShadowOnly: s.OnShadowOnly, OnIndeterminate: s.OnIndeterminate, OnEscalate: s.OnEscalate}) != "" {
+		return SourceBundle
+	}
+	return SourceDefault
+}
+
+// widens says that a platform value grants access where the default does
+// not: allow or allow-with-warning over something else.
+func widens(value, def string) bool {
+	grants := func(v string) bool { return v == BehaviorAllow || v == BehaviorAllowWithWarning }
+	return grants(value) && !grants(def)
+}
+
+// logBehavior says at start what each enabled adapter answers, which
+// layer each setting comes from, and warns when platform configuration
+// widens what the adapter answers (ADR-007 amendment).
+func (r *Runtime) logBehavior(adapter string, a adapterSetting) {
+	b := a.effective()
+	src := func(get func(*AdapterBehavior) string) string {
+		if a.platform != nil && get(a.platform) != "" {
+			return SourcePlatform
+		}
+		return SourceDefault
+	}
 	attrs := []any{"adapter", adapter, "onShadowOnly", b.OnShadowOnly, "onIndeterminate", b.OnIndeterminate, "onEscalate", b.OnEscalate}
+	sources := []any{}
+	for _, s := range settings {
+		sources = append(sources, s.name, src(s.of))
+	}
 	if adapter == InterfaceOPA {
 		attrs = append(attrs, "resultShape", b.ResultShape)
+		sources = append(sources, "resultShape", src(func(x *AdapterBehavior) string { return x.ResultShape }))
 	}
+	attrs = append(attrs, slog.Group("source", sources...))
 	r.log.Info("adapter behavior", attrs...)
+	for _, s := range settings {
+		if src(s.of) == SourcePlatform && widens(s.of(&b), s.of(&a.def)) {
+			r.log.Warn("platform override widens what this adapter answers", "adapter", adapter, "setting", s.name, "value", s.of(&b), "default", s.of(&a.def))
+		}
+	}
+}
+
+// Applied is what the adapter's settings did to one decision, for the
+// decision record: the setting that decided what the caller got, its
+// value and the layer it came from.
+type Applied struct {
+	Setting string `json:"setting"`
+	Value   string `json:"value"`
+	Source  string `json:"source"`
+}
+
+// applied says which setting decided a decision that is not a yes: a
+// shadow-only policy, INDETERMINATE or ESCALATE. An advisory answer never
+// blocks, so no setting applies. It is nil for every other decision.
+func (a adapterSetting) applied(p *core.Policy, noVerdict bool, out core.Output) *Applied {
+	var name string
+	switch {
+	case noVerdict:
+		name = "onShadowOnly"
+	case out.Trace.Mode == core.ModeAdvisory:
+		return nil
+	case out.Status == core.Indeterminate:
+		name = "onIndeterminate"
+	case out.Status == core.Escalate:
+		name = "onEscalate"
+	default:
+		return nil
+	}
+	b := a.forPolicy(p)
+	for _, s := range settings {
+		if s.name == name {
+			return &Applied{Setting: name, Value: s.of(&b), Source: a.sourceOf(p, s.of)}
+		}
+	}
+	return nil
 }
 
 // yesNo is what an adapter that can only say yes or no tells its caller.

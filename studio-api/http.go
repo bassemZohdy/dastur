@@ -266,6 +266,7 @@ func Handler(s *Service, o HandlerOptions) http.Handler {
 		// (FR-2.12), also when there is no bundle for it yet.
 		if id := r.Header.Get(HeaderInstance); id != "" {
 			status := RuntimeStatus{ID: id, Environment: environment, Bundle: r.Header.Get(HeaderBundle), LastError: r.Header.Get(HeaderError), Push: r.Header.Get(HeaderPush)}
+			status.Adapters = parseAdapters(r.Header.Get(HeaderAdapters))
 			status.StartedAt, _ = time.Parse(time.RFC3339, r.Header.Get(HeaderStarted))
 			status.PollSeconds, _ = strconv.Atoi(r.Header.Get(HeaderInterval))
 			s.RecordRuntime(r.Context(), status)
