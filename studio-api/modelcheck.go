@@ -211,6 +211,9 @@ func (s *Service) modelWarnings(ctx context.Context, tx Tx, environment string, 
 		if w.Model != "" && w.State != ModelUnknown {
 			blocking = append(blocking, fmt.Sprintf("%s (%s)", w.Model, w.State))
 		}
+		if w.Model == "" {
+			w.Reason = genericGapReason(w, visible != nil)
+		}
 		shown = append(shown, w)
 	}
 	if (len(blocking) > 0 || hiddenBlocking) && s.modelCheck(environment) == ModelCheckBlock {
@@ -239,4 +242,14 @@ func warningDetails(w []ModelWarning) []map[string]any {
 		out = append(out, m)
 	}
 	return out
+}
+
+// genericGapReason is the reason of a gap as the caller may see it: a caller
+// limited to some namespaces is not told the id of a policy it may not read;
+// the audit entry keeps the full reason.
+func genericGapReason(w ModelWarning, limited bool) string {
+	if limited {
+		return "a policy used through a policy you reach could not be read"
+	}
+	return w.Reason
 }

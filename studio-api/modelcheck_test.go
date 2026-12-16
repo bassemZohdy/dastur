@@ -391,3 +391,15 @@ func TestAuditKeepsTheFullList(t *testing.T) {
 	}
 	t.Fatalf("no audit entry: %v", m)
 }
+
+// A caller limited to some namespaces is not told the id of an unreadable
+// policy; the generic text names nothing (security review of FEAT-022.3).
+func TestGapReasonHidesIdFromLimitedCallers(t *testing.T) {
+	w := ModelWarning{State: ModelUnknown, Reason: "a referenced policy could not be read: secret-policy"}
+	if strings.Contains(genericGapReason(w, true), "secret-policy") {
+		t.Fatal("a limited caller must not see the id")
+	}
+	if !strings.Contains(genericGapReason(w, false), "secret-policy") {
+		t.Fatal("a caller who reads everything sees the id")
+	}
+}
