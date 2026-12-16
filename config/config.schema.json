@@ -408,7 +408,7 @@
                       "additionalProperties": false,
                       "properties": {
                         "onShadowOnly": {
-                          "description": "The answer for a policy that has only a shadow version: allow (result true), deny (result false), or error. Empty: allow.",
+                          "description": "The answer for a policy that has only a shadow version: allow (result true), deny (result false), or error. Empty: deny, because an OPA caller reads result true as a grant; allow is an explicit opt-in.",
                           "type": "string",
                           "enum": ["", "allow", "deny", "error"],
                           "default": ""

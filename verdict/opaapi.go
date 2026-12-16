@@ -54,7 +54,10 @@ func (r *Runtime) behaviorOfOPA(prefix string) AdapterBehavior {
 		OnEscalate:      r.cfg.String(prefix + ".behavior.onEscalate"),
 		ResultShape:     r.cfg.String(prefix + ".behavior.resultShape"),
 	}
-	return Resolve(p, nil)
+	// A shadow-only policy answers no unless the platform says otherwise: an
+	// OPA caller reads {"result": true} as a grant, so allowing is an opt-in
+	// (owner's allow default covers the admission webhook, ADR-042).
+	return ResolveOver(AdapterBehavior{OnShadowOnly: BehaviorDeny, OnIndeterminate: BehaviorError, OnEscalate: BehaviorError, ResultShape: ShapeValue}, p, nil)
 }
 
 // opaError is OPA's error envelope.
