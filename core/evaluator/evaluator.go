@@ -51,6 +51,11 @@ type Request struct {
 	// a classifier gets the text and nothing else of the decision.
 	Text   string
 	Labels []string
+
+	// Declaration is the declaration of the model the leaf names (the
+	// bundle carries it), as plain JSON values; nil when the evaluator is
+	// not declared. An adapter reads what it needs from it.
+	Declaration map[string]any
 }
 
 // Result statuses. A leaf that cannot answer returns an error, not a
@@ -112,6 +117,22 @@ func (r *Registry) Register(e Evaluator) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.by[e.Capabilities().Name] = e
+}
+
+// Replace swaps the evaluators of r for those of next, atomically: a
+// concurrent Evaluator(name) sees all the old ones or all the new ones. A
+// call already in flight keeps the evaluator it was given. next is not
+// changed, and its evaluators are shared with r afterwards.
+func (r *Registry) Replace(next *Registry) {
+	next.mu.RLock()
+	by := make(map[string]Evaluator, len(next.by))
+	for name, e := range next.by {
+		by[name] = e
+	}
+	next.mu.RUnlock()
+	r.mu.Lock()
+	r.by = by
+	r.mu.Unlock()
 }
 
 // Evaluator implements Resolver.

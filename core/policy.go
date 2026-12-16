@@ -230,10 +230,10 @@ type leafEval struct {
 	typ      string
 	timeout  time.Duration
 	params   map[string]any
-	classify *classify           // nil: the evaluator answers with an outcome
-	ev       evaluator.Evaluator // nil: there is none where this policy was compiled
-	failures int                 // consecutive failures that open the circuit
-	cooldown time.Duration       // how long it stays open
+	classify *classify          // nil: the evaluator answers with an outcome
+	res      evaluator.Resolver // nil: there is none where this policy was compiled; asked by name at each call, so a reload is seen
+	failures int                // consecutive failures that open the circuit
+	cooldown time.Duration      // how long it stays open
 
 	mu        sync.Mutex
 	failed    int
@@ -663,7 +663,7 @@ func Compile(doc map[string]any, engines engine.Resolver, opts Options) (*Policy
 				case ev.Capabilities().Type != l.typ:
 					fail("EVALUATOR_TYPE", path+"/type", "evaluator %s is of type %s, not %s", l.name, ev.Capabilities().Type, l.typ)
 				default:
-					l.ev = ev
+					l.res = opts.Evaluators
 					if c, ok := ev.(evaluator.ParamChecker); ok {
 						if err := c.CheckParams(l.params); err != nil {
 							fail("EVALUATOR_PARAMS", path+"/params", "evaluator %s: %v", l.name, err)

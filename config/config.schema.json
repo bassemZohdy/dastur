@@ -121,9 +121,14 @@
           "additionalProperties": false,
           "properties": {
             "file": {
-              "description": "File that lists the evaluators this Verdict can ask for the evaluator leaves of its policies, and where each is (YAML or JSON, spec/evaluators.schema.json; FR-6.2, ADR-031). Read once at startup. Empty: no evaluators, and a bundle with an evaluator leaf is refused. The file cannot change a decision: which evaluator a leaf asks and how long it waits are in the policy.",
+              "description": "File that lists the evaluators this Verdict can ask for the evaluator leaves of its policies, and where each is (YAML or JSON, spec/evaluators.schema.json; FR-6.2, ADR-031). Read at startup, and again on SIGHUP or when it changes (evaluators.reload). Empty: no evaluators, and a bundle with an evaluator leaf is refused. The file cannot change a decision: which evaluator a leaf asks and how long it waits are in the policy.",
               "type": "string",
               "default": ""
+            },
+            "reload": {
+              "description": "Read the evaluators file again when Verdict gets SIGHUP and when the file changes (checked at sync.interval), and bind the leaves of active policies to the new addresses, without a restart. A file that cannot be read or is not valid changes nothing: the earlier bindings stay, the error is logged and verdict_evaluators_reload_failed is 1. A call in flight finishes against the binding it started with; a binding that is removed makes its leaves unavailable (cause EVALUATOR_UNAVAILABLE), answered by the leaf's own rule for that. Read at startup.",
+              "type": "boolean",
+              "default": true
             }
           }
         },

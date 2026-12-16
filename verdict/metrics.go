@@ -46,6 +46,7 @@ func newMetrics() *metrics {
 			"verdict_bundle_activated_timestamp_seconds":    "Time the active bundle was activated.",
 			"verdict_bundle_push_connected":                 "1 while the bundle notification stream is open (sync.push.enabled).",
 			"verdict_bundle_push_events_total":              "Bundle notifications received.",
+			"verdict_evaluators_reload_failed":              "1 when the last read of the evaluators file failed and the earlier bindings are kept; 0 otherwise.",
 			"verdict_ready":                                 "1 when a bundle is loaded and decisions are served.",
 			"verdict_decision_log_dropped_total":            "Decision records dropped because the log buffer was full.",
 			"verdict_decision_shipped_total":                "Decision records the decision store accepted (decisionLog.ship).",

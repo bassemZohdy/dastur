@@ -70,9 +70,10 @@ type Runtime struct {
 	now         func() time.Time
 
 	loadOptions   bundle.LoadOptions
-	allowUnsigned bool   // permits unverified bundles when no trusted keys are configured
-	bundleFile    string // sync.bundleFile: the bundle to start from, "" for none
-	saveBundle    bool   // sync.saveBundle: keep bundleFile up to date
+	evalReload    *evaluatorsReload // the evaluators file, when it is read again
+	allowUnsigned bool              // permits unverified bundles when no trusted keys are configured
+	bundleFile    string            // sync.bundleFile: the bundle to start from, "" for none
+	saveBundle    bool              // sync.saveBundle: keep bundleFile up to date
 	syncInterval  time.Duration
 	syncTimeout   time.Duration
 	sync          syncState
@@ -101,6 +102,7 @@ func New(cfg *config.Config, opts Options) (*Runtime, error) {
 	// with a leaf it cannot answer is refused when it arrives and not
 	// found out one decision at a time.
 	leafEvaluators := opts.Evaluators
+	var evalReload *evaluatorsReload
 	if leafEvaluators == nil {
 		// Where the evaluators are is operational; an empty path is none.
 		reg, err := evaluators.Load(cfg.String("evaluators.file"), nil)
@@ -108,6 +110,8 @@ func New(cfg *config.Config, opts Options) (*Runtime, error) {
 			return nil, fmt.Errorf("evaluators.file: %w", err)
 		}
 		leafEvaluators = reg
+		evalReload = &evaluatorsReload{reg: reg, file: cfg.String("evaluators.file"), enabled: cfg.Bool("evaluators.reload")}
+		evalReload.stamp = fileStamp(evalReload.file)
 	}
 	r := &Runtime{
 		cfg: cfg, svc: service.New(), metrics: newMetrics(), now: opts.Now,
@@ -123,6 +127,7 @@ func New(cfg *config.Config, opts Options) (*Runtime, error) {
 		r.now = time.Now
 	}
 	r.started = r.now()
+	r.evalReload = evalReload
 	w := opts.Log
 	if w == nil {
 		w = os.Stderr

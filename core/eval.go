@@ -244,7 +244,7 @@ func (p *Policy) askLeaf(n *node, in evalInput) result {
 	if parent == nil {
 		parent = context.Background()
 	}
-	ev, standIn := l.ev, false
+	ev, standIn := l.current(), false
 	if e, params, ok := evaluator.StandInFor(parent, n.id); ok {
 		ev, req.Params, standIn = e, params, true
 	}
@@ -334,6 +334,20 @@ func (c *classify) checkScores(scores map[string]float64) error {
 		}
 	}
 	return nil
+}
+
+// current is the evaluator the leaf is bound to now: looked up by name at
+// each call, because bindings can be replaced while a policy is active. nil
+// when there is none, or when it is not of the type the policy states.
+func (l *leafEval) current() evaluator.Evaluator {
+	if l.res == nil {
+		return nil
+	}
+	ev, ok := l.res.Evaluator(l.name)
+	if !ok || ev.Capabilities().Type != l.typ {
+		return nil
+	}
+	return ev
 }
 
 // allow says whether the leaf's evaluator may be asked now. While the
