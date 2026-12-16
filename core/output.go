@@ -130,6 +130,11 @@ type TraceNode struct {
 	// On a classifier leaf with a classify part: the score the classifier
 	// gave each label the policy asks about (FR-6.3).
 	Scores map[string]float64 `json:"scores,omitempty"`
+	// On an evaluator leaf with onUnavailable: the answer of the node
+	// came from onUnavailable, because the evaluator did not answer, and
+	// UnavailableCause is the cause of that failure.
+	Unavailable      bool   `json:"unavailable,omitempty"`
+	UnavailableCause string `json:"unavailableCause,omitempty"`
 }
 
 // PlainJSON converts a value to the plain JSON value model (maps, slices,

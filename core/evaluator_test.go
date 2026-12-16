@@ -385,3 +385,183 @@ tests:
 		t.Error("a bad stand-in status is refused")
 	}
 }
+
+// named is a fake that answers to another name.
+type named struct {
+	*fake
+	name string
+}
+
+func (n named) Capabilities() evaluator.Capabilities {
+	c := n.fake.Capabilities()
+	c.Name = n.name
+	return c
+}
+
+func hang(ctx context.Context) (evaluator.Result, error) {
+	<-ctx.Done()
+	return evaluator.Result{}, ctx.Err()
+}
+
+func badOutcome(context.Context) (evaluator.Result, error) {
+	return evaluator.Result{Status: evaluator.Fired, Outcome: "MAYBE"}, nil
+}
+
+func TestOnUnavailable(t *testing.T) {
+	failures := []struct {
+		name  string
+		do    func(context.Context) (evaluator.Result, error)
+		unbnd bool
+		warm  int // calls that fail before the one that is checked
+		cause string
+	}{
+		{"timeout", hang, false, 0, core.CauseEvaluatorTimeout},
+		{"error", broken, false, 0, core.CauseEvaluatorError},
+		{"bad outcome", badOutcome, false, 0, core.CauseInvalidOutcome},
+		{"open breaker", broken, false, 2, core.CauseEvaluatorUnavailable},
+		{"unbound", nil, true, 0, core.CauseEvaluatorUnavailable},
+	}
+	modes := []struct {
+		name, yaml string
+		status     string
+		unavail    bool
+		reason     string
+	}{
+		{"absent", "", "INDETERMINATE", false, ""},
+		{"indeterminate", "onUnavailable: {mode: indeterminate}", "INDETERMINATE", false, ""},
+		{"skip", "onUnavailable: {mode: skip}", "NOT_APPLICABLE", true, ""},
+		{"fixed", "onUnavailable: {mode: fixed, outcome: ALLOW, reason: Model is down}", "FIRED", true, "Model is down"},
+		{"fallback fails too", "onUnavailable: {mode: fallback, fallback: backup-engine}", "INDETERMINATE", false, ""},
+	}
+	for _, f := range failures {
+		for _, m := range modes {
+			t.Run(f.name+"/"+m.name, func(t *testing.T) {
+				primary := &fake{typ: evaluator.TypeEngine}
+				backup := &fake{typ: evaluator.TypeEngine}
+				backup.set(broken)
+				var reg evaluator.Resolver
+				if f.unbnd {
+					reg = nil // checked for form only: no evaluator is bound
+				} else {
+					primary.set(f.do)
+					reg = evaluator.NewRegistry(primary, named{backup, "backup-engine"})
+				}
+				leaf := engineLeaf
+				if m.yaml != "" {
+					leaf += "\n      " + m.yaml
+				}
+				p, issues := compileLeaf(t, leaf, "enforce", reg)
+				if p == nil {
+					t.Fatal(issues)
+				}
+				var out core.Output
+				for i := 0; i <= f.warm; i++ {
+					out = p.Evaluate(map[string]any{})
+				}
+				n := out.Trace.Evaluated[0]
+				if string(n.Status) != m.status {
+					t.Fatalf("node status %s, want %s: %+v", n.Status, m.status, n)
+				}
+				if n.Unavailable != m.unavail {
+					t.Errorf("trace unavailable %v, want %v", n.Unavailable, m.unavail)
+				}
+				if m.unavail && n.UnavailableCause != f.cause {
+					t.Errorf("trace unavailableCause %q, want %q", n.UnavailableCause, f.cause)
+				}
+				switch m.status {
+				case "INDETERMINATE":
+					if got := cause(out); got != f.cause && !(m.name == "fallback fails too") {
+						t.Errorf("cause %q, want %q", got, f.cause)
+					}
+					if out.Outcome != "DENY" {
+						t.Errorf("fail closed expected, got %+v", out)
+					}
+				case "FIRED":
+					if out.Outcome != "ALLOW" || out.Reason != m.reason {
+						t.Errorf("got %+v", out)
+					}
+				}
+			})
+		}
+	}
+}
+
+func TestOnUnavailableFallbackAnswers(t *testing.T) {
+	primary := &fake{typ: evaluator.TypeEngine}
+	primary.set(broken)
+	backup := &fake{typ: evaluator.TypeEngine}
+	backup.set(deny)
+	reg := evaluator.NewRegistry(primary, named{backup, "backup-engine"})
+	p, issues := compileLeaf(t, engineLeaf+"\n      onUnavailable: {mode: fallback, fallback: backup-engine}", "enforce", reg)
+	if p == nil {
+		t.Fatal(issues)
+	}
+	out := p.Evaluate(map[string]any{})
+	n := out.Trace.Evaluated[0]
+	if out.Outcome != "DENY" || out.Reason != "Too risky" || !n.Unavailable || n.UnavailableCause != core.CauseEvaluatorError || n.Evaluator != "backup-engine" {
+		t.Fatalf("got %+v, node %+v", out, n)
+	}
+	// The healthy primary is asked first and the backup is not.
+	primary.set(deny)
+	backup.calls.Store(0)
+	if out := p.Evaluate(map[string]any{}); out.Trace.Evaluated[0].Unavailable || backup.calls.Load() != 0 {
+		t.Fatalf("backup asked while the primary answers: %+v", out.Trace.Evaluated[0])
+	}
+}
+
+// A classifier's answer with a score outside 0 to 1 is a failure too.
+func TestOnUnavailableBadScore(t *testing.T) {
+	bad := &fake{typ: evaluator.TypeClassifier}
+	bad.set(func(context.Context) (evaluator.Result, error) {
+		return evaluator.Result{Scores: map[string]float64{"toxicity": 7}}, nil
+	})
+	leaf := classifyLeaf + "\n      onUnavailable: {mode: skip}"
+	p, issues := core.Compile(leafPolicy(leaf, "enforce"), cel, core.Options{Evaluators: evaluator.NewRegistry(bad)})
+	if p == nil {
+		t.Fatal(issues)
+	}
+	out := p.Evaluate(map[string]any{"message": map[string]any{"text": "hi"}})
+	if n := out.Trace.Evaluated[0]; n.Status != core.NotApplicable || !n.Unavailable || n.UnavailableCause != core.CauseEvaluatorError {
+		t.Fatalf("%+v", n)
+	}
+}
+
+// A leaf that does not apply (no text to classify) is not unavailable.
+func TestOnUnavailableLeavesApplicabilityAlone(t *testing.T) {
+	ok := &fake{typ: evaluator.TypeClassifier}
+	ok.set(func(context.Context) (evaluator.Result, error) { return evaluator.Result{}, nil })
+	leaf := classifyLeaf + "\n      onUnavailable: {mode: fixed, outcome: DENY}"
+	p, issues := core.Compile(leafPolicy(leaf, "enforce"), cel, core.Options{Evaluators: evaluator.NewRegistry(ok)})
+	if p == nil {
+		t.Fatal(issues)
+	}
+	out := p.Evaluate(map[string]any{})
+	if n := out.Trace.Evaluated[0]; n.Status != core.NotApplicable || n.Unavailable {
+		t.Fatalf("%+v", n)
+	}
+}
+
+func TestOnUnavailableCompileChecks(t *testing.T) {
+	reg := evaluator.NewRegistry(&fake{typ: evaluator.TypeEngine}, named{&fake{typ: evaluator.TypeClassifier}, "classy"}, named{&fake{typ: evaluator.TypeEngine}, "backup-engine"})
+	cases := []struct{ name, yaml, code string }{
+		{"fixed without outcome", "onUnavailable: {mode: fixed}", "UNAVAILABLE_FIXED_OUTCOME"},
+		{"fixed outcome of another type", "onUnavailable: {mode: fixed, outcome: MAYBE}", "UNAVAILABLE_FIXED_OUTCOME"},
+		{"fallback to itself", "onUnavailable: {mode: fallback, fallback: risk-engine}", "UNAVAILABLE_FALLBACK_SELF"},
+		{"fallback of another type", "onUnavailable: {mode: fallback, fallback: classy}", "UNAVAILABLE_FALLBACK_TYPE"},
+		{"fallback unknown", "onUnavailable: {mode: fallback, fallback: nobody}", "EVALUATOR_NOT_FOUND"},
+		{"fallback without a name", "onUnavailable: {mode: fallback}", "UNAVAILABLE_FALLBACK_TYPE"},
+	}
+	for _, c := range cases {
+		p, issues := compileLeaf(t, engineLeaf+"\n      "+c.yaml, "enforce", reg)
+		found := false
+		for _, i := range issues {
+			found = found || i.Code == c.code
+		}
+		if p != nil || !found {
+			t.Errorf("%s: want %s, got %v", c.name, c.code, issues)
+		}
+	}
+	if p, issues := compileLeaf(t, engineLeaf+"\n      onUnavailable: {mode: fallback, fallback: backup-engine}", "enforce", reg); p == nil {
+		t.Errorf("a valid fallback: %v", issues)
+	}
+}

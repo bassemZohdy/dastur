@@ -157,13 +157,15 @@
         },
         "evaluator": { "description": "On an evaluator leaf (FR-1.11): the name of the evaluator that was asked, whether or not it answered.", "type": "string" },
         "evaluatorType": { "description": "On an evaluator leaf: its type.", "enum": ["engine", "classifier", "agent"] },
+        "unavailable": { "description": "On an evaluator leaf: true when the answer of the node came from the leaf's onUnavailable, because the evaluator did not answer.", "type": "boolean" },
+        "unavailableCause": { "description": "On an evaluator leaf with unavailable: the cause of the failure the leaf's onUnavailable answered (for example EVALUATOR_TIMEOUT).", "type": "string" },
         "scores": {
           "description": "On a classifier leaf that decides by thresholds (FR-6.3): the score the classifier gave each label the policy asks about. Present when the classifier answered.",
           "type": "object",
           "additionalProperties": { "type": "number", "minimum": 0, "maximum": 1 }
         }
       },
-      "dependentRequired": { "version": ["policy"], "defaultApplied": ["policy"], "onIndeterminateApplied": ["policy"], "evaluated": ["policy"], "evaluator": ["evaluatorType"], "evaluatorType": ["evaluator"], "scores": ["evaluator"] }
+      "dependentRequired": { "version": ["policy"], "defaultApplied": ["policy"], "onIndeterminateApplied": ["policy"], "evaluated": ["policy"], "evaluator": ["evaluatorType"], "evaluatorType": ["evaluator"], "scores": ["evaluator"], "unavailable": ["evaluator"], "unavailableCause": ["unavailable"] }
     }
   }
 }
