@@ -378,7 +378,7 @@ func (s *Service) promoteTx(ctx context.Context, tx Tx, id string, version int, 
 	if err != nil {
 		return nil, err
 	}
-	warnings, err := s.modelWarnings(ctx, tx, environment, active, pdoc)
+	warnings, auditWarnings, err := s.modelWarnings(ctx, tx, environment, active, pdoc)
 	if err != nil {
 		return nil, err
 	}
@@ -408,8 +408,8 @@ func (s *Service) promoteTx(ctx context.Context, tx Tx, id string, version int, 
 	if len(changes) > 0 {
 		details["modelChanges"] = changes
 	}
-	if len(warnings) > 0 {
-		details["modelWarnings"] = warningDetails(warnings)
+	if len(auditWarnings) > 0 {
+		details["modelWarnings"] = warningDetails(auditWarnings)
 	}
 	if share < 100 {
 		details["rolloutShare"] = share

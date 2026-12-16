@@ -730,7 +730,7 @@ func (s *Service) publishChecked(ctx context.Context, tx Tx, id string, revision
 	} else if len(issues) > 0 {
 		return nil, invalid(Validation{Issues: issues}, "the change")
 	}
-	warnings, err := s.modelWarnings(ctx, tx, env, active, doc)
+	warnings, auditWarnings, err := s.modelWarnings(ctx, tx, env, active, doc)
 	if err != nil {
 		return nil, err
 	}
@@ -783,8 +783,8 @@ func (s *Service) publishChecked(ctx context.Context, tx Tx, id string, revision
 	if len(changes) > 0 {
 		details["modelChanges"] = changes
 	}
-	if len(warnings) > 0 {
-		details["modelWarnings"] = warningDetails(warnings)
+	if len(auditWarnings) > 0 {
+		details["modelWarnings"] = warningDetails(auditWarnings)
 	}
 	if share < 100 {
 		details["rolloutShare"] = share

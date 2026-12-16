@@ -231,6 +231,13 @@ func aggregate(reports []runtimeModels, now time.Time, pollSeconds int) []ModelH
 // the retention of the fleet view. Reports of instances that stopped are
 // forgotten as the fleet view forgets them.
 func (s *Service) modelHealth(ctx context.Context) ([]ModelHealth, *Error) {
+	return s.modelHealthWith(ctx, func(env string) *ModelCheck { return s.latestCheck(ctx, env) })
+}
+
+// modelHealthWith is modelHealth with the way the latest check request of
+// an environment is read: inside a transaction that is already open it must
+// be read through that transaction, since a second one would wait for it.
+func (s *Service) modelHealthWith(ctx context.Context, latest func(env string) *ModelCheck) ([]ModelHealth, *Error) {
 	now := s.now()
 	if err := s.Store.ForgetRuntimes(ctx, now.Add(-fleetRetention)); err != nil {
 		return nil, internal(err)
@@ -251,7 +258,7 @@ func (s *Service) modelHealth(ctx context.Context) ([]ModelHealth, *Error) {
 		env := out[i].Environment
 		c, seen := checks[env]
 		if !seen {
-			c = s.latestCheck(ctx, env)
+			c = latest(env)
 			checks[env] = c
 		}
 		if c != nil && out[i].tokens[c.Token] > 0 {
@@ -270,11 +277,36 @@ func (s *Service) visibleModels(ctx context.Context, id Identity) (map[string]bo
 	if id.CanEverywhere(PermRead) {
 		return nil, nil
 	}
-	out := map[string]bool{}
+	var out map[string]bool
 	err := s.Store.View(ctx, func(tx Tx) error {
+		var err error
+		out, err = visibleModelsOf(tx, id)
+		return err
+	})
+	if err != nil {
+		return nil, internal(err)
+	}
+	return out, nil
+}
+
+// visibleModelsIn is visibleModels inside a transaction already open.
+func (s *Service) visibleModelsIn(tx Tx, id Identity) (map[string]bool, *Error) {
+	out, err := visibleModelsOf(tx, id)
+	if err != nil {
+		return nil, internal(err)
+	}
+	return out, nil
+}
+
+func visibleModelsOf(tx Tx, id Identity) (map[string]bool, error) {
+	if id.CanEverywhere(PermRead) {
+		return nil, nil
+	}
+	out := map[string]bool{}
+	{
 		ids, err := tx.PolicyIDs()
 		if err != nil {
-			return err
+			return nil, err
 		}
 		add := func(doc []byte) {
 			if !id.CanIn(PermRead, namespaceOfDocument(doc)) {
@@ -291,24 +323,20 @@ func (s *Service) visibleModels(ctx context.Context, id Identity) (map[string]bo
 		for _, pid := range ids {
 			draft, err := tx.Draft(pid)
 			if err != nil {
-				return err
+				return nil, err
 			}
 			if draft != nil {
 				add(draft.Document)
 			}
 			versions, err := tx.Versions(pid)
 			if err != nil {
-				return err
+				return nil, err
 			}
 			// The namespace of a policy is that of its first version.
 			for _, v := range versions {
 				add(v.Document)
 			}
 		}
-		return nil
-	})
-	if err != nil {
-		return nil, internal(err)
 	}
 	return out, nil
 }

@@ -99,14 +99,20 @@ func (s *Service) CheckModels(ctx context.Context, env string) (*ModelCheck, *Er
 func (s *Service) latestCheck(ctx context.Context, env string) *ModelCheck {
 	var out *ModelCheck
 	s.Store.View(ctx, func(tx Tx) error {
-		if v, ok, err := tx.Setting(checkSetting(env)); err == nil && ok {
-			if c, ok := parseCheck(env, v); ok {
-				out = &c
-			}
-		}
+		out = checkIn(tx, env)
 		return nil
 	})
 	return out
+}
+
+// checkIn is latestCheck inside a transaction that is already open.
+func checkIn(tx Tx, env string) *ModelCheck {
+	if v, ok, err := tx.Setting(checkSetting(env)); err == nil && ok {
+		if c, ok := parseCheck(env, v); ok {
+			return &c
+		}
+	}
+	return nil
 }
 
 // probeToken is what the bundle answer of the environment carries: the token

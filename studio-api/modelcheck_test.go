@@ -227,3 +227,167 @@ func TestModelEditIsCheckedAgainstNamespaceConstraints(t *testing.T) {
 		}
 	})
 }
+
+// ---- security review: gaps in the walk, and what the caller may see ----------
+
+func adminCtx() context.Context {
+	return withIdentity(context.Background(), Identity{Actor: "ada", Roles: []string{RoleAdmin}})
+}
+
+// seedVersions stores versions straight into the Registry, to give the check
+// references that cannot be read.
+func seedVersions(t *testing.T, rt *Runtime, versions ...Version) {
+	t.Helper()
+	err := rt.svc.Store.Update(context.Background(), func(tx Tx) error {
+		for _, v := range versions {
+			if err := tx.AddVersion(v); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func refBody(ids ...string) map[string]any {
+	var rules []any
+	for _, id := range ids {
+		rules = append(rules, map[string]any{"id": "r-" + id, "kind": "policy", "policy": id, "use": "rules"})
+	}
+	return map[string]any{"body": map[string]any{"rules": rules}}
+}
+
+// A reference that is missing or does not parse does not stop the walk.
+func TestMissingReferenceDoesNotHideModelsBelowIt(t *testing.T) {
+	rt, _ := newStudio(t, NewMemoryStore(), checkEnvs)
+	seedVersions(t, rt,
+		Version{PolicyID: "inner", Version: 1, Document: mustJSONBytes(screener(t, "inner", "toxicity"))},
+		Version{PolicyID: "broken", Version: 1, Document: []byte("{not json")},
+	)
+	active := map[string]int{"gone": 3, "broken": 1, "inner": 1}
+	// Repeat: the order the references are met in is not fixed.
+	for i := 0; i < 20; i++ {
+		err := rt.svc.Store.View(context.Background(), func(tx Tx) error {
+			used, gaps, err := usedModels(tx, active, refBody("gone", "broken", "inner"))
+			if err != nil {
+				return err
+			}
+			if !used["scripted-classifier"] {
+				t.Fatalf("the model below the unreadable references is checked: %v", used)
+			}
+			if fmt.Sprint(gaps) != "[broken gone]" {
+				t.Fatalf("both gaps are recorded: %v", gaps)
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestGapIsAWarningNeverABlock(t *testing.T) {
+	rt, c := newStudio(t, NewMemoryStore(), checkEnvs, "DASTUR_STUDIO_MODEL_CHECK=dev=block,staging=block")
+	modelOf(t, c)
+	seedVersions(t, rt, Version{PolicyID: "inner", Version: 1, Document: mustJSONBytes(screener(t, "inner", "toxicity"))})
+	active := map[string]int{"gone": 1, "inner": 1}
+	check := func() ([]ModelWarning, []ModelWarning, error) {
+		var shown, full []ModelWarning
+		err := rt.svc.Store.View(context.Background(), func(tx Tx) (err error) {
+			shown, full, err = rt.svc.modelWarnings(adminCtx(), tx, "dev", active, refBody("gone", "inner"))
+			return err
+		})
+		return shown, full, err
+	}
+	// The model found elsewhere is healthy: only the gap is reported, and it does not block.
+	nodeSays(t, rt, "node-1", "dev", rep("scripted-classifier", ModelHealthy))
+	shown, _, err := check()
+	if err != nil || len(shown) != 1 || shown[0].Model != "" || shown[0].State != ModelUnknown ||
+		shown[0].Reason != "a referenced policy could not be read: gone" {
+		t.Fatalf("a gap is a warning only: %v %+v", err, shown)
+	}
+	// The model found elsewhere is still judged, and blocks.
+	nodeSays(t, rt, "node-1", "dev", rep("scripted-classifier", ModelUnbound))
+	_, _, err = check()
+	if e, ok := err.(*Error); !ok || e.Code != CodeModelUnhealthy || !strings.Contains(e.Message, "scripted-classifier") {
+		t.Fatalf("the unhealthy model is judged: %v", err)
+	}
+}
+
+// hiddenScenario: a policy of no namespace, which a pricing
+// publisher cannot read uses the model; a pricing policy refers to it.
+func hiddenScenario(t *testing.T, env ...string) (*Runtime, *authntest.Issuer, client, client) {
+	t.Helper()
+	iss := authntest.New(oidcAudience)
+	t.Cleanup(iss.Close)
+	rt, c := newStudio(t, NewMemoryStore(), append([]string{
+		checkEnvs, withNamespaces(t), "DASTUR_STUDIO_AUTH_MODE=oidc", "DASTUR_STUDIO_AUTH_OIDC_ISSUER=" + iss.URL, "DASTUR_STUDIO_AUTH_OIDC_AUDIENCE=" + oidcAudience,
+	}, env...)...)
+	c.token = ""
+	admin := c.as(iss, "ada", "admin")
+	if s, _, _, raw := admin.do("PUT", "/v1/models/scripted-classifier", screenerModel(nil)); s != 200 {
+		t.Fatalf("model: %d %s", s, raw)
+	}
+	secret := screener(t, "secret-screen", "toxicity")
+	save(t, admin, secret)
+	if s, m := publishIt(t, admin, "secret-screen"); s != 201 {
+		t.Fatalf("publish secret: %d %v", s, m)
+	}
+	nodeSays(t, rt, "node-1", "dev", rep("scripted-classifier", ModelUnbound))
+	return rt, iss, admin, c.as(iss, "pat", "author@pricing", "publisher@pricing", "viewer@pricing")
+}
+
+func pricingRefers(t *testing.T, c client) {
+	t.Helper()
+	doc := example(t, "guardrail-content-classifier.yaml")
+	delete(doc, "version")
+	doc["id"], doc["namespace"] = "price-rules", "pricing"
+	body := doc["body"].(map[string]any)
+	body["rules"] = []any{refTo("r-secret", "secret-screen")}
+	save(t, c, doc)
+}
+
+func TestWarningsHideModelsTheCallerCannotRead(t *testing.T) {
+	_, _, _, pat := hiddenScenario(t)
+	pricingRefers(t, pat)
+	s, m := publishIt(t, pat, "price-rules")
+	if s != 201 {
+		t.Fatalf("publish: %d %v", s, m)
+	}
+	if w := modelWarningsOf(m); len(w) != 0 || strings.Contains(fmt.Sprint(m), "scripted-classifier") {
+		t.Fatalf("a model the caller cannot read is not named: %v", m)
+	}
+}
+
+func TestBlockForHiddenModelDoesNotNameIt(t *testing.T) {
+	_, _, _, pat := hiddenScenario(t, "DASTUR_STUDIO_MODEL_CHECK=dev=block")
+	pricingRefers(t, pat)
+	s, m := publishIt(t, pat, "price-rules")
+	if s != 409 || code(m) != "MODEL_UNHEALTHY" {
+		t.Fatalf("still refused: %d %v", s, m)
+	}
+	if all := fmt.Sprint(m); strings.Contains(all, "scripted-classifier") || !strings.Contains(all, "a model used through a policy you cannot read is unhealthy") {
+		t.Fatalf("the refusal does not name it: %v", m)
+	}
+}
+
+func TestAuditKeepsTheFullList(t *testing.T) {
+	_, _, admin, pat := hiddenScenario(t)
+	pricingRefers(t, pat)
+	if s, m := publishIt(t, pat, "price-rules"); s != 201 {
+		t.Fatalf("publish: %d %v", s, m)
+	}
+	_, m, _, _ := admin.do("GET", "/v1/audit?limit=50", nil)
+	for _, e := range m["entries"].([]any) {
+		e := e.(map[string]any)
+		if e["action"] == "policy.publish" && fmt.Sprint(e["policy"]) == "price-rules" {
+			if !strings.Contains(fmt.Sprint(e["details"]), "scripted-classifier") {
+				t.Fatalf("the audit entry has the full list: %v", e)
+			}
+			return
+		}
+	}
+	t.Fatalf("no audit entry: %v", m)
+}
