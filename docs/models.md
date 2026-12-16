@@ -90,13 +90,16 @@ Studio records the approval; a declaration cannot bring it. `PUT /v1/models/{nam
 
 Verdict reads the evaluators file again on SIGHUP and when the file changes (`DASTUR_VERDICT_EVALUATORS_RELOAD`). Before the new bindings replace the old ones, every leaf of every active policy (the answering version and its shadows, with fallbacks) is checked against the new file:
 
-- the evaluator is there,
-- its type is the type the leaf needs,
-- it accepts the leaf's params.
+- if the evaluator is there, its type is the type the leaf needs,
+- if it is there, it accepts the leaf's params.
 
-If any check fails, the whole reload is refused. The old bindings stay and keep answering, the error is logged and kept for `EvaluatorsError`, and `verdict_evaluators_reload_failed` is 1. The error names the policy, the leaf and the evaluator, and nothing of the file. A file that cannot be read or is not valid is refused the same way.
+A binding the new file no longer has is allowed: the leaf answers by its `onUnavailable` with cause `EVALUATOR_UNAVAILABLE`, so an operator can decommission a model. Verdict logs a warning and sets `verdict_evaluators_unbound{evaluators="a,b"}` to the number of names removed (the label is empty and the value 0 when none). A binding that is retyped, or that no longer accepts the params of an active leaf, is refused: a reload must not bind a name to something the policy was not validated against.
 
-So a reload can change an address, a token or a version, and can add or remove evaluators that no active policy uses. It cannot remove or retype one that is in use. To retire a model, publish the policy that stops using it, then remove the binding. A call in flight finishes against the binding it started with.
+A bundle can become active while the file is being read. After the swap the leaves of the bundle then active are checked again, and a swap that does not fit is undone: the earlier bindings are restored and the reload is refused.
+
+If a check fails, the whole reload is refused. The old bindings stay and keep answering, the error is logged and kept for `EvaluatorsError`, and `verdict_evaluators_reload_failed` is 1. The error names the policy, the leaf and the evaluator, and nothing of the file. A file that cannot be read or is not valid is refused the same way. A refused file is not read again until its modification time or size changes; fixing it, even to the same size, is picked up.
+
+So a reload can change an address, a token or a version, and can add or remove evaluators. It cannot retype one that is in use. To retire a model cleanly, publish the policy that stops using it, then remove the binding; removing it first leaves its leaves unavailable until then. A call in flight finishes against the binding it started with.
 
 ## 6. Drift and pinning
 
