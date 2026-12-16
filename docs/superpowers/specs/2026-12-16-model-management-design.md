@@ -196,5 +196,5 @@ Studio can test-run a policy with a model leaf only for models it can reach itse
 
 ## Open for the owner
 
-- A TypeSafe AI API key (or a test account), to run the first real Jev call as the acceptance step of stage 1. Until then the `systemone` adapter is tested against a stand-in server written from the official documentation.
+- Done 2026-12-16: the owner supplied a TypeSafe AI key and the first real Jev call (`TestSystemOneLive`) passed through the adapter.
 - Whether the OpenAI-compatible and Open Inference Protocol adapters (stage 1b) are wanted before the Studio catalog (stage 3). The order above is my proposal.
