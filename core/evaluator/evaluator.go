@@ -76,6 +76,10 @@ type Result struct {
 	// score from 0 to 1. The policy's thresholds decide what a score
 	// means, so Status and Outcome are not used.
 	Scores map[string]float64
+
+	// Model is the id of the model that answered, when the evaluator
+	// reports it. It is recorded in the trace.
+	Model string
 }
 
 // Evaluator answers leaves. Evaluate must be safe for concurrent use and

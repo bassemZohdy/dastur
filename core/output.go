@@ -135,6 +135,14 @@ type TraceNode struct {
 	// UnavailableCause is the cause of that failure.
 	Unavailable      bool   `json:"unavailable,omitempty"`
 	UnavailableCause string `json:"unavailableCause,omitempty"`
+	// FallbackTried: the leaf's fallback evaluator was asked, and it did
+	// not answer either.
+	FallbackTried bool `json:"fallbackTried,omitempty"`
+	// The declaration of the model the leaf names (name and version), and
+	// the model id that answered when the evaluator reports it.
+	ModelName    string `json:"modelName,omitempty"`
+	ModelVersion int    `json:"modelVersion,omitempty"`
+	ModelID      string `json:"modelId,omitempty"`
 }
 
 // PlainJSON converts a value to the plain JSON value model (maps, slices,

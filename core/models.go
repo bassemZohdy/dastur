@@ -18,6 +18,8 @@ func (l *leafEval) applyModel(opts Options, path string, labels []string, fail f
 		return
 	}
 	l.disabled = d.Disabled
+	l.decl = d
+	l.declMap, _ = PlainJSON(d).(map[string]any)
 	switch {
 	case d.Kind == "llm" && l.typ != evaluator.TypeAgent:
 		fail("MODEL_TYPE", path, "model %s is an llm and is used as a leaf of type agent, not %s", l.name, l.typ)
