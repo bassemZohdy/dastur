@@ -47,6 +47,7 @@ func (l *leafEval) compileUnavailable(raw map[string]any, path string, p *Policy
 					fail("UNAVAILABLE_FALLBACK_TYPE", fpath, "evaluator %s is of type %s, and the leaf is of type %s", name, ev.Capabilities().Type, l.typ)
 				}
 			}
+			fb.applyModel(opts, fpath, nil, fail)
 			u.fallback = fb
 		}
 	}
