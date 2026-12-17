@@ -37,3 +37,5 @@ article blockquote{margin:1rem 0;padding:.2rem 1rem;border-left:3px solid var(--
 .edit{margin-top:3rem;font-size:.9rem;color:var(--mute)}
 @media(max-width:800px){.docs{grid-template-columns:1fr}.side{position:static;max-height:none}header.top nav{gap:.8rem}}
 .nf{padding:6rem 0;text-align:center}
+.notice{background:#fdf3e1;color:#5a3d05;border-bottom:1px solid #f0d9a8;font-size:.9rem;padding:.45rem 0;text-align:center}.notice a{color:inherit}@media(prefers-color-scheme:dark){.notice{background:#2b2210;color:#f3d79b;border-color:#4a3a15}}
+.badge{display:inline-block;padding:.2rem .7rem;border:1px solid var(--amber);color:var(--amber);border-radius:999px;font-size:.8rem;font-weight:600;text-transform:uppercase;letter-spacing:.05em}
