@@ -1,0 +1,14 @@
+{
+  "name": "dastur-website",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "preview": "npx wrangler pages dev dist",
+    "deploy": "npm run build && npx wrangler pages deploy dist --project-name dastur"
+  },
+  "devDependencies": {
+    "marked": "^18.0.0",
+    "wrangler": "^4.0.0"
+  }
+}

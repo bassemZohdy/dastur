@@ -1,0 +1,63 @@
+<main>
+<section class="hero wrap">
+  <img src="/logo.svg" width="72" height="72" alt="">
+  <h1>One platform for every <em>input in, decision out</em></h1>
+  <p class="lead">Author policies in a web control panel, compile them into immutable bundles, and apply them with a low-latency runtime that keeps deciding even when the control panel is down.</p>
+  <a class="btn" href="/docs/quickstart/">Get started</a>
+  <a class="btn alt" href="/docs/overview/">Read the product guide</a>
+  <a class="btn alt" href="https://github.com/bassemZohdy/dastur">GitHub</a>
+</section>
+
+<section class="block"><div class="wrap">
+  <h2>Policies end up scattered. Dastur gives them one home.</h2>
+  <p class="sub">An <code>if</code> in a service, a rule in a gateway, a separate engine for authorization, another for business rules: each with its own authoring, deployment and audit story. Dastur has one policy model and one way to author, deploy, apply and audit it.</p>
+  <div class="grid">
+    <div class="card"><h3>Guardrails</h3><p>Screen prompts, tool calls and outputs for AI agents, including PII and secret detection.</p></div>
+    <div class="card"><h3>Authorization</h3><p>Attribute-based access control, with an OPA-compatible endpoint and AuthZEN and Envoy adapters.</p></div>
+    <div class="card"><h3>Business rules</h3><p>Decision tables for discounts, approvals and escalation, tested like code.</p></div>
+    <div class="card"><h3>Routing and rollout</h3><p>Feature rollout, business hours and routing decisions from the same model.</p></div>
+  </div>
+</div></section>
+
+<section class="block"><div class="wrap">
+  <h2>Two planes, kept apart</h2>
+  <p class="sub"><strong>Studio</strong> is the control plane: build, test, review, version and publish. <strong>Verdict</strong> is the data plane: a small stateless service that loads signed bundles into memory and answers decisions. Verdict never calls Studio on the decision path.</p>
+  <div class="diagram"><img src="/diagrams/architecture.svg" alt="Studio stores policies in the Registry and builds bundles that Verdict pulls; callers send decision requests to Verdict, which ships decision records back to Studio." loading="lazy"></div>
+</div></section>
+
+<section class="block"><div class="wrap">
+  <h2>Built to be trusted</h2>
+  <div class="grid">
+    <div class="card"><h3>Deterministic and replayable</h3><p>Every decision is attributable to exactly one bundle hash, with a trace of why.</p></div>
+    <div class="card"><h3>Immutable, signed bundles</h3><p>Content-addressed, validated before an atomic hot swap. A bad bundle is rejected and the old one stays.</p></div>
+    <div class="card"><h3>Explicit defaults</h3><p>No rule fired is not an implicit allow. Every policy declares what happens next.</p></div>
+    <div class="card"><h3>Offline start</h3><p>Verdict starts from its last-known-good bundle or a local file.</p></div>
+    <div class="card"><h3>Governance</h3><p>Review per environment, promotion, version diff, rollback, audit log and log redaction.</p></div>
+    <div class="card"><h3>Pluggable evaluators</h3><p>Bring a model or external engine as a leaf; combinators stay deterministic.</p></div>
+  </div>
+</div></section>
+
+<section class="block"><div class="wrap">
+  <h2>From clone to first decision in minutes</h2>
+  <p class="sub">You need Docker with Compose and nothing else.</p>
+<pre><code>git clone https://github.com/bassemZohdy/dastur
+cd dastur/deploy
+docker compose up -d --build
+docker compose run --rm demo try</code></pre>
+<pre><code>curl -s http://127.0.0.1:8080/v1/decide \
+  -H "Authorization: Bearer dev-only-verdict-api-key" \
+  -H "Content-Type: application/json" \
+  -d '{"policy":"records-access","input":{"action":"read","user":"dana","resource":{"owner":"sam"}}}'</code></pre>
+  <p>The answer is <code>DENY</code>, with a trace showing that no rule applied and the default was used. <a href="/docs/quickstart/">Follow the full quickstart</a>.</p>
+</div></section>
+
+<section class="block"><div class="wrap">
+  <h2>Fits where you already are</h2>
+  <div class="grid">
+    <div class="card"><h3><a href="/docs/sdk/">Client SDKs</a></h3><p>Call Verdict from your language, or <a href="/docs/embedding/">embed the evaluator in Go</a>.</p></div>
+    <div class="card"><h3><a href="/docs/kubernetes/">Kubernetes</a></h3><p>An operator, a <code>Policy</code> object and an admission webhook.</p></div>
+    <div class="card"><h3><a href="/docs/gitops/">GitOps</a></h3><p>Publish from Git with <code>dastur sync</code>.</p></div>
+    <div class="card"><h3><a href="/docs/tracing/">OpenTelemetry</a></h3><p>Trace decisions end to end, with feedback analytics.</p></div>
+  </div>
+</div></section>
+</main>

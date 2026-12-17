@@ -1,0 +1,50 @@
+name: Website
+
+on:
+  push:
+    branches: [main]
+    paths: ['website/**', 'docs/**', 'deploy/README.md', 'README.md', 'CHANGELOG.md', 'cli/README.md', 'sdk/README.md', 'spec/README.md', 'examples/README.md', '.github/workflows/website.yml']
+  pull_request:
+    paths: ['website/**', 'docs/**', '.github/workflows/website.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: website
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: website/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: website-dist
+          path: website/dist
+
+  # Deploys to Cloudflare Pages. Needs the repository secrets CLOUDFLARE_API_TOKEN
+  # (permission: Account > Cloudflare Pages > Edit) and CLOUDFLARE_ACCOUNT_ID.
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: website-dist
+          path: dist
+      - name: Deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then echo "CLOUDFLARE_API_TOKEN is not set; skipping deploy"; exit 0; fi
+          npx --yes wrangler@4 pages deploy dist --project-name dastur --branch main
