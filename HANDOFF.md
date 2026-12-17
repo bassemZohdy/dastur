@@ -14,7 +14,7 @@ Current state for the next session, nothing else. The tasks are in `TODO.md`, wh
 - OPA endpoint: a shadow-only policy answers deny today (the admission webhook allows). Allow everywhere, or per adapter?
 - Existing adapters (AuthZEN, guardrail, ext_authz) still default to deny, deny, deny; move them to allow, error, error?
 - Editing an approved external model drops its approval, so a change means declaring a new model. Confirmed in practice? (asked, not answered)
-- Domain and Maven group: all four `dastur` domains are taken and `dastur.dev` belongs to someone else, so `dev.dastur` and the `dastur.dev` CRD group need a domain you control (or `io.github.bassemzohdy`). Docker Hub `dastur` is taken (images go to GHCR).
+- Domain and Maven group: `dastur.dev` is now owned by the owner (bought on Cloudflare 2026-12-16), so `dev.dastur` and the `dastur.dev` CRD group can use it; the website (`website/`) is ready but not yet connected to Cloudflare Pages. Docker Hub `dastur` is taken (images go to GHCR).
 - Release prerequisites (FEAT-014): the `release` environment with reviewers, `NPM_TOKEN`, a PyPI trusted publisher, Go tags; FEAT-014.3 (1.0 criteria for the embedded library).
 
 ## Not proven, so do not claim it

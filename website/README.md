@@ -18,4 +18,3 @@ npm run preview    # local Cloudflare Pages emulation
 
 Security headers and the strict content security policy are in `public/_headers`. The pages use no inline script or style, so keep it that way.
 
-Note: `HANDOFF.md` records that `dastur.dev` belonged to someone else on 2026-12-16. Confirm you control the domain before step 3.
