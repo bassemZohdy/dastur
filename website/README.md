@@ -11,7 +11,7 @@ npm run preview    # local Cloudflare Pages emulation
 
 ## Publishing on Cloudflare Pages
 
-1. Cloudflare dashboard, Workers & Pages, create a Pages project named `dastur` (direct upload; `wrangler.toml` already names it).
+1. Nothing to create by hand: the workflow creates the Pages project and attaches `dastur.dev` on its first run.
 2. Add the repository secrets `CLOUDFLARE_API_TOKEN` (Account, Cloudflare Pages, Edit) and `CLOUDFLARE_ACCOUNT_ID`. `.github/workflows/website.yml` then deploys on every push to `main` that touches the site or the docs.
 3. Add `dastur.dev` as a Custom domain on the Pages project. If the zone is on Cloudflare, DNS is set up for you; otherwise add the nameservers Cloudflare gives you at the registrar.
 4. Optional: redirect `www.dastur.dev` to `dastur.dev` with a Bulk Redirect or a Redirect Rule.
