@@ -37,5 +37,16 @@ article blockquote{margin:1rem 0;padding:.2rem 1rem;border-left:3px solid var(--
 .edit{margin-top:3rem;font-size:.9rem;color:var(--mute)}
 @media(max-width:800px){.docs{grid-template-columns:1fr}.side{position:static;max-height:none}header.top nav{gap:.8rem}}
 .nf{padding:6rem 0;text-align:center}
-.notice{background:#fdf3e1;color:#5a3d05;border-bottom:1px solid #f0d9a8;font-size:.9rem;padding:.45rem 0;text-align:center}.notice a{color:inherit}@media(prefers-color-scheme:dark){.notice{background:#2b2210;color:#f3d79b;border-color:#4a3a15}}
-.badge{display:inline-block;padding:.2rem .7rem;border:1px solid var(--amber);color:var(--amber);border-radius:999px;font-size:.8rem;font-weight:600;text-transform:uppercase;letter-spacing:.05em}
+
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--amber);box-shadow:0 0 0 3px rgba(239,159,39,.25);flex:none}
+.notice{background:#0b3d31;color:#dff3ec;font-size:.85rem;padding:.5rem 0}
+.notice .wrap{display:flex;align-items:center;justify-content:center;gap:.6rem;flex-wrap:wrap}
+.notice strong{color:#fff;font-weight:600}.notice .sep,.notice .ver{opacity:.75}
+.notice a{color:var(--amber);text-decoration:none;font-weight:600;margin-left:.5rem}.notice a:hover{text-decoration:underline;color:var(--amber)}
+.badge{display:inline-flex;align-items:center;gap:.55rem;padding:.3rem .85rem;border:1px solid var(--line);background:var(--soft);color:var(--fg);border-radius:999px;font-size:.85rem;font-weight:600;text-decoration:none}
+.badge:hover{border-color:var(--amber);color:var(--fg)}
+.status{position:relative;padding-top:1.5rem}.status .tag{position:absolute;top:-.7rem;left:1rem;padding:.1rem .65rem;border-radius:999px;font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;background:var(--bg);border:1px solid var(--line);color:var(--mute)}
+.status.built .tag{border-color:var(--teal);color:var(--teal)}.status.wip .tag{border-color:var(--amber);color:#b9740a}
+@media(prefers-color-scheme:dark){.status.wip .tag{color:var(--amber)}}
+@media(max-width:640px){.hide-sm{display:none}}
+@media(max-width:640px){header.top nav a:nth-child(3),header.top nav a:nth-child(4){display:none}header.top .wrap{gap:.75rem}}

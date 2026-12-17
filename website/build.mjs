@@ -90,7 +90,7 @@ const head = (title, desc, path, extra = '') => `<!doctype html>
 <link rel="canonical" href="${SITE}${path}"><link rel="icon" href="/logo.svg" type="image/svg+xml">
 <meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:type" content="website"><meta property="og:url" content="${SITE}${path}"><meta name="twitter:card" content="summary">
 <link rel="stylesheet" href="/site.css">${extra}</head><body>
-<div class="notice" role="note"><div class="wrap"><strong>Under development.</strong> Dastur is version ${VERSION} and not yet released as 1.0. Interfaces and documentation may change. <a href="${GH}/blob/main/CHANGELOG.md">See what has changed</a>.</div></div>
+<div class="notice" role="note"><div class="wrap"><span class="dot" aria-hidden="true"></span><span><strong>Under development</strong><span class="sep"> · </span><span class="ver">v${VERSION}, pre-1.0</span><span class="hide-sm"> · interfaces may change</span></span><a href="/#status">Project status <span aria-hidden="true">→</span></a></div></div>
 <header class="top"><div class="wrap"><a href="/" aria-label="Dastur home"><picture><source media="(prefers-color-scheme: dark)" srcset="/logo-horizontal-light.svg"><img src="/logo-horizontal.svg" alt="Dastur" height="30"></picture></a>
 <nav><a href="/docs/quickstart/">Quickstart</a><a href="/docs/">Docs</a><a href="/docs/spec/">Spec</a><a href="/docs/changelog/">Changelog</a><a href="${GH}">GitHub</a></nav></div></header>`;
 const foot = `<footer><div class="wrap"><span>Dastur is open source under the MIT license.</span><span><a href="${GH}">GitHub</a> · <a href="${GH}/issues">Issues</a> · <a href="/docs/">Docs</a></span></div></footer></body></html>`;

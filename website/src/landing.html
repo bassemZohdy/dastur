@@ -1,7 +1,7 @@
 <main>
 <section class="hero wrap">
   <img src="/logo.svg" width="72" height="72" alt="">
-  <p><span class="badge">Under development</span></p>
+  <p><a class="badge" href="#status"><span class="dot" aria-hidden="true"></span>Under development · pre-1.0</a></p>
   <h1>One platform for every <em>input in, decision out</em></h1>
   <p class="lead">Author policies in a web control panel, compile them into immutable bundles, and apply them with a low-latency runtime that keeps deciding even when the control panel is down.</p>
   <a class="btn" href="/docs/quickstart/">Get started</a>
@@ -50,6 +50,17 @@ docker compose run --rm demo try</code></pre>
   -H "Content-Type: application/json" \
   -d '{"policy":"records-access","input":{"action":"read","user":"dana","resource":{"owner":"sam"}}}'</code></pre>
   <p>The answer is <code>DENY</code>, with a trace showing that no rule applied and the default was used. <a href="/docs/quickstart/">Follow the full quickstart</a>.</p>
+</div></section>
+
+<section class="block" id="status"><div class="wrap">
+  <h2>Project status</h2>
+  <p class="sub">Dastur is under active development and has not reached 1.0. Use it to evaluate and build against; expect interfaces to change.</p>
+  <div class="grid">
+    <div class="card status built"><span class="tag">Built</span><h3>Phases 1 to 5</h3><p>Studio and Verdict, signed bundles, environments and promotion, pluggable evaluators, mirror, SDKs, GitOps, Kubernetes operator and analytics.</p></div>
+    <div class="card status wip"><span class="tag">In progress</span><h3>Model management</h3><p>Declaring and binding models, health checks and unavailability behavior. More adapters are planned.</p></div>
+    <div class="card status next"><span class="tag">Before 1.0</span><h3>Release readiness</h3><p>Release pipeline, package publishing and the 1.0 criteria for the embedded library are still open.</p></div>
+  </div>
+  <p>Follow progress in the <a href="/docs/changelog/">changelog</a> or on <a href="https://github.com/bassemZohdy/dastur">GitHub</a>.</p>
 </div></section>
 
 <section class="block"><div class="wrap">
