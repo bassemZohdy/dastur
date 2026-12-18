@@ -30,8 +30,9 @@ jobs:
           name: website-dist
           path: website/dist
 
-  # Deploys to Cloudflare Pages. Needs the repository secrets CLOUDFLARE_API_TOKEN
-  # (permission: Account > Cloudflare Pages > Edit) and CLOUDFLARE_ACCOUNT_ID.
+  # Deploys to Cloudflare Pages. Needs the secret CLOUDFLARE_API_TOKEN (permission:
+  # Account > Cloudflare Pages > Edit) and CLOUDFLARE_ACCOUNT_ID (secret or variable).
+  # DNS for dastur.dev (CNAME @ and www to dastur.pages.dev) was created once and now lives in Cloudflare.
   deploy:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: build
@@ -52,55 +53,22 @@ jobs:
           # Create the Pages project on first run; ignore "already exists".
           npx --yes wrangler@4 pages project create dastur --production-branch main || echo "project exists"
           npx --yes wrangler@4 pages deploy dist --project-name dastur --branch main
-      - name: Attach dastur.dev
+      - name: Attach dastur.dev (no-op once attached)
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           [ -z "$CLOUDFLARE_API_TOKEN" ] && exit 0
-          for d in dastur.dev; do
-            code=$(curl -s -o out.json -w '%{http_code}' -X POST \
-              "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/dastur/domains" \
-              -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" \
-              --data "{\"name\":\"$d\"}")
-            echo "$d: HTTP $code"; cat out.json; echo
-            # 200 = attached; 4xx "already exists" is fine on reruns
-          done
-      - name: Ensure DNS records for dastur.dev
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          code=$(curl -s -o /dev/null -w '%{http_code}' -X POST \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/dastur/domains" \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" \
+            --data '{"name":"dastur.dev"}')
+          # 200 = newly attached; 400 = already attached
+          echo "attach dastur.dev: HTTP $code"
+      - name: Smoke test
         run: |
-          [ -z "$CLOUDFLARE_API_TOKEN" ] && exit 0
-          api() { curl -s -m 30 "https://api.cloudflare.com/client/v4$1" -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" "${@:2}"; }
-          ZONE=$(api "/zones?name=dastur.dev" | jq -r '.result[0].id // empty')
-          if [ -z "$ZONE" ]; then echo "::warning::dastur.dev zone not visible to the token (needs Zone:Read)"; exit 0; fi
-          echo "zone: $ZONE"
-          ensure() {
-            name="$1"
-            body=$(jq -nc --arg n "$name" '{type:"CNAME",name:$n,content:"dastur.pages.dev",proxied:true,ttl:1}')
-            id=$(api "/zones/$ZONE/dns_records?type=CNAME&name=$name" | jq -r '.result[0].id // empty')
-            if [ -n "$id" ]; then r=$(api "/zones/$ZONE/dns_records/$id" -X PUT --data "$body"); else r=$(api "/zones/$ZONE/dns_records" -X POST --data "$body"); fi
-            echo "$name: $(echo "$r" | jq -c 'if .success then "ok" else {ERROR: .errors} end')"
-          }
-          ensure dastur.dev
-          ensure www.dastur.dev
-          echo "records now:"
-          api "/zones/$ZONE/dns_records?per_page=100" | jq -c '.result[]? | {type,name,content,proxied}'
-      - name: Report custom domain status
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: |
-          [ -z "$CLOUDFLARE_API_TOKEN" ] && exit 0
-          base="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/dastur/domains"
-          # Ask Cloudflare to re-check now instead of waiting for its periodic retry.
-          curl -s -X PATCH "$base/dastur.dev" -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" | jq -c '{retry_requested: .success, errors}'
-          sleep 20
-          curl -s "$base" -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
-            | jq -r '.result[]? | "\(.name) status=\(.status) validation=\(.validation_data.status) \(.validation_data.error_message // "") verification=\(.verification_data.status) \(.verification_data.error_message // "")"'
-          for u in https://dastur.dev/ https://dastur.pages.dev/; do echo "$u -> $(curl -s -o /dev/null -m 20 -w '%{http_code}' $u)"; done
-          for t in A AAAA CNAME; do
-            echo "DNS $t dastur.dev: $(curl -s -m 15 -H 'accept: application/dns-json' "https://cloudflare-dns.com/dns-query?name=dastur.dev&type=$t" | jq -c '{status: .Status, answers: [.Answer[]?.data]}')"
+          for u in https://dastur.pages.dev/ https://dastur.dev/; do
+            code=$(curl -s -o /dev/null -m 20 -w '%{http_code}' "$u")
+            echo "$u -> $code"
+            [ "$code" = 200 ] || echo "::warning::$u answered $code"
           done
-          echo "DNS CNAME www.dastur.dev: $(curl -s -m 15 -H 'accept: application/dns-json' 'https://cloudflare-dns.com/dns-query?name=www.dastur.dev&type=CNAME' | jq -c '[.Answer[]?.data]')"
-          echo "DNS A dastur.dastur.dev: $(curl -s -m 15 -H 'accept: application/dns-json' 'https://cloudflare-dns.com/dns-query?name=dastur.dastur.dev&type=A' | jq -c '[.Answer[]?.data]')"

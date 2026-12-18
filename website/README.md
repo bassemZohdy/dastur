@@ -11,10 +11,14 @@ npm run preview    # local Cloudflare Pages emulation
 
 ## Publishing on Cloudflare Pages
 
-1. Nothing to create by hand: the workflow creates the Pages project and attaches `dastur.dev` on its first run.
-2. Add the repository secrets `CLOUDFLARE_API_TOKEN` (Account, Cloudflare Pages, Edit) and `CLOUDFLARE_ACCOUNT_ID` (a secret or a variable). `.github/workflows/website.yml` then deploys on every push to `main` that touches the site or the docs.
-3. Add `dastur.dev` as a Custom domain on the Pages project. If the zone is on Cloudflare, DNS is set up for you; otherwise add the nameservers Cloudflare gives you at the registrar.
-4. Optional: redirect `www.dastur.dev` to `dastur.dev` with a Bulk Redirect or a Redirect Rule.
+Deploys run from `.github/workflows/website.yml` on every push to `main` that touches the site or the docs. It creates the `dastur` Pages project on first run, deploys, attaches `dastur.dev`, and smoke-tests both addresses.
+
+Setup, done once:
+
+1. Repository secret `CLOUDFLARE_API_TOKEN` with permission Account, Cloudflare Pages, Edit. Keep it a secret, not a variable.
+2. `CLOUDFLARE_ACCOUNT_ID`, as a secret or a variable.
+3. DNS in the `dastur.dev` zone: `CNAME @` and `CNAME www`, both to `dastur.pages.dev`, proxied. These exist now and are managed in Cloudflare, not by the workflow. If they are ever lost, add them in the dashboard.
+4. Optional: redirect `www.dastur.dev` to `dastur.dev` with a Redirect Rule, and attach `www.dastur.dev` as a custom domain on the Pages project.
 
 Security headers and the strict content security policy are in `public/_headers`. The pages use no inline script or style, so keep it that way.
 
