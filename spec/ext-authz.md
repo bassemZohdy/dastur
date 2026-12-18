@@ -122,7 +122,20 @@ typed_per_filter_config:
       context_extensions: { policy: orders-access }
 ```
 
-## What is not verified
+## What is verified
 
 The adapter is tested with a gRPC client built from Envoy's published
-protocol definitions, not behind a running Envoy.
+protocol definitions (`verdict/adapters_test.go`), and behind a running
+Envoy: the CI job `envoy` runs `deploy/envoy/ci/extauthz-test.sh`, which
+puts Envoy 1.33.14 with the configuration `deploy/envoy/envoy.yaml` in front
+of an upstream, with Verdict and Studio built from the checkout. Through
+Envoy it checks: a request allowed by the route's context and one by a
+header, a denial with the policy's reason as the body, a request body that
+reaches the policy (`with_request_body`), an advisory policy that says no and
+lets the request through, a policy that is not in the bundle (403), a route
+with the filter disabled, the dynamic metadata in Envoy's access log
+(`%DYNAMIC_METADATA(envoy.filters.http.ext_authz:dastur:policy)%` and the
+others), one decision record of interface `ext_authz` for each check that
+reached a policy, and a denial both with a wrong API key and with Verdict
+stopped (`failure_mode_allow: false`). Other Envoy versions and Envoy with
+TLS or mTLS to Verdict were not run.

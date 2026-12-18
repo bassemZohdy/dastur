@@ -9,9 +9,9 @@
     - Done when: `npm run e2e` in studio-ui signs in through a Keycloak container and refreshes before expiry
     - Links: Ref: tier=strong; files=studio-api/auth.go,studio-ui/src; docs=deploy/README.md · Depends: FEAT-010
     - State: next: decompose
-  - [ ] **FEAT-009.3** · mid · AuthZEN interoperability suite, Envoy with ext_authz, and one agent gateway with the guardrail webhook
-    - Done when: `go test ./verdict/...` passes and a CI job runs the AuthZEN suite and an Envoy container
-    - Links: Ref: tier=strong; files=verdict/authzen.go,verdict/extauthz.go,verdict/guardrail.go; docs=spec/authzen.md,spec/ext-authz.md,spec/guardrail-webhook.md
+  - [ ] **FEAT-009.3** · mid · AuthZEN interoperability suite, and one agent gateway with the guardrail webhook
+    - Done when: `go test ./verdict/...` passes and a CI job runs the AuthZEN suite and an agent gateway container
+    - Links: Ref: tier=strong; files=verdict/authzen.go,verdict/guardrail.go; docs=spec/authzen.md,spec/guardrail-webhook.md
     - State: next: decompose
   - [ ] **FEAT-009.8** · low · Run bench/run-round3.sh on a dedicated Linux runner with PostgreSQL on its own host, and decide a latency target for the analytics report
     - Done when: `bash bench/run-round3.sh` writes both tables and bench/BASELINE.md has the figures with the runner described

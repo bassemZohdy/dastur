@@ -228,6 +228,23 @@ jobs:
       - name: The API server admits and refuses pods through Verdict in a kind cluster
         run: bash deploy/kubernetes/ci/admission-test.sh
 
+  # Verdict as the ext_authz service of a real Envoy (FEAT-009.3): a client
+  # through Envoy is allowed, denied with the policy's reason, and denied
+  # when Verdict is down; the dynamic metadata reaches Envoy's access log.
+  envoy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    name: envoy ext_authz (Envoy 1.33.14)
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: go.mod
+      - name: Envoy asks Verdict for each request
+        env:
+          ENVOY_IMAGE: envoyproxy/envoy:v1.33.14@sha256:f91c972d5c99bc133233a079b5663b903e7d56b3b0b0216398924f7b80d09e47
+        run: bash deploy/envoy/ci/extauthz-test.sh
+
   # The Studio UI: types, a build that matches the committed dist, and a
   # browser test that authors, tests and publishes a policy using only the UI.
   ui:

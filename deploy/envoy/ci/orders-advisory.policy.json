@@ -1,0 +1,12 @@
+{
+  "id": "orders-advisory",
+  "description": "A policy on trial behind Envoy: it says no, and does not bind (the ext_authz test)",
+  "scope": { "kind": "api-access" },
+  "inputSchema": { "type": "object" },
+  "language": "cel@1",
+  "outcomeType": { "kind": "enum", "values": ["ALLOW", "DENY"], "closed": "DENY", "open": "ALLOW" },
+  "body": { "kind": "ruleSet", "combinator": "first-match", "rules": [ { "id": "nobody", "when": "false", "then": { "outcome": "ALLOW" } } ] },
+  "default": { "outcome": "DENY", "reason": "Not yet" },
+  "onIndeterminate": "fail-closed",
+  "mode": "advisory"
+}

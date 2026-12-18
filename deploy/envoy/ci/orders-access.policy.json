@@ -1,0 +1,21 @@
+{
+  "id": "orders-access",
+  "description": "Who may call the orders service behind Envoy (the ext_authz test)",
+  "scope": { "kind": "api-access" },
+  "inputSchema": { "type": "object", "required": ["request"] },
+  "language": "cel@1",
+  "outcomeType": { "kind": "enum", "values": ["ALLOW", "DENY"], "closed": "DENY", "open": "ALLOW" },
+  "body": {
+    "kind": "ruleSet",
+    "combinator": "first-match",
+    "rules": [
+      { "id": "health", "when": "input.request.path == \"/healthz\"", "then": { "outcome": "ALLOW" } },
+      { "id": "no-refunds", "when": "input.request.method == \"POST\" && has(input.request.body) && input.request.body.contains(\"refund\")", "then": { "outcome": "DENY", "reason": "Refunds go through review" } },
+      { "id": "admins", "when": "\"x-role\" in input.request.headers && input.request.headers[\"x-role\"] == \"admin\"", "then": { "outcome": "ALLOW", "reason": "Admins may" } },
+      { "id": "internal-reads", "when": "input.request.method == \"GET\" && input.context.tier == \"internal\" && input.request.path.startsWith(\"/orders\")", "then": { "outcome": "ALLOW" } }
+    ]
+  },
+  "default": { "outcome": "DENY", "reason": "Nothing allows this" },
+  "onIndeterminate": "fail-closed",
+  "mode": "enforce"
+}
