@@ -21,6 +21,9 @@ type authenticator struct {
 	apiKey string
 	jwt    *authn.Verifier
 	pool   *x509.CertPool // mode mtls: the accepted client CAs
+	// subjects, when not empty, are the only names a client certificate
+	// may carry in mode mtls (FEAT-020).
+	subjects map[string]bool
 }
 
 func (r *Runtime) newAuthenticator(prefix string) (*authenticator, error) {
@@ -48,8 +51,39 @@ func (r *Runtime) newAuthenticator(prefix string) (*authenticator, error) {
 		if !a.pool.AppendCertsFromPEM(pem) {
 			return nil, fmt.Errorf("%s: the file holds no PEM certificate", p)
 		}
+		for _, name := range strings.Split(r.cfg.String(prefix+".auth.mtls.allowedSubjects"), ",") {
+			if name = strings.TrimSpace(name); name != "" {
+				if a.subjects == nil {
+					a.subjects = map[string]bool{}
+				}
+				a.subjects[name] = true
+			}
+		}
 	}
 	return a, nil
+}
+
+// allowed says whether a verified client certificate is one of the
+// allowed subjects: by its common name, a DNS name or a URI name. Without a
+// list every certificate of the client CAs is.
+func (a *authenticator) allowed(c *x509.Certificate) bool {
+	if len(a.subjects) == 0 {
+		return true
+	}
+	if c.Subject.CommonName != "" && a.subjects[c.Subject.CommonName] {
+		return true
+	}
+	for _, name := range c.DNSNames {
+		if a.subjects[name] {
+			return true
+		}
+	}
+	for _, u := range c.URIs {
+		if a.subjects[u.String()] {
+			return true
+		}
+	}
+	return false
 }
 
 // describe is the line for the startup log.
@@ -57,17 +91,32 @@ func (a *authenticator) describe() string {
 	switch a.mode {
 	case "jwt":
 		return "jwt, keys from " + a.jwt.Source()
+	case "mtls":
+		if n := len(a.subjects); n > 0 {
+			return fmt.Sprintf("mtls, %d allowed subject(s)", n)
+		}
 	}
 	return a.mode
 }
 
 // applyTLS makes the listener demand a client certificate in mode mtls.
 // The TLS handshake does the checking, so a client without a valid
-// certificate never reaches a route.
+// certificate, or with one that is not an allowed subject, never reaches
+// a route.
 func (a *authenticator) applyTLS(tc *tls.Config) {
 	if a.mode == "mtls" && tc != nil {
 		tc.ClientAuth = tls.RequireAndVerifyClientCert
 		tc.ClientCAs = a.pool
+		if len(a.subjects) > 0 {
+			// After the chain is verified: a certificate of the right
+			// authority with another name ends the handshake too.
+			tc.VerifyPeerCertificate = func(_ [][]byte, chains [][]*x509.Certificate) error {
+				if len(chains) == 0 || len(chains[0]) == 0 || !a.allowed(chains[0][0]) {
+					return errors.New("the client certificate is not one of the allowed subjects")
+				}
+				return nil
+			}
+		}
 	}
 }
 
@@ -108,6 +157,11 @@ func (a *authenticator) check(ctx context.Context, authorization []string, certs
 		// was built without TLS; refuse rather than trust the wiring.
 		if len(certs) == 0 {
 			return "", errors.New("a client certificate is required")
+		}
+		// The handshake checked the allowed subjects already; a second
+		// look costs nothing and does not depend on the wiring.
+		if !a.allowed(certs[0]) {
+			return "", errors.New("the client certificate is not one of the allowed subjects")
 		}
 		return "mtls:" + certName(certs[0]), nil
 	}

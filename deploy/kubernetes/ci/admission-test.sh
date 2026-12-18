@@ -178,6 +178,10 @@ sed -e "s#image: dastur/verdict:latest#image: $VERDICT_IMAGE#" \
 if [ "$AUTH" = bearer ]; then
   $VS set env deploy/verdict DASTUR_VERDICT_INTERFACES_HTTP_AUTH_MODE=apiKey \
     DASTUR_VERDICT_INTERFACES_HTTP_AUTH_API_KEY="$BEARER" DASTUR_VERDICT_INTERFACES_HTTP_AUTH_MTLS_CLIENT_CA_FILE-
+else
+  # The CA above also signed the server's certificate, so name the one client
+  # that may call: the API server's certificate has the common name "client".
+  $VS set env deploy/verdict DASTUR_VERDICT_INTERFACES_HTTP_AUTH_MTLS_ALLOWED_SUBJECTS=client
 fi
 $VS rollout status deploy/verdict --timeout="$TIMEOUT"
 

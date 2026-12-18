@@ -605,11 +605,15 @@ func TestMirrorRegionsLongOutage(t *testing.T) {
 
 	// Over the whole run, only bundles Studio signed were active, each newer
 	// than the one before, and none changed during the outage.
+	// The watchers sample on their own clock, so one may not have seen yet the
+	// bundle the direct calls above already found.
+	for _, m := range all {
+		waitFor(t, m.id+" to be seen on a newer bundle after the outage", func() bool {
+			return m.w.activations() > frozen[m.id]
+		})
+	}
 	for _, m := range append(all, late) {
 		m.w.check(t, m.id, rg.hashes)
-		if m != late && m.w.activations() <= frozen[m.id] {
-			t.Errorf("%s never moved to a newer bundle after the outage", m.id)
-		}
 	}
 	if len(rg.hashes) != 3 || rg.hashes[h2] != 2 {
 		t.Fatalf("test setup: %v", rg.hashes)

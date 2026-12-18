@@ -1634,7 +1634,12 @@
           "additionalProperties": false,
           "properties": {
             "clientCaFile": {
-              "description": "PEM file with the certificate authorities that sign client certificates. Required when mode is mtls. Every client with a valid certificate from one of them is accepted; use a CA dedicated to callers of this Verdict.",
+              "description": "PEM file with the certificate authorities that sign client certificates. Required when mode is mtls. Every client with a valid certificate from one of them is accepted, unless allowedSubjects narrows it; use a CA dedicated to callers of this Verdict.",
+              "type": "string",
+              "default": ""
+            },
+            "allowedSubjects": {
+              "description": "The names a client certificate may carry in mode mtls, separated by commas, for example kube-apiserver to accept only the API server at the admission webhook (FEAT-020). A certificate that chains to clientCaFile is accepted when its common name, one of its DNS names or one of its URI names is exactly one of them; any other is refused in the TLS handshake. Empty accepts every certificate of clientCaFile. Setting it with another mode stops startup.",
               "type": "string",
               "default": ""
             }

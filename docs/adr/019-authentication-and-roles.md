@@ -36,7 +36,7 @@ When the keys cannot be fetched and none are cached, requests are refused with `
 Each decision interface (HTTP, gRPC) chooses its own mode, as before.
 
 - `jwt`: any token that passes the checks above is accepted. There are no scopes or roles on the decision interfaces: a caller may ask for any policy in the bundle, as with an API key. The audience is the control: use one that names this Verdict.
-- `mtls`: the listener requires a client certificate that chains to `auth.mtls.clientCaFile`. The TLS handshake enforces it, so a client without a valid certificate never reaches a route. Every certificate from that CA is accepted; there is no allow-list of subjects, so the CA should be dedicated to callers of Verdict.
+- `mtls`: the listener requires a client certificate that chains to `auth.mtls.clientCaFile`. The TLS handshake enforces it, so a client without a valid certificate never reaches a route. Every certificate from that CA is accepted unless `auth.mtls.allowedSubjects` lists the common names, DNS names or URI names that may call (added later, FEAT-020); without the list the CA should be dedicated to callers of Verdict.
 
 The decision log's `caller` becomes `jwt:<sub>` or `mtls:<common name>`.
 

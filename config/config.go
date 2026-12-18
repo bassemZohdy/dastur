@@ -786,6 +786,17 @@ func (c *Config) crossChecks() []string {
 			if !c.Bool(p + ".enabled") {
 				continue
 			}
+			if subjects := c.String(p + ".auth.mtls.allowedSubjects"); subjects != "" {
+				if c.String(p+".auth.mode") != "mtls" {
+					problems = append(problems, fmt.Sprintf("verdict.%s.auth.mtls.allowedSubjects is set, but the authentication mode is %s: the list only narrows mode mtls and would be ignored; set the mode to mtls or remove the list", p, c.String(p+".auth.mode")))
+				}
+				for _, name := range strings.Split(subjects, ",") {
+					if strings.TrimSpace(name) == "" {
+						problems = append(problems, fmt.Sprintf("verdict.%s.auth.mtls.allowedSubjects has an empty entry: write the names separated by single commas", p))
+						break
+					}
+				}
+			}
 			switch c.String(p + ".auth.mode") {
 			case "jwt":
 				problems = append(problems, c.tokenIssuer("verdict."+p+".auth.jwt", p+".auth.jwt", "jwt")...)

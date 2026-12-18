@@ -47,8 +47,9 @@ spec:
             # Verdict refuses to start, which is the safe way to forget it.
             - { name: DASTUR_VERDICT_SYNC_TRUSTED_KEYS, value: "__TRUSTED_KEYS__" }
             # The listener: TLS, and only the API server (a client certificate from the client CA) may call.
-            # Use a client CA that signs nothing but the API server's admission client certificate:
-            # any certificate this CA signs may call the webhook. The test cluster reuses one CA.
+            # Any certificate the client CA signs may call the webhook, unless allowedSubjects names
+            # the API server's admission client certificate. Set it when the CA signs anything else:
+            # - { name: DASTUR_VERDICT_INTERFACES_HTTP_AUTH_MTLS_ALLOWED_SUBJECTS, value: kube-apiserver-admission }
             - { name: DASTUR_VERDICT_INTERFACES_HTTP_LISTEN, value: "0.0.0.0:8443" }
             - { name: DASTUR_VERDICT_INTERFACES_HTTP_TLS_ENABLED, value: "true" }
             - { name: DASTUR_VERDICT_INTERFACES_HTTP_TLS_CERT_FILE, value: /tls/tls.crt }

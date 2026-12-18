@@ -30,7 +30,7 @@ go run ./bench/cmd/dasturbench -h          # the benchmark (bench/README.md)
 
 - The mirror has not run across regions; [ecosystem.md](ecosystem.md#what-remains-unverified) lists this and the other unverified parts.
 - The benchmark ran on a shared 4-core cloud VM with the load generator in the same process. It is a baseline to compare against, not a sizing figure.
-- Namespace limits are not rechecked when a referenced policy changes, a configuration change that switches review off is not in the audit log, and the operator's role can patch `Policy` objects ([security-review.md](security-review.md)).
+- The operator's role can patch `Policy` objects; a ValidatingAdmissionPolicy limits the patch to the finalizers on Kubernetes 1.30 or later. This and the other points recorded without a change are in [security-review.md](security-review.md).
 - `spec/validate.sh` fails on macOS system Ruby 2.6 for `single-rule-no-default.yaml`; CI passes it.
 - `operator.TestOperatorGoesThroughReview` failed once under load with an expired token. If it returns, look at the lifetime of the test issuer's tokens.
 - Importing a policy that refers to another needs the other one published in the target Studio first ([import-export.md](import-export.md)).

@@ -13,6 +13,7 @@ import (
 	"math/big"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -287,6 +288,93 @@ func TestMTLSAuthentication(t *testing.T) {
 	}
 }
 
+// FEAT-020: with auth.mtls.allowedSubjects, a certificate of the client CA
+// is accepted only when it carries one of the names; any other ends the
+// handshake, on HTTP and on gRPC, and nothing is decided for it.
+func TestMTLSAllowedSubjects(t *testing.T) {
+	serverCA, clientCA := newCA(t, "server-ca"), newCA(t, "client-ca")
+	env := mtlsEnv(serverCA, clientCA)
+	for _, i := range []string{"HTTP", "GRPC"} {
+		env = append(env, "DASTUR_VERDICT_INTERFACES_"+i+"_AUTH_MTLS_ALLOWED_SUBJECTS=kube-apiserver, svc-orders")
+	}
+	rt, src, sink := start(t, env...)
+	src.Set(buildBundle(t, examplePolicy(t, "guardrail-agent-tool.yaml", 1)))
+	rt.SyncOnce(context.Background())
+	req := map[string]any{"policy": "agent-tool-guardrail", "input": map[string]any{"tool": "search"}}
+	_, _, allowed := clientCA.issue("svc-orders", false)
+	// The same authority signed this one, so without the list it would
+	// be accepted: the name is what refuses it.
+	_, _, other := clientCA.issue("svc-billing", false)
+
+	url := "https://" + rt.Addr(InterfaceHTTP) + "/v1/decide"
+	tc := tlsClient(serverCA, other)
+	client := &http.Client{Transport: &http.Transport{TLSClientConfig: tc}}
+	resp, err := client.Post(url, "application/json", strings.NewReader(`{"policy":"agent-tool-guardrail","input":{"tool":"search"}}`))
+	if err == nil {
+		resp.Body.Close()
+		t.Errorf("HTTP, a certificate with another name: answered with %d; the handshake must fail", resp.StatusCode)
+	}
+	client.CloseIdleConnections()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	_, err = dialWith(t, rt, credentials.NewTLS(tc)).Decide(ctx, &pb.DecideRequest{Policy: "agent-tool-guardrail"})
+	cancel()
+	if status.Code(err) != codes.Unavailable {
+		t.Errorf("gRPC, a certificate with another name: want the connection refused, got %v", err)
+	}
+	if n := len(sink.Records()); n != 0 {
+		t.Fatalf("a refused client must not be decided for: %d decisions logged", n)
+	}
+
+	tc = tlsClient(serverCA, allowed)
+	client = &http.Client{Transport: &http.Transport{TLSClientConfig: tc}}
+	defer client.CloseIdleConnections()
+	h := &httpTarget{t: t, rt: rt, src: src, client: client}
+	if out, code, err := h.Decide(req); err != nil || code != "" || out["outcome"] != "ALLOW" {
+		t.Fatalf("HTTP with an allowed certificate: %v %q %v", out, code, err)
+	}
+	g := &grpcTarget{httpTarget: *h, client: dialWith(t, rt, credentials.NewTLS(tc))}
+	if out, code, err := g.Decide(req); err != nil || code != "" || out["outcome"] != "ALLOW" {
+		t.Fatalf("gRPC with an allowed certificate: %v %q %v", out, code, err)
+	}
+	if recs := waitRecords(sink, 2); len(recs) != 2 || recs[0].Caller != "mtls:svc-orders" {
+		t.Errorf("the decision log names the allowed certificate: %+v", recs)
+	}
+}
+
+// A certificate is an allowed subject by its common name, a DNS name or a
+// URI name, compared exactly; without a list every certificate is.
+func TestMTLSAllowedSubjectNames(t *testing.T) {
+	spiffe, _ := url.Parse("spiffe://cluster.local/ns/kube-system/sa/apiserver")
+	cert := &x509.Certificate{Subject: pkix.Name{CommonName: "kube-apiserver"}, DNSNames: []string{"apiserver.internal"}, URIs: []*url.URL{spiffe}}
+	for list, want := range map[string]bool{
+		"":                                true,
+		"kube-apiserver":                  true,
+		"other,apiserver.internal":        true,
+		spiffe.String():                   true,
+		"kube-apiserver-2":                false,
+		"kube":                            false,
+		"KUBE-APISERVER":                  false,
+		"internal,spiffe://cluster.local": false,
+	} {
+		a := &authenticator{mode: "mtls"}
+		for _, name := range strings.Split(list, ",") {
+			if name != "" {
+				if a.subjects == nil {
+					a.subjects = map[string]bool{}
+				}
+				a.subjects[name] = true
+			}
+		}
+		if got := a.allowed(cert); got != want {
+			t.Errorf("allowed subjects %q: got %v, want %v", list, got, want)
+		}
+		_, err := a.check(context.Background(), nil, []*x509.Certificate{cert})
+		if (err == nil) != want {
+			t.Errorf("allowed subjects %q: check answered %v", list, err)
+		}
+	}
+}
+
 func TestAuthenticationStartupRules(t *testing.T) {
 	ca := newCA(t, "ca")
 	cert, key, _ := ca.issue("verdict", true)
@@ -301,11 +389,13 @@ func TestAuthenticationStartupRules(t *testing.T) {
 		env  []string
 		want string
 	}{
-		"mtls without TLS":       {[]string{"DASTUR_VERDICT_INTERFACES_HTTP_AUTH_MODE=mtls", "DASTUR_VERDICT_INTERFACES_HTTP_AUTH_MTLS_CLIENT_CA_FILE=" + ca.File}, "mtls needs TLS"},
-		"mtls without a CA":      {append([]string{"DASTUR_VERDICT_INTERFACES_HTTP_AUTH_MODE=mtls"}, tlsOn...), "clientCaFile is required"},
-		"mtls with a bad CA":     {append([]string{"DASTUR_VERDICT_INTERFACES_HTTP_AUTH_MODE=mtls", "DASTUR_VERDICT_INTERFACES_HTTP_AUTH_MTLS_CLIENT_CA_FILE=" + empty}, tlsOn...), "no PEM certificate"},
-		"jwt without audience":   {[]string{"DASTUR_VERDICT_INTERFACES_HTTP_AUTH_MODE=jwt", "DASTUR_VERDICT_INTERFACES_HTTP_AUTH_JWT_ISSUER=https://id.example.com"}, "audience is required"},
-		"jwt with a bad key set": {[]string{"DASTUR_VERDICT_INTERFACES_HTTP_AUTH_MODE=jwt", "DASTUR_VERDICT_INTERFACES_HTTP_AUTH_JWT_ISSUER=https://id.example.com", "DASTUR_VERDICT_INTERFACES_HTTP_AUTH_JWT_AUDIENCE=v", "DASTUR_VERDICT_INTERFACES_HTTP_AUTH_JWT_JWKS_FILE=" + empty}, "jwksFile"},
+		"mtls without TLS":                     {[]string{"DASTUR_VERDICT_INTERFACES_HTTP_AUTH_MODE=mtls", "DASTUR_VERDICT_INTERFACES_HTTP_AUTH_MTLS_CLIENT_CA_FILE=" + ca.File}, "mtls needs TLS"},
+		"mtls without a CA":                    {append([]string{"DASTUR_VERDICT_INTERFACES_HTTP_AUTH_MODE=mtls"}, tlsOn...), "clientCaFile is required"},
+		"mtls with a bad CA":                   {append([]string{"DASTUR_VERDICT_INTERFACES_HTTP_AUTH_MODE=mtls", "DASTUR_VERDICT_INTERFACES_HTTP_AUTH_MTLS_CLIENT_CA_FILE=" + empty}, tlsOn...), "no PEM certificate"},
+		"allowed subjects without mtls":        {[]string{"DASTUR_VERDICT_INTERFACES_HTTP_AUTH_MODE=apiKey", "DASTUR_VERDICT_INTERFACES_HTTP_AUTH_API_KEY=key-0123456789abcdef0123", "DASTUR_VERDICT_INTERFACES_HTTP_AUTH_MTLS_ALLOWED_SUBJECTS=kube-apiserver"}, "would be ignored"},
+		"allowed subjects with an empty entry": {append([]string{"DASTUR_VERDICT_INTERFACES_HTTP_AUTH_MODE=mtls", "DASTUR_VERDICT_INTERFACES_HTTP_AUTH_MTLS_CLIENT_CA_FILE=" + ca.File, "DASTUR_VERDICT_INTERFACES_HTTP_AUTH_MTLS_ALLOWED_SUBJECTS=a,,b"}, tlsOn...), "empty entry"},
+		"jwt without audience":                 {[]string{"DASTUR_VERDICT_INTERFACES_HTTP_AUTH_MODE=jwt", "DASTUR_VERDICT_INTERFACES_HTTP_AUTH_JWT_ISSUER=https://id.example.com"}, "audience is required"},
+		"jwt with a bad key set":               {[]string{"DASTUR_VERDICT_INTERFACES_HTTP_AUTH_MODE=jwt", "DASTUR_VERDICT_INTERFACES_HTTP_AUTH_JWT_ISSUER=https://id.example.com", "DASTUR_VERDICT_INTERFACES_HTTP_AUTH_JWT_AUDIENCE=v", "DASTUR_VERDICT_INTERFACES_HTTP_AUTH_JWT_JWKS_FILE=" + empty}, "jwksFile"},
 	} {
 		err := func() error {
 			cfg, err := config.Load(config.Verdict, config.Source{Env: append(append([]string{}, base...), c.env...)})
