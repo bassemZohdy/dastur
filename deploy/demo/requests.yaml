@@ -1,4 +1,4 @@
-# The demo requests: what `pmdemo try` sends to Verdict and what it expects
+# The demo requests: what `dasturdemo try` sends to Verdict and what it expects
 # back. `expect` lists the fields of the decision that must match.
 - name: Guardrail blocks an email to an outside domain
   policy: agent-tool-guardrail

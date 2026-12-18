@@ -50,3 +50,4 @@ article blockquote{margin:1rem 0;padding:.2rem 1rem;border-left:3px solid var(--
 @media(prefers-color-scheme:dark){.status.wip .tag{color:var(--amber)}}
 @media(max-width:640px){.hide-sm{display:none}}
 @media(max-width:640px){header.top nav a:nth-child(3),header.top nav a:nth-child(4){display:none}header.top .wrap{gap:.75rem}}
+@media(min-width:700px){.grid.cols2{grid-template-columns:repeat(2,minmax(0,1fr))}}

@@ -15,7 +15,7 @@ go run ./bench/cmd/dasturbench -h          # the benchmark (bench/README.md)
 
 **Generated code.** `spec/decisionpb` is generated with `protoc` 29.3 and the Go plugins; the command is at the top of `spec/decision-api.proto`. `docs/configuration.md` is generated from the configuration schema and is not edited by hand. The diagrams are drawn from `docs/diagrams/*.archgram.yaml` ([diagrams/README.md](diagrams/README.md)).
 
-**The demo without Docker.** Build `studio`, `verdict` and `pmdemo`, start Studio with `DASTUR_STUDIO_REGISTRY_STORE=memory` and a token, start Verdict against it with the settings of `deploy/compose.yaml`, then run `pmdemo seed` and `pmdemo try`.
+**The demo without Docker.** Build `studio`, `verdict` and `dasturdemo`, start Studio with `DASTUR_STUDIO_REGISTRY_STORE=memory` and a token, start Verdict against it with the settings of `deploy/compose.yaml`, then run `dasturdemo seed` and `dasturdemo try`.
 
 **Backlog.** Add a task to `TODO.md` before working on it; the lint in `.todo/todo-lint.sh` keeps the tree valid, and a finished task becomes a line of `CHANGELOG.md`.
 

@@ -334,9 +334,9 @@ with the `DASTUR_STUDIO_*` and `DASTUR_VERDICT_*` settings shown in `compose.yam
 from the repository root:
 
 ```bash
-DEMO_STUDIO_TOKEN=<token> go run ./deploy/demo/cmd/pmdemo seed -studio http://127.0.0.1:8081
+DEMO_STUDIO_TOKEN=<token> go run ./deploy/demo/cmd/dasturdemo seed -studio http://127.0.0.1:8081
 ```
 
 ```bash
-DEMO_VERDICT_API_KEY=<key> go run ./deploy/demo/cmd/pmdemo try -verdict http://127.0.0.1:8080
+DEMO_VERDICT_API_KEY=<key> go run ./deploy/demo/cmd/dasturdemo try -verdict http://127.0.0.1:8080
 ```

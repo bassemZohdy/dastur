@@ -1,8 +1,8 @@
-// Command pmdemo loads the demo policies into Studio and tries them on
+// Command dasturdemo loads the demo policies into Studio and tries them on
 // Verdict:
 //
-//	pmdemo seed -studio http://127.0.0.1:8081 -dir deploy/demo/policies
-//	pmdemo try  -verdict http://127.0.0.1:8080 -requests deploy/demo/requests.yaml
+//	dasturdemo seed -studio http://127.0.0.1:8081 -dir deploy/demo/policies
+//	dasturdemo try  -verdict http://127.0.0.1:8080 -requests deploy/demo/requests.yaml
 //
 // The Studio token is read from DEMO_STUDIO_TOKEN and the Verdict API key
 // from DEMO_VERDICT_API_KEY, so neither appears on a command line. The
@@ -26,12 +26,12 @@ import (
 
 func main() {
 	if len(os.Args) < 2 {
-		fmt.Fprintln(os.Stderr, "usage: pmdemo seed|try [options]")
+		fmt.Fprintln(os.Stderr, "usage: dasturdemo seed|try [options]")
 		os.Exit(2)
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	fs := flag.NewFlagSet("pmdemo "+os.Args[1], flag.ExitOnError)
+	fs := flag.NewFlagSet("dasturdemo "+os.Args[1], flag.ExitOnError)
 	wait := fs.Duration("wait", 60*time.Second, "how long to wait for the component to be ready")
 	c := &demo.Client{HTTP: &http.Client{Timeout: 10 * time.Second}, Out: os.Stdout}
 	var err error
@@ -55,11 +55,11 @@ func main() {
 			}
 		}
 	default:
-		fmt.Fprintf(os.Stderr, "pmdemo: unknown command %q (use seed or try)\n", os.Args[1])
+		fmt.Fprintf(os.Stderr, "dasturdemo: unknown command %q (use seed or try)\n", os.Args[1])
 		os.Exit(2)
 	}
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "pmdemo:", err)
+		fmt.Fprintln(os.Stderr, "dasturdemo:", err)
 		os.Exit(1)
 	}
 }
