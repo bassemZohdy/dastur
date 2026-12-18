@@ -126,11 +126,13 @@ type Store interface {
 	// themselves. It is not Registry content: it is overwritten with every
 	// report, forgotten when old, and written outside Update so that many
 	// polling runtimes never wait for, or delay, a publish.
-	// ReportRuntime keeps the latest status of an instance. Once
-	// MaxRuntimes are known, a new instance takes the place of the one
-	// that reported longest ago.
+	// ReportRuntime keeps the latest status of an instance of an
+	// environment: a record is known by its environment and its id, so a
+	// report of one environment never replaces a record of another. Once
+	// an environment has MaxRuntimes, a new instance takes the place of
+	// the one of that environment that reported longest ago.
 	ReportRuntime(ctx context.Context, r RuntimeStatus) error
-	Runtimes(ctx context.Context) ([]RuntimeStatus, error) // sorted by id
+	Runtimes(ctx context.Context) ([]RuntimeStatus, error) // sorted by id, then environment
 	ForgetRuntimes(ctx context.Context, before time.Time) error
 	// The decision store (ADR-026). Like the fleet, it is not Registry
 	// content and is written outside Update, so that runtimes sending
@@ -176,11 +178,17 @@ type RuntimeStatus struct {
 	Models      []ModelReport              // the health of its models, as it reported it; nil when not reported
 }
 
-// MaxRuntimes bounds the fleet records, so that whoever holds the bundle
-// key cannot fill the store with invented instances. A full fleet drops
-// its oldest record for a new instance: invented instances cannot keep the
-// real ones out, because a real one reports again at its next poll.
+// MaxRuntimes bounds the fleet records of one environment, so that whoever
+// holds a bundle key cannot fill the store with invented instances. A full
+// environment drops its own oldest record for a new instance: invented
+// instances cannot keep the real ones out, because a real one reports
+// again at its next poll. The bound is per environment, and a record is
+// known by environment and id, so the holder of one environment's bundle
+// key can neither overwrite nor evict the records of another (FEAT-025).
 const MaxRuntimes = 2000
+
+// fleetKey is what a fleet record is known by.
+type fleetKey struct{ environment, id string }
 
 // Tx is the set of primitive operations on the Registry. Versions and
 // bundles can only be added; nothing changes or removes them.
@@ -274,7 +282,7 @@ type MemoryStore struct {
 	data memData
 
 	fleetMu sync.Mutex
-	fleet   map[string]RuntimeStatus
+	fleet   map[fleetKey]RuntimeStatus
 
 	decisionMu sync.RWMutex
 	decisions  []StoredDecision // sorted oldest first
@@ -429,18 +437,26 @@ func (m *MemoryStore) ReportRuntime(_ context.Context, r RuntimeStatus) error {
 	m.fleetMu.Lock()
 	defer m.fleetMu.Unlock()
 	if m.fleet == nil {
-		m.fleet = map[string]RuntimeStatus{}
+		m.fleet = map[fleetKey]RuntimeStatus{}
 	}
-	if _, known := m.fleet[r.ID]; !known && len(m.fleet) >= MaxRuntimes {
-		oldest := ""
-		for id, x := range m.fleet {
-			if oldest == "" || x.LastSeen.Before(m.fleet[oldest].LastSeen) || (x.LastSeen.Equal(m.fleet[oldest].LastSeen) && id < oldest) {
-				oldest = id
+	key := fleetKey{r.Environment, r.ID}
+	if _, known := m.fleet[key]; !known {
+		// A full environment gives the place of its own oldest record.
+		count, oldest, found := 0, fleetKey{}, false
+		for k, x := range m.fleet {
+			if k.environment != r.Environment {
+				continue
+			}
+			count++
+			if o := m.fleet[oldest]; !found || x.LastSeen.Before(o.LastSeen) || (x.LastSeen.Equal(o.LastSeen) && k.id < oldest.id) {
+				oldest, found = k, true
 			}
 		}
-		delete(m.fleet, oldest)
+		if count >= MaxRuntimes {
+			delete(m.fleet, oldest)
+		}
 	}
-	m.fleet[r.ID] = r
+	m.fleet[key] = r
 	return nil
 }
 
@@ -451,16 +467,21 @@ func (m *MemoryStore) Runtimes(context.Context) ([]RuntimeStatus, error) {
 	for _, r := range m.fleet {
 		out = append(out, r)
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].ID != out[j].ID {
+			return out[i].ID < out[j].ID
+		}
+		return out[i].Environment < out[j].Environment
+	})
 	return out, nil
 }
 
 func (m *MemoryStore) ForgetRuntimes(_ context.Context, before time.Time) error {
 	m.fleetMu.Lock()
 	defer m.fleetMu.Unlock()
-	for id, r := range m.fleet {
+	for k, r := range m.fleet {
 		if r.LastSeen.Before(before) {
-			delete(m.fleet, id)
+			delete(m.fleet, k)
 		}
 	}
 	return nil

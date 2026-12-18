@@ -26,6 +26,11 @@ var shippedMigrations = []string{
 	"95b446099345f1f1e23f5f7f982975eae434c3241724137452dd19b6b6f18b9a",
 	"b45901f8e48296159a8a14ef6c9a3f7495ae79909ef47cba92b49bf8444c6908",
 	"7dae9277393bee4e89cb1d93ca7f7888e92f296ea8b3b2f8368893dc79885acd",
+	// Added after 9eedeb7 and on main since: the models column of the
+	// fleet, the author of a model version, and the fleet key (FEAT-025).
+	"c306d681f5d46bf130b1dc77d744e10da91f25458e007267f0af656e0f480e01",
+	"217b58941627d77008db42a35acfae4798e5cad8a642769ed8b6652f3391292f",
+	"df7ee1a9afcbb69dd500715056cb265a6d684e35b7f41ed170337d7f078788e9",
 }
 
 func TestShippedMigrationsAreNeverChanged(t *testing.T) {

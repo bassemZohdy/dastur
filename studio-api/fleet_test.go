@@ -25,9 +25,9 @@ func TestFleetStoreContract(t *testing.T) {
 		ctx := context.Background()
 		t0 := time.Date(2026, 12, 11, 9, 0, 0, 0, time.UTC)
 		for _, r := range []RuntimeStatus{
-			{ID: "b", Environment: "prod", Bundle: hashA, PollSeconds: 10, LastSeen: t0, StartedAt: t0.Add(-time.Hour), Push: "connected"},
+			{ID: "b", Environment: "dev", Bundle: hashA, PollSeconds: 10, LastSeen: t0, StartedAt: t0.Add(-time.Hour), Push: "connected"},
 			{ID: "a", Environment: "dev", LastSeen: t0.Add(time.Minute)},
-			{ID: "b", Environment: "prod", Bundle: hashB, LastError: "boom", PollSeconds: 20, LastSeen: t0.Add(2 * time.Minute)},
+			{ID: "b", Environment: "dev", Bundle: hashB, LastError: "boom", PollSeconds: 20, LastSeen: t0.Add(2 * time.Minute)},
 		} {
 			if err := s.ReportRuntime(ctx, r); err != nil {
 				t.Fatal(err)
@@ -49,8 +49,9 @@ func TestFleetStoreContract(t *testing.T) {
 		if got, _ := s.Runtimes(ctx); len(got) != 1 || got[0].ID != "b" {
 			t.Errorf("after forgetting: %+v", got)
 		}
-		// The number of instances is bounded. A full fleet gives up its
-		// oldest record, so invented instances cannot keep a real one out.
+		// The number of instances of an environment is bounded. A full
+		// environment gives up its oldest record, so invented instances
+		// cannot keep a real one out.
 		for i := 0; i < MaxRuntimes+5; i++ {
 			if err := s.ReportRuntime(ctx, RuntimeStatus{ID: fmt.Sprintf("n%05d", i), Environment: "dev", LastSeen: t0.Add(3*time.Minute + time.Duration(i)*time.Millisecond)}); err != nil {
 				t.Fatal(err)
@@ -63,13 +64,74 @@ func TestFleetStoreContract(t *testing.T) {
 		if got[0].ID != "n00005" {
 			t.Errorf("the oldest records go first: the first one kept is %s", got[0].ID)
 		}
-		s.ReportRuntime(ctx, RuntimeStatus{ID: "n00010", Environment: "prod", Bundle: hashA, LastSeen: t0.Add(4 * time.Minute)})
+		s.ReportRuntime(ctx, RuntimeStatus{ID: "n00010", Environment: "dev", Bundle: hashA, LastSeen: t0.Add(4 * time.Minute)})
 		if got, _ = s.Runtimes(ctx); len(got) != MaxRuntimes || got[5].ID != "n00010" || got[5].Bundle != hashA {
 			t.Errorf("a known instance reports in place when the fleet is full: %d records, %+v", len(got), got[5])
 		}
-		s.ReportRuntime(ctx, RuntimeStatus{ID: "b", Environment: "prod", Bundle: hashA, LastSeen: t0.Add(5 * time.Minute)})
+		s.ReportRuntime(ctx, RuntimeStatus{ID: "b", Environment: "dev", Bundle: hashA, LastSeen: t0.Add(5 * time.Minute)})
 		if got, _ = s.Runtimes(ctx); len(got) != MaxRuntimes || got[0].ID != "b" || got[1].ID != "n00006" {
 			t.Errorf("a new instance is taken in when the fleet is full: %d records, first %s then %s", len(got), got[0].ID, got[1].ID)
+		}
+		s.ForgetRuntimes(ctx, t0.Add(time.Hour))
+	})
+}
+
+// FEAT-025: a fleet record is known by its environment and its id, and the
+// bound is per environment, so whoever holds the bundle key of one
+// environment can neither overwrite nor evict the records of another.
+func TestRuntimeReportsArePerEnvironment(t *testing.T) {
+	eachStore(t, func(t *testing.T, s Store) {
+		ctx := context.Background()
+		t0 := time.Date(2026, 12, 18, 9, 0, 0, 0, time.UTC)
+		down := []ModelReport{{Name: "screener", State: ModelUnreachable}}
+		up := []ModelReport{{Name: "screener", State: ModelHealthy}}
+		// A node of prod says its model is unavailable. The holder of the
+		// dev key then reports the same instance id with a healthy model.
+		if err := s.ReportRuntime(ctx, RuntimeStatus{ID: "node-1", Environment: "prod", Bundle: hashA, PollSeconds: 10, LastSeen: t0, Models: down}); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.ReportRuntime(ctx, RuntimeStatus{ID: "node-1", Environment: "dev", Bundle: hashB, PollSeconds: 10, LastSeen: t0.Add(time.Second), Models: up}); err != nil {
+			t.Fatal(err)
+		}
+		got, err := s.Runtimes(ctx)
+		if err != nil || len(got) != 2 || got[0].Environment != "dev" || got[1].Environment != "prod" {
+			t.Fatalf("the same id in two environments is two records, sorted by id then environment: %+v %v", got, err)
+		}
+		if p := got[1]; p.Bundle != hashA || len(p.Models) != 1 || p.Models[0].State != ModelUnreachable || !p.LastSeen.Equal(t0) {
+			t.Errorf("the report of dev changed the record of prod: %+v", p)
+		}
+		var reports []runtimeModels
+		for _, r := range got {
+			reports = append(reports, runtimeModels{Instance: r.ID, Environment: r.Environment, Reported: r.LastSeen, PollSeconds: r.PollSeconds, Models: r.Models})
+		}
+		for _, h := range aggregate(reports, t0.Add(2*time.Second), 10) {
+			if want := map[string]string{"dev": ModelHealthy, "prod": ModelUnreachable}[h.Environment]; h.State != want {
+				t.Errorf("the model in %s is %s, want %s", h.Environment, h.State, want)
+			}
+		}
+		// A report in place still replaces only its own record.
+		s.ReportRuntime(ctx, RuntimeStatus{ID: "node-1", Environment: "dev", Bundle: hashA, LastSeen: t0.Add(2 * time.Second)})
+		if got, _ = s.Runtimes(ctx); len(got) != 2 || got[0].Bundle != hashA || len(got[0].Models) != 0 || got[1].Models[0].State != ModelUnreachable {
+			t.Errorf("after a second report of dev: %+v", got)
+		}
+		// Filling dev with invented instances evicts only records of dev:
+		// the record of prod is the oldest of all and stays.
+		for i := 0; i < MaxRuntimes+5; i++ {
+			if err := s.ReportRuntime(ctx, RuntimeStatus{ID: fmt.Sprintf("x%05d", i), Environment: "dev", LastSeen: t0.Add(time.Minute + time.Duration(i)*time.Millisecond)}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		got, _ = s.Runtimes(ctx)
+		perEnv := map[string]int{}
+		prodKept := false
+		for _, r := range got {
+			perEnv[r.Environment]++
+			if r.Environment == "prod" && r.ID == "node-1" && len(r.Models) == 1 && r.Models[0].State == ModelUnreachable {
+				prodKept = true
+			}
+		}
+		if perEnv["dev"] != MaxRuntimes || perEnv["prod"] != 1 || !prodKept {
+			t.Errorf("dev keeps %d (the bound is %d), prod keeps %d, the record of prod kept: %v", perEnv["dev"], MaxRuntimes, perEnv["prod"], prodKept)
 		}
 		s.ForgetRuntimes(ctx, t0.Add(time.Hour))
 	})

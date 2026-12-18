@@ -1431,7 +1431,7 @@ function Fleet() {
               <thead><tr><th scope="col">Instance</th><th scope="col">Environment</th><th scope="col">State</th><th scope="col">Bundle</th><th scope="col">Last request</th><th scope="col">Notification</th><th scope="col">Adapters</th></tr></thead>
               <tbody>
                 {list.map(r => (
-                  <tr key={r.id}>
+                  <tr key={`${r.environment}/${r.id}`}>
                     <th scope="row"><code>{r.id}</code>{r.startedAt && <span class="sub">started {when(r.startedAt)}</span>}</th>
                     <td>{r.environment}{r.rollout && <span class="sub">{r.rollout === 'new' ? 'in the rollout share' : 'outside the rollout share'}</span>}</td>
                     <td>

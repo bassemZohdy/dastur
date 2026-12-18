@@ -198,6 +198,12 @@ var migrations = []string{
 	// editing the migration above after it had shipped, which a database that
 	// already had it never saw.
 	`ALTER TABLE dastur_models ADD COLUMN author text NOT NULL DEFAULT '';`,
+	// A fleet record is known by its environment and its instance id
+	// (FEAT-025): with the id alone, a report of one environment replaced
+	// the record of an instance of another that has the same id.
+	`ALTER TABLE dastur_runtimes DROP CONSTRAINT dastur_runtimes_pkey;
+	ALTER TABLE dastur_runtimes ADD PRIMARY KEY (environment, instance_id);
+	CREATE INDEX dastur_runtimes_oldest ON dastur_runtimes (environment, last_seen, instance_id);`,
 }
 
 // advisoryLock serializes migrations and updates across Studio instances.
@@ -290,13 +296,14 @@ func (s *PostgresStore) ReportRuntime(ctx context.Context, r RuntimeStatus) erro
 	if !r.StartedAt.IsZero() {
 		started = r.StartedAt
 	}
-	// A full fleet gives the place of its oldest record to a new instance.
-	// Two reports at once can leave the table one over the bound for a
-	// moment; the next new instance brings it back.
-	if _, err := s.db.ExecContext(ctx, `DELETE FROM dastur_runtimes WHERE instance_id IN (
-			SELECT instance_id FROM dastur_runtimes ORDER BY last_seen, instance_id
-			LIMIT greatest((SELECT count(*) FROM dastur_runtimes) - $2 + 1, 0))
-		AND NOT EXISTS (SELECT 1 FROM dastur_runtimes WHERE instance_id = $1)`, r.ID, MaxRuntimes); err != nil {
+	// A full environment gives the place of its own oldest record to a new
+	// instance; the records of other environments are never counted or
+	// removed. Two reports at once can leave an environment one over the
+	// bound for a moment; its next new instance brings it back.
+	if _, err := s.db.ExecContext(ctx, `DELETE FROM dastur_runtimes WHERE environment = $1 AND instance_id IN (
+			SELECT instance_id FROM dastur_runtimes WHERE environment = $1 ORDER BY last_seen, instance_id
+			LIMIT greatest((SELECT count(*) FROM dastur_runtimes WHERE environment = $1) - $3 + 1, 0))
+		AND NOT EXISTS (SELECT 1 FROM dastur_runtimes WHERE environment = $1 AND instance_id = $2)`, r.Environment, r.ID, MaxRuntimes); err != nil {
 		return err
 	}
 	adapters := ""
@@ -311,7 +318,7 @@ func (s *PostgresStore) ReportRuntime(ctx context.Context, r RuntimeStatus) erro
 	}
 	_, err := s.db.ExecContext(ctx, `INSERT INTO dastur_runtimes (instance_id, environment, bundle, last_error, push, started_at, poll_seconds, last_seen, adapters, models)
 		VALUES ($1, $2, $3, $4, $5, $6::timestamptz, $7, $8, $9, $10)
-		ON CONFLICT (instance_id) DO UPDATE SET environment = EXCLUDED.environment, bundle = EXCLUDED.bundle, last_error = EXCLUDED.last_error,
+		ON CONFLICT (environment, instance_id) DO UPDATE SET bundle = EXCLUDED.bundle, last_error = EXCLUDED.last_error,
 			push = EXCLUDED.push, started_at = EXCLUDED.started_at, poll_seconds = EXCLUDED.poll_seconds, last_seen = EXCLUDED.last_seen, adapters = EXCLUDED.adapters, models = EXCLUDED.models`,
 		r.ID, r.Environment, r.Bundle, r.LastError, r.Push, started, r.PollSeconds, r.LastSeen, adapters, models)
 	return err
@@ -528,7 +535,7 @@ func (s *PostgresStore) Overrides(ctx context.Context, f OverrideFilter) ([]Over
 }
 
 func (s *PostgresStore) Runtimes(ctx context.Context) ([]RuntimeStatus, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT instance_id, environment, bundle, last_error, push, started_at, poll_seconds, last_seen, adapters, models FROM dastur_runtimes ORDER BY instance_id`)
+	rows, err := s.db.QueryContext(ctx, `SELECT instance_id, environment, bundle, last_error, push, started_at, poll_seconds, last_seen, adapters, models FROM dastur_runtimes ORDER BY instance_id, environment`)
 	if err != nil {
 		return nil, err
 	}
