@@ -245,6 +245,20 @@ jobs:
           ENVOY_IMAGE: envoyproxy/envoy:v1.33.14@sha256:f91c972d5c99bc133233a079b5663b903e7d56b3b0b0216398924f7b80d09e47
         run: bash deploy/envoy/ci/extauthz-test.sh
 
+  # The OpenID AuthZEN interoperability decisions, Todo scenario (FEAT-009.10):
+  # the published test files of openid/authzen at a pinned commit, asked of
+  # Verdict's AuthZEN adapter for the three drafts of the specification.
+  authzen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: go.mod
+      - name: Every decision of the AuthZEN Todo interoperability tests
+        run: bash deploy/authzen/ci/interop-test.sh
+
   # The Studio UI: types, a build that matches the committed dist, and a
   # browser test that authors, tests and publishes a policy using only the UI.
   ui:

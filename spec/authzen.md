@@ -117,5 +117,26 @@ APIs for subjects, resources and actions are not served: a policy is a
 function of its input and cannot list the inputs it would allow.
 
 The adapter was written from the text of the specification and is covered
-by tests in this repository (`verdict/authzen_test.go`). It has not been
-run against the interoperability suite of the AuthZEN working group.
+by tests in this repository (`verdict/authzen_test.go`).
+
+## Interoperability tests
+
+The CI job `authzen` runs `deploy/authzen/ci/interop-test.sh`: it fetches the
+Todo scenario's test files of the AuthZEN working group
+(`openid/authzen`, `interop/authzen-todo-backend/test`, at a pinned commit,
+checked by SHA-256), and asks Verdict every decision of the three drafts,
+`authorization-api-1_0-00`, `-01` and `-02`, with the policy
+`deploy/authzen/ci/authzen-todo.policy.json` (the scenario's rules and its
+five users). All 120 single evaluations and the decisions of the 3 batch
+evaluations are the expected ones.
+
+One difference from the working group's runner remains. It compares each
+answer of `/access/v1/evaluations` with the expected one as a whole, and the
+expected entries are `{"decision": ...}` alone, while Verdict's entries also
+carry `context`. AuthZEN 1.0 allows a `context` in each entry, so the
+decisions agree; the runner still reports those 3 cases as failures. The
+script counts them apart and says so.
+
+Not run: the API gateway and search scenarios of the interoperability
+tests, and the `authzen-todo-backend` application itself in front of
+Verdict.

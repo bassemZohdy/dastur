@@ -1,0 +1,77 @@
+{
+  "id": "authzen-todo",
+  "description": "The Todo scenario of the OpenID AuthZEN interoperability tests (openid/authzen, interop/authzen-todo-backend). The directory of the scenario's five users is in the rules: a subject is named by its PID or its email.",
+  "scope": {
+    "kind": "api-access"
+  },
+  "inputSchema": {
+    "type": "object",
+    "required": [
+      "subject",
+      "action",
+      "resource"
+    ]
+  },
+  "language": "cel@1",
+  "outcomeType": {
+    "kind": "enum",
+    "values": [
+      "ALLOW",
+      "DENY"
+    ],
+    "closed": "DENY",
+    "open": "ALLOW"
+  },
+  "body": {
+    "kind": "ruleSet",
+    "combinator": "first-match",
+    "rules": [
+      {
+        "id": "viewers-read",
+        "description": "viewer: the todo list and the owners' information. Every user of the scenario is at least a viewer.",
+        "when": "input.action.name in [\"can_read_user\", \"can_read_todos\"] && input.subject.id in [\"CiRmZDA2MTRkMy1jMzlhLTQ3ODEtYjdiZC04Yjk2ZjVhNTEwMGQSBWxvY2Fs\", \"rick@the-citadel.com\", \"CiRmZDE2MTRkMy1jMzlhLTQ3ODEtYjdiZC04Yjk2ZjVhNTEwMGQSBWxvY2Fs\", \"morty@the-citadel.com\", \"CiRmZDI2MTRkMy1jMzlhLTQ3ODEtYjdiZC04Yjk2ZjVhNTEwMGQSBWxvY2Fs\", \"summer@the-smiths.com\", \"CiRmZDM2MTRkMy1jMzlhLTQ3ODEtYjdiZC04Yjk2ZjVhNTEwMGQSBWxvY2Fs\", \"beth@the-smiths.com\", \"CiRmZDQ2MTRkMy1jMzlhLTQ3ODEtYjdiZC04Yjk2ZjVhNTEwMGQSBWxvY2Fs\", \"jerry@the-smiths.com\"]",
+        "then": {
+          "outcome": "ALLOW"
+        }
+      },
+      {
+        "id": "editors-create",
+        "description": "editor and admin: create a todo.",
+        "when": "input.action.name == \"can_create_todo\" && input.subject.id in [\"CiRmZDA2MTRkMy1jMzlhLTQ3ODEtYjdiZC04Yjk2ZjVhNTEwMGQSBWxvY2Fs\", \"rick@the-citadel.com\", \"CiRmZDE2MTRkMy1jMzlhLTQ3ODEtYjdiZC04Yjk2ZjVhNTEwMGQSBWxvY2Fs\", \"morty@the-citadel.com\", \"CiRmZDI2MTRkMy1jMzlhLTQ3ODEtYjdiZC04Yjk2ZjVhNTEwMGQSBWxvY2Fs\", \"summer@the-smiths.com\"]",
+        "then": {
+          "outcome": "ALLOW"
+        }
+      },
+      {
+        "id": "evil-genius-updates-any",
+        "description": "evil_genius: edit any todo.",
+        "when": "input.action.name == \"can_update_todo\" && input.subject.id in [\"CiRmZDA2MTRkMy1jMzlhLTQ3ODEtYjdiZC04Yjk2ZjVhNTEwMGQSBWxvY2Fs\", \"rick@the-citadel.com\"]",
+        "then": {
+          "outcome": "ALLOW"
+        }
+      },
+      {
+        "id": "admin-deletes-any",
+        "description": "admin: delete any todo.",
+        "when": "input.action.name == \"can_delete_todo\" && input.subject.id in [\"CiRmZDA2MTRkMy1jMzlhLTQ3ODEtYjdiZC04Yjk2ZjVhNTEwMGQSBWxvY2Fs\", \"rick@the-citadel.com\"]",
+        "then": {
+          "outcome": "ALLOW"
+        }
+      },
+      {
+        "id": "editors-own-todos",
+        "description": "editor: edit and delete the todos the user owns. The owner's email is resource.properties.ownerID, or resource.ownerID in the first draft of the specification (1.0-00).",
+        "when": "input.action.name in [\"can_update_todo\", \"can_delete_todo\"] && input.subject.id in {\"CiRmZDA2MTRkMy1jMzlhLTQ3ODEtYjdiZC04Yjk2ZjVhNTEwMGQSBWxvY2Fs\": \"rick@the-citadel.com\", \"rick@the-citadel.com\": \"rick@the-citadel.com\", \"CiRmZDE2MTRkMy1jMzlhLTQ3ODEtYjdiZC04Yjk2ZjVhNTEwMGQSBWxvY2Fs\": \"morty@the-citadel.com\", \"morty@the-citadel.com\": \"morty@the-citadel.com\", \"CiRmZDI2MTRkMy1jMzlhLTQ3ODEtYjdiZC04Yjk2ZjVhNTEwMGQSBWxvY2Fs\": \"summer@the-smiths.com\", \"summer@the-smiths.com\": \"summer@the-smiths.com\"} && ((has(input.resource.properties) && has(input.resource.properties.ownerID) && {\"CiRmZDA2MTRkMy1jMzlhLTQ3ODEtYjdiZC04Yjk2ZjVhNTEwMGQSBWxvY2Fs\": \"rick@the-citadel.com\", \"rick@the-citadel.com\": \"rick@the-citadel.com\", \"CiRmZDE2MTRkMy1jMzlhLTQ3ODEtYjdiZC04Yjk2ZjVhNTEwMGQSBWxvY2Fs\": \"morty@the-citadel.com\", \"morty@the-citadel.com\": \"morty@the-citadel.com\", \"CiRmZDI2MTRkMy1jMzlhLTQ3ODEtYjdiZC04Yjk2ZjVhNTEwMGQSBWxvY2Fs\": \"summer@the-smiths.com\", \"summer@the-smiths.com\": \"summer@the-smiths.com\"}[input.subject.id] == input.resource.properties.ownerID) || (has(input.resource.ownerID) && {\"CiRmZDA2MTRkMy1jMzlhLTQ3ODEtYjdiZC04Yjk2ZjVhNTEwMGQSBWxvY2Fs\": \"rick@the-citadel.com\", \"rick@the-citadel.com\": \"rick@the-citadel.com\", \"CiRmZDE2MTRkMy1jMzlhLTQ3ODEtYjdiZC04Yjk2ZjVhNTEwMGQSBWxvY2Fs\": \"morty@the-citadel.com\", \"morty@the-citadel.com\": \"morty@the-citadel.com\", \"CiRmZDI2MTRkMy1jMzlhLTQ3ODEtYjdiZC04Yjk2ZjVhNTEwMGQSBWxvY2Fs\": \"summer@the-smiths.com\", \"summer@the-smiths.com\": \"summer@the-smiths.com\"}[input.subject.id] == input.resource.ownerID))",
+        "then": {
+          "outcome": "ALLOW"
+        }
+      }
+    ]
+  },
+  "default": {
+    "outcome": "DENY",
+    "reason": "The scenario does not allow this"
+  },
+  "onIndeterminate": "fail-closed",
+  "mode": "enforce"
+}
