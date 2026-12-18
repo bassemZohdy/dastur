@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"testing"
 
@@ -216,4 +217,70 @@ func (b *blocker) Evaluate(ctx context.Context, r evaluator.Request) (evaluator.
 		return evaluator.Result{}, err
 	}
 	return b.spy.Evaluate(ctx, r)
+}
+
+// FEAT-023: a classifier leaf answered by the openai and kserve protocols.
+// Only the leaf's text reaches the model; the scores meet the thresholds of
+// the policy; a model other than the pin leaves the leaf INDETERMINATE.
+func TestModelProtocolLeavesEndToEnd(t *testing.T) {
+	for _, tc := range []struct {
+		protocol, model, drifted string
+		def                      func(*evaluators.Definition)
+		reply                    func(model string) string
+	}{
+		{"openai", "gpt-4o-2024-08-06", "gpt-4o-2024-11-20", nil, func(m string) string {
+			return `{"model":"` + m + `","choices":[{"message":{"content":"{\"is-urgent\":0.95}"},"finish_reason":"stop"}]}`
+		}},
+		{"kserve", "urgency-v2", "urgency-v1", func(d *evaluators.Definition) {
+			d.InputTensor, d.OutputTensor, d.Labels = "text", "probs", []string{"calm", "is-urgent"}
+		}, func(m string) string {
+			return `{"model_name":"` + m + `","outputs":[{"name":"probs","shape":[1,2],"datatype":"FP32","data":[0.05,0.95]}]}`
+		}},
+	} {
+		var mu sync.Mutex
+		var bodies []string
+		answer := tc.model
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			raw, _ := io.ReadAll(r.Body)
+			mu.Lock()
+			bodies = append(bodies, string(raw))
+			m := answer
+			mu.Unlock()
+			io.WriteString(w, tc.reply(m))
+		}))
+		t.Cleanup(srv.Close)
+		d := evaluators.Definition{Name: "triage", Type: "classifier", Protocol: tc.protocol, URL: srv.URL}
+		if tc.protocol == "openai" {
+			d.URL += "/v1"
+		}
+		if tc.def != nil {
+			tc.def(&d)
+		}
+		reg, err := evaluators.Build([]evaluators.Definition{d}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		decl := urgentDecl("triage")
+		decl.PinnedModel = tc.model
+		p, issues := core.Compile(leafPolicy(classifyLabels("triage", "is-urgent"), "enforce"), cel, core.Options{Models: decls(decl), Evaluators: reg})
+		if p == nil {
+			t.Fatalf("%s: %v", tc.protocol, issues)
+		}
+		in := map[string]any{"message": map[string]any{"text": "the server room is on fire"}, "secret": "never sent"}
+		out := p.Evaluate(in)
+		n := traceLeaf(t, out)
+		if n.Status != "FIRED" || n.Scores["is-urgent"] != 0.95 || out.Outcome != "DENY" || n.ModelID != tc.model {
+			t.Errorf("%s: %+v %+v", tc.protocol, out.Outcome, n)
+		}
+		if len(bodies) != 1 || !strings.Contains(bodies[0], "the server room is on fire") || strings.Contains(bodies[0], "never sent") {
+			t.Errorf("%s: sent %v", tc.protocol, bodies)
+		}
+		mu.Lock()
+		answer = tc.drifted
+		mu.Unlock()
+		out = p.Evaluate(in)
+		if c := cause(out); c != core.CauseEvaluatorError || !strings.Contains(out.Trace.Indeterminate.Message, "MODEL_DRIFT") {
+			t.Errorf("%s: a drifted model: %q %+v", tc.protocol, c, out.Trace.Indeterminate)
+		}
+	}
 }

@@ -33,6 +33,3 @@
   - Done when: `go test ./cli/... ./studio-api/...` passes and docs/import-export.md describes the supported subset
   - Links: Ref: docs/adr/044-policy-importers.md · Lane: portability
   - State: next: decompose
-- [ ] **FEAT-023** · P2 · mid · The openai and kserve protocol adapters (stage 1b)
-  - Done when: `go test ./evaluators/...` passes with stand-in servers for both
-  - Links: Ref: tier=strong; files=evaluators; docs=docs/superpowers/specs/2026-12-16-model-management-design.md · Lane: models

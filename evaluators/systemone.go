@@ -3,8 +3,6 @@ package evaluators
 import (
 	"context"
 	"fmt"
-	"io"
-	"net/http"
 	"sort"
 	"strings"
 
@@ -49,29 +47,7 @@ func (s *systemOne) CheckParams(params map[string]any) error {
 }
 
 // Probe asks the light listing of the models an account can use.
-func (s *systemOne) Probe(ctx context.Context) error {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, s.base+"/v1/models", nil)
-	if err != nil {
-		return fmt.Errorf("could not reach the model")
-	}
-	req.Header.Set("Accept", "application/json")
-	if s.token != "" {
-		req.Header.Set("Authorization", "Bearer "+s.token)
-	}
-	resp, err := s.http.Do(req)
-	if err != nil {
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
-		return fmt.Errorf("could not reach the model")
-	}
-	defer resp.Body.Close()
-	io.Copy(io.Discard, io.LimitReader(resp.Body, MaxResponseBytes))
-	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("the model answered with HTTP status %d", resp.StatusCode)
-	}
-	return nil
-}
+func (s *systemOne) Probe(ctx context.Context) error { return s.get(ctx, s.base+"/v1/models") }
 
 type sysAnswer struct {
 	Type          string             `json:"type"`

@@ -29,11 +29,11 @@
           "enum": ["engine", "classifier", "agent"]
         },
         "protocol": {
-          "description": "How it is asked: http is the evaluator protocol of spec/evaluator-protocol.md, opa is the Data API of an Open Policy Agent server, dmn is the decision evaluation of a Camunda 7 compatible REST API, systemone is the API of a System One model such as Jev (a classifier; POST /v1/systemone).",
-          "enum": ["http", "opa", "dmn", "systemone"]
+          "description": "How it is asked: http is the evaluator protocol of spec/evaluator-protocol.md, opa is the Data API of an Open Policy Agent server, dmn is the decision evaluation of a Camunda 7 compatible REST API, systemone is the API of a System One model such as Jev (a classifier; POST /v1/systemone), openai is an OpenAI-compatible chat completions API (a classifier; POST /chat/completions below url, which ends in /v1), kserve is the Open Inference Protocol of KServe, Triton and others (a classifier; POST /v2/models/<model>/infer).",
+          "enum": ["http", "opa", "dmn", "systemone", "openai", "kserve"]
         },
         "url": {
-          "description": "For http, the address requests are posted to. For opa, the base address of the server (the path /v1/data/... is added). For dmn, the base address of the REST API (the path /decision-definition/key/.../evaluate is added).",
+          "description": "For http, the address requests are posted to. For opa, the base address of the server (the path /v1/data/... is added). For dmn, the base address of the REST API (the path /decision-definition/key/.../evaluate is added). For systemone and kserve, the base address of the API. For openai, the base address that ends in /v1, as an OpenAI client is given it (the path /chat/completions is added).",
           "type": "string",
           "pattern": "^https?://[^\\s@]+$"
         },
@@ -53,10 +53,30 @@
           "default": false
         },
         "model": {
-          "description": "For systemone: the versioned model id to ask, when no declaration pins it, for example jev-1.14.0. An alias that moves (jev-latest, jev-preview) is refused.",
+          "description": "For systemone and openai: the versioned model id to ask, when no declaration pins it, for example jev-1.14.0 or gpt-4o-2024-08-06. For kserve: the model name of the server, when no declaration pins it. An alias that moves (jev-latest, jev-preview) is refused.",
           "type": "string",
           "maxLength": 64,
           "not": { "enum": ["jev-latest", "jev-preview"] }
+        },
+        "inputTensor": {
+          "description": "For kserve: the name of the input tensor that gets the text (one BYTES element).",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "outputTensor": {
+          "description": "For kserve: the name of the output tensor that holds one score from 0 to 1 per label.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "labels": {
+          "description": "For kserve: the label of each value of the output tensor, in order. A leaf asks about some or all of them.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 1024,
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1, "maxLength": 128 }
         },
         "version": {
           "description": "A label for what is deployed there, for people who read the runtime's status.",
@@ -65,8 +85,17 @@
         }
       },
       "not": { "required": ["bearerTokenEnv", "bearerTokenFile"] },
-      "if": { "properties": { "protocol": { "const": "systemone" } }, "required": ["protocol"] },
-      "then": { "properties": { "type": { "const": "classifier" } } }
+      "allOf": [
+        {
+          "if": { "properties": { "protocol": { "enum": ["systemone", "openai", "kserve"] } }, "required": ["protocol"] },
+          "then": { "properties": { "type": { "const": "classifier" } } }
+        },
+        {
+          "if": { "properties": { "protocol": { "const": "kserve" } }, "required": ["protocol"] },
+          "then": { "required": ["inputTensor", "outputTensor", "labels"] },
+          "else": { "not": { "anyOf": [{ "required": ["inputTensor"] }, { "required": ["outputTensor"] }, { "required": ["labels"] }] } }
+        }
+      ]
     }
   }
 }

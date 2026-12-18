@@ -46,6 +46,38 @@ evaluators:
 
 Use `bearerTokenEnv` or `bearerTokenFile`. A variable that is not set makes the file invalid, and the node says so at start. When no declaration in the bundle pins the model, the entry can carry `model: jev-1.14.0`.
 
+Two more protocols reach models through standard APIs. Both are classifiers, and both send the leaf's `classify.text` and nothing else of the input.
+
+**`openai`**: an OpenAI-compatible chat completions API: OpenAI itself, vLLM, llama.cpp's server, and others that implement structured outputs. `url` is the base that ends in `/v1`, as an OpenAI client is given it.
+
+```yaml
+  - name: ticket-triage
+    type: classifier
+    protocol: openai
+    url: https://vllm.internal.example/v1   # the node calls POST {url}/chat/completions
+    bearerTokenEnv: VLLM_API_KEY
+    model: llama-3.1-8b-instruct            # when no declaration pins it
+```
+
+The node asks for one number from 0 to 1 per label, with a strict JSON schema (`response_format: json_schema`) and temperature 0. The message to the model gives the meaning of each label: the `instructions` of the declaration's question with that id (and, for `question:option`, the option), or else the label itself. A leaf may add `params: {instructions: "..."}`, a sentence about the task. The numbers are what the model states, not calibrated probabilities: choose the thresholds from samples and run the leaf in shadow first. An answer that was cut off, refused, is not the JSON object asked for, lacks a label or has a number outside 0 to 1 makes the leaf unavailable. A server that does not support structured outputs answers with an error, which is the same.
+
+**`kserve`**: the Open Inference Protocol (the V2 protocol of KServe, Triton, Seldon MLServer and others), for a classifier model that returns probabilities.
+
+```yaml
+  - name: toxicity
+    type: classifier
+    protocol: kserve
+    url: http://toxicity.models.svc.cluster.local  # the node calls POST {url}/v2/models/{model}/infer
+    model: toxicity-v3                             # the server's model name, when no declaration pins it
+    inputTensor: text                              # gets the text, as one BYTES element (shape [1])
+    outputTensor: probabilities                    # one value from 0 to 1 per label
+    labels: [clean, toxic, threat]                 # the label of each value, in order
+```
+
+The output tensor must be `FP16`, `FP32` or `FP64` with exactly as many values as `labels` (shape `[1, n]` or `[n]`); a leaf asks about some or all of the labels. Logits are refused (a value outside 0 to 1): serve the model with its softmax or sigmoid. A leaf gives no `params`.
+
+For both, the model asked is the declaration's `pinnedModel`, else the entry's `model`, and the `model` (openai) or `model_name` (kserve) of the answer must be the same, else `MODEL_DRIFT`. Pin a dated or versioned id: `gpt-4o-2024-08-06` and not `gpt-4o`, `toxicity-v3` and not `toxicity`. Only Jev's aliases are known and refused; any other alias is your responsibility. A declaration for either is `kind: system-one`: its questions become the labels, as they do for Jev (a yes-no question is the label `id`, a choice question `id:option`, a scale question `id:level`; for kserve the binding's `labels` must use those names). Without a declaration, any label names work.
+
 A bundle is refused when a policy in it uses an evaluator with no binding. The error, the `verdict_bundle_unbound_evaluators` metric label and the `lastError` of the next report all name the missing evaluators, for example `evaluators not bound here: fraud-signal`. They name nothing else: no address, no token. The bundle in use stays as it was.
 
 ## 3. The leaf and `onUnavailable`
@@ -113,7 +145,9 @@ Aliases such as `jev-latest` move when a release ships. A declaration pins a ver
 
 ## 7. What is not verified
 
-The `systemone` adapter was written from the TypeSafe documentation (docs.typesafe.ai, read on 2026-12-16) and tested against a stand-in server that behaves as that documentation says. On 2026-12-16 it was also run once against the real Jev API (`TestSystemOneLive`, opt-in: `DASTUR_TEST_LIVE_JEV=1 TYPESAFE_API_KEY=... go test ./evaluators -run TestSystemOneLive -v`): the probe, a yes-no, a choice and a score question came back as documented, from `jev-1.14.0`. What the run does not cover: a rate limit (`429`, a failure like any other, with no retry), a large state, images, `box` questions and other Jev versions. Run a new model in shadow mode first, watching for a different response shape or a `model` that differs from the pin. The `openai` and `kserve` protocols are a later stage.
+The `systemone` adapter was written from the TypeSafe documentation (docs.typesafe.ai, read on 2026-12-16) and tested against a stand-in server that behaves as that documentation says. On 2026-12-16 it was also run once against the real Jev API (`TestSystemOneLive`, opt-in: `DASTUR_TEST_LIVE_JEV=1 TYPESAFE_API_KEY=... go test ./evaluators -run TestSystemOneLive -v`): the probe, a yes-no, a choice and a score question came back as documented, from `jev-1.14.0`. What the run does not cover: a rate limit (`429`, a failure like any other, with no retry), a large state, images, `box` questions and other Jev versions. Run a new model in shadow mode first, watching for a different response shape or a `model` that differs from the pin.
+
+The `openai` and `kserve` adapters were written from the OpenAI API reference (chat completions with structured outputs) and the Open Inference Protocol specification, and are tested against stand-in servers that answer as those describe (`evaluators/models_test.go`, and through a policy in `core/model_flow_test.go`). They have not been run against OpenAI, vLLM, KServe or Triton.
 
 ## Health in Studio
 
@@ -131,7 +165,7 @@ A publish (into the first environment) or a promotion into environment E looks u
 
 `POST /v1/environments/{environment}/models/check` (permission `write`, without a namespace limit; one request for each environment every ten seconds, else `429` `RATE_LIMITED`) asks the nodes of an environment to probe their models. Studio stores a random token and the time on the environment; the answer to every bundle poll of that environment carries the token in `X-Dastur-Probe` for an hour. Studio never connects to a node.
 
-A Verdict that sees a token it has not handled probes each bound model that has a probe (the `systemone` protocol's `GET /v1/models`; the `http`, `opa` and `dmn` protocols have no cheap and safe probe, so they report `p: none`), five seconds at most for each, all in parallel, one round at a time, in the background: the poll and the decisions never wait for it. A probe that fails or times out makes the model `unreachable`. The same token is probed once. Verdict then echoes the token as `t` in its next `X-Verdict-Models` header, with the result of each probe as `p`. The answer is there within about two poll intervals. A Verdict that does not know the header ignores it and reports as before.
+A Verdict that sees a token it has not handled probes each bound model that has a probe (the `systemone` protocol's `GET /v1/models`, the `openai` protocol's `GET {url}/models`, the `kserve` protocol's `GET /v2/models/{model}/ready`, or `GET /v2/health/ready` when the entry names no model; the `http`, `opa` and `dmn` protocols have no cheap and safe probe, so they report `p: none`), five seconds at most for each, all in parallel, one round at a time, in the background: the poll and the decisions never wait for it. A probe that fails or times out makes the model `unreachable`. The same token is probed once. Verdict then echoes the token as `t` in its next `X-Verdict-Models` header, with the result of each probe as `p`. The answer is there within about two poll intervals. A Verdict that does not know the header ignores it and reports as before.
 
 Both answers hold at most 500 entries, the unhealthiest first, and `truncated` says how many were left out. A request that is stored writes the audit entry `model.check` (environment, the first 8 characters of the token, actor). A probe result counts for three poll intervals (five minutes when the interval is unknown), and a call that succeeds after a failed probe supersedes it. A model whose declaration is `disabled` is not probed and is reported `unknown` with `p: none`. `GET /v1/environments/{environment}/models` and `GET /v1/models/{name}/health` show `checked: true`, `checkedAt` and `checkedNodes` for a model once a node has echoed the latest token of its environment with a probe result for that model (`p` is not `none`); until then `checked` is false and the state is what the last reports said. Setting `verdict.evaluators.probe.interval` above `0s` also makes a node probe by itself, at its polls, when that time has passed since its last round; those rounds echo no token.
 

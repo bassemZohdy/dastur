@@ -8,7 +8,7 @@ Current state for the next session, nothing else. The tasks are in `TODO.md`, wh
 - The website is live at `https://dastur.dev` (Cloudflare Pages, deployed by `.github/workflows/website.yml`; setup in `website/README.md`). It renders the markdown of this repository, so a docs change redeploys it. Its "Project status" section is hand-written in `website/src/landing.html`: update it when a lane closes.
 - FEAT-025 is done (fleet records per environment and instance); its migration ran on a local PostgreSQL 16.
 - Model management is done through stages 0 to 4 (FEAT-021, FEAT-022): declarations in Studio and the bundle, bindings on the node with reload, `onUnavailable`, the Jev adapter (run once against the real API), health in the poll, publish-time check, check now, the Models page, the builder picker. Guide: `docs/models.md`. ADR-046 to 048 are Proposed.
-- Left in that lane: FEAT-023 (`openai` and `kserve` adapters), the Jev `box` question type, recorded samples for Studio test runs of data-only models.
+- FEAT-023 is done: the `openai` and `kserve` adapters, tested against stand-in servers only. Left in that lane: the Jev `box` question type, recorded samples for Studio test runs of data-only models.
 
 ## Open for the owner
 

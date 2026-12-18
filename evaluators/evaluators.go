@@ -1,8 +1,10 @@
 // Package evaluators builds the evaluators of a runtime from its
 // evaluators file (spec/evaluators.schema.json) and asks them over HTTP
-// (FR-6.2, ADR-031). Three protocols are spoken: the evaluator protocol of
-// spec/evaluator-protocol.md, the Data API of Open Policy Agent, and the
-// decision evaluation of a Camunda 7 compatible DMN REST API.
+// (FR-6.2, ADR-031). The protocols spoken are the evaluator protocol of
+// spec/evaluator-protocol.md, the Data API of Open Policy Agent, the
+// decision evaluation of a Camunda 7 compatible DMN REST API, and three for
+// models (docs/models.md): systemone, openai (chat completions) and kserve
+// (the Open Inference Protocol).
 //
 // The file is operational configuration: it says where an evaluator is.
 // What is asked, and how long a decision waits for the answer, is in the
@@ -44,9 +46,15 @@ type Definition struct {
 	BearerTokenFile string `json:"bearerTokenFile,omitempty"`
 	Deterministic   bool   `json:"deterministic,omitempty"`
 	Version         string `json:"version,omitempty"`
-	// Model is the versioned model id a systemone evaluator is pinned to,
-	// when the bundle has no declaration that pins it.
+	// Model is the versioned model id a systemone or openai evaluator is
+	// pinned to, or the name of a kserve model, when the bundle has no
+	// declaration that pins it.
 	Model string `json:"model,omitempty"`
+	// For kserve: the input tensor that gets the text, the output tensor
+	// of the scores, and the label of each of its values, in order.
+	InputTensor  string   `json:"inputTensor,omitempty"`
+	OutputTensor string   `json:"outputTensor,omitempty"`
+	Labels       []string `json:"labels,omitempty"`
 }
 
 // Load reads the evaluators file and returns its evaluators. An empty
@@ -151,6 +159,26 @@ func Build(defs []Definition, getenv func(string) string) (*evaluator.Registry, 
 				return nil, fmt.Errorf("evaluator %s: model must be a versioned id, not an alias", d.Name)
 			}
 			reg.Register(&systemOne{c})
+		case "openai":
+			if d.Type != evaluator.TypeClassifier {
+				return nil, fmt.Errorf("evaluator %s: an openai evaluator is a classifier", d.Name)
+			}
+			reg.Register(&openAI{c})
+		case "kserve":
+			if d.Type != evaluator.TypeClassifier {
+				return nil, fmt.Errorf("evaluator %s: a kserve evaluator is a classifier", d.Name)
+			}
+			if d.InputTensor == "" || d.OutputTensor == "" || len(d.Labels) == 0 {
+				return nil, fmt.Errorf("evaluator %s: a kserve evaluator names inputTensor, outputTensor and labels", d.Name)
+			}
+			seen := map[string]bool{}
+			for _, l := range d.Labels {
+				if l == "" || seen[l] {
+					return nil, fmt.Errorf("evaluator %s: labels must be names, each once", d.Name)
+				}
+				seen[l] = true
+			}
+			reg.Register(&kserve{c})
 		default:
 			return nil, fmt.Errorf("evaluator %s: unknown protocol %s", d.Name, d.Protocol)
 		}
@@ -176,6 +204,32 @@ type client struct {
 
 func (c *client) Capabilities() evaluator.Capabilities {
 	return evaluator.Capabilities{InterfaceVersion: evaluator.InterfaceVersion, Name: c.def.Name, Type: c.def.Type, Deterministic: c.def.Deterministic, Version: c.def.Version}
+}
+
+// get is a light probe: a GET that must answer 200. Its errors are fixed
+// texts, as those of post.
+func (c *client) get(ctx context.Context, address string) error {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
+	if err != nil {
+		return fmt.Errorf("could not reach the model")
+	}
+	req.Header.Set("Accept", "application/json")
+	if c.token != "" {
+		req.Header.Set("Authorization", "Bearer "+c.token)
+	}
+	resp, err := c.http.Do(req)
+	if err != nil {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		return fmt.Errorf("could not reach the model")
+	}
+	defer resp.Body.Close()
+	io.Copy(io.Discard, io.LimitReader(resp.Body, MaxResponseBytes))
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("the model answered with HTTP status %d", resp.StatusCode)
+	}
+	return nil
 }
 
 // post sends body as JSON and decodes a 200 answer into out. Any other

@@ -56,5 +56,5 @@ Proposals (from "My calls", not yet confirmed by the owner):
 ## Open points for the owner
 
 - A TypeSafe AI API key (or a test account) for the first real Jev call, the acceptance step of stage 1. Until then the `systemone` adapter is tested against a stand-in server written from the official documentation.
-- Whether the `openai` and Open Inference Protocol adapters (stage 1b) come before the Studio catalog (stage 3). The proposed order is stages 1, 2, 3, then 1b; the owner has not confirmed it.
+- Whether the `openai` and Open Inference Protocol adapters (stage 1b) come before the Studio catalog (stage 3). The proposed order is stages 1, 2, 3, then 1b; the owner has not confirmed it. (Built in that order: stage 1b is FEAT-023, tested against stand-in servers.)
 - Whether the declaration and binding split above is accepted as written.
