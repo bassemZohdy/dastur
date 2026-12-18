@@ -72,7 +72,10 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           [ -z "$CLOUDFLARE_API_TOKEN" ] && exit 0
-          curl -s "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/dastur/domains" \
-            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
-            | python3 -c 'import sys,json; [print(d["name"], "status=",d["status"], "validation=",d.get("validation_data",{}).get("status"), d.get("validation_data",{}).get("error_message") or "", "verification=",d.get("verification_data",{}).get("status")) for d in json.load(sys.stdin).get("result",[])]'
+          base="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/dastur/domains"
+          # Ask Cloudflare to re-check now instead of waiting for its periodic retry.
+          curl -s -X PATCH "$base/dastur.dev" -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" | jq -c '{retry_requested: .success, errors}'
+          sleep 20
+          curl -s "$base" -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            | jq -r '.result[]? | "\(.name) status=\(.status) validation=\(.validation_data.status) \(.validation_data.error_message // "") verification=\(.verification_data.status) \(.verification_data.error_message // "")"'
           for u in https://dastur.dev/ https://dastur.pages.dev/; do echo "$u -> $(curl -s -o /dev/null -m 20 -w '%{http_code}' $u)"; done
