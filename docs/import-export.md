@@ -205,7 +205,8 @@ importing is told which. The rules are then validated like any change.
 
 - **UI, Edit tab:** the card *Export and import rules* above the form
   (visible when the body is a rule set). Import changes the document in the
-  editor; nothing is stored until *Save draft*.
+  editor; nothing is stored until *Save draft*. A decision table has a card
+  for CSV in its place; see below.
 - **CLI:** `dastur rules export [-o FILE] POLICY` and
   `dastur rules import [--replace] POLICY FILE` work on the draft: they save a
   new revision of it, starting a draft from the latest version when there
@@ -262,5 +263,8 @@ One line is one row of the table.
   rows. Quote a cell that has a comma, a quote or a line break, as a
   spreadsheet does.
 
-The Studio UI does not read or write CSV yet (FEAT-013.4); use the command
-line.
+In the Studio UI, the Edit tab of a policy whose body is a table has the card
+*Export and import the table as CSV*. It downloads `<id>.table.csv`, the
+same file as `dastur table export`, and its import replaces the rows of the
+document in the editor: the live validation checks them, and nothing is
+stored until *Save draft*.

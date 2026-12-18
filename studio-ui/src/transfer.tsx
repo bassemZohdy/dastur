@@ -1,6 +1,7 @@
 // Import and export (TASK-031): the Import page of policies, the Export
-// button of a policy, and the card that moves the rules of a rule set in
-// and out of the editor.
+// button of a policy, the card that moves the rules of a rule set in and
+// out of the editor, and the one that does the same for the rows of a
+// decision table as CSV (FEAT-013.4).
 import { useState } from 'preact/hooks';
 import { ApiError, api, can } from './api';
 import type { Doc, ImportReport, OnExisting } from './api';
@@ -8,6 +9,7 @@ import { downloadText, readTextFile } from './files';
 import { IssueList } from './fields';
 import { RulesError, mergeRules, parseRulesFile, rulesFileText, rulesOf } from './rules';
 import type { MergeMode, RulesFile } from './rules';
+import { TableCSVError, tableCSV, tableFromCSV } from './tablecsv';
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -224,6 +226,65 @@ export function RulesTransfer(props: { id: string; doc: Doc; apply: (next: Doc, 
         )}
       </div>
       {file && <p class="hint">{fileName} has {file.rules.length} {file.rules.length === 1 ? 'rule' : 'rules'}{mode === 'replace' && file.combinator ? ` and the combinator ${file.combinator}` : ''}.</p>}
+      {error && <p class="field-error" role="alert">{error}</p>}
+    </section>
+  );
+}
+
+// TableTransfer exports the rows of the policy's decision table as CSV,
+// and imports a CSV file in place of the rows of the editor document (the
+// format of docs/import-export.md, the same as `dastur table`). What is
+// imported shows in the form and is checked by the live validation; it is
+// saved with the draft.
+export function TableTransfer(props: { id: string; doc: Doc; apply: (next: Doc, note: string) => void }) {
+  const { id, doc } = props;
+  const [text, setText] = useState<string | null>(null);
+  const [fileName, setFileName] = useState('');
+  const [error, setError] = useState('');
+  if (doc.body?.kind !== 'table') return null;
+  const exportCSV = () => {
+    setError('');
+    try { downloadText(`${id}.table.csv`, tableCSV(doc.body), 'text/csv'); } catch (e) { setError(message(e)); }
+  };
+  const choose = async (e: Event) => {
+    const f = (e.target as HTMLInputElement).files?.[0];
+    setError(''); setText(null); setFileName('');
+    if (!f) return;
+    try {
+      const t = await readTextFile(f);
+      tableFromCSV(t, doc.body); // reports a mistake of the file now, before the import
+      setText(t); setFileName(f.name);
+    } catch (err) { setError(err instanceof TableCSVError ? `${f.name}: ${err.message}` : message(err)); }
+  };
+  const importCSV = () => {
+    if (text === null) return;
+    setError('');
+    try {
+      const { body, rows } = tableFromCSV(text, doc.body);
+      props.apply({ ...doc, body }, `${rows} ${rows === 1 ? 'row replaces' : 'rows replace'} the rows of the table. Save the draft to keep the change.`);
+      setText(null); setFileName('');
+      const input = document.getElementById('table-file') as HTMLInputElement | null;
+      if (input) input.value = '';
+    } catch (err) { setError(err instanceof TableCSVError ? `${fileName}: ${err.message}` : message(err)); }
+  };
+  const rowCount = text === null ? 0 : (() => { try { return tableFromCSV(text, doc.body).rows; } catch { return 0; } })();
+  return (
+    <section class="card" aria-label="Import and export of the table as CSV">
+      <h3>Export and import the table as CSV</h3>
+      <p class="section-note">The rows of the table as a CSV file, to edit them in a spreadsheet. The hit policy and the column labels stay here. An import replaces the rows and the columns of the document you are editing; the live validation checks it, and nothing is stored until you save.</p>
+      <div class="row end">
+        <button type="button" onClick={exportCSV}>Export CSV</button>
+        {can('write') && (
+          <>
+            <div class="field">
+              <label for="table-file">CSV file to import</label>
+              <input id="table-file" type="file" accept=".csv,text/csv" onChange={choose} />
+            </div>
+            <button type="button" class="primary" onClick={importCSV} disabled={text === null}>Replace the rows</button>
+          </>
+        )}
+      </div>
+      {text !== null && <p class="hint">{fileName} has {rowCount} {rowCount === 1 ? 'row' : 'rows'}.</p>}
       {error && <p class="field-error" role="alert">{error}</p>}
     </section>
   );

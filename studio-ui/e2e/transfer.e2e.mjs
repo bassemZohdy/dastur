@@ -1,7 +1,7 @@
 // Browser test of the import and export of policies and rules (TASK-031):
 // a policy is exported as a file, its rules are exported and imported into
 // the editor, and an export file is imported on the Import page after a
-// dry run. It builds and starts the real Studio binary with an in-memory
+// dry run; the rows of a decision table go to CSV and back. It builds and starts the real Studio binary with an in-memory
 // Registry.
 import { spawn, execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
@@ -55,6 +55,28 @@ const policy = {
   onIndeterminate: { outcome: 'HOLD', reason: 'Cannot tell, holding' },
   mode: 'enforce',
 };
+// The policy of spec/examples/valid/business-rule-fee-table.yaml, and the
+// CSV that `dastur table export` writes for it (cli/importexport_test.go).
+const feeTable = {
+  id: 'transfer-fee-table', scope: { kind: 'business-rule' }, language: 'cel@1',
+  inputSchema: { type: 'object', required: ['tier', 'amount'], properties: { tier: { enum: ['standard', 'gold'] }, amount: { type: 'number', minimum: 0 } } },
+  outcomeType: { kind: 'value', schema: { type: 'number', minimum: 0 } },
+  body: {
+    kind: 'table', hitPolicy: 'unique',
+    columns: [{ id: 'tier', label: 'Customer tier' }, { id: 'amount', label: 'Amount' }],
+    rows: [
+      { id: 'gold-any', when: { tier: 'input.tier == "gold"' }, then: { outcome: 0, reason: 'Gold customers pay no fee' } },
+      { id: 'standard-small', when: { tier: 'input.tier == "standard"', amount: 'input.amount < 1000.0' }, then: { outcome: 1.5, reason: 'Flat fee below 1000' } },
+      { id: 'standard-large', when: { tier: 'input.tier == "standard"', amount: 'input.amount >= 1000.0' }, then: { outcomeExpr: 'input.amount * 0.002', reason: '0.2 percent from 1000' } },
+    ],
+  },
+  default: 'none', onIndeterminate: 'error', mode: 'enforce',
+};
+const feeCSV = `id,description,priority,when:tier,when:amount,outcome,outcomeExpr,reason,obligations
+gold-any,,,"input.tier == ""gold""",,0,,Gold customers pay no fee,
+standard-small,,,"input.tier == ""standard""",input.amount < 1000.0,1.5,,Flat fee below 1000,
+standard-large,,,"input.tier == ""standard""",input.amount >= 1000.0,,input.amount * 0.002,0.2 percent from 1000,
+`;
 const night = { name: 'night is frozen', input: { hourUtc: 23 }, expect: { status: 'FIRED', outcome: 'HOLD' } };
 
 let browser;
@@ -184,8 +206,40 @@ try {
   await page.getByRole('heading', { name: 'Imported', exact: true }).waitFor();
   await call('GET', '/v1/policies/pasted-window/draft');
 
+  // A decision table as CSV (FEAT-013.4): export, change a row and add one
+  // in the file, import it in place of the rows, save.
+  await call('POST', '/v1/policies', { document: feeTable });
+  await call('POST', '/v1/policies/transfer-fee-table/publish', {});
+  await page.goto(base);
+  await policies.getByRole('link', { name: /transfer-fee-table/ }).click();
+  await page.getByRole('heading', { name: 'transfer-fee-table', level: 1 }).waitFor();
+  const csv = await downloaded(() => page.getByRole('button', { name: 'Export CSV' }).click());
+  assert.equal(await page.getByRole('button', { name: 'Export rules' }).count(), 0, 'a table has no rules card');
+  assert.equal(csv.name, 'transfer-fee-table.table.csv');
+  assert.equal(csv.text, feeCSV);
+  const edited = join(dir, 'fee.csv');
+  writeFileSync(edited, feeCSV.replace(',1.5,', ',2.25,') + 'platinum,,,"input.tier == ""gold""",input.amount > 5000.0,0,,Large gold transfers,\n');
+  await page.getByLabel('CSV file to import').setInputFiles(edited);
+  await page.getByText(/fee\.csv has 4 rows/).waitFor();
+  await page.getByRole('button', { name: 'Replace the rows' }).click();
+  await page.getByText(/4 rows replace the rows of the table/).waitFor();
+  await page.getByText(/unsaved changes/).waitFor();
+  await page.getByRole('button', { name: 'Save draft' }).click();
+  await page.getByText('Draft saved.').waitFor();
+  draft = await call('GET', '/v1/policies/transfer-fee-table/draft');
+  assert.deepEqual(draft.document.body.rows.map(r => r.id), ['gold-any', 'standard-small', 'standard-large', 'platinum']);
+  assert.equal(draft.document.body.rows[1].then.outcome, 2.25);
+  assert.deepEqual(draft.document.body.columns, feeTable.body.columns);
+  assert.equal(draft.document.body.hitPolicy, 'unique');
+  // A file with a mistake is refused with its line, and changes nothing.
+  const badCSV = join(dir, 'bad.csv');
+  writeFileSync(badCSV, 'id,when:tier,outcome,outcomeExpr\nx,true,1,input.amount\n');
+  await page.getByLabel('CSV file to import').setInputFiles(badCSV);
+  await page.getByText(/bad\.csv: Line 2: the row has both outcome and outcomeExpr/).waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Replace the rows' }).isDisabled(), true);
+
   assert.deepEqual(problems, [], 'the page logged errors');
-  console.log('Transfer e2e passed: a policy and its rules were exported as files, rules were added and replaced in the editor with clashing ids renamed, and an export file was checked, then imported as drafts, with a conflict, a skip and a pasted document');
+  console.log('Transfer e2e passed: a policy and its rules were exported as files, rules were added and replaced in the editor with clashing ids renamed, and an export file was checked, then imported as drafts, with a conflict, a skip and a pasted document; a decision table went to CSV and back');
 } catch (e) {
   failed = true;
   console.error(e);

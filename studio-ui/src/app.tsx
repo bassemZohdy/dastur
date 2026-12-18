@@ -9,7 +9,7 @@ import { PolicyForm } from './form';
 import { Models, ModelWarnings } from './models';
 import { OutcomeTypes } from './outcometypes';
 import { Overview } from './overview';
-import { ExportButton, ImportPolicies, RulesTransfer } from './transfer';
+import { ExportButton, ImportPolicies, RulesTransfer, TableTransfer } from './transfer';
 
 // ---- routing: /, /new, /policies/:id ---------------------------------
 
@@ -885,6 +885,7 @@ function Editor(props: { id: string; go: (to: string) => void; changed: () => vo
               <section class="card"><h3>To fix</h3><IssueList issues={issues.filter(i => !/^\/(inputSchema|outcomeType|body|default|onIndeterminate)(\/|$)/.test(i.path))} /></section>
             )}
             <RulesTransfer id={id} doc={doc} apply={replaceDoc} />
+            <TableTransfer id={id} doc={doc} apply={replaceDoc} />
             <PolicyForm doc={doc} update={update} issues={issues} />
           </>
         )}
