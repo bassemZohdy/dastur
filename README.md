@@ -4,7 +4,7 @@
 
 A generic, configurable policy platform. Authors build policies in a web control panel, the platform compiles them into immutable bundles, and a low-latency decision runtime applies them. The same model serves guardrails, authorization, business rules, routing and any other "input in, decision out" need.
 
-**Status: Phases 1 to 5 are built.** The [CI run on `main`](https://github.com/bassemZohdy/dastur/actions/runs/49247882338) passed all nine jobs, including the operator as a pod in a kind cluster and the Studio browser tests.
+**Status: Phases 1 to 5 are built.** [CI on `main`](https://github.com/bassemZohdy/dastur/actions/workflows/ci.yml?query=branch%3Amain) runs eleven jobs, including the operator as a pod in a kind cluster, the admission webhook, OPA and DMN engines, an OpenTelemetry Collector, the quickstart and the Studio browser tests. The project is under development and has no release yet ([dastur.dev](https://dastur.dev)).
 
 - **Phase 1, the MVP:** Studio, its web UI and Verdict run, and one command starts them with three demo policies ([quickstart](deploy/README.md)). The first benchmark baseline is in [bench/BASELINE.md](bench/BASELINE.md).
 - **Phase 2, the production core:** offline start, batch decide, more combinators, decision tables, saved test cases, version diff and rollback, the audit log, log redaction, signed bundles, JWT and mTLS for the decision interfaces, OIDC sign-in with roles, environments with promotion, custom profiles, bundle notification over SSE, the fleet view, Unix socket listeners, static analysis warnings, the visual condition builder and decision table editor, a [security review](docs/security-review.md) with its fixes, and the [`dastur` command line](cli/README.md).
@@ -473,7 +473,7 @@ Phase 1 is valid when all of these hold:
 
 ## 8. Open decisions
 
-D1 to D7, D9 to D13, D15 to D32 and D34 are settled and their records in [docs/adr](docs/adr/README.md) are accepted. D14, D33, D35, D36 and D37 were decided by the owner on 2026-12-13 and stay proposed until the backlog task that builds the change lands. D8 only matters later, so it is revisited when its phase starts.
+D1 to D7, D9 to D37 and D41 are settled and their records in [docs/adr](docs/adr/README.md) are accepted. D38 to D40 and D42 to D44 are proposed: the code for most of them is built, and their records wait for the owner to accept or change them. D8 only matters later, so it is revisited when its phase starts.
 
 | # | Decision | Notes |
 |---|---|---|
@@ -512,7 +512,7 @@ D1 to D7, D9 to D13, D15 to D32 and D34 are settled and their records in [docs/a
 | D33 | Client SDKs | Accepted 2026-12-13: hand-written thin HTTP clients without dependencies, in which a failure is always an error and never a decision, all tested by one harness against a running Verdict ([ADR-037](docs/adr/037-client-sdks.md)). |
 | D34 | GitOps | Accepted 2026-12-13: Git is brought into Studio by a command that the pipeline runs and that uses the same API and gates as a person; Studio does not read Git, and nothing is retired because a file is gone ([ADR-038](docs/adr/038-gitops-sync.md)). |
 | D35 | Kubernetes operator | Accepted 2026-12-13: a `Policy` custom resource whose operator is a client of Studio's API and of nothing else; it holds no state and is not in the decision path, and it calls the Kubernetes API directly instead of through client-go ([ADR-039](docs/adr/039-kubernetes-operator.md)). |
-| D36 | Feedback analytics | Decided by the owner 2026-12-13, proposed until TASK-019 lands: a report computed from the stored decisions, exact because the evaluator names the rules that decided beside the output and outside the output contract; an override is a note on a stored decision; nothing changes a policy by itself ([ADR-040](docs/adr/040-feedback-analytics.md)). |
+| D36 | Feedback analytics | Accepted (decided by the owner 2026-12-13, the decision id built by TASK-019): a report computed from the stored decisions, exact because the evaluator names the rules that decided beside the output and outside the output contract; an override is a note on a stored decision; nothing changes a policy by itself ([ADR-040](docs/adr/040-feedback-analytics.md)). |
 | D37 | Choices made without a record | Accepted 2026-12-13 and built (TASK-027 to TASK-029): the combinator and decision-table semantics, redaction in the policy and the Phase 0 specification choices are kept; saved test cases belong to a version; a non-loopback operations interface needs the acknowledgment; `onChildIndeterminate` gains a stated outcome, amending ADR-011 ([ADR-041](docs/adr/041-choices-made-without-a-record.md)). |
 | D38 | Kubernetes admission adapter | Proposed (2026-12-15), the owner decided the authentication, shadow and INDETERMINATE points on 2026-12-15; see [ADR-042](docs/adr/042-kubernetes-admission-adapter.md): which answer INDETERMINATE gets, shadow-only policies, and how the API server calls without a token. |
 | D39 | OPA-compatible decision endpoint | Proposed (2026-12-15), the owner decided the result shape and the failure default on 2026-12-15; see [ADR-043](docs/adr/043-opa-compatible-endpoint.md): the path table, non-boolean outcomes, and ESCALATE. |
@@ -560,9 +560,16 @@ Where each decision is recorded:
 | D35 | ADR-039 |
 | D36 | ADR-040 |
 | D37 | ADR-041 |
+| D38 | ADR-042 |
+| D39 | ADR-043 |
+| D40 | ADR-044 |
+| D41 | ADR-045 |
+| D42 | ADR-046 |
+| D43 | ADR-047 |
+| D44 | ADR-048 |
 
 ADR-001 to ADR-005 record decisions already taken in this document (process, plane separation, policy contract, determinism, bundles). ADR-006 (configurable default posture, section 2), ADR-007 (externalized configuration, section 5.7), ADR-015 (pluggable engines and ports, section 5.6) and ADR-016 (interfaces and interface feature flags, section 5.8) record requirements stated in sections 2, 5.7, 5.6 and 5.8 and were accepted 2026-12-09 (ADR-006 and ADR-007 under TASK-001.3, ADR-015 under TASK-001.9, ADR-016 under TASK-001.10).
-ADR-017 to ADR-040 were written between 2026-12-09 and 2026-12-11; the owner settled them on 2026-12-13. Each record ends with the owner's decisions on its open points. ADR-018, ADR-037, ADR-039 and ADR-040 stay proposed until the code that follows the decision is built.
+ADR-017 to ADR-040 were written between 2026-12-09 and 2026-12-11; the owner settled them on 2026-12-13. Each record ends with the owner's decisions on its open points. ADR-018, ADR-037, ADR-039 and ADR-040 were accepted when the code that follows each decision was built. ADR-042 to ADR-044 and ADR-046 to ADR-048 are proposed.
 
 ---
 

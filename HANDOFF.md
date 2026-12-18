@@ -2,9 +2,11 @@
 
 Current state for the next session, nothing else. The tasks are in `TODO.md`, what shipped is in `CHANGELOG.md`, how things work is in `docs/`. Delete this file when the open items below are closed.
 
-## Where things stand (2026-12-16)
+## Where things stand (2026-12-18)
 
-- `main` is the only branch and is pushed; the full Go suite, the race detector and all seven browser tests passed on it before the push. Project name Dastur (ADR-045), repo `bassemZohdy/dastur`, local folder still `policy-manager`.
+- `main` is pushed and CI is green on it; the merged branch `claude/website` can be deleted. Project name Dastur (ADR-045), repo `bassemZohdy/dastur`, local folder still `policy-manager`.
+- The website is live at `https://dastur.dev` (Cloudflare Pages, deployed by `.github/workflows/website.yml`; setup in `website/README.md`). It renders the markdown of this repository, so a docs change redeploys it. Its "Project status" section is hand-written in `website/src/landing.html`: update it when a lane closes.
+- FEAT-025 is done (fleet records per environment and instance); its migration ran on a local PostgreSQL 16.
 - Model management is done through stages 0 to 4 (FEAT-021, FEAT-022): declarations in Studio and the bundle, bindings on the node with reload, `onUnavailable`, the Jev adapter (run once against the real API), health in the poll, publish-time check, check now, the Models page, the builder picker. Guide: `docs/models.md`. ADR-046 to 048 are Proposed.
 - Left in that lane: FEAT-023 (`openai` and `kserve` adapters), the Jev `box` question type, recorded samples for Studio test runs of data-only models.
 

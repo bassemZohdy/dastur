@@ -1,10 +1,10 @@
 # Architecture decision records
 
-Decisions that shape Policy Manager, one file per decision. Requirements are in the [README](../../README.md) and tasks are in [TODO.md](../../TODO.md).
+Decisions that shape Dastur (called Policy Manager until ADR-045), one file per decision. Requirements are in the [README](../../README.md) and tasks are in [TODO.md](../../TODO.md).
 
 ## Format
 
-Every record has a status, a date, the related decision IDs from the README (D1 to D10) and four sections: Context, Decision, Consequences, Alternatives considered. Records that are still open end with a short list of what the owner has to confirm.
+Every record has a status, a date, the related decision IDs from the README (D1 to D44) and four sections: Context, Decision, Consequences, Alternatives considered. Records that are still open end with a short list of what the owner has to confirm.
 
 Files are named `NNN-short-title.md`. Numbers are never reused.
 
@@ -67,7 +67,7 @@ Accepting a record means changing its status and date in the same commit that ca
 | [042](042-kubernetes-admission-adapter.md) | A Kubernetes admission webhook as an adapter: one policy per resource with a default, advice as warnings, and failure left to the webhook's failurePolicy | Proposed | D38 | FEAT-011 |
 | [043](043-opa-compatible-endpoint.md) | An OPA-compatible data endpoint on Verdict, as an adapter for the read path of the Data API | Proposed | D39 | FEAT-012 |
 | [044](044-policy-importers.md) | Policy importers from Rego, Cedar, XACML and DMN decision tables | Proposed | D40 | FEAT-013 |
-| [045](045-project-name.md) | The project name: keep Policy Manager or rename, candidates and availability | Proposed | D41 | FEAT-019 |
+| [045](045-project-name.md) | The project name: keep Policy Manager or rename, candidates and availability | Accepted | D41 | FEAT-019 |
 | [046](046-models-as-declared-evaluators.md) | Models are declared evaluators: the declaration travels in the signed bundle, the binding stays on the node | Proposed | D42 | FEAT-021 |
 | [047](047-model-unavailability-and-external-models.md) | A model that cannot answer is handled by a stated `onUnavailable` on the leaf, fail closed by default; an external model needs a recorded approval | Proposed | D43 | FEAT-021 |
 | [048](048-model-health-reporting.md) | Nodes report model health through the existing poll, Studio shows it and warns at publish | Proposed | D44 | FEAT-021 |
