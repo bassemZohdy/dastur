@@ -210,3 +210,57 @@ importing is told which. The rules are then validated like any change.
   `dastur rules import [--replace] POLICY FILE` work on the draft: they save a
   new revision of it, starting a draft from the latest version when there
   is none. Errors in the saved draft are listed; nothing is published.
+
+## Decision tables as CSV
+
+The rows of a decision table can be written as CSV, changed in a spreadsheet,
+and read back. This is for a policy whose body is a table.
+
+```
+dastur table export [-o FILE] POLICY
+dastur table import POLICY FILE
+```
+
+```csv
+id,description,priority,when:tier,when:amount,outcome,outcomeExpr,reason,obligations
+gold-any,,,"input.tier == ""gold""",,0,,Gold customers pay no fee,
+standard-large,,,"input.tier == ""standard""",input.amount >= 1000.0,,input.amount * 0.002,0.2 percent from 1000,
+```
+
+One line is one row of the table.
+
+| Column | What it holds |
+|---|---|
+| `id` | The id of the row. Required. |
+| `description`, `reason` | Text. Empty leaves it out. |
+| `priority` | A whole number, for a table with the hit policy `priority`. |
+| `when:<column id>` | The expression of the row for that column of the table. Empty matches anything. |
+| `outcome` | A JSON value (`0`, `true`, `{"fee": 2}`), or plain text for a string: `ALLOW`. A string that would read as another JSON value is written as JSON: `"12"`, `"true"`, and `""` for the empty string. |
+| `outcomeExpr` | An expression that gives the outcome. A row has `outcome` or `outcomeExpr`, not both. |
+| `obligations` | A JSON array. |
+
+- **What is not in the file:** the hit policy, the description of the table and
+  the labels of its columns. They stay with the policy.
+- **Import replaces the rows.** The rows of the file take the place of the
+  rows of the table. The columns of the table become the `when:` columns of
+  the header, in that order; a column the table already has keeps its
+  label, a new one has none, and one the header leaves out is removed.
+  Columns may be in any order, and all but `id`, one `when:` column and an
+  outcome may be left out. An unknown column name is an error, with the
+  line of the first mistake, and then nothing is changed.
+- **It works on the draft**, like the import of rules: it saves a new
+  revision, starting a draft from the latest version when there is none.
+  The expressions and outcomes are checked by the validation of the draft;
+  its errors are listed, and nothing is published.
+- **Formulas.** A spreadsheet runs a cell that starts with `=`, `+`, `-` or
+  `@` as a formula. The export writes an apostrophe before such a cell, and
+  before a cell that starts with an apostrophe; the import removes one
+  leading apostrophe from every cell. So `-1` is exported as `'-1`, and both
+  forms import as the number. To import text that starts with an apostrophe,
+  write two.
+- The file is UTF-8, with or without a byte order mark, and at most 10,000
+  rows. Quote a cell that has a comma, a quote or a line break, as a
+  spreadsheet does.
+
+The Studio UI does not read or write CSV yet (FEAT-013.4); use the command
+line.

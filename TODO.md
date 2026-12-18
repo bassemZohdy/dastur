@@ -19,10 +19,9 @@
 - [ ] **FEAT-013** · P2 · mid · Export completeness
   - Done when: `go test ./studio-api/... ./cli/... ./core/...` passes and docs/import-export.md lists each exported kind
   - Links: Ref: docs/import-export.md · Lane: portability
-  - [ ] **FEAT-013.2** · mid · Decision tables to and from CSV
-    - Done when: `go test ./core/... ./studio-api/... ./cli/...` passes with a table round-tripped through CSV
-    - Links: Ref: tier=mid; files=core/tablecsv.go,studio-api/importexport.go,cli/importexport.go
-    - State: next: decompose
+  - [ ] **FEAT-013.4** · low · Decision table CSV in the Studio UI
+    - Done when: `cd studio-ui && npm run check` passes and the Edit tab of a table policy exports and imports the CSV of docs/import-export.md
+    - Links: Ref: tier=mid; files=studio-ui/src/transfer.tsx,core/tablecsv.go,docs/import-export.md
 - [ ] **FEAT-014** · P1 · mid · First release 0.1.0
   - Done when: `bash .todo/check.sh` passes and the release notes are in CHANGELOG.md
   - Links: Depends: FEAT-009, FEAT-019 · Lane: release

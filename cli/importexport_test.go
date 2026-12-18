@@ -244,3 +244,94 @@ func TestImportProfilesAndWarnings(t *testing.T) {
 		t.Errorf("export of a missing policy: %d %s", code, out)
 	}
 }
+
+// FEAT-013.2: the rows of a decision table go to CSV and come back.
+func TestTableExportAndImport(t *testing.T) {
+	env := newStudio(t)
+	dir := t.TempDir()
+	table := write(t, dir, "fee.yaml", example(t, "valid/business-rule-fee-table.yaml"))
+	if code, out, errOut := run(t, env, "publish", table); code != cli.ExitOK {
+		t.Fatalf("publish: %d %s %s", code, out, errOut)
+	}
+	file := filepath.Join(dir, "fee.csv")
+	if code, out, errOut := run(t, env, "table", "export", "-o", file, "transfer-fee-table"); code != cli.ExitOK || !strings.Contains(out, "Exported 3 rows") {
+		t.Fatalf("table export: %d %s %s", code, out, errOut)
+	}
+	first, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "id,description,priority,when:tier,when:amount,outcome,outcomeExpr,reason,obligations\n" +
+		"gold-any,,,\"input.tier == \"\"gold\"\"\",,0,,Gold customers pay no fee,\n"
+	if !strings.HasPrefix(string(first), want) {
+		t.Fatalf("the file:\n%s", first)
+	}
+	// Without -o the same text goes to standard output.
+	if code, out, _ := run(t, env, "table", "export", "transfer-fee-table"); code != cli.ExitOK || out != string(first) {
+		t.Errorf("to standard output: %d\n%s", code, out)
+	}
+
+	// Importing the file as it is starts a draft with the same rows.
+	if code, out, errOut := run(t, env, "table", "import", "transfer-fee-table", file); code != cli.ExitOK || !strings.Contains(out, "3 rows replaced in the draft of transfer-fee-table (revision 1)") || strings.Contains(out, "draft error") {
+		t.Fatalf("table import: %d %s %s", code, out, errOut)
+	}
+	if code, out, _ := run(t, env, "table", "export", "transfer-fee-table"); code != cli.ExitOK || out != string(first) {
+		t.Errorf("the table changed on its way through CSV:\n%s", out)
+	}
+	// A row changed in the file is a row changed in the draft, and the draft publishes.
+	edited := write(t, dir, "edited.csv", strings.Replace(string(first), ",1.5,", ",2.25,", 1)+"platinum,,,\"input.tier == \"\"platinum\"\"\",,0,,No such tier yet,\n")
+	if code, out, _ := run(t, env, "table", "import", "transfer-fee-table", edited); code != cli.ExitOK || !strings.Contains(out, "4 rows replaced") || !strings.Contains(out, "(revision 2)") {
+		t.Errorf("edited: %d %s", code, out)
+	}
+	exported := filepath.Join(dir, "all.json")
+	run(t, env, "export", "-o", exported, "transfer-fee-table")
+	raw, _ := os.ReadFile(exported)
+	if !strings.Contains(string(raw), `"outcome": 2.25`) || !strings.Contains(string(raw), `"label": "Customer tier"`) || !strings.Contains(string(raw), `"hitPolicy": "unique"`) {
+		t.Errorf("the draft after the import: %s", raw)
+	}
+
+	// A row that does not validate is saved into the draft and reported.
+	broken := write(t, dir, "broken.csv", "id,when:tier,outcome\noops,input.nothing >,1\n")
+	if code, out, _ := run(t, env, "table", "import", "transfer-fee-table", broken); code != cli.ExitOK || !strings.Contains(out, "draft error:") {
+		t.Errorf("an invalid row: %d %s", code, out)
+	}
+	// Mistakes: a file that is not a table, a policy that is not one, no policy.
+	if code, _, errOut := run(t, env, "table", "import", "transfer-fee-table", write(t, dir, "bad.csv", "id,outcome\nx,1\n")); code != cli.ExitError || !strings.Contains(errOut, "bad.csv") || !strings.Contains(errOut, "when:") {
+		t.Errorf("a file without columns: %d %s", code, errOut)
+	}
+	rule := write(t, dir, "window.yaml", example(t, "valid/single-rule-no-default.yaml"))
+	if code, out, errOut := run(t, env, "publish", rule); code != cli.ExitOK {
+		t.Fatalf("publish: %d %s %s", code, out, errOut)
+	}
+	id := readPolicyID(t, rule)
+	if code, _, errOut := run(t, env, "table", "export", id); code != cli.ExitError || !strings.Contains(errOut, "not a decision table") {
+		t.Errorf("a policy that is not a table: %d %s", code, errOut)
+	}
+	if code, _, errOut := run(t, env, "table", "import", id, file); code != cli.ExitError || !strings.Contains(errOut, "not a decision table") {
+		t.Errorf("CSV into a policy that is not a table: %d %s", code, errOut)
+	}
+	if code, _, errOut := run(t, env, "table", "export", "nothing"); code != cli.ExitError || !strings.Contains(errOut, "NOT_FOUND") {
+		t.Errorf("missing policy: %d %s", code, errOut)
+	}
+	if code, _, _ := run(t, env, "table"); code != cli.ExitError {
+		t.Errorf("no subcommand: %d", code)
+	}
+	if code, _, _ := run(t, env, "table", "frobnicate"); code != cli.ExitError {
+		t.Errorf("unknown subcommand: %d", code)
+	}
+}
+
+func readPolicyID(t *testing.T, file string) string {
+	t.Helper()
+	raw, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, line := range strings.Split(string(raw), "\n") {
+		if id, ok := strings.CutPrefix(line, "id: "); ok {
+			return strings.TrimSpace(id)
+		}
+	}
+	t.Fatalf("%s has no id", file)
+	return ""
+}

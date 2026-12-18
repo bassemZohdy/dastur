@@ -51,6 +51,8 @@ Usage:
   dastur import   [--on-existing fail|skip|replace] [--dry-run] [--json] [--studio URL] FILE
   dastur rules export [-o FILE] [--studio URL] POLICY
   dastur rules import [--replace] [--studio URL] POLICY FILE
+  dastur table export [-o FILE] [--studio URL] POLICY
+  dastur table import [--studio URL] POLICY FILE
   dastur models   list [--json] | get NAME | put FILE [--studio URL]
   dastur keygen   --out FILE
   dastur version
@@ -118,7 +120,7 @@ func Run(args []string, stdout, stderr io.Writer, env func(string) string) int {
 	}
 	a := &app{out: stdout, err: stderr, env: env, http: &http.Client{Timeout: 30 * time.Second}}
 	commands := map[string]func([]string) error{
-		"validate": a.validate, "test": a.test, "diff": a.diff, "publish": a.publish, "sync": a.sync, "promote": a.promote, "export": a.export, "import": a.importCmd, "rules": a.rules, "models": a.models, "keygen": a.keygen,
+		"validate": a.validate, "test": a.test, "diff": a.diff, "publish": a.publish, "sync": a.sync, "promote": a.promote, "export": a.export, "import": a.importCmd, "rules": a.rules, "table": a.table, "models": a.models, "keygen": a.keygen,
 		"version": func([]string) error { fmt.Fprintln(stdout, "dastur", Version); return nil },
 	}
 	cmd, ok := commands[args[0]]

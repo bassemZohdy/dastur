@@ -213,6 +213,18 @@ func (c *Client) ImportRules(id string, rf *RulesFile, replace bool) (*RulesImpo
 	if err != nil {
 		return nil, err
 	}
+	revision, errs, err := c.saveDraft(id, doc, draft.Revision)
+	if err != nil {
+		return nil, err
+	}
+	out := &RulesImported{Revision: revision, Renamed: renamed, Errors: errs}
+	return out, nil
+}
+
+// saveDraft saves doc as the next revision of the policy's draft. It returns
+// the new revision and the validation errors of the saved draft, as "path
+// code: message".
+func (c *Client) saveDraft(id string, doc map[string]any, revision int) (int, []string, error) {
 	var saved struct {
 		Revision   int `json:"revision"`
 		Validation struct {
@@ -224,18 +236,18 @@ func (c *Client) ImportRules(id string, rf *RulesFile, replace bool) (*RulesImpo
 			} `json:"issues"`
 		} `json:"validation"`
 	}
-	if _, err := c.Call(http.MethodPut, policyPath(id)+"/draft", map[string]any{"document": doc, "revision": draft.Revision}, &saved); err != nil {
-		return nil, err
+	if _, err := c.Call(http.MethodPut, policyPath(id)+"/draft", map[string]any{"document": doc, "revision": revision}, &saved); err != nil {
+		return 0, nil, err
 	}
-	out := &RulesImported{Revision: saved.Revision, Renamed: renamed}
+	var errs []string
 	for _, i := range saved.Validation.Issues {
 		if i.Severity == "error" {
 			text := i.Code + ": " + i.Message
 			if i.Path != "" {
 				text = i.Path + " " + text
 			}
-			out.Errors = append(out.Errors, text)
+			errs = append(errs, text)
 		}
 	}
-	return out, nil
+	return saved.Revision, errs, nil
 }

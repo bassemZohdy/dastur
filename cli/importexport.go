@@ -221,3 +221,77 @@ func (a *app) rulesImport(args []string) error {
 	}
 	return nil
 }
+
+// table exports and imports the rows of a policy's decision table as CSV.
+func (a *app) table(args []string) error {
+	if len(args) == 0 {
+		return usageError{"table export POLICY [-o FILE] | table import POLICY FILE"}
+	}
+	switch args[0] {
+	case "export":
+		return a.tableExport(args[1:])
+	case "import":
+		return a.tableImport(args[1:])
+	}
+	return usageError{fmt.Sprintf("unknown subcommand %q: export or import", args[0])}
+}
+
+func (a *app) tableExport(args []string) error {
+	fs := a.flags("table export")
+	out := fs.String("o", "", "write the CSV to `FILE` instead of standard output")
+	studioURL := fs.String("studio", "", "the Studio URL")
+	if err := fs.Parse(args); err != nil {
+		return usageError{err.Error()}
+	}
+	if fs.NArg() != 1 {
+		return usageError{"name the policy: dastur table export POLICY"}
+	}
+	studio := a.studio(*studioURL)
+	if err := ready(studio); err != nil {
+		return err
+	}
+	raw, rows, err := studio.ExportTable(fs.Arg(0))
+	if err != nil {
+		return err
+	}
+	if *out == "" {
+		_, err = a.out.Write(raw)
+		return err
+	}
+	if err := os.WriteFile(*out, raw, 0o644); err != nil {
+		return err
+	}
+	fmt.Fprintf(a.out, "Exported %d rows of %s to %s\n", rows, fs.Arg(0), *out)
+	return nil
+}
+
+func (a *app) tableImport(args []string) error {
+	fs := a.flags("table import")
+	studioURL := fs.String("studio", "", "the Studio URL")
+	if err := fs.Parse(args); err != nil {
+		return usageError{err.Error()}
+	}
+	if fs.NArg() != 2 {
+		return usageError{"name the policy and the file: dastur table import POLICY FILE"}
+	}
+	raw, err := os.ReadFile(fs.Arg(1))
+	if err != nil {
+		return err
+	}
+	studio := a.studio(*studioURL)
+	if err := ready(studio); err != nil {
+		return err
+	}
+	res, err := studio.ImportTable(fs.Arg(0), raw)
+	if err != nil {
+		return fmt.Errorf("%s: %w", fs.Arg(1), err)
+	}
+	fmt.Fprintf(a.out, "%d rows replaced in the draft of %s (revision %d)\n", res.Rows, fs.Arg(0), res.Revision)
+	for _, e := range res.Errors {
+		fmt.Fprintf(a.out, "  draft error: %s\n", e)
+	}
+	if len(res.Errors) > 0 {
+		fmt.Fprintln(a.out, "The draft is saved with these errors; Studio will not publish it until they are fixed.")
+	}
+	return nil
+}
