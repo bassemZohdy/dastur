@@ -23,7 +23,7 @@ Current state for the next session, nothing else. The tasks are in `TODO.md`, wh
 
 - Postgres: nothing here has a Postgres, so the `dastur_models` and `dastur_runtimes.models` migrations ran only in CI's Postgres job. Migrations are append-only (two were found edited or inserted in the middle; a test now pins the shipped list).
 - Jev: one call with `jev-1.14.0`. Not covered: 429, large states, images, `box`, other versions. Run the live test with `DASTUR_TEST_LIVE_JEV=1 go test ./evaluators -run TestSystemOneLive -v`; the key `TYPESAFE_API_KEY` is in the owner's `~/.zprofile`, so use a login shell (`zsh -lc`) and never print it.
-- `TestOperatorAtScale` fails now and then when other tests run at the same time (FEAT-024; it passes alone and in a quiet full run); `bash .todo/check.sh` also fails locally at `spec/validate.sh` on macOS Ruby 2.6 (passes in CI).
+- `bash .todo/check.sh` fails locally at `spec/validate.sh` on macOS Ruby 2.6 (passes in CI). FEAT-024 is done: `TestOperatorAtScale` failed because the stand-in counted list pages as lists, not because of the operator.
 
 ## Working here
 

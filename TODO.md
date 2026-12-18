@@ -46,6 +46,3 @@
 - [ ] **FEAT-023** · P2 · mid · The openai and kserve protocol adapters (stage 1b)
   - Done when: `go test ./evaluators/...` passes with stand-in servers for both
   - Links: Ref: tier=strong; files=evaluators; docs=docs/superpowers/specs/2026-12-16-model-management-design.md · Lane: models
-- [ ] **FEAT-024** · P2 · low · TestOperatorAtScale fails once in a while under the full suite (8 lists against a ceiling of 3)
-  - Done when: `go test -count=5 ./operator/` passes five times in a row
-  - Links: Ref: tier=mid; files=operator/scale_test.go · Lane: operator

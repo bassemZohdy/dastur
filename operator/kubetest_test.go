@@ -41,7 +41,7 @@ type apiServer struct {
 	patches  int                       // status patches taken
 	lists    int
 	pageSize int            // objects to a page of a list; 0 is two, to make the client follow "continue"
-	reqs     map[string]int // requests taken, by kind: list, watch, status, finalizer
+	reqs     map[string]int // requests taken, by kind: list (one for each list, whatever its pages), listPage, watch, status, finalizer
 	lastAuth string
 }
 
@@ -104,7 +104,14 @@ func newAPIServer(t *testing.T) *apiServer {
 		case r.URL.Query().Get("watch") != "":
 			a.reqs["watch"]++
 		default:
-			a.reqs["list"]++
+			// A list is read in pages: the request without a continue
+			// token starts one, the others go on with it. Counting the
+			// pages as lists made 2,000 objects listed once look like
+			// eight lists (FEAT-024).
+			if r.URL.Query().Get("continue") == "" {
+				a.reqs["list"]++
+			}
+			a.reqs["listPage"]++
 		}
 		a.mu.Unlock()
 		if r.Header.Get("Authorization") != want {
@@ -332,7 +339,9 @@ func (a *apiServer) listOrWatch(w http.ResponseWriter, r *http.Request, namespac
 	}
 	if q.Get("watch") == "" {
 		a.mu.Lock()
-		a.lists++
+		if q.Get("continue") == "" {
+			a.lists++
+		}
 		var keys []string
 		for key, object := range a.objects {
 			if raw, _ := json.Marshal(object); in(raw) {

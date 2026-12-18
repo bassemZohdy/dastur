@@ -44,7 +44,12 @@ func scaleObjects() int {
 //   - API server writes: one patch to add the finalizer, one to write the
 //     status. 2 are needed; 4 leaves room for one conflict and one retry.
 //   - API server lists: the list at the start, and again only when a watch
-//     is told that its version is too old. The test allows 3 in all.
+//     is told that its version is too old. The test allows 3 in all. A list
+//     is counted once however many pages it is read in: the operator's
+//     first list can come after the objects were created (it starts in the
+//     background, and on a busy machine it did), and 2,000 objects at 250
+//     to a page are then one list in eight requests, not eight lists
+//     (FEAT-024).
 const (
 	studioPerObject = 12
 	writesPerObject = 4
@@ -57,7 +62,8 @@ type scaleBackend struct {
 	create func(i int)                       // create object i
 	phases func(n int) (published, bad int)  // how many of n objects are Published, and how many are Refused or in Error
 	writes func() (finalizers, statuses int) // writes the operator made, as the API server counted them
-	lists  func() int
+	lists  func() int                        // lists of the API server, each counted once whatever its pages
+	pages  func() int                        // the pages those lists were read in; nil when not counted
 }
 
 func scaleName(i int) string { return fmt.Sprintf("p-%05d", i) }
@@ -110,6 +116,9 @@ func scaleRun(t *testing.T, w *world, b scaleBackend, n int) time.Duration {
 	studioReqs := w.studioReqs.Load()
 	fin, st := f1, s1
 	lists := b.lists()
+	if pages := b.pages; pages != nil {
+		t.Logf("scale: the lists were read in %d pages", pages())
+	}
 	t.Logf("scale: %d objects; created in %s, all Published after %s (%s per object)", n, created.Round(time.Millisecond), reconciled.Round(time.Millisecond), (reconciled / time.Duration(n)).Round(time.Microsecond))
 	t.Logf("scale: requests to Studio: %d (%.1f per object); writes to the API server: %d finalizer + %d status (%.1f per object); lists: %d", studioReqs, float64(studioReqs)/float64(n), fin, st, float64(fin+st)/float64(n), lists)
 	t.Logf("scale: in the quiet 3s after: %d requests to Studio, %d writes to the API server", settleStudio, settleWrites)
@@ -180,6 +189,7 @@ func scaleOnStandIn(t *testing.T, n int) time.Duration {
 		},
 		writes: func() (int, int) { r := w.api.requests(); return r["finalizer"], r["status"] },
 		lists:  func() int { return w.api.requests()["list"] },
+		pages:  func() int { return w.api.requests()["listPage"] },
 	}, n)
 }
 
@@ -430,4 +440,63 @@ func orEmptyList(raw json.RawMessage) []byte {
 		return []byte("[]")
 	}
 	return raw
+}
+
+// FEAT-024: the stand-in API server counts a list once, however many pages
+// it is read in. The scale test compares that count with a ceiling, and
+// counting pages made it fail whenever the operator's first list came after
+// the objects were created.
+func TestStandInCountsAListOncePerList(t *testing.T) {
+	w := startWith(t, newStudioStandIn(), studioToken, "DASTUR_OPERATOR_RESYNC=10m")
+	w.api.pageSize = 2
+	for i := 0; i < 5; i++ {
+		w.apply("policies", scaleName(i), window(scaleName(i), 20+i%4))
+	}
+	for i := 0; i < 5; i++ {
+		w.eventually("the object", "policies", scaleName(i), published(1))
+	}
+	before := w.api.requests()
+	// One list as a client reads it: five objects, two to a page.
+	w.api.mu.Lock()
+	token := w.api.token
+	w.api.mu.Unlock()
+	next, pages, items := "", 0, 0
+	for {
+		path := w.api.srv.URL + fmt.Sprintf(collections["Policy"], "policies") + "?limit=2"
+		if next != "" {
+			path += "&continue=" + next
+		}
+		req, _ := http.NewRequest("GET", path, nil)
+		req.Header.Set("Authorization", "Bearer "+token)
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var page struct {
+			Metadata struct {
+				Continue string `json:"continue"`
+			} `json:"metadata"`
+			Items []json.RawMessage `json:"items"`
+		}
+		err = json.NewDecoder(resp.Body).Decode(&page)
+		resp.Body.Close()
+		if err != nil || resp.StatusCode != 200 {
+			t.Fatalf("a page of the list: %d %v", resp.StatusCode, err)
+		}
+		pages++
+		items += len(page.Items)
+		if next = page.Metadata.Continue; next == "" {
+			break
+		}
+	}
+	after := w.api.requests()
+	if items != 5 || pages != 3 {
+		t.Fatalf("the list gave %d objects in %d pages, want 5 in 3", items, pages)
+	}
+	if got := after["list"] - before["list"]; got != 1 {
+		t.Errorf("one list in %d pages was counted as %d lists", pages, got)
+	}
+	if got := after["listPage"] - before["listPage"]; got != pages {
+		t.Errorf("%d pages were counted as %d", pages, got)
+	}
 }
