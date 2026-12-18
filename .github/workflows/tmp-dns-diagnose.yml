@@ -1,0 +1,36 @@
+# TEMPORARY: diagnoses dastur.dev DNS and Pages domain state. Delete after use.
+name: tmp-dns-diagnose
+on:
+  push:
+    paths: ['.github/workflows/tmp-dns-diagnose.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    env:
+      T: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      A: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Cloudflare view (token scopes permitting)
+        run: |
+          api() { curl -s -m 30 "https://api.cloudflare.com/client/v4$1" -H "Authorization: Bearer $T"; }
+          ok() { jq -c 'if .success then .result else {ERROR: .errors} end'; }
+          echo "== token check"; api /user/tokens/verify | ok
+          echo "== zone"; api "/zones?name=dastur.dev" | jq -c 'if .success then (.result[]? | {id,name,status,name_servers,original_name_servers}) else {ERROR: .errors} end'
+          ZONE=$(api "/zones?name=dastur.dev" | jq -r '.result[0].id // empty')
+          echo "zone id: ${ZONE:-none visible to this token}"
+          if [ -n "$ZONE" ]; then echo "== DNS records"; api "/zones/$ZONE/dns_records?per_page=100" | jq -c 'if .success then (.result[] | {type,name,content,proxied,ttl}) else {ERROR: .errors} end'; fi
+          echo "== Pages domains"; api "/accounts/$A/pages/projects/dastur/domains" | jq -c 'if .success then (.result[] | {name,status,validation_data,verification_data,certificate_authority}) else {ERROR: .errors} end'
+          echo "== Pages project"; api "/accounts/$A/pages/projects/dastur" | jq -c 'if .success then (.result | {name,subdomain,domains,production_branch}) else {ERROR: .errors} end'
+      - name: Public DNS as the world sees it
+        run: |
+          for t in A AAAA CNAME NS; do
+            echo "== dastur.dev $t"
+            curl -s -m 15 -H 'accept: application/dns-json' "https://cloudflare-dns.com/dns-query?name=dastur.dev&type=$t" | jq -c '{status: .Status, answers: [.Answer[]?.data]}'
+          done
+          echo "== Google resolver A"
+          curl -s -m 15 "https://dns.google/resolve?name=dastur.dev&type=A" | jq -c '{status: .Status, answers: [.Answer[]?.data]}'
+          echo "== HTTPS"
+          curl -sI -m 20 https://dastur.dev/ | head -5 || true
