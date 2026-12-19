@@ -42,7 +42,7 @@ Forces:
 
 ## Decision
 
-- `verdict.interfaces.grpc.adapters.extAuthz` serves `envoy.service.auth.v3.Authorization/Check` on the gRPC decision listener. The policy is the context extension `policy`, otherwise `interfaces.grpc.extAuthz.policy`. The input is `request`, `source`, `destination` and `context` as Envoy sends them. The answer is OK or denied, with the decision in dynamic metadata under `policy_manager` (`spec/ext-authz.md`).
+- `verdict.interfaces.grpc.adapters.extAuthz` serves `envoy.service.auth.v3.Authorization/Check` on the gRPC decision listener. The policy is the context extension `policy`, otherwise `interfaces.grpc.extAuthz.policy`. The input is `request`, `source`, `destination` and `context` as Envoy sends them. The answer is OK or denied, with the decision in dynamic metadata under `dastur` (`spec/ext-authz.md`).
 - `verdict.interfaces.http.adapters.guardrail` serves `POST /guardrail/v1/check` on the HTTP decision listener. The policy is chosen by `stage` (`interfaces.http.guardrail.policies`, `.policy`), the input is the request, and the answer is `action: allow` or `block` with the reason and the obligations (`spec/guardrail-webhook.md`). Starting with the flag on and no policy is a configuration error.
 - One rule for every adapter: yes is `FIRED` with the open decision of the outcome type or the value `true`; everything else is no, including no answer, an escalation and a policy that has only a shadow version. A check that cannot be evaluated is never yes.
 - An advisory policy answers yes through every adapter. What it would have answered is passed along: `context.advice` in AuthZEN, `advice` in the dynamic metadata of ext_authz, `advice` in the guardrail answer. This changes the AuthZEN adapter of ADR-029, where the boolean was the advice.
@@ -70,3 +70,57 @@ Forces:
 The record was accepted on 2026-12-13. Its open points were settled as follows.
 
 - Every open point is left for later: none is planned now.
+
+## Amendment 1 (draft, 2026-12-19): open point 2, the agentgateway prompt guard
+
+Status: Proposed. Written under FEAT-009.3 for the owner to review before any code.
+
+### Context
+
+The owner chose a gateway on 2026-12-19: agentgateway, run standalone. Its prompt guard can call a webhook, and the owner asked for that webhook to be a second mapping of the guardrail adapter. The contract below was read from agentgateway's source at tag v1.8.1 (`crates/agentgateway/src/llm/policy/webhook.rs`) and its configuration reference.
+
+- Before a prompt goes to the model, the gateway sends `POST /request` with `{"body":{"messages":[{"role","content"}]}}`.
+- Before an answer goes back, it sends `POST /response` with `{"body":{"choices":[{"message":{"role","content"}}]}}`.
+- The path is `/request` or `/response` at the root of the webhook's target. A CEL expression for the `:path` header can replace it.
+- The answer is `{"action": ...}`, and the action takes one of three shapes:
+  - Pass: `{}` or `{"reason"}`, and nothing else is allowed.
+  - Reject: `{"body", "status_code", "reason"?}`. The gateway returns `body` with that status.
+  - Mask: replaces the messages or choices.
+- An answer with a status other than 2xx is an error, and the webhook's `failureMode` applies. The default is `failClosed`; the other value is `failOpen`.
+- `action: audit` on the gateway side only records the webhook's answer and does not enforce it.
+
+### Decision
+
+Open point 2 is answered: the own contract (`/guardrail/v1/check`) stays, and agentgateway's hook is mapped next to it. Nothing else in this record changes.
+
+- **Switch.** No new switch. When `verdict.interfaces.http.adapters.guardrail` is on, the HTTP decision listener also serves `POST /request` and `POST /response`. These are agentgateway's default paths, so the gateway needs no `:path` expression.
+- **Policy.** `/request` is stage `input` and `/response` is stage `output`. The policy comes from the same `guardrail.policies` and `guardrail.policy` settings as the own contract.
+- **Input.** The policy's input is the hook's body plus the stage:
+  - For `/request`: `{"stage":"input","messages":[...]}`.
+  - For `/response`: `{"stage":"output","choices":[...]}`.
+  - Both also get `text`, the message contents joined with a newline, so a rule or a classifier leaf can read one string. A content that is not a plain string (a list of parts) contributes its `text` parts.
+  - A policy written for the own contract's input `output` stage must read `choices` or `text`.
+- **Answer.**
+  - The decision is mapped with the adapter's existing behavior (`adapters.guardrail` in the policy, `interfaces.http.guardrail.behavior` on the platform, default YesNo).
+  - Yes is a pass: `{"action":{}}`.
+  - No is a reject: `{"action":{"body":<reason>,"status_code":403,"reason":<reason>}}`. Here `<reason>` is the policy's reason. If the policy gave none, it is `blocked by policy <id>`.
+  - A behavior that answers with an error gives an error, as below.
+- **Advisory policies.** An advisory policy always passes, as the rest of this record decides. The pass shape allows only `reason`, so the advice is not passed on: it is in the decision record only.
+- **Masking.** None. Obligations are not passed on.
+- **Errors.** A request that cannot be answered gets a non-2xx answer in the platform's error model. This covers a body that is not the hook's shape, no policy for the stage, no bundle, and an evaluation error. The gateway's `failureMode` then decides, and `spec/guardrail-webhook.md` will recommend `failClosed`.
+- **Records and metrics.** These carry the interface name `guardrail`, with the route in the record, so one adapter keeps one name.
+- **Authentication.** The listener's own authentication applies. With an API key, the gateway sets `Authorization` through a `headers` expression on the webhook. With mTLS, it uses `backendTLS`.
+- **Contract.** `spec/guardrail-webhook.md` gains a section for this mapping, and the agentgateway configuration used in CI goes under `deploy/agentgateway/`.
+
+### Consequences
+
+- An agentgateway route can be guarded by a Dastur policy without code between them.
+- The listener answers two more paths when the guardrail adapter is on. They are short and generic, but they exist only behind the switch.
+- An advisory policy's advice does not reach agentgateway. A block from an advisory policy is passed as a pass, without the reason.
+- Masking and the gateway's streamed answers are not covered. Whether agentgateway calls the webhook on a streamed answer is not verified, so a streamed answer may not be checked.
+- CI gains a job that runs agentgateway in front of a stub OpenAI-compatible upstream, with Studio and Verdict, and checks four things:
+  - a prompt that passes;
+  - a prompt rejected with 403 and the reason;
+  - an answer rejected on the way back;
+  - that the prompt is blocked when Verdict is down (`failClosed`).
+- The image is `cr.agentgateway.dev/agentgateway`, pinned by version and digest. That registry is not reachable from the development container, only from GitHub's runners. To test locally first, `cr.agentgateway.dev` must be allowed for this environment.
