@@ -1,0 +1,18 @@
+{
+  "id": "answer-guard",
+  "description": "What the model may answer through agentgateway (the prompt guard test)",
+  "scope": { "kind": "guardrail" },
+  "inputSchema": { "type": "object", "required": ["stage", "text"] },
+  "language": "cel@1",
+  "outcomeType": { "kind": "enum", "values": ["ALLOW", "DENY"], "closed": "DENY", "open": "ALLOW" },
+  "body": {
+    "kind": "ruleSet",
+    "combinator": "first-match",
+    "rules": [
+      { "id": "no-passwords", "when": "input.text.contains(\"password\")", "then": { "outcome": "DENY", "reason": "The answer contains a password" } }
+    ]
+  },
+  "default": { "outcome": "ALLOW" },
+  "onIndeterminate": "fail-closed",
+  "mode": "enforce"
+}

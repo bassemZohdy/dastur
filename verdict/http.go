@@ -158,7 +158,7 @@ func (r *Runtime) decideHandler(auth *authenticator) http.Handler {
 				return
 			}
 			adapter = true
-		case guardrailCheck:
+		case guardrailCheck, guardrailAGRequest, guardrailAGResponse:
 			if gr == nil {
 				fail(w, codeNotFound, "no such route")
 				return
@@ -237,6 +237,10 @@ func (r *Runtime) decideHandler(auth *authenticator) http.Handler {
 					v, perr := gr.serve(r, caller, body)
 					return result{v, perr}
 				}
+				if req.URL.Path == guardrailAGRequest || req.URL.Path == guardrailAGResponse {
+					v, perr := gr.serveAgentgateway(r, caller, req.URL.Path, body)
+					return result{v, perr}
+				}
 				v, perr := az.serve(r, caller, body, req.URL.Path == authzenEvaluations, maxItems)
 				return result{v, perr}
 			})
@@ -311,7 +315,7 @@ func annotateDecision(ctx context.Context, out core.Output) {
 // make the names of spans unbounded.
 func spanName(req *http.Request) string {
 	switch req.URL.Path {
-	case "/v1/decide", "/v1/decide/batch", guardrailCheck, admissionReview, authzenEvaluation, authzenEvaluations:
+	case "/v1/decide", "/v1/decide/batch", guardrailCheck, guardrailAGRequest, guardrailAGResponse, admissionReview, authzenEvaluation, authzenEvaluations:
 		return req.Method + " " + req.URL.Path
 	}
 	if strings.HasPrefix(req.URL.Path, opaData+"/") {

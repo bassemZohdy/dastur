@@ -259,6 +259,100 @@ func TestGuardrailWebhook(t *testing.T) {
 	}
 }
 
+// ADR-034 amendment 1: agentgateway's prompt guard webhook. Its request
+// hook is stage input, its response hook stage output; yes is an empty
+// action, no a reject with 403, and what cannot be answered an error.
+func TestGuardrailAgentgateway(t *testing.T) {
+	const key = "gateway-key-0123456789abcdef"
+	rt, src, sink := start(t, "DASTUR_VERDICT_INTERFACES_HTTP_ADAPTERS_GUARDRAIL=true",
+		"DASTUR_VERDICT_INTERFACES_HTTP_GUARDRAIL_POLICIES=input=content-guardrail, output=output-guardrail",
+		"DASTUR_VERDICT_INTERFACES_HTTP_AUTH_MODE=apiKey", "DASTUR_VERDICT_INTERFACES_HTTP_AUTH_API_KEY="+key)
+	src.Set(buildBundle(t,
+		adapterPolicy(t, "content-guardrail", "enforce", guardRules),
+		adapterPolicy(t, "output-guardrail", "enforce", `    - {id: quiet, when: 'input.text.contains("password")', then: {outcome: DENY}}
+    - {id: rest, when: 'true', then: {outcome: ALLOW}}`),
+		adapterPolicy(t, "advisory-guardrail", "advisory", guardRules)))
+	rt.SyncOnce(context.Background())
+	base := "http://" + rt.Addr(InterfaceHTTP)
+	ask := func(path string, body any) (int, map[string]any) {
+		t.Helper()
+		s, m, _ := httpDo(t, "POST", base+path, key, body)
+		return s, m
+	}
+	prompt := func(contents ...any) map[string]any {
+		var msgs []any
+		for _, c := range contents {
+			msgs = append(msgs, map[string]any{"role": "user", "content": c})
+		}
+		return map[string]any{"body": map[string]any{"messages": msgs}}
+	}
+	answer := func(text string) map[string]any {
+		return map[string]any{"body": map[string]any{"choices": []any{map[string]any{"message": map[string]any{"role": "assistant", "content": text}}}}}
+	}
+
+	if s, m := ask(guardrailAGRequest, prompt("what is the weather")); s != 200 || len(m) != 1 || len(m["action"].(map[string]any)) != 0 {
+		t.Fatalf("pass: %d %v", s, m)
+	}
+	// The text of every message is read, including a list of parts.
+	parts := []any{map[string]any{"type": "text", "text": "here is my key"}, map[string]any{"type": "text", "text": "-----BEGIN PRIVATE KEY-----"}}
+	s, m := ask(guardrailAGRequest, prompt("hello", parts))
+	act, _ := m["action"].(map[string]any)
+	if s != 200 || act["body"] != "Blocked by policy" || act["status_code"] != float64(403) || act["reason"] != "The text contains a private key" || len(act) != 3 {
+		t.Errorf("reject with the policy's reason in reason only: %d %v", s, m)
+	}
+	// The response hook is stage output; a reject without a reason names the policy.
+	if s, m := ask(guardrailAGResponse, answer("the weather is fine")); s != 200 || len(m["action"].(map[string]any)) != 0 {
+		t.Errorf("answer passes: %d %v", s, m)
+	}
+	s, m = ask(guardrailAGResponse, answer("the password is hunter2"))
+	act, _ = m["action"].(map[string]any)
+	if s != 200 || act["body"] != "Blocked by policy" || act["reason"] != "blocked by policy output-guardrail" {
+		t.Errorf("answer rejected: %d %v", s, m)
+	}
+	// What cannot be answered is an error, so the gateway's failureMode applies.
+	for name, tc := range map[string]struct {
+		path string
+		body any
+		code string
+	}{
+		"no messages":          {guardrailAGRequest, map[string]any{"body": map[string]any{}}, "MALFORMED_REQUEST"},
+		"messages on response": {guardrailAGResponse, prompt("x"), "MALFORMED_REQUEST"},
+		"not an object":        {guardrailAGRequest, []any{1}, "MALFORMED_REQUEST"},
+	} {
+		if s, m := ask(tc.path, tc.body); s == 200 || errCode(m) != tc.code {
+			t.Errorf("%s: %d %v", name, s, m)
+		}
+	}
+	if s, _, _ := httpDo(t, "POST", base+guardrailAGRequest, "", prompt("x")); s != 401 {
+		t.Errorf("without the key: %d", s)
+	}
+
+	// An advisory policy passes, and a stage with no policy is an error.
+	adv, src2, _ := start(t, "DASTUR_VERDICT_INTERFACES_HTTP_ADAPTERS_GUARDRAIL=true",
+		"DASTUR_VERDICT_INTERFACES_HTTP_GUARDRAIL_POLICIES=input=advisory-guardrail")
+	src2.Set(buildBundle(t, adapterPolicy(t, "advisory-guardrail", "advisory", guardRules)))
+	adv.SyncOnce(context.Background())
+	if s, m, _ := httpDo(t, "POST", "http://"+adv.Addr(InterfaceHTTP)+guardrailAGRequest, "", prompt("-----BEGIN PRIVATE KEY-----")); s != 200 || len(m["action"].(map[string]any)) != 0 {
+		t.Errorf("advisory passes: %d %v", s, m)
+	}
+	if s, m, _ := httpDo(t, "POST", "http://"+adv.Addr(InterfaceHTTP)+guardrailAGResponse, "", answer("x")); s == 200 || errCode(m) != "POLICY_NOT_FOUND" {
+		t.Errorf("no policy for output: %d %v", s, m)
+	}
+
+	shut, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	rt.Shutdown(shut)
+	recs := sink.Records()
+	if len(recs) == 0 || recs[0].Interface != InterfaceGuardrail || recs[0].Input["stage"] != "input" || recs[0].Input["text"] != "what is the weather" {
+		t.Errorf("decision records: %+v", recs)
+	}
+
+	off, _, _ := start(t)
+	if s, _, _ := httpDo(t, "POST", "http://"+off.Addr(InterfaceHTTP)+guardrailAGRequest, "", prompt("x")); s != 404 {
+		t.Errorf("flag off: %d", s)
+	}
+}
+
 // FEAT-017.1: the layers of adapter behavior resolve platform over bundle
 // over default, field by field, and empty means unset.
 func TestAdapterBehaviorResolve(t *testing.T) {

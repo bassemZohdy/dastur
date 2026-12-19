@@ -297,7 +297,7 @@
                   "additionalProperties": false,
                   "properties": {
                     "guardrail": {
-                      "description": "Serve the guardrail webhook on this interface: POST /guardrail/v1/check (FR-6.5, ADR-034, spec/guardrail-webhook.md). An agent gateway sends what it is about to pass on, and the policy that interfaces.http.guardrail maps the stage to answers allow or block. When false the route does not exist.",
+                      "description": "Serve the guardrail webhook on this interface: POST /guardrail/v1/check, and agentgateway's prompt guard webhook at POST /guardrail/agentgateway/request and /guardrail/agentgateway/response (FR-6.5, ADR-034, spec/guardrail-webhook.md). An agent gateway sends what it is about to pass on, and the policy that interfaces.http.guardrail maps the stage to answers allow or block. When false the routes do not exist.",
                       "type": "boolean",
                       "default": false
                     },

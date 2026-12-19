@@ -8,8 +8,9 @@ callback hook can be pointed at. It is a mapping on top of the decision
 service (ADR-016).
 
 It is off by default. With `verdict.interfaces.http.adapters.guardrail` on,
-the HTTP decision listener also serves `POST /guardrail/v1/check`. With the
-flag off the route does not exist. Authentication, TLS, the size limit and
+the HTTP decision listener also serves `POST /guardrail/v1/check`, and the
+two routes of agentgateway's prompt guard (below). With the flag off the
+routes do not exist. Authentication, TLS, the size limit and
 the request timeout are those of the listener.
 
 ## Request
@@ -76,6 +77,65 @@ status that is not 200, never an action: `MALFORMED_REQUEST` (400, no
 stage or the policy is not in the bundle), `NO_BUNDLE` (503), `TIMEOUT`
 (504). **A gateway must treat everything but a 200 with `"action":
 "allow"` as block.**
+
+## agentgateway's prompt guard
+
+agentgateway (run standalone) can call a webhook before a prompt goes to the
+model and before an answer goes back (ADR-034, amendment 1). With the
+guardrail adapter on, the listener also serves that webhook's contract:
+
+| Route | Stage | The policy's input |
+|---|---|---|
+| `POST /guardrail/agentgateway/request` | `input` | `{"stage":"input","messages":[...],"text":"..."}` |
+| `POST /guardrail/agentgateway/response` | `output` | `{"stage":"output","choices":[...],"text":"..."}` |
+
+`messages` and `choices` are the gateway's `body.messages` and
+`body.choices` as it sends them. `text` is the text of every message
+joined with a newline: a string content, or the text parts of a list of
+parts. A policy written for this contract's own `input` and `output`
+stages that reads `text` works on both. The policy is chosen by stage, as
+above.
+
+The answer is agentgateway's action:
+
+- **Yes** is a pass: `{"action":{}}`.
+- **No** is a reject: `{"action":{"body":"Blocked by policy","status_code":403,"reason":"<the policy's reason>"}}`. The body is what the end user sees, so it never holds the reason. Without a reason from the policy, the reason is `blocked by policy <id>`.
+- **An advisory policy** passes. agentgateway's pass carries nothing but a reason, so the advice is only in the decision record.
+- **What cannot be answered** is an error in the platform's error model, with a status other than 2xx. This covers a body without `body.messages` (or `body.choices`), no policy for the stage, no bundle, and an evaluation error. The webhook's `failureMode` then decides: use `failClosed`, which is agentgateway's default.
+
+The adapter's behavior settings (`adapters.guardrail` in the policy,
+`verdict.interfaces.http.guardrail.behavior` on the platform) turn a
+decision into yes or no as for the own contract. Masking is not
+supported, and obligations are not passed on.
+
+agentgateway sends the webhook to `/request` and `/response` unless a
+`:path` header expression replaces them. It reaches Verdict's key through
+an `authorization` header expression. `deploy/agentgateway/config.yaml` is
+a working example:
+
+```yaml
+guardrails:
+  request:
+  - webhook:
+      target:
+        host: verdict.example:8080
+      headers:
+        ":path": '"/guardrail/agentgateway/request"'
+        authorization: '"Bearer <Verdict listener key>"'
+      failureMode: failClosed
+  response:
+  - webhook:
+      target:
+        host: verdict.example:8080
+      headers:
+        ":path": '"/guardrail/agentgateway/response"'
+        authorization: '"Bearer <Verdict listener key>"'
+      failureMode: failClosed
+```
+
+A key written in the file is visible to whoever can read it. agentgateway's
+`backendTLS` with a client certificate is the alternative, with Verdict's
+listener in mTLS mode.
 
 ## What the mapping loses
 

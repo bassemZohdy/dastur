@@ -1,0 +1,42 @@
+# yaml-language-server: $schema=https://agentgateway.dev/schema/config
+# agentgateway (standalone) with Verdict as its prompt guard webhook
+# (ADR-034 amendment 1, spec/guardrail-webhook.md). Every prompt is checked
+# before it goes to the model, and every answer before it goes back.
+#
+# deploy/agentgateway/ci/guardrail-test.sh fills in the __PLACEHOLDERS__:
+# the gateway's port, the model's base URL and key, and Verdict's HTTP
+# decision listener and API key.
+config:
+  adminAddr: 127.0.0.1:__ADMIN_PORT__
+  statsAddr: "off"
+  readinessAddr: 127.0.0.1:__READY_PORT__
+gateways:
+  default:
+    port: __FRONT_PORT__
+    bindAddress: 127.0.0.1
+llm:
+  models:
+  - name: stub-model
+    provider: openai
+    params:
+      apiKey: __UPSTREAM_KEY__
+      baseUrl: __UPSTREAM_URL__
+    guardrails:
+      request:
+      - webhook:
+          target:
+            host: 127.0.0.1:__VERDICT_PORT__
+          # CEL expressions: string literals in quotes. `:path` replaces the
+          # default /request; Authorization is Verdict's listener key.
+          headers:
+            ":path": '"/guardrail/agentgateway/request"'
+            authorization: '"Bearer __API_KEY__"'
+          failureMode: failClosed
+      response:
+      - webhook:
+          target:
+            host: 127.0.0.1:__VERDICT_PORT__
+          headers:
+            ":path": '"/guardrail/agentgateway/response"'
+            authorization: '"Bearer __API_KEY__"'
+          failureMode: failClosed
