@@ -4,7 +4,10 @@ Current state for the next session, nothing else. The tasks are in `TODO.md`, wh
 
 ## Next session: start here (2026-12-19)
 
-The owner closed the session of 2026-12-19 with everything on `main` (last commit 33296ac, CI and Website green). Two lanes wait on the owner allowing hosts in the cloud environment; ask whether that is done before starting.
+The owner closed the session of 2026-12-19 with everything on `main` (last commit 33296ac, CI and Website green). Two lanes wait on the owner allowing hosts in the cloud environment; ask whether that is done before starting. As of 2026-12-19 07:37 UTC it was not confirmed done. The hosts to allow in that environment's network settings:
+
+- for agentgateway (FEAT-009.3): `cr.agentgateway.dev`. Not checked whether its image blobs come from another host; if the pull fails on a redirect, the error names the host to add.
+- for Keycloak (FEAT-009.2): `quay.io`, `cdn.quay.io` and `cdn01.quay.io` to `cdn06.quay.io` (quay.io serves image layers from its CDN hosts, per Red Hat's note https://access.redhat.com/articles/7084334).
 
 1. **FEAT-009.3, agentgateway.** The mapping and its Go test are on main (ADR-034 amendment 1, accepted 2026-12-19). Once `cr.agentgateway.dev` is allowed:
    - run `bash deploy/agentgateway/ci/guardrail-test.sh` here (start `dockerd` by hand first, and stop it after);
@@ -14,8 +17,10 @@ The owner closed the session of 2026-12-19 with everything on `main` (last commi
    - Owner's rule: no CI job before a local run.
 2. **FEAT-009.2, Keycloak.** Once `quay.io` is allowed (Docker Hub gave 429), build and test the OIDC flow against a Keycloak container locally first. Owner's rule: do not push a Keycloak CI job to main before that.
 3. Settled on 2026-12-19, do not reopen:
-   - AuthZEN batch entries keep `context`, with no setting to leave it out. The 3 runner cases are counted separately (`spec/authzen.md`).
-   - agentgateway routes are under `/guardrail/agentgateway/`. A reject's body is the generic "Blocked by policy", with the reason only in `reason`. There is no masking.
+   - AuthZEN batch entries keep `context`, with no setting to leave it out. The 3 runner cases are counted separately (`spec/authzen.md`). Why: AuthZEN 1.0 Final (https://openid.net/specs/authorization-api-1_0-final.html) types each batch entry as a Decision with an optional `context`, and advisory mode depends on `context.advice`; the 3 failures come from the WG runner's exact comparison, not from the spec.
+   - The agent gateway for FEAT-009.3 is agentgateway (standalone), as a second mapping in the guardrail adapter behind the guardrail flag. Why: one small container and a published prompt-guard webhook (https://agentgateway.dev/docs/standalone/latest/llm/prompt-guards/webhooks/). The runner-up was LiteLLM's Generic Guardrail API, which also sends tool calls but needs a much heavier container; reconsider it only if tool-call checks become a requirement.
+   - agentgateway routes are under `/guardrail/agentgateway/`. A reject's body is the generic "Blocked by policy", with the reason only in `reason`, because the body reaches the end user. There is no masking.
+   - Keycloak is tested locally on quay.io first, not CI-only (debugging through pushes to main was ruled out).
 
 ## Where things stand (2026-12-19)
 
@@ -27,6 +32,7 @@ The owner closed the session of 2026-12-19 with everything on `main` (last commi
 
 ## Open for the owner
 
+- Allow the hosts listed under "Next session: start here" in the cloud environment's network settings.
 - Accept or change ADR-042, 043, 044 (admission, OPA endpoint, importers) and 046 to 048 (models).
 - OPA endpoint: a shadow-only policy answers deny today (the admission webhook allows). Allow everywhere, or per adapter?
 - Existing adapters (AuthZEN, guardrail, ext_authz) still default to deny, deny, deny; move them to allow, error, error?
