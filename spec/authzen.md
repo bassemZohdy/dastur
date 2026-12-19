@@ -130,12 +130,15 @@ checked by SHA-256), and asks Verdict every decision of the three drafts,
 five users). All 120 single evaluations and the decisions of the 3 batch
 evaluations are the expected ones.
 
-One difference from the working group's runner remains. It compares each
-answer of `/access/v1/evaluations` with the expected one as a whole, and the
-expected entries are `{"decision": ...}` alone, while Verdict's entries also
-carry `context`. AuthZEN 1.0 allows a `context` in each entry, so the
-decisions agree; the runner still reports those 3 cases as failures. The
-script counts them apart and says so.
+The working group's runner would report the 3 batch cases as failures.
+That comes from the runner's exact comparison, not from the specification:
+it compares each answer of `/access/v1/evaluations` with the expected one as
+a whole, the expected entries are `{"decision": ...}` alone, and Verdict's
+entries also carry `context`. AuthZEN 1.0 Final types each batch entry as a
+decision with an optional `context`, so the answers conform and the
+decisions agree. The `context` stays, with no setting to leave it out:
+advisory mode depends on `context.advice` (owner's decision, 2026-12-19). The
+script counts those cases apart and says so.
 
 Not run: the API gateway and search scenarios of the interoperability
 tests, and the `authzen-todo-backend` application itself in front of
