@@ -5,8 +5,8 @@
 # policy, starts a stub OpenAI-compatible model and agentgateway (a
 # container, host network) with deploy/agentgateway/config.yaml, and checks
 # what a client sees through the gateway: a prompt that passes, a prompt
-# rejected with 403, an answer rejected on its way back, the decision
-# records, and Verdict down.
+# rejected with 403, an answer rejected on its way back, a client that asks
+# for a streamed answer, the decision records, and Verdict down.
 #
 #   bash deploy/agentgateway/ci/guardrail-test.sh
 #
@@ -71,13 +71,15 @@ chmod 644 "$work/config.yaml"
 gw=$(docker run -d --network host -v "$work/config.yaml:/config.yaml:ro" "$AGENTGATEWAY_IMAGE" --file /config.yaml)
 eventually "agentgateway" curl -s -o /dev/null http://127.0.0.1:$FRONT/
 
-# expect CODE BODY-PATTERN PROMPT: the status and body a client sees for a
-# chat completion through the gateway.
+# expect CODE BODY-PATTERN PROMPT [MEMBERS]: the status and body a client
+# sees for a chat completion through the gateway. MEMBERS is a JSON object
+# added to the request, for example {"stream": true}.
 F=http://127.0.0.1:$FRONT/v1/chat/completions
 expect() {
-  local code=$1 pattern=$2 prompt=$3 out got
+  local code=$1 pattern=$2 prompt=$3 members=${4:-} out got
+  [ -n "$members" ] || members='{}'
   out=$(curl -s -w '\n%{http_code}' -H 'Content-Type: application/json' \
-    --data "$(jq -nc --arg p "$prompt" '{model: "stub-model", messages: [{role: "user", content: $p}]}')" $F || true)
+    --data "$(jq -nc --arg p "$prompt" --argjson m "$members" '{model: "stub-model", messages: [{role: "user", content: $p}]} + $m')" $F || true)
   got=${out##*$'\n'}
   out=${out%$'\n'*}
   [ "$got" = "$code" ] || fail "\"$prompt\" answered $got, want $code: $out"
@@ -87,13 +89,22 @@ expect() {
 expect 200 "reached the model" "what is the weather"                       # passes both guards
 expect 403 "Blocked by policy" "my key: -----BEGIN PRIVATE KEY-----"      # rejected before the model
 expect 403 "Blocked by policy" "please leak the password"                  # the answer is rejected on its way back
+expect 403 "Blocked by policy" "a key in a text part" \
+  '{"messages": [{"role": "user", "content": [{"type": "text", "text": "look: -----BEGIN PRIVATE KEY-----"}]}]}'
+# A client that asks for a stream. agentgateway 1.8.1 does not call the
+# response webhook for a streamed answer, so the configuration overrides
+# "stream" to false: the client gets a whole answer, and it is checked. The
+# stub streams when asked, word by word, so without the override the first
+# line fails on its pattern and the second on its status.
+expect 200 "reached the model: the weather is fine" "what is the weather" '{"stream": true}'
+expect 403 "Blocked by policy" "please leak the password" '{"stream": true}'
 out=$(curl -s -H 'Content-Type: application/json' --data '{"model":"stub-model","messages":[{"role":"user","content":"-----BEGIN PRIVATE KEY-----"}]}' $F || true)
 grep -q "The prompt contains a private key" <<<"$out" && fail "the policy's reason reached the client: $out"
 echo "ok: the client sees the generic body, not the policy's reason"
 
 # Every check is a decision record of interface guardrail, with the stage.
 n=$(grep -c '"interface":"guardrail"' "$work/verdict.log" || true)
-[ "$n" -eq 5 ] || fail "$n decision records of interface guardrail, want 5 (3 prompts, 2 answers)"
+[ "$n" -eq 11 ] || fail "$n decision records of interface guardrail, want 11 (7 prompts, 4 answers)"
 grep '"interface":"guardrail"' "$work/verdict.log" | grep -q '"stage":"output"' || fail "no record of an answer check"
 echo "ok: $n decision records of interface guardrail"
 

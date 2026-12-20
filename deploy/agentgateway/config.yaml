@@ -21,6 +21,12 @@ llm:
     params:
       apiKey: __UPSTREAM_KEY__
       baseUrl: __UPSTREAM_URL__
+    # agentgateway 1.8.1 does not call the response webhook for a streamed
+    # answer, and the client chooses "stream": true. Without this override
+    # the answer guard below is skipped by any client that asks for a
+    # stream. With it the model is always asked for a whole answer.
+    overrides:
+      stream: false
     guardrails:
       request:
       - webhook:

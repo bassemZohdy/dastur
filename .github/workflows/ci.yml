@@ -245,6 +245,24 @@ jobs:
           ENVOY_IMAGE: envoyproxy/envoy:v1.33.14@sha256:f91c972d5c99bc133233a079b5663b903e7d56b3b0b0216398924f7b80d09e47
         run: bash deploy/envoy/ci/extauthz-test.sh
 
+  # Verdict as the prompt guard webhook of a real agentgateway (FEAT-009.3,
+  # ADR-034 amendment 1): through the gateway a prompt passes, a prompt and an
+  # answer are rejected with the generic body, a client that asks for a
+  # streamed answer still gets a checked one, and a stopped Verdict rejects.
+  agentgateway:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    name: agentgateway prompt guard (agentgateway 1.8.1)
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: go.mod
+      - name: agentgateway asks Verdict for each prompt and each answer
+        env:
+          AGENTGATEWAY_IMAGE: cr.agentgateway.dev/agentgateway:v1.8.1@sha256:d6298255637ec9712b02287d7eb097dc419dd2093b0946567714b51838b9b695
+        run: bash deploy/agentgateway/ci/guardrail-test.sh
+
   # The OpenID AuthZEN interoperability decisions, Todo scenario (FEAT-009.10):
   # the published test files of openid/authzen at a pinned commit, asked of
   # Verdict's AuthZEN adapter for the three drafts of the specification.
