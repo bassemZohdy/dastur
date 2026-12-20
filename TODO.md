@@ -28,4 +28,21 @@
 - [ ] **FEAT-018** · P2 · high · One-way importer for DMN decision tables and Cedar policies, drafts only (ADR-044)
   - Done when: `go test ./cli/... ./studio-api/...` passes and docs/import-export.md describes the supported subset
   - Links: Ref: docs/adr/044-policy-importers.md · Lane: portability
-  - State: next: decompose
+  - [ ] **FEAT-018.1** · mid · The DMN subset `dmn/1` written in spec/, and a translator from a DMN file to decision table drafts with warnings and refusals
+    - Done when: `go test ./studio-api/importer/...` passes and spec/import-dmn.md states the subset, every warning and every refusal
+    - Links: Ref: tier=mid; files=studio-api/importer; docs=docs/adr/044-policy-importers.md,spec/policy.md
+  - [ ] **FEAT-018.2** · mid · DMN through Studio and the command line: `POST /v1/import?from=dmn` and `dastur import --from dmn` make drafts through the existing import, with the warnings of each policy in the report and the source and subset version in the audit entry
+    - Done when: `go test ./cli/... ./studio-api/... ./spec/...` passes and docs/import-export.md describes the DMN subset
+    - Links: Ref: tier=mid; files=studio-api/importexport.go,studio-api/http.go,cli/importexport.go,spec/studio-api.openapi.yaml; docs=docs/import-export.md · Depends: FEAT-018.1
+  - [ ] **FEAT-018.3** · mid · The translated DMN tables decide as the source engine does: a differential test against Operaton in the CI job external-engines-dmn
+    - Done when: `go test ./studio-api/importer/...` passes with DASTUR_TEST_DMN naming a real engine, and the CI job runs it
+    - Links: Ref: tier=strong; files=studio-api/importer,.github/workflows/ci.yml; docs=spec/import-dmn.md,spec/evaluator-protocol.md · Depends: FEAT-018.1
+  - [ ] **FEAT-018.4** · high · The Cedar subset `cedar/1` written in spec/, and a translator for permit and forbid policies with the owner's mapping file
+    - Done when: `go test ./studio-api/importer/...` passes and spec/import-cedar.md states the subset, every warning and every refusal
+    - Links: Ref: tier=strong; files=studio-api/importer; docs=docs/adr/044-policy-importers.md,docs/adr/017-runtime-flavors-and-performance-budget.md,bench/cedar-spike.md
+  - [ ] **FEAT-018.5** · mid · Cedar through Studio and the command line, and a differential test against the cedar command line in CI
+    - Done when: `go test ./cli/... ./studio-api/...` passes and a CI job compares the translated policies with cedar's own decisions
+    - Links: Ref: tier=strong; files=studio-api/importexport.go,cli/importexport.go,.github/workflows/ci.yml; docs=spec/import-cedar.md · Depends: FEAT-018.2, FEAT-018.4
+  - [ ] **FEAT-018.6** · low · The Import page of the UI takes a DMN or Cedar file, and a review shows an import's warnings next to the diff
+    - Done when: `npm run check` in studio-ui passes and `npm run e2e` imports a DMN file through the UI
+    - Links: Ref: tier=mid; files=studio-ui/src/transfer.tsx,studio-ui/e2e/transfer.e2e.mjs; docs=docs/import-export.md · Depends: FEAT-018.2
