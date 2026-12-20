@@ -43,6 +43,7 @@ const (
 	ImportSkipped  = "skipped"
 	ImportConflict = "conflict"
 	ImportInvalid  = "invalid"
+	ImportRefused  = "refused" // a decision outside the subset of its language (from=dmn)
 )
 
 // The results of an import, per shared outcome type.
@@ -127,6 +128,8 @@ type (
 		// namespaces and environments and this Studio's, and profiles that
 		// were left alone.
 		Warnings []string `json:"warnings"`
+		// Source is set for an import of another language (from=dmn).
+		Source *ImportSource `json:"source,omitempty"`
 	}
 	ImportResult struct {
 		ID      string       `json:"id"`
@@ -134,11 +137,26 @@ type (
 		Message string       `json:"message,omitempty"`
 		Issues  []core.Issue `json:"issues,omitempty"`
 		Tests   int          `json:"tests"`
+		// Warnings and Refusals come from a translation (from=dmn): what the
+		// draft keeps and states, and what put the decision out of the subset.
+		Warnings []ImportFinding `json:"warnings,omitempty"`
+		Refusals []ImportFinding `json:"refusals,omitempty"`
 	}
 	ImportTypeResult struct {
 		Name    string `json:"name"`
 		Action  string `json:"action"`
 		Message string `json:"message,omitempty"`
+	}
+	// ImportSource names the language and subset version of a translated import.
+	ImportSource struct {
+		Language string `json:"language"`
+		Subset   string `json:"subset"`
+	}
+	// ImportFinding is one warning or refusal of a translation. At names the element of the source file.
+	ImportFinding struct {
+		Code    string `json:"code"`
+		Message string `json:"message"`
+		At      string `json:"at"`
 	}
 )
 
@@ -262,6 +280,7 @@ type importEntry struct {
 	tests    json.RawMessage // {"tests":[...]}; nil when the file gave none
 	problem  *core.Issue     // why the entry cannot be imported at all
 	nTests   int
+	dmn      *dmnSource // set for an entry translated from a DMN file
 }
 
 // importExtras are the members of an envelope beyond policies and outcome
@@ -426,16 +445,31 @@ var errImportRollback = errors.New("the import is not applied")
 // and stores nothing unless all of them pass (or are skipped); with
 // DryRun it stores nothing at all. It never publishes.
 func (s *Service) Import(ctx context.Context, raw json.RawMessage, opt ImportOptions, perm ImportPermissions) (*ImportReport, *Error) {
-	if opt.OnExisting == "" {
-		opt.OnExisting = OnExistingFail
-	}
-	if opt.OnExisting != OnExistingFail && opt.OnExisting != OnExistingSkip && opt.OnExisting != OnExistingReplace {
-		return nil, errf(CodeMalformed, "onExisting is fail, skip or replace")
+	opt, e := checkImportOptions(opt)
+	if e != nil {
+		return nil, e
 	}
 	entries, types, extras, e := s.parseImport(raw)
 	if e != nil {
 		return nil, e
 	}
+	return s.runImport(ctx, entries, types, extras, opt, perm)
+}
+
+// checkImportOptions fills in the default onExisting and refuses an unknown one.
+func checkImportOptions(opt ImportOptions) (ImportOptions, *Error) {
+	if opt.OnExisting == "" {
+		opt.OnExisting = OnExistingFail
+	}
+	if opt.OnExisting != OnExistingFail && opt.OnExisting != OnExistingSkip && opt.OnExisting != OnExistingReplace {
+		return opt, errf(CodeMalformed, "onExisting is fail, skip or replace")
+	}
+	return opt, nil
+}
+
+// runImport stores the entries of an import, or judges them with DryRun,
+// under the rules that every import obeys (see Import).
+func (s *Service) runImport(ctx context.Context, entries []importEntry, types []importTypeEntry, extras importExtras, opt ImportOptions, perm ImportPermissions) (*ImportReport, *Error) {
 	rep := &ImportReport{DryRun: opt.DryRun, Policies: []ImportResult{}, OutcomeTypes: []ImportTypeResult{}, Profiles: []ImportTypeResult{}, Models: []ImportTypeResult{}, Warnings: s.configWarnings(extras)}
 	problems := false
 	err := s.Store.Update(ctx, func(tx Tx) error {
@@ -544,6 +578,15 @@ func (s *Service) importEntry(ctx context.Context, tx Tx, en importEntry, opt Im
 		r.Message = r.Issues[0].Message
 		return r, nil
 	}
+	if en.dmn != nil {
+		r.Warnings = en.dmn.warnings
+		if len(en.dmn.refusals) > 0 {
+			// Not a problem of the import: the other decisions go on.
+			r.Action, r.Refusals = ImportRefused, en.dmn.refusals
+			r.Message = "the decision is outside the subset of the language and is not imported"
+			return r, nil
+		}
+	}
 	if en.problem != nil {
 		r.Action, r.Issues, r.Message = ImportInvalid, []core.Issue{*en.problem}, en.problem.Message
 		return r, nil
@@ -610,7 +653,12 @@ func (s *Service) importEntry(ctx context.Context, tx Tx, en importEntry, opt Im
 			return r, err
 		}
 	}
-	return r, s.audit(ctx, tx, ActionImport, en.id, map[string]any{"result": r.Action, "revision": d.Revision, "valid": true, "testCases": en.nTests})
+	details := map[string]any{"result": r.Action, "revision": d.Revision, "valid": true, "testCases": en.nTests}
+	if en.dmn != nil {
+		details["language"], details["subset"], details["decision"] = dmnLanguage, en.dmn.subset, en.dmn.decision
+		details["warnings"] = en.dmn.warnings
+	}
+	return r, s.audit(ctx, tx, ActionImport, en.id, details)
 }
 
 // importProfiles creates or replaces the custom profiles of a file, as PUT

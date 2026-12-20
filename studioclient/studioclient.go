@@ -77,13 +77,19 @@ func (c *Client) Call(method, path string, body, out any) (int, error) {
 		}
 		rd = bytes.NewReader(raw)
 	}
+	return c.send(method, path, "application/json", rd, out)
+}
+
+// send makes one request, with a body of the given content type, and
+// decodes the answer into out. A status of 400 or more is an *Error.
+func (c *Client) send(method, path, contentType string, rd io.Reader, out any) (int, error) {
 	base := strings.TrimRight(c.Base, "/")
 	req, err := http.NewRequest(method, base+path, rd)
 	if err != nil {
 		return 0, err
 	}
 	if rd != nil {
-		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Content-Type", contentType)
 	}
 	if c.Token != "" {
 		req.Header.Set("Authorization", "Bearer "+c.Token)

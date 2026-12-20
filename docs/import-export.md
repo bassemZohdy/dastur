@@ -158,11 +158,89 @@ the referenced policy, then the one that refers to it. A draft that does not
 validate in the source Studio cannot be imported: finish it there or fix it
 in the file.
 
+## Importing from DMN
+
+`POST /v1/import?from=dmn` and `dastur import --from dmn` take a DMN file
+(XML) and make a draft of each of its decision tables. The file is
+translated by the DMN importer (ADR-044), and the translated policies then go
+through the same import as an export file: the same validation as a saved
+draft, the namespace and permission checks, `onExisting`, `dryRun`, and the
+same all-or-nothing store. An import from DMN never publishes.
+
+The options are those of the import, with two that are specific to DMN:
+
+- `namespace=<id>` is the namespace of every draft. A DMN file does not name
+  one, so without it the drafts have none. The caller needs `write` for that
+  namespace, as for any policy of the file.
+- `includeProfiles` does not apply, because a DMN file has no profiles.
+
+**Refused decisions.** A decision that uses a construct outside the subset is
+refused. Its entry in the report has `action: "refused"`, the `refusals` (a
+code, a message and `at`, the element of the file it is about) and the id the
+policy would have had. Nothing is stored for it. A refusal does not stop the
+other decisions: their drafts are stored, unless one of them conflicts or is
+invalid, which stops all the translated ones as it does for any import.
+
+**Warnings.** A draft can keep a difference from the source and say so. Each
+such difference is a `warnings` entry of its policy (a code, a message and
+`at`). A warning does not stop the import. The importer always adds
+`EQUIVALENCE_NOT_CHECKED`, because it does not check that a draft decides as
+its source does.
+
+The subset, and the codes of its warnings and refusals, are in
+[spec/import-dmn.md](../spec/import-dmn.md). This page does not repeat them.
+
+An import from DMN gives a report like this (shortened):
+
+```json
+{
+  "dryRun": false,
+  "applied": true,
+  "source": { "language": "dmn", "subset": "dmn/1" },
+  "policies": [
+    {
+      "id": "tier-discount", "action": "created", "tests": 0,
+      "warnings": [
+        { "code": "EQUIVALENCE_NOT_CHECKED", "message": "the draft is not checked against the decision it came from; run it in shadow mode beside the source (ADR-023)", "at": "tier-discount" }
+      ]
+    },
+    {
+      "id": "any-hits", "action": "refused", "tests": 0,
+      "message": "the decision is outside the subset of the language and is not imported",
+      "refusals": [
+        { "code": "HIT_POLICY_ANY", "message": "the hit policy ANY is not in the subset", "at": "any-hits" }
+      ]
+    }
+  ],
+  "outcomeTypes": [], "profiles": [], "models": [], "warnings": []
+}
+```
+
+**What a draft is.** The draft is in shadow mode (`mode: shadow`): Studio
+evaluates it beside the source system (ADR-023) and it enforces nothing until
+someone changes that. The importer does not run the DMN engine and does not
+prove equivalence, so the draft must be run beside the source before it is
+enforced, and the saved test cases and the review (ADR-025) gate its publish
+as they do for any draft.
+
+**Subset version.** Each draft is recorded in the audit log as `policy.import`
+with `language: "dmn"`, `subset: "dmn/1"`, the id of the `decision` in the
+file and its `warnings` (code, message and `at` for each). The policy document
+does not carry the subset version: its schema has no member for it, and the
+audit entry is the record. A reviewer reads an import's warnings there.
+
+**Limits.** The file is read as XML only. A file that is not DMN, or that is
+not well-formed, is refused with `MALFORMED_REQUEST` (400). A file over
+`studio.limits.maxPolicyBytes` or over the request limit is refused with
+`REQUEST_TOO_LARGE` (413). Nothing is stored in either case. A DMN file has
+at most 100 decisions and 2000 rules.
+
 ## The command line
 
 ```
 dastur export [-o FILE] [--profiles] [ID...]
 dastur import [--on-existing fail|skip|replace] [--profiles] [--dry-run] [--json] FILE
+dastur import --from dmn [--namespace NS] [--on-existing fail|skip|replace] [--dry-run] [--json] FILE
 ```
 
 `dastur export` writes the file (to standard output without `-o`); with no ID, it
@@ -171,6 +249,14 @@ one line per policy, and `--profiles` imports the custom profiles of the file to
 (nothing is imported then), **2** when the command could not run. A YAML
 file with one policy document is accepted too. See
 [cli/README.md](../cli/README.md).
+
+With `--from dmn` the exit code has a different meaning for the refused
+decisions. Each refused decision prints a `refused: <id>: ...` line and exits
+**1**, but the other decisions of the file are still stored, so exit 1 does
+not always mean that nothing was imported. The report then says
+`Imported N draft(s); the refused decisions were not imported.` Exit **0**
+means every decision of the file became a draft (or would, with `--dry-run`).
+`--namespace` is for `--from dmn` only.
 
 ## Studio UI
 
