@@ -11,7 +11,7 @@ import (
 type ImportOrigin struct {
 	Language string          `json:"language"`
 	Subset   string          `json:"subset"`
-	Decision string          `json:"decision"`
+	Decision string          `json:"decision,omitempty"`
 	Time     time.Time       `json:"time"`
 	Actor    string          `json:"actor"`
 	Revision int             `json:"revision"`

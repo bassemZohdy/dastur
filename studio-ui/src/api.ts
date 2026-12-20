@@ -88,7 +88,7 @@ export interface ReplayReport {
 export interface ImportFinding { code: string; message: string; at: string }
 export interface ImportResult { id: string; action: 'created' | 'replaced' | 'skipped' | 'conflict' | 'invalid' | 'refused'; message?: string; issues?: Issue[]; tests: number; warnings?: ImportFinding[]; refusals?: ImportFinding[] }
 // The import a policy came from, when it came from another language (GET /v1/policies/{id}/import).
-export interface ImportOrigin { language: string; subset: string; decision: string; time: string; actor: string; revision: number; warnings: ImportFinding[] }
+export interface ImportOrigin { language: string; subset: string; decision?: string; time: string; actor: string; revision: number; warnings: ImportFinding[] }
 export interface ImportTypeResult { name: string; action: 'created' | 'exists' | 'differs' | 'forbidden' | 'invalid'; message?: string }
 export interface ImportProfileResult { name: string; action: 'created' | 'replaced' | 'unchanged' | 'forbidden' | 'invalid'; message?: string }
 export interface ImportReport { dryRun: boolean; applied: boolean; policies: ImportResult[]; outcomeTypes: ImportTypeResult[]; profiles: ImportProfileResult[]; warnings: string[]; source?: { language: string; subset: string } }
@@ -279,6 +279,13 @@ export const api = {
     if (opts.namespace) q.set('namespace', opts.namespace);
     if (opts.dryRun) q.set('dryRun', 'true');
     return call<ImportReport>('POST', `/v1/import?${q}`, undefined, false, false, { text, type: 'application/xml' });
+  },
+  // The Cedar import (FEAT-018.5): source is the policy set as text; mapping holds the policy id and the paths of the request.
+  importCedar: (source: string, mapping: Record<string, unknown>, opts: { namespace: string; onExisting: OnExisting; dryRun: boolean }) => {
+    const q = new URLSearchParams({ from: 'cedar', onExisting: opts.onExisting });
+    if (opts.namespace) q.set('namespace', opts.namespace);
+    if (opts.dryRun) q.set('dryRun', 'true');
+    return call<ImportReport>('POST', `/v1/import?${q}`, { source, mapping });
   },
   // The import a policy came from, when another language made it; undefined (204) when none did.
   getPolicyImport: (id: string) => call<ImportOrigin | undefined>('GET', `/v1/policies/${id}/import`),

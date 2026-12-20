@@ -71,7 +71,7 @@ The schema is `ExportEnvelope` in
 |---|---|---|
 | `GET /v1/policies/{id}/export` | One policy, sent as the attachment `<id>.policy.json`. | `read` |
 | `GET /v1/export?id=a&id=b` | The policies named; with no `id`, every policy the caller may read. Attachment `policies.export.json`. | `read` |
-| `POST /v1/import` | Import a file as drafts. With `from=dmn`, a DMN file (see [Importing from DMN](#importing-from-dmn)). | `write` |
+| `POST /v1/import` | Import a file as drafts. With `from=dmn`, a DMN file (see [Importing from DMN](#importing-from-dmn)); with `from=cedar`, a Cedar policy set (see [Importing from Cedar](#importing-from-cedar)). | `write` |
 | `GET /v1/policies/{id}/import` | The latest import of the policy from another language: the language, the subset, the decision, who and when, the revision and the warnings. `204` with no body when there is none. | `read` |
 
 A caller limited to a namespace (`role@namespace`) exports and imports only
@@ -236,13 +236,68 @@ not well-formed, is refused with `MALFORMED_REQUEST` (400). A file over
 `REQUEST_TOO_LARGE` (413). Nothing is stored in either case. A DMN file has
 at most 100 decisions and 2000 rules.
 
+## Importing from Cedar
+
+`POST /v1/import?from=cedar` and `dastur import --from cedar` take one Cedar
+policy set and make it one draft. A Cedar file names no policy, so the import
+needs the id of the draft: `mapping.policyId`, or `--policy-id` on the command
+line. The policy set is translated with the subset `cedar/1` (ADR-044), and the
+draft goes through the same import as the other files: the same validation,
+the namespace and permission checks, `onExisting`, `dryRun` and the store. An
+import from Cedar never publishes.
+
+The body is JSON. The policy set is the text of the file, and the mapping says
+where the request is:
+
+```json
+{
+  "source": "permit (principal, action == Action::\"read\", resource)\nwhen { principal has department && principal.department == \"sales\" };",
+  "mapping": { "policyId": "sales-read" }
+}
+```
+
+The mapping has three parts. `principal` and `resource` each give a dotted
+path for their `type`, `id` and `attributes`; `action` gives the path of the
+action's `id`; `context` gives the path of the context record. A path left out
+takes the AuthZEN default (`subject.type`, `subject.id`, `subject.properties`,
+`action.name`, `resource.type`, `resource.id`, `resource.properties` and
+`context`). The full form of the mapping is in
+[spec/import-cedar.md](../spec/import-cedar.md), section "Mapping".
+
+Every draft carries three warnings, which the report and the audit entry list:
+
+- `CEDAR_ERROR_SKIPPED`: Cedar skips a policy whose condition errors and may
+  then answer Allow. The draft answers DENY there (fail-closed).
+- `ENTITY_DATA_NOT_IMPORTED`: the file has no entity data, so an attribute is
+  read as a plain value from the mapped path.
+- `EQUIVALENCE_NOT_CHECKED`: the draft is not checked against Cedar's answers.
+
+The draft is a `deny-overrides` rule set with default DENY, in shadow mode:
+Studio evaluates it beside the source and enforces nothing until someone
+changes that. A policy set outside the subset is refused as a whole: its entry
+has `action: "refused"` and its `refusals`, and nothing is stored. A syntax
+error is `MALFORMED_REQUEST` (400), with the line and the column. Nothing is
+stored for either.
+
+The audit entry of the draft is `policy.import` with `language: "cedar"`,
+`subset: "cedar/1"` and the `warnings`. It has no `decision`, because the file
+is one policy set. The origin (`GET /v1/policies/{id}/import`) reads the same.
+
 ## The command line
 
 ```
 dastur export [-o FILE] [--profiles] [ID...]
 dastur import [--on-existing fail|skip|replace] [--profiles] [--dry-run] [--json] FILE
 dastur import --from dmn [--namespace NS] [--on-existing fail|skip|replace] [--dry-run] [--json] FILE
+dastur import --from cedar --policy-id ID [--mapping FILE] [--namespace NS] [--on-existing fail|skip|replace] [--dry-run] [--json] FILE
 ```
+
+`--policy-id` is the id of the draft, and it is required for Cedar unless
+`--mapping` gives a `policyId`. When both are given they must be equal; a
+difference is a usage error (exit 2). `--mapping` is a JSON or YAML file with
+the members of the mapping above. `--policy-id` and `--mapping` are for
+`--from cedar` only, and `--namespace` is for `--from dmn` and `--from cedar`.
+The exit codes are those of `--from dmn`, below.
 
 `dastur export` writes the file (to standard output without `-o`); with no ID, it
 exports every policy the token may read (and the custom profiles; `--profiles` adds them to an export of named policies). `dastur import` prints the report,
@@ -251,7 +306,7 @@ one line per policy, and `--profiles` imports the custom profiles of the file to
 file with one policy document is accepted too. See
 [cli/README.md](../cli/README.md).
 
-With `--from dmn` the exit code has a different meaning for the refused
+With `--from dmn` or `--from cedar` the exit code has a different meaning for the refused
 decisions. Each refused decision prints a `refused: <id>: ...` line and exits
 **1**, but the other decisions of the file are still stored, so exit 1 does
 not always mean that nothing was imported. The report then says
@@ -269,12 +324,18 @@ means every decision of the file became a draft (or would, with `--dry-run`).
   imports the custom profiles; the warnings of the report are listed under
   the result. The button stays off
   until a check without a conflict or an error.
+- The page takes a **Cedar policy set** (a name ending in `.cedar`, or pasted
+  text that starts with `permit`, `forbid` or an annotation). It says which
+  subset it reads, asks for the policy id of the draft (the same rule as a new
+  policy), and takes an optional mapping as JSON. The Language field shows the
+  detected language, and can be changed to JSON, DMN or Cedar when the
+  detection is wrong.
 - The same page takes a **DMN decision table file** (a name ending in `.dmn`
   or `.xml`, or XML text). It says which subset it reads, offers a namespace
   for the drafts (when Studio has namespaces), and lists each decision with
   its warnings; a refused decision does not stop the import. The drafts are
   in shadow mode and nothing is published.
-- A policy made from a DMN file shows an **Imported from DMN** card in its
+- A policy made from a DMN file or a Cedar policy set shows an **Imported from DMN** (or **Imported from Cedar**) card in its
   History, next to the reviews and the diff, with the warnings of the import
   and who imported it when. A reviewer with `read` sees it without `audit`
   (`GET /v1/policies/{id}/import`). The card says when the draft was edited

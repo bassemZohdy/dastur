@@ -1090,7 +1090,7 @@ func Handler(s *Service, o HandlerOptions) http.Handler {
 		switch from := r.URL.Query().Get("from"); from {
 		case "":
 			if r.URL.Query().Has("namespace") {
-				return 0, nil, errf(CodeMalformed, "namespace applies to from=dmn only: a JSON import takes the namespace of each document")
+				return 0, nil, errf(CodeMalformed, "namespace applies to from=dmn and from=cedar only: a JSON import takes the namespace of each document")
 			}
 			var in json.RawMessage
 			if e := decodeBody(w, r, o.MaxRequestBytes, false, &in); e != nil {
@@ -1113,8 +1113,19 @@ func Handler(s *Service, o HandlerOptions) http.Handler {
 			}
 			rep, e := s.ImportDMN(r.Context(), file, r.URL.Query().Get("namespace"), opt, perm)
 			return 200, rep, e
+		case "cedar":
+			opt, e := importOptionsOf(r)
+			if e != nil {
+				return 0, nil, e
+			}
+			var in json.RawMessage
+			if e := decodeBody(w, r, o.MaxRequestBytes, false, &in); e != nil {
+				return 0, nil, e
+			}
+			rep, e := s.ImportCedar(r.Context(), in, r.URL.Query().Get("namespace"), opt, perm)
+			return 200, rep, e
 		default:
-			return 0, nil, errf(CodeMalformed, `from is "dmn", or absent for an export file, a policy document or an array of them; got %q`, from)
+			return 0, nil, errf(CodeMalformed, `from is "dmn" or "cedar", or absent for an export file, a policy document or an array of them; got %q`, from)
 		}
 	})
 	api("GET /v1/namespaces", PermRead, func(_ http.ResponseWriter, r *http.Request) (int, any, *Error) {

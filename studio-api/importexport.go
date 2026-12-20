@@ -128,7 +128,7 @@ type (
 		// namespaces and environments and this Studio's, and profiles that
 		// were left alone.
 		Warnings []string `json:"warnings"`
-		// Source is set for an import of another language (from=dmn).
+		// Source is set for an import of another language (from=dmn or cedar).
 		Source *ImportSource `json:"source,omitempty"`
 	}
 	ImportResult struct {
@@ -280,7 +280,7 @@ type importEntry struct {
 	tests    json.RawMessage // {"tests":[...]}; nil when the file gave none
 	problem  *core.Issue     // why the entry cannot be imported at all
 	nTests   int
-	dmn      *dmnSource // set for an entry translated from a DMN file
+	source   *translation // set for an entry translated from another language
 }
 
 // importExtras are the members of an envelope beyond policies and outcome
@@ -578,12 +578,12 @@ func (s *Service) importEntry(ctx context.Context, tx Tx, en importEntry, opt Im
 		r.Message = r.Issues[0].Message
 		return r, nil
 	}
-	if en.dmn != nil {
-		r.Warnings = en.dmn.warnings
-		if len(en.dmn.refusals) > 0 {
-			// Not a problem of the import: the other decisions go on.
-			r.Action, r.Refusals = ImportRefused, en.dmn.refusals
-			r.Message = "the decision is outside the subset of the language and is not imported"
+	if en.source != nil {
+		r.Warnings = en.source.warnings
+		if len(en.source.refusals) > 0 {
+			// Not a problem of the import: the other units of the file go on.
+			r.Action, r.Refusals = ImportRefused, en.source.refusals
+			r.Message = en.source.refusedMessage()
 			return r, nil
 		}
 	}
@@ -654,9 +654,12 @@ func (s *Service) importEntry(ctx context.Context, tx Tx, en importEntry, opt Im
 		}
 	}
 	details := map[string]any{"result": r.Action, "revision": d.Revision, "valid": true, "testCases": en.nTests}
-	if en.dmn != nil {
-		details["language"], details["subset"], details["decision"] = dmnLanguage, en.dmn.subset, en.dmn.decision
-		details["warnings"] = en.dmn.warnings
+	if en.source != nil {
+		details["language"], details["subset"] = en.source.language, en.source.subset
+		if en.source.unit != "" {
+			details["decision"] = en.source.unit
+		}
+		details["warnings"] = en.source.warnings
 	}
 	return r, s.audit(ctx, tx, ActionImport, en.id, details)
 }
