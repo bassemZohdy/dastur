@@ -279,6 +279,9 @@ jobs:
 
   # The Studio UI: types, a build that matches the committed dist, and a
   # browser test that authors, tests and publishes a policy using only the UI.
+  # One of the browser tests signs in through a real Keycloak container and
+  # sees the session renewed (FEAT-009.11); the image is pinned by digest in
+  # studio-ui/e2e/keycloak.e2e.mjs, and a runner without Docker fails here.
   ui:
     runs-on: ubuntu-latest
     defaults:
@@ -298,6 +301,8 @@ jobs:
       - name: Type-check, build, and verify the committed dist
         run: npm run check
       - name: Browser test
+        env:
+          DASTUR_E2E_REQUIRE_KEYCLOAK: "1"
         run: |
           npm install --no-save playwright@1.49.1
           npx playwright install --with-deps chromium
