@@ -80,7 +80,7 @@ another is inserted before it; a rule whose position changed is `moved`.
 ## Publish
 
 `dastur publish` needs the address of Studio, from `--studio` or the environment
-variable `POLICY_STUDIO_URL`, and reads the token from `POLICY_STUDIO_TOKEN`.
+variable `DASTUR_STUDIO_URL`, and reads the token from `DASTUR_STUDIO_TOKEN`.
 The token has no flag, so it does not show in process lists.
 
 1. The file is validated and its test cases run locally. On a failure
@@ -113,6 +113,6 @@ one source of truth per policy: the repository or the Studio editor.
 - run: ./dastur sync policies/          # every policy of the directory; see docs/gitops.md
   if: github.ref == 'refs/heads/main'
   env:
-    POLICY_STUDIO_URL: ${{ vars.POLICY_STUDIO_URL }}
-    POLICY_STUDIO_TOKEN: ${{ secrets.POLICY_STUDIO_TOKEN }}
+    DASTUR_STUDIO_URL: ${{ vars.DASTUR_STUDIO_URL }}
+    DASTUR_STUDIO_TOKEN: ${{ secrets.DASTUR_STUDIO_TOKEN }}
 ```

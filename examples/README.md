@@ -79,8 +79,8 @@ go build -o dastur ./cli/cmd/dastur
 ./dastur test examples/rbac-document-access.policy.json   # runs rbac-document-access.policy.tests.json
 ./dastur test --json examples/transfer-fee.policy.json    # the same, as JSON
 
-export POLICY_STUDIO_URL=http://127.0.0.1:8081   # your Studio
-export POLICY_STUDIO_TOKEN=...
+export DASTUR_STUDIO_URL=http://127.0.0.1:8081   # your Studio
+export DASTUR_STUDIO_TOKEN=...
 ./dastur publish examples/transfer-fee.policy.json   # one policy, with its test cases
 ./dastur sync --dry-run examples/                    # what would change, nothing sent
 ./dastur sync examples/                              # publish the whole folder, referenced policies first
