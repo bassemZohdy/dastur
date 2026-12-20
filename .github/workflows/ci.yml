@@ -97,6 +97,10 @@ jobs:
           exit 1
       - name: Leaves answered by a DMN engine and a classifier process
         run: DASTUR_TEST_DMN=http://127.0.0.1:8080/engine-rest go test -count=1 -v ./evaluators/...
+      # FEAT-018.3: every table of the importer's corpus is deployed to the
+      # engine and decided there and by its translated draft (spec/import-dmn.md).
+      - name: The DMN importer's drafts decide as the engine does
+        run: DASTUR_TEST_DMN=http://127.0.0.1:8080/engine-rest go test -count=1 -v -run 'TestAgainstEngine|TestEngineAppliesNoDefaultOutput' ./studio-api/importer/...
       - name: Engine log on failure
         if: failure()
         run: docker logs dmn-engine 2>&1 | grep -iE 'dmn|transform|exception|caused|error' | head -60
