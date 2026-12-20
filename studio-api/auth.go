@@ -281,11 +281,15 @@ func (o *OIDC) signIn(ctx context.Context) *SignIn {
 
 // Session is a signed-in user: the token to present and what it allows.
 type Session struct {
-	Token       string   `json:"token,omitempty"`
-	ExpiresAt   string   `json:"expiresAt,omitempty"`
-	Actor       string   `json:"actor"`
-	Roles       []string `json:"roles"`
-	Permissions []string `json:"permissions"`
+	Token     string `json:"token,omitempty"`
+	ExpiresAt string `json:"expiresAt,omitempty"`
+	// RefreshToken renews the session at /v1/auth/refresh. Only the answers
+	// of the sign-in and of a refresh carry it, and only when the provider
+	// issued one.
+	RefreshToken string   `json:"refreshToken,omitempty"`
+	Actor        string   `json:"actor"`
+	Roles        []string `json:"roles"`
+	Permissions  []string `json:"permissions"`
 	// NamespacePermissions: what the user may do in single namespaces on
 	// top of Permissions, which hold everywhere.
 	NamespacePermissions map[string][]string `json:"namespacePermissions,omitempty"`
@@ -329,8 +333,9 @@ func (o *OIDC) redeem(ctx context.Context, code, verifier, redirectURI, nonce st
 	}
 	defer resp.Body.Close()
 	var body struct {
-		IDToken string `json:"id_token"`
-		Error   string `json:"error"`
+		IDToken      string `json:"id_token"`
+		RefreshToken string `json:"refresh_token"`
+		Error        string `json:"error"`
 	}
 	json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&body)
 	if resp.StatusCode != http.StatusOK || body.IDToken == "" {
@@ -351,8 +356,94 @@ func (o *OIDC) redeem(ctx context.Context, code, verifier, redirectURI, nonce st
 	}
 	s := sessionOf(id)
 	s.Token = body.IDToken
+	s.RefreshToken = body.RefreshToken
 	if exp := claims.Expiry(); !exp.IsZero() {
 		s.ExpiresAt = exp.UTC().Format(time.RFC3339)
 	}
 	return s, nil
+}
+
+// renewFailed is the one message a client gets when its session cannot be
+// renewed. What the provider said is logged, not sent.
+const renewFailed = "the session could not be renewed; sign in again"
+
+// refresh renews a session with the refresh token the UI holds (OIDC Core
+// 12.2). bearer is the token the UI still holds, or "" when there is none.
+// When that token still verifies, the renewed ID token must name the same
+// subject, so that a refresh cannot switch the session to another user.
+func (o *OIDC) refresh(ctx context.Context, refreshToken, bearer string) (Session, *Error) {
+	if o.ClientID == "" {
+		return Session{}, errf(CodeDisabled, "sign-in through Studio is not configured (studio.auth.oidc.clientId)")
+	}
+	idToken, rotated, err := o.renewAtProvider(ctx, refreshToken)
+	if err != nil {
+		o.warn("session renewal refused by the identity provider", err)
+		return Session{}, errf(CodeUnauth, renewFailed)
+	}
+	// No nonce to compare: a refreshed ID token normally carries none.
+	claims, err := o.Verifier.Verify(ctx, idToken)
+	if err != nil {
+		o.warn("session renewal failed: the renewed token is not acceptable", err)
+		return Session{}, errf(CodeUnauth, renewFailed)
+	}
+	if bearer != "" {
+		// A bearer that no longer verifies leaves nothing to compare with.
+		if old, err := o.Verifier.Verify(ctx, bearer); err == nil && old.Subject() != claims.Subject() {
+			o.warn("session renewal refused: the renewed token names another subject", errors.New("subject changed"))
+			return Session{}, errf(CodeUnauth, renewFailed)
+		}
+	}
+	id, e := o.identify(ctx, idToken)
+	if e != nil {
+		o.warn("session renewal failed: the renewed token names no usable identity", errors.New(e.Message))
+		return Session{}, errf(CodeUnauth, renewFailed)
+	}
+	s := sessionOf(id)
+	s.Token = idToken
+	s.RefreshToken = rotated
+	if exp := claims.Expiry(); !exp.IsZero() {
+		s.ExpiresAt = exp.UTC().Format(time.RFC3339)
+	}
+	return s, nil
+}
+
+// renewAtProvider exchanges a refresh token at the token endpoint. It
+// answers the new ID token and the refresh token to keep: the rotated one
+// when the provider sent one, else the one that was sent.
+func (o *OIDC) renewAtProvider(ctx context.Context, refreshToken string) (idToken, refresh string, err error) {
+	e, err := o.discover(ctx)
+	if err != nil {
+		return "", "", fmt.Errorf("the discovery document cannot be read: %w", err)
+	}
+	form := url.Values{"grant_type": {"refresh_token"}, "refresh_token": {refreshToken}, "client_id": {o.ClientID}}
+	if o.ClientSecret != "" {
+		form.Set("client_secret", o.ClientSecret)
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, e.Token, strings.NewReader(form.Encode()))
+	if err != nil {
+		return "", "", err
+	}
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("Accept", "application/json")
+	resp, err := o.client().Do(req)
+	if err != nil {
+		return "", "", fmt.Errorf("the token endpoint cannot be reached: %w", err)
+	}
+	defer resp.Body.Close()
+	var body struct {
+		IDToken      string `json:"id_token"`
+		RefreshToken string `json:"refresh_token"`
+		Error        string `json:"error"`
+	}
+	json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&body)
+	if resp.StatusCode != http.StatusOK {
+		return "", "", fmt.Errorf("status %d, error %q", resp.StatusCode, body.Error)
+	}
+	if body.IDToken == "" {
+		return "", "", errors.New("the answer carries no ID token")
+	}
+	if body.RefreshToken != "" {
+		return body.IDToken, body.RefreshToken, nil
+	}
+	return body.IDToken, refreshToken, nil
 }

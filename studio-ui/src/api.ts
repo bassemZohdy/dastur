@@ -37,7 +37,7 @@ export interface AuditEntry { seq: number; time: string; actor: string; action: 
 
 export interface SignIn { authorizationEndpoint: string; clientId: string; scopes: string }
 export interface AuthInfo { mode: 'token' | 'oidc' | 'none'; signIn?: SignIn }
-export interface Session { token?: string; expiresAt?: string; actor: string; roles: string[]; permissions: string[]; namespacePermissions?: Record<string, string[]> }
+export interface Session { token?: string; expiresAt?: string; refreshToken?: string; actor: string; roles: string[]; permissions: string[]; namespacePermissions?: Record<string, string[]> }
 export interface Namespace { id: string; description?: string; constraints?: { defaultOutcome?: unknown[]; indeterminateOutcome?: unknown[]; modes?: string[] }; adapters?: Record<string, Record<string, string>> }
 export type Permission = 'read' | 'write' | 'publish' | 'audit' | 'review' | 'configure';
 export interface Review {
@@ -111,12 +111,70 @@ export class ApiError extends Error {
 }
 
 const TOKEN_KEY = 'dastur.studio.token';
+const EXPIRY_KEY = 'dastur.studio.expiresAt';
+const REFRESH_KEY = 'dastur.studio.refresh';
 let onUnauthenticated: () => void = () => {};
+let renewTimer: ReturnType<typeof setTimeout> | undefined;
 
 export function setUnauthenticatedHandler(fn: () => void) { onUnauthenticated = fn; }
 export function setToken(token: string) { sessionStorage.setItem(TOKEN_KEY, token); }
-export function clearToken() { sessionStorage.removeItem(TOKEN_KEY); }
 export function hasToken() { return sessionStorage.getItem(TOKEN_KEY) !== null; }
+export function clearToken() {
+  sessionStorage.removeItem(TOKEN_KEY);
+  sessionStorage.removeItem(EXPIRY_KEY);
+  sessionStorage.removeItem(REFRESH_KEY);
+  cancelRenewal();
+}
+
+// renewalDelay says how long after now (both in ms) a session that expires
+// at expiresAt is renewed: 60 s before expiry, or at half of the time left
+// when less than two minutes remain.
+export function renewalDelay(expiresAt: number, now: number): number {
+  const remaining = expiresAt - now;
+  if (remaining <= 0) return 0;
+  return remaining >= 120_000 ? remaining - 60_000 : remaining / 2;
+}
+
+// storeSession keeps what a sign-in or a renewal answered and schedules
+// the next renewal. A session without a refresh token is not renewed.
+export function storeSession(s: Session): void {
+  setToken(s.token ?? '');
+  if (s.expiresAt) sessionStorage.setItem(EXPIRY_KEY, s.expiresAt); else sessionStorage.removeItem(EXPIRY_KEY);
+  if (s.refreshToken) sessionStorage.setItem(REFRESH_KEY, s.refreshToken); else sessionStorage.removeItem(REFRESH_KEY);
+  scheduleRenewal();
+}
+
+// scheduleRenewal arms one renewal for the stored session, if it has a
+// refresh token and an expiry. It is called after a page load that finds a
+// stored session, since the timer does not survive the page.
+export function scheduleRenewal(): void {
+  cancelRenewal();
+  const expiry = Date.parse(sessionStorage.getItem(EXPIRY_KEY) ?? '');
+  if (!sessionStorage.getItem(REFRESH_KEY) || Number.isNaN(expiry)) return;
+  renewTimer = setTimeout(() => { renewTimer = undefined; void renewSession(); }, renewalDelay(expiry, Date.now()));
+}
+
+function cancelRenewal() {
+  if (renewTimer !== undefined) clearTimeout(renewTimer);
+  renewTimer = undefined;
+}
+
+// renewSession trades the stored refresh token for a new session. A failure
+// changes nothing: the token in use keeps working until it expires, and the
+// API's 401 then shows the sign-in screen.
+async function renewSession(): Promise<void> {
+  const sent = sessionStorage.getItem(REFRESH_KEY);
+  if (!sent) return;
+  let s: Session;
+  try {
+    s = await api.renew(sent);
+  } catch {
+    return;
+  }
+  // Signed out while the renewal was on its way: nothing to keep.
+  if (sessionStorage.getItem(REFRESH_KEY) !== sent) return;
+  storeSession(s);
+}
 
 // What the signed-in user may do (spec/roles.yaml). The API enforces it;
 // the UI uses it to leave out what would be refused.
@@ -141,7 +199,10 @@ export function canAnywhere(p: Permission): boolean {
 // canEverywhere: held without a namespace limit.
 export function canEverywhere(p: Permission): boolean { return permissions.includes(p); }
 
-async function call<T>(method: string, path: string, body?: unknown, signingIn = false): Promise<T> {
+// call sends the bearer token, unless signing in. A 401 signs the user out,
+// unless signing in or renewing: a refused renewal must not end the session
+// before its token expires.
+async function call<T>(method: string, path: string, body?: unknown, signingIn = false, renewing = false): Promise<T> {
   const headers: Record<string, string> = {};
   const token = sessionStorage.getItem(TOKEN_KEY);
   if (token && !signingIn) headers['Authorization'] = `Bearer ${token}`;
@@ -157,7 +218,7 @@ async function call<T>(method: string, path: string, body?: unknown, signingIn =
   try { data = await resp.json(); } catch { /* handled below */ }
   if (!resp.ok) {
     const e = data?.error;
-    if (resp.status === 401 && !signingIn) onUnauthenticated();
+    if (resp.status === 401 && !signingIn && !renewing) onUnauthenticated();
     throw new ApiError(resp.status, e?.code ?? 'INTERNAL', e?.message ?? `Studio answered ${resp.status}`, e?.details);
   }
   return data as T;
@@ -186,6 +247,9 @@ async function download(path: string): Promise<{ text: string; filename: string 
 export const api = {
   getAuth: () => call<AuthInfo>('GET', '/v1/auth', undefined, true),
   redeem: (code: string, codeVerifier: string, redirectUri: string, nonce: string) => call<Session>('POST', '/v1/auth/token', { code, codeVerifier, redirectUri, nonce }, true),
+  // Renews the session; the bearer token in use goes along so that Studio
+  // can check that the renewed session is the same user's.
+  renew: (refreshToken: string) => call<Session>('POST', '/v1/auth/refresh', { refreshToken }, false, true),
   getSession: () => call<Session>('GET', '/v1/session'),
   listPolicies: (q: string, namespace?: string) => {
     const params = new URLSearchParams();

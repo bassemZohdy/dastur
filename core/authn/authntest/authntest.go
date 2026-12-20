@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -23,13 +24,14 @@ type Issuer struct {
 	URL      string // the issuer identifier, also the base URL
 	Audience string
 
-	srv     *httptest.Server
-	mu      sync.Mutex
-	kid     string
-	key     *ecdsa.PrivateKey
-	grants  map[string]grant
-	fetches atomic.Int64
-	down    atomic.Bool
+	srv      *httptest.Server
+	mu       sync.Mutex
+	kid      string
+	key      *ecdsa.PrivateKey
+	grants   map[string]grant
+	renewals map[string]renewal
+	fetches  atomic.Int64
+	down     atomic.Bool
 }
 
 // New starts an issuer; Close stops it.
@@ -58,6 +60,10 @@ func New(audience string) *Issuer {
 	mux.HandleFunc("POST /token", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		r.ParseForm()
+		if r.PostForm.Get("grant_type") == "refresh_token" {
+			i.refresh(w, r.PostForm)
+			return
+		}
 		i.mu.Lock()
 		g, ok := i.grants[r.PostForm.Get("code")]
 		delete(i.grants, r.PostForm.Get("code")) // a code works once
@@ -69,14 +75,22 @@ func New(audience string) *Issuer {
 			json.NewEncoder(w).Encode(map[string]any{"error": "invalid_grant"})
 			return
 		}
-		json.NewEncoder(w).Encode(map[string]any{"id_token": g.token, "token_type": "Bearer"})
+		answer := map[string]any{"id_token": g.token, "token_type": "Bearer"}
+		if g.refresh != "" {
+			answer["refresh_token"] = g.refresh
+		}
+		json.NewEncoder(w).Encode(answer)
 	})
 	i.srv = httptest.NewServer(mux)
 	i.URL = i.srv.URL
 	return i
 }
 
-type grant struct{ token, challenge, redirectURI string }
+type grant struct{ token, challenge, redirectURI, refresh string }
+
+// renewal is what a refresh token buys: an ID token ("" answers without
+// one) and the refresh token to hand back ("" keeps the one sent).
+type renewal struct{ token, rotated string }
 
 // Grant registers an authorization code, as if a user had signed in:
 // redeeming it at the token endpoint with the verifier behind the PKCE
@@ -87,7 +101,57 @@ func (i *Issuer) Grant(code, challenge, redirectURI, token string) {
 	if i.grants == nil {
 		i.grants = map[string]grant{}
 	}
-	i.grants[code] = grant{token, challenge, redirectURI}
+	i.grants[code] = grant{token: token, challenge: challenge, redirectURI: redirectURI}
+}
+
+// WithRefreshToken makes the redeeming of a granted code answer with a
+// refresh token as well.
+func (i *Issuer) WithRefreshToken(code, refresh string) {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	g := i.grants[code]
+	g.refresh = refresh
+	i.grants[code] = g
+}
+
+// AllowRefresh registers a refresh token: a refresh with it at the token
+// endpoint answers idToken ("" answers without an ID token). When rotated
+// is not empty, the provider hands back that refresh token instead and
+// the one sent stops working, as providers that rotate do.
+func (i *Issuer) AllowRefresh(refresh, idToken, rotated string) {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	if i.renewals == nil {
+		i.renewals = map[string]renewal{}
+	}
+	i.renewals[refresh] = renewal{idToken, rotated}
+}
+
+// refresh answers a refresh_token grant as the token endpoint of a
+// provider does: the client must be this issuer's audience, and the
+// refresh token must be known.
+func (i *Issuer) refresh(w http.ResponseWriter, form url.Values) {
+	sent := form.Get("refresh_token")
+	i.mu.Lock()
+	rn, ok := i.renewals[sent]
+	if ok && rn.rotated != "" && form.Get("client_id") == i.Audience {
+		delete(i.renewals, sent)
+		i.renewals[rn.rotated] = renewal{token: rn.token}
+	}
+	i.mu.Unlock()
+	if !ok || form.Get("client_id") != i.Audience {
+		w.WriteHeader(http.StatusBadRequest)
+		json.NewEncoder(w).Encode(map[string]any{"error": "invalid_grant"})
+		return
+	}
+	answer := map[string]any{"token_type": "Bearer", "refresh_token": sent}
+	if rn.rotated != "" {
+		answer["refresh_token"] = rn.rotated
+	}
+	if rn.token != "" {
+		answer["id_token"] = rn.token
+	}
+	json.NewEncoder(w).Encode(answer)
 }
 
 // Close stops the issuer.

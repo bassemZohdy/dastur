@@ -1,7 +1,7 @@
 import { render } from 'preact';
 import type { ComponentChildren } from 'preact';
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
-import { ApiError, api, can, canAnywhere, isReview, canEverywhere, canIn, clearToken, hasToken, setCurrentNamespace, setPermissions, setToken, setUnauthenticatedHandler } from './api';
+import { ApiError, api, can, canAnywhere, isReview, canEverywhere, canIn, clearToken, hasToken, scheduleRenewal, setCurrentNamespace, setPermissions, setToken, setUnauthenticatedHandler, storeSession } from './api';
 import { finishSignIn, returning, startSignIn } from './auth';
 import type { AuthInfo, Session, TraceNode, DecisionFilter, DecisionSummary, Analytics, Override, ReplayAnswer, ReplayReport, StoredDecision, Environment, Namespace, Review, Runtime, AuditEntry, Change, Doc, Draft, Issue, Output, PolicySummary, StandIns, Profile, TestCase, TestReport, Validation, Version, VersionSummary, ModelWarning } from './api';
 import { IssueList, JsonField, SelectField, TextField } from './fields';
@@ -1480,9 +1480,11 @@ function App() {
       let info: AuthInfo = { mode: 'token' };
       try { info = await api.getAuth(); } catch (e) { setProblem(message(e)); }
       if (info.mode === 'oidc' && returning()) {
-        try { setToken((await finishSignIn()).token ?? ''); } catch (e) { clearToken(); setProblem(message(e)); }
+        try { storeSession(await finishSignIn()); } catch (e) { clearToken(); setProblem(message(e)); }
       }
       if (info.mode === 'oidc' && !hasToken()) setSignedOut(true);
+      // A stored session is renewed before it expires, as after a sign-in.
+      if (info.mode === 'oidc') scheduleRenewal();
       setAuth(info);
     })();
   }, []);

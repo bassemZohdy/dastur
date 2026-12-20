@@ -527,6 +527,28 @@ func Handler(s *Service, o HandlerOptions) http.Handler {
 		}
 		return 200, s, nil
 	})
+	// Renews the session of the UI (ADR-019, amendment 1). The bearer
+	// token, when the UI still holds one, is only compared, never trusted.
+	route("POST /v1/auth/refresh", "", true, func(w http.ResponseWriter, r *http.Request) (int, any, *Error) {
+		if o.OIDC == nil {
+			return 0, nil, errf(CodeDisabled, "sign-in with an identity provider is not configured (studio.auth.mode)")
+		}
+		var in struct {
+			RefreshToken string `json:"refreshToken"`
+		}
+		if e := decodeBody(w, r, o.MaxRequestBytes, false, &in); e != nil {
+			return 0, nil, e
+		}
+		if in.RefreshToken == "" {
+			return 0, nil, errf(CodeMalformed, "'refreshToken' is required")
+		}
+		bearer, _ := bearerToken(r.Header.Get("Authorization"))
+		s, e := o.OIDC.refresh(r.Context(), in.RefreshToken, bearer)
+		if e != nil {
+			return 0, nil, e
+		}
+		return 200, s, nil
+	})
 	api("GET /v1/session", "", func(_ http.ResponseWriter, r *http.Request) (int, any, *Error) {
 		return 200, sessionOf(identityOf(r.Context())), nil
 	})
