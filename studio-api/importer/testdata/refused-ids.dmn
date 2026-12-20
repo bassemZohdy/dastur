@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/" id="refused-ids" name="Refused ids" namespace="https://dastur.example/test/refused">
+  <!-- Ids that cannot be normalized, duplicates, and rule ids that clash. -->
+  <decision id="_" name="Underscore only">
+    <decisionTable id="a" hitPolicy="FIRST">
+      <input id="ai"><inputExpression id="ae" typeRef="integer"><text>amount</text></inputExpression></input>
+      <output id="ao" name="x" typeRef="string"/>
+      <rule id="ar"><inputEntry id="ac"><text>-</text></inputEntry><outputEntry id="ad"><text>"x"</text></outputEntry></rule>
+    </decisionTable>
+  </decision>
+  <decision id="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" name="Long id">
+    <decisionTable id="b" hitPolicy="FIRST">
+      <input id="bi"><inputExpression id="be" typeRef="integer"><text>amount</text></inputExpression></input>
+      <output id="bo" name="x" typeRef="string"/>
+      <rule id="br"><inputEntry id="bc"><text>-</text></inputEntry><outputEntry id="bd"><text>"x"</text></outputEntry></rule>
+    </decisionTable>
+  </decision>
+  <decision id="A_b" name="First of two">
+    <decisionTable id="c" hitPolicy="FIRST">
+      <input id="ci"><inputExpression id="ce" typeRef="integer"><text>amount</text></inputExpression></input>
+      <output id="co" name="x" typeRef="string"/>
+      <rule id="cr"><inputEntry id="cc"><text>-</text></inputEntry><outputEntry id="cd"><text>"x"</text></outputEntry></rule>
+    </decisionTable>
+  </decision>
+  <decision id="a-b" name="Second of two">
+    <decisionTable id="d" hitPolicy="FIRST">
+      <input id="di"><inputExpression id="de" typeRef="integer"><text>amount</text></inputExpression></input>
+      <output id="do" name="x" typeRef="string"/>
+      <rule id="dr"><inputEntry id="dc"><text>-</text></inputEntry><outputEntry id="dd"><text>"x"</text></outputEntry></rule>
+    </decisionTable>
+  </decision>
+  <decision id="row-duplicate" name="Two rules with one id">
+    <decisionTable id="e" hitPolicy="FIRST">
+      <input id="ei"><inputExpression id="ee" typeRef="integer"><text>amount</text></inputExpression></input>
+      <output id="eo" name="x" typeRef="string"/>
+      <rule id="same"><inputEntry id="ec"><text>&lt; 5</text></inputEntry><outputEntry id="ed"><text>"x"</text></outputEntry></rule>
+      <rule id="same"><inputEntry id="ec2"><text>&lt; 9</text></inputEntry><outputEntry id="ed2"><text>"y"</text></outputEntry></rule>
+    </decisionTable>
+  </decision>
+  <decision id="row-not-normalizable" name="Rule with an underscore id">
+    <decisionTable id="f" hitPolicy="FIRST">
+      <input id="fi"><inputExpression id="fe" typeRef="integer"><text>amount</text></inputExpression></input>
+      <output id="fo" name="x" typeRef="string"/>
+      <rule id="_"><inputEntry id="fc"><text>-</text></inputEntry><outputEntry id="fd"><text>"x"</text></outputEntry></rule>
+    </decisionTable>
+  </decision>
+</definitions>

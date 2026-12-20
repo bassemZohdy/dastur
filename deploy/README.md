@@ -311,8 +311,32 @@ Give each person one or more of `viewer`, `author`, `reviewer`, `publisher`,
 person with none of them can sign in and do nothing. Browsers only sign in
 over HTTPS or on `localhost`.
 
+**Keycloak.** The settings above fit Keycloak with these choices:
+
+- Roles reach the ID token through a mapper. Keycloak puts realm roles in the
+  access token only, so without the mapper the ID token has no
+  `realm_access`. Add a "User Realm Role" mapper to the client with token
+  claim name `realm_access.roles`, multivalued, and "Add to ID token" on.
+  [`studio-ui/e2e/keycloak/dastur-realm.json`](../studio-ui/e2e/keycloak/dastur-realm.json)
+  is a realm that does this.
+- `DASTUR_STUDIO_AUTH_OIDC_ROLES_CLAIM=realm_access.roles`,
+  `DASTUR_STUDIO_AUTH_OIDC_ACTOR_CLAIM=preferred_username`, and the audience is
+  the client id, which is the ID token's `aud`.
+- The client is public, with PKCE set to S256 as the required challenge method.
+- The session renews itself. Keycloak issues a refresh token to a public
+  client, and Studio's UI renews the session before the ID token expires, as
+  [ADR-019](../docs/adr/019-authentication-and-roles.md) (amendment 1)
+  describes. The ID token lives as long as the realm's Access Token Lifespan.
+  Once Keycloak refuses the refresh token, for example after the SSO session
+  idle timeout, the user signs in again when the token expires.
+
+Other providers usually issue a refresh token only when the client asks for
+`offline_access`. Add it to `DASTUR_STUDIO_AUTH_OIDC_SCOPES` (for example
+`openid profile offline_access`). Without a refresh token the session ends at
+its expiry, as before.
+
 Scripts and the `dastur` command line send a token of the same provider as
-`POLICY_STUDIO_TOKEN`.
+`DASTUR_STUDIO_TOKEN`.
 
 **Verdict with tokens.** Per interface (`HTTP` or `GRPC`): set
 `DASTUR_VERDICT_INTERFACES_HTTP_AUTH_MODE=jwt`, `..._AUTH_JWT_ISSUER` and

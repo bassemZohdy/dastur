@@ -5,14 +5,10 @@
 - [ ] **FEAT-009** · P1 · high · Verify what is built against the real thing
   - Done when: `bash .todo/check.sh` passes and every item of "What remains unverified" in docs/ecosystem.md is verified or a stated known limit
   - Links: Ref: docs/ecosystem.md · Lane: verification
-  - [ ] **FEAT-009.2** · high · OIDC against Keycloak and one cloud identity provider, and a token refresh in the UI
-    - Done when: `npm run e2e` in studio-ui signs in through a Keycloak container and refreshes before expiry
-    - Links: Ref: tier=strong; files=studio-api/auth.go,studio-ui/src; docs=deploy/README.md · Depends: FEAT-010
-    - State: next: decompose
-  - [ ] **FEAT-009.3** · mid · One agent gateway with the guardrail webhook
-    - Done when: `go test ./verdict/...` passes and a CI job runs an agent gateway container in front of Verdict's guardrail webhook
-    - Links: Ref: tier=strong; files=verdict/guardrail.go,deploy/agentgateway/ci/guardrail-test.sh; docs=spec/guardrail-webhook.md,docs/adr/034-ext-authz-and-guardrail-adapters.md
-    - State: next: run deploy/agentgateway/ci/guardrail-test.sh here once cr.agentgateway.dev is allowed, then add the CI job (the mapping and its Go test are done)
+  - [!] **FEAT-009.2** · low · OIDC against one cloud identity provider (Entra ID, Google, Okta or Auth0), with the session renewal
+    - Done when: `npm run e2e` in studio-ui passes and deploy/README.md names the provider, its settings and the date of a sign-in and a renewal through Studio
+    - Links: Ref: tier=strong; files=deploy/README.md,studio-api/auth.go; docs=docs/adr/019-authentication-and-roles.md · Depends: FEAT-010
+    - Blocked: no account at a cloud identity provider is available to the runner → `npm run e2e` cannot sign in at a provider it has no client for → the owner registers a client (redirect URI, PKCE, roles claim) at one provider and gives its issuer and client id; Keycloak and the renewal are done (FEAT-009.11)
   - [ ] **FEAT-009.8** · low · Run bench/run-round3.sh on a dedicated Linux runner with PostgreSQL on its own host, and decide a latency target for the analytics report
     - Done when: `bash bench/run-round3.sh` writes both tables and bench/BASELINE.md has the figures with the runner described
     - Links: Ref: tier=mid; files=bench/run-round3.sh,bench/BASELINE.md,README.md; docs=bench/README.md
@@ -28,8 +24,4 @@
 - [ ] **FEAT-015** · P2 · high · Only if wanted: Kafka or NATS adapter, OpenFeature provider, Rust runtime or SDK, .NET SDK
   - Done when: `bash .todo/check.sh` passes and each chosen item has an Accepted ADR
   - Links: Ref: docs/adr/017-runtime-flavors-and-performance-budget.md · Lane: reach
-  - State: next: decompose
-- [ ] **FEAT-018** · P2 · high · One-way importer for DMN decision tables and Cedar policies, drafts only (ADR-044)
-  - Done when: `go test ./cli/... ./studio-api/...` passes and docs/import-export.md describes the supported subset
-  - Links: Ref: docs/adr/044-policy-importers.md · Lane: portability
   - State: next: decompose

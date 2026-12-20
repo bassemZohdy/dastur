@@ -190,7 +190,7 @@ protocol, when `DASTUR_TEST_DMN` names the base URL of the REST API. It is
 written to run in the CI job `external-engines-dmn`, against Operaton (the
 open fork of Camunda 7, with the same `/engine-rest` API), because the
 image `camunda/camunda-bpm-platform` is no longer on Docker Hub. Status:
-written, but not yet run against an engine, so the mapping above remains
-written from the documentation of the Camunda 7 REST API and tested
-against a stand-in that answers in that shape. No claim of a tested
-mapping is made until that job has passed.
+the job runs on every change against Operaton 2.2.2 and passes, so the
+mapping above is tested against a real engine for those two tables. The
+engine refuses a decision without a `historyTimeToLive`; the test tables
+carry one.

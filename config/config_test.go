@@ -72,15 +72,20 @@ func TestInterfaceFlagDefaults(t *testing.T) {
 	}
 }
 
-func TestValidExamples(t *testing.T) {
+// exampleCase is one file under examples/ with the environment it needs to load.
+type exampleCase struct {
+	file, component string
+	env             []string
+}
+
+// validExampleCases lists every example configuration and its secrets.
+func validExampleCases(t *testing.T) []exampleCase {
+	t.Helper()
 	keyFile := filepath.Join(t.TempDir(), "key")
 	if err := os.WriteFile(keyFile, []byte(testKey+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	cases := []struct {
-		file, component string
-		env             []string
-	}{
+	return []exampleCase{
 		{"examples/verdict.yaml", Verdict, []string{"DASTUR_VERDICT_INTERFACES_HTTP_AUTH_API_KEY_FILE=" + keyFile}},
 		{"examples/verdict-sidecar.json", Verdict, nil},
 		{"examples/verdict-offline.yaml", Verdict, nil},
@@ -88,6 +93,10 @@ func TestValidExamples(t *testing.T) {
 		{"examples/mirror.yaml", Mirror, []string{"DASTUR_MIRROR_UPSTREAM_API_KEY_FILE=" + keyFile, "DASTUR_MIRROR_INTERFACES_API_KEY_FILE=" + keyFile}},
 		{"examples/operator.yaml", Operator, []string{"DASTUR_OPERATOR_STUDIO_TOKEN_FILE=" + keyFile}},
 	}
+}
+
+func TestValidExamples(t *testing.T) {
+	cases := validExampleCases(t)
 	for _, c := range cases {
 		cfg, err := Load(c.component, Source{File: c.file, Env: c.env})
 		if err != nil {
@@ -101,6 +110,59 @@ func TestValidExamples(t *testing.T) {
 	found, _ := filepath.Glob("examples/*.*")
 	if len(found) != len(cases) {
 		t.Errorf("examples/ has %d files, the test covers %d", len(found), len(cases))
+	}
+}
+
+// The command line reads DASTUR_STUDIO_URL and DASTUR_STUDIO_TOKEN. Every
+// component must ignore them, and must not show them as options or leak the
+// token into the effective configuration.
+func TestCLIVariablesAreIgnoredByEveryComponent(t *testing.T) {
+	const cliToken = "cli-only-token-0123456789"
+	cliEnv := []string{"DASTUR_STUDIO_URL=http://127.0.0.1:18400", "DASTUR_STUDIO_TOKEN=" + cliToken}
+	opts, err := Options()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, o := range opts {
+		if o.Env() == "DASTUR_STUDIO_URL" || o.Env() == "DASTUR_STUDIO_TOKEN" {
+			t.Errorf("%s must not be a component option", o.Env())
+		}
+	}
+	for _, c := range validExampleCases(t) {
+		env := append(append([]string{}, c.env...), cliEnv...)
+		cfg, err := Load(c.component, Source{File: c.file, Env: env})
+		if err != nil {
+			t.Errorf("%s with the command-line variables set: %v", c.file, err)
+			continue
+		}
+		if strings.Contains(cfg.MaskedJSON(), cliToken) {
+			t.Errorf("%s: the CLI token appears in the effective configuration", c.file)
+		}
+	}
+}
+
+// Only the two exact command-line names are known. Other names that carry a
+// component's prefix or the DASTUR_ prefix are still refused, and the value of
+// a refused name never appears in the error.
+func TestOnlyTheCLINamesAreKnown(t *testing.T) {
+	const secret = "must-not-leak-0123456789"
+	refused := []string{
+		"DASTUR_STUDIO_NONSENSE",
+		"DASTUR_STUDIO_URL_FILE",
+		"DASTUR_STUDIO_TOKENS",
+		"DASTUR_STUDIO_TOKEN_FILE",
+		"DASTUR_LOG_LEVEL",
+	}
+	for _, component := range []string{Verdict, Studio, Mirror, Operator} {
+		for _, name := range refused {
+			_, err := Load(component, Source{Env: []string{name + "=" + secret}})
+			if err == nil || !strings.Contains(err.Error(), "unknown environment variable "+name) {
+				t.Errorf("%s: %s must be refused, got %v", component, name, err)
+			}
+			if err != nil && strings.Contains(err.Error(), secret) {
+				t.Errorf("%s: the value of %s appears in the error: %v", component, name, err)
+			}
+		}
 	}
 }
 

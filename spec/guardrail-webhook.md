@@ -137,6 +137,27 @@ A key written in the file is visible to whoever can read it. agentgateway's
 `backendTLS` with a client certificate is the alternative, with Verdict's
 listener in mTLS mode.
 
+### Streamed answers
+
+agentgateway 1.8.1 does not call the response webhook when the client asks
+for a streamed answer (`"stream": true`). The answer goes back unchecked,
+and it is the client that sets the flag, so an answer policy alone does
+not hold. The request webhook is still called. To keep the answer guard,
+make the gateway ask the model for a whole answer:
+
+```yaml
+llm:
+  models:
+  - name: my-model
+    overrides:
+      stream: false
+```
+
+The client then gets one JSON answer where it asked for a stream, and the
+answer is checked. `deploy/agentgateway/config.yaml` has the override, and
+the test in CI fails without it. A deployment that must stream answers has
+no answer guard through this webhook.
+
 ## What the mapping loses
 
 - **Everything but allow and block.** A third decision (`STEP_UP`,
@@ -160,6 +181,17 @@ kept, or leave inputs out of the records
 
 ## What is not verified
 
-The adapter is tested as an HTTP service. It has not been connected to a
-particular gateway product; each needs a hook that sends this request and
-reads this answer.
+The own contract (`/guardrail/v1/check`) is tested as an HTTP service. It
+has not been connected to a particular gateway product; each needs a hook
+that sends this request and reads this answer.
+
+agentgateway's prompt guard is verified behind a real agentgateway, version
+1.8.1 pinned by digest, in the CI job `agentgateway`
+(`deploy/agentgateway/ci/guardrail-test.sh`): a prompt that passes, a
+prompt and an answer rejected with 403 and the generic body, a prompt whose
+content is a list of parts, a client that asks for a streamed answer, one
+decision record for each check, and a stopped Verdict, which the gateway
+answers with 503. Not verified through the gateway: mTLS to Verdict
+(`backendTLS`), an advisory policy and the behavior settings (the Go tests
+cover them at the route), the gateway on Kubernetes, and other versions.
+The webhook carries messages only, so a tool call is not checked.

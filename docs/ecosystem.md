@@ -75,6 +75,8 @@ confirm the documented errors when no upstream is configured.
 - **The mirror has not run across real regions** or behind a real load balancer. `e2e/mirror_regions_test.go` runs two regions, two mirrors behind a round-robin proxy, a chained mirror and a long outage in one process, with fault-injecting reverse proxies for the links; real latency, health checks, separate machines and outages of days remain untested (see [mirror.md](mirror.md#what-is-not-verified)).
 - **No SDK is published to a package registry.** The Java package and Maven group are `dev.dastur`, the CRD group is `dastur.dev`, and the SDKs take the version in the `VERSION` file.
 - **Analytics were not run on a large store.** A report reads up to 50,000 records when asked; its cost on PostgreSQL with months of decisions was not measured.
+- **The importers are checked against one engine each.** DMN drafts are compared with Operaton 2.2.2, which does not support the hit policy `PRIORITY`, so that mapping rests on the DMN specification alone. Cedar drafts are compared with cedar-go 1.9.4, not with the Rust reference engine, and entity-valued attributes and the action hierarchy are outside the subset ([import-export.md](import-export.md)).
+- **Sign-in is verified against Keycloak only.** No cloud identity provider has been tried; the session renewal there needs the `offline_access` scope, which is untested.
 - **Records of older runtimes** do not name the rule that decided; the report attributes them only when one rule fired.
 
 ## Owner's decisions (2026-12-13)

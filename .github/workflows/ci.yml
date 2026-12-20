@@ -72,6 +72,12 @@ jobs:
         run: DASTUR_TEST_OPA="$RUNNER_TEMP/bin/opa" go test -count=1 -v -run TestAgainstOPA ./evaluators/
       - name: Verdict's OPA endpoint answered to the opa binary as a client
         run: DASTUR_TEST_OPA="$RUNNER_TEMP/bin/opa" go test -count=1 -v -run TestAgainstOPAClient ./verdict/
+      # FEAT-018.4: the Cedar importer's drafts against cedar-go, the Cedar
+      # engine in Go. It is a module of its own, so that the main module does
+      # not depend on cedar-go (spec/import-cedar.md).
+      - name: The Cedar importer's drafts decide as cedar-go does
+        run: go test -count=1 -v ./...
+        working-directory: studio-api/importer/cedarcheck
 
   # A real DMN engine and a real classifier process (FR-6.2, FEAT-009.6).
   # The image camunda/camunda-bpm-platform is no longer on Docker Hub, so
@@ -97,6 +103,10 @@ jobs:
           exit 1
       - name: Leaves answered by a DMN engine and a classifier process
         run: DASTUR_TEST_DMN=http://127.0.0.1:8080/engine-rest go test -count=1 -v ./evaluators/...
+      # FEAT-018.3: every table of the importer's corpus is deployed to the
+      # engine and decided there and by its translated draft (spec/import-dmn.md).
+      - name: The DMN importer's drafts decide as the engine does
+        run: DASTUR_TEST_DMN=http://127.0.0.1:8080/engine-rest go test -count=1 -v -run 'TestAgainstEngine|TestEngineAppliesNoDefaultOutput' ./studio-api/importer/...
       - name: Engine log on failure
         if: failure()
         run: docker logs dmn-engine 2>&1 | grep -iE 'dmn|transform|exception|caused|error' | head -60
@@ -245,6 +255,24 @@ jobs:
           ENVOY_IMAGE: envoyproxy/envoy:v1.33.14@sha256:f91c972d5c99bc133233a079b5663b903e7d56b3b0b0216398924f7b80d09e47
         run: bash deploy/envoy/ci/extauthz-test.sh
 
+  # Verdict as the prompt guard webhook of a real agentgateway (FEAT-009.3,
+  # ADR-034 amendment 1): through the gateway a prompt passes, a prompt and an
+  # answer are rejected with the generic body, a client that asks for a
+  # streamed answer still gets a checked one, and a stopped Verdict rejects.
+  agentgateway:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    name: agentgateway prompt guard (agentgateway 1.8.1)
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: go.mod
+      - name: agentgateway asks Verdict for each prompt and each answer
+        env:
+          AGENTGATEWAY_IMAGE: cr.agentgateway.dev/agentgateway:v1.8.1@sha256:d6298255637ec9712b02287d7eb097dc419dd2093b0946567714b51838b9b695
+        run: bash deploy/agentgateway/ci/guardrail-test.sh
+
   # The OpenID AuthZEN interoperability decisions, Todo scenario (FEAT-009.10):
   # the published test files of openid/authzen at a pinned commit, asked of
   # Verdict's AuthZEN adapter for the three drafts of the specification.
@@ -261,6 +289,9 @@ jobs:
 
   # The Studio UI: types, a build that matches the committed dist, and a
   # browser test that authors, tests and publishes a policy using only the UI.
+  # One of the browser tests signs in through a real Keycloak container and
+  # sees the session renewed (FEAT-009.11); the image is pinned by digest in
+  # studio-ui/e2e/keycloak.e2e.mjs, and a runner without Docker fails here.
   ui:
     runs-on: ubuntu-latest
     defaults:
@@ -280,6 +311,8 @@ jobs:
       - name: Type-check, build, and verify the committed dist
         run: npm run check
       - name: Browser test
+        env:
+          DASTUR_E2E_REQUIRE_KEYCLOAK: "1"
         run: |
           npm install --no-save playwright@1.49.1
           npx playwright install --with-deps chromium

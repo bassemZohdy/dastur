@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/" xmlns:camunda="http://camunda.org/schema/1.0/dmn" xmlns:operaton="http://operaton.org/schema/1.0/dmn" id="priority.dmn-definitions" name="priority.dmn" namespace="https://dastur.example/test/engine">
+  <decision id="priority-levels" name="priority-levels" camunda:historyTimeToLive="1" operaton:historyTimeToLive="1">
+    <decisionTable id="priority-levels-t" hitPolicy="PRIORITY">
+      <input id="priority-levels-i0"><inputExpression id="priority-levels-ie0" typeRef="string"><text>tier</text></inputExpression></input>
+      <output id="priority-levels-o0" name="level" typeRef="string"><outputValues id="pv"><text>"high","low"</text></outputValues></output>
+      <rule id="priority-levels-r0">
+        <inputEntry id="priority-levels-r0-c0"><text>-</text></inputEntry>
+        <outputEntry id="priority-levels-r0-d0"><text>"low"</text></outputEntry>
+      </rule>
+      <rule id="priority-levels-r1">
+        <inputEntry id="priority-levels-r1-c0"><text>"gold"</text></inputEntry>
+        <outputEntry id="priority-levels-r1-d0"><text>"high"</text></outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+</definitions>

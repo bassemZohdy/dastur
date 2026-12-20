@@ -101,3 +101,16 @@ The record stays Proposed until the owner accepts it.
 - **Importer wanted now (point 1):** yes, option 2, a one-way importer for a written subset that creates drafts and never publishes. The first slice is DMN decision tables and Cedar permit and forbid policies; Rego is limited to simple boolean rules; XACML is not in the first release.
 - **Warnings (point 3):** shown in review next to the diff, they do not block a publish; the saved tests, validation and review still gate it.
 - **Not asked, so the draft stands:** the warnings appear in `pm import` output and in the API report (point 4); entity and attribute mapping uses an owner-written mapping file (point 5); DMN TCK cases are not translated to saved tests in the first slice, but the TCK is used to verify the importer's semantics (point 6).
+
+## Built on 2026-12-20 (FEAT-018)
+
+The record is still Proposed. The first slice is built for DMN and Cedar, and it differs from the text above in these points, for the owner to accept or change with the record:
+
+- **Rego is not built.** The owner's decisions put simple boolean Rego rules in the first slice; the backlog task covered DMN and Cedar only.
+- **A DMN decision that reads another decision is refused**, not turned into a policy reference. A decision table cannot hold a reference (`spec/policy.md`), so `dmn/1` refuses it with `REQUIRED_DECISION`.
+- **`PRIORITY` is translated but not confirmed.** Operaton, the engine of the differential test, does not support it. The draft carries the warning `PRIORITY_COMPUTED`.
+- **The engine corrected the DMN subset** in four places, listed in `spec/import-dmn.md`: an empty cell, the `= 7` form, `not()` with a missing input, and an untyped null.
+- **The subset version is in the audit entry, not in the draft.** The policy schema has no member for a note, and it was not changed. `GET /v1/policies/{id}/import` reads the entry back for the review.
+- **Cedar is compared with cedar-go**, the Cedar engine in Go, in a module of its own, not with the Rust command line. The main module does not depend on it.
+- **`action in [...]` is refused** for Cedar, because the file does not show the action hierarchy.
+- The warnings are in the API report, in the output of `dastur import`, and in the UI, on the Import page and next to the review, as points 3 and 4 decide.

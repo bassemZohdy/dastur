@@ -48,6 +48,20 @@ const (
 
 var components = []string{Verdict, Studio, Mirror, Operator}
 
+// The environment variables the dastur command line reads (the Studio address
+// and its token). They are not options of any component: every component
+// ignores them, so one shell or CI job can export them for the command line and
+// then start Studio or Verdict without a refusal. No other name is exempt.
+const (
+	CLIEnvStudioURL   = "DASTUR_STUDIO_URL"
+	CLIEnvStudioToken = "DASTUR_STUDIO_TOKEN"
+)
+
+// isCLIEnv reports whether name is one of the command-line variables.
+func isCLIEnv(name string) bool {
+	return name == CLIEnvStudioURL || name == CLIEnvStudioToken
+}
+
 func isComponent(key string) bool { return slices.Contains(components, key) }
 
 // Option describes one configuration option, derived from the schema.
@@ -340,6 +354,9 @@ func Load(component string, src Source) (*Config, error) {
 		}
 	}
 	for _, name := range names {
+		if isCLIEnv(name) {
+			continue
+		}
 		if !strings.HasPrefix(name, prefix) {
 			// Every DASTUR_ name is ours: one that matches no option of any
 			// component is a mistake, not something to skip (FR-7.2).

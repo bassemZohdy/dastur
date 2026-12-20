@@ -1,0 +1,183 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/" xmlns:camunda="http://camunda.org/schema/1.0/dmn" xmlns:operaton="http://operaton.org/schema/1.0/dmn" id="forms.dmn-definitions" name="forms.dmn" namespace="https://dastur.example/test/engine">
+  <decision id="cmp-lt" name="cmp-lt" camunda:historyTimeToLive="1" operaton:historyTimeToLive="1">
+    <decisionTable id="cmp-lt-t" hitPolicy="FIRST">
+      <input id="cmp-lt-i0"><inputExpression id="cmp-lt-ie0" typeRef="integer"><text>amount</text></inputExpression></input>
+      <output id="cmp-lt-o0" name="hit" typeRef="string"/>
+      <rule id="cmp-lt-r0">
+        <inputEntry id="cmp-lt-r0-c0"><text>&lt; 1000</text></inputEntry>
+        <outputEntry id="cmp-lt-r0-d0"><text>"yes"</text></outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+  <decision id="cmp-le" name="cmp-le" camunda:historyTimeToLive="1" operaton:historyTimeToLive="1">
+    <decisionTable id="cmp-le-t" hitPolicy="FIRST">
+      <input id="cmp-le-i0"><inputExpression id="cmp-le-ie0" typeRef="integer"><text>amount</text></inputExpression></input>
+      <output id="cmp-le-o0" name="hit" typeRef="string"/>
+      <rule id="cmp-le-r0">
+        <inputEntry id="cmp-le-r0-c0"><text>&lt;= 1000</text></inputEntry>
+        <outputEntry id="cmp-le-r0-d0"><text>"yes"</text></outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+  <decision id="cmp-gt" name="cmp-gt" camunda:historyTimeToLive="1" operaton:historyTimeToLive="1">
+    <decisionTable id="cmp-gt-t" hitPolicy="FIRST">
+      <input id="cmp-gt-i0"><inputExpression id="cmp-gt-ie0" typeRef="integer"><text>amount</text></inputExpression></input>
+      <output id="cmp-gt-o0" name="hit" typeRef="string"/>
+      <rule id="cmp-gt-r0">
+        <inputEntry id="cmp-gt-r0-c0"><text>&gt; 1000</text></inputEntry>
+        <outputEntry id="cmp-gt-r0-d0"><text>"yes"</text></outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+  <decision id="cmp-ge" name="cmp-ge" camunda:historyTimeToLive="1" operaton:historyTimeToLive="1">
+    <decisionTable id="cmp-ge-t" hitPolicy="FIRST">
+      <input id="cmp-ge-i0"><inputExpression id="cmp-ge-ie0" typeRef="integer"><text>amount</text></inputExpression></input>
+      <output id="cmp-ge-o0" name="hit" typeRef="string"/>
+      <rule id="cmp-ge-r0">
+        <inputEntry id="cmp-ge-r0-c0"><text>&gt;= 1000</text></inputEntry>
+        <outputEntry id="cmp-ge-r0-d0"><text>"yes"</text></outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+  <decision id="cmp-eq" name="cmp-eq" camunda:historyTimeToLive="1" operaton:historyTimeToLive="1">
+    <decisionTable id="cmp-eq-t" hitPolicy="FIRST">
+      <input id="cmp-eq-i0"><inputExpression id="cmp-eq-ie0" typeRef="integer"><text>amount</text></inputExpression></input>
+      <output id="cmp-eq-o0" name="hit" typeRef="string"/>
+      <rule id="cmp-eq-r0">
+        <inputEntry id="cmp-eq-r0-c0"><text>1000</text></inputEntry>
+        <outputEntry id="cmp-eq-r0-d0"><text>"yes"</text></outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+  <decision id="iv-closed" name="iv-closed" camunda:historyTimeToLive="1" operaton:historyTimeToLive="1">
+    <decisionTable id="iv-closed-t" hitPolicy="FIRST">
+      <input id="iv-closed-i0"><inputExpression id="iv-closed-ie0" typeRef="integer"><text>amount</text></inputExpression></input>
+      <output id="iv-closed-o0" name="hit" typeRef="string"/>
+      <rule id="iv-closed-r0">
+        <inputEntry id="iv-closed-r0-c0"><text>[1000..10000]</text></inputEntry>
+        <outputEntry id="iv-closed-r0-d0"><text>"yes"</text></outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+  <decision id="iv-open" name="iv-open" camunda:historyTimeToLive="1" operaton:historyTimeToLive="1">
+    <decisionTable id="iv-open-t" hitPolicy="FIRST">
+      <input id="iv-open-i0"><inputExpression id="iv-open-ie0" typeRef="integer"><text>amount</text></inputExpression></input>
+      <output id="iv-open-o0" name="hit" typeRef="string"/>
+      <rule id="iv-open-r0">
+        <inputEntry id="iv-open-r0-c0"><text>(1000..10000)</text></inputEntry>
+        <outputEntry id="iv-open-r0-d0"><text>"yes"</text></outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+  <decision id="iv-caret" name="iv-caret" camunda:historyTimeToLive="1" operaton:historyTimeToLive="1">
+    <decisionTable id="iv-caret-t" hitPolicy="FIRST">
+      <input id="iv-caret-i0"><inputExpression id="iv-caret-ie0" typeRef="integer"><text>amount</text></inputExpression></input>
+      <output id="iv-caret-o0" name="hit" typeRef="string"/>
+      <rule id="iv-caret-r0">
+        <inputEntry id="iv-caret-r0-c0"><text>]1000..10000[</text></inputEntry>
+        <outputEntry id="iv-caret-r0-d0"><text>"yes"</text></outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+  <decision id="iv-halfr" name="iv-halfr" camunda:historyTimeToLive="1" operaton:historyTimeToLive="1">
+    <decisionTable id="iv-halfr-t" hitPolicy="FIRST">
+      <input id="iv-halfr-i0"><inputExpression id="iv-halfr-ie0" typeRef="integer"><text>amount</text></inputExpression></input>
+      <output id="iv-halfr-o0" name="hit" typeRef="string"/>
+      <rule id="iv-halfr-r0">
+        <inputEntry id="iv-halfr-r0-c0"><text>[1000..10000)</text></inputEntry>
+        <outputEntry id="iv-halfr-r0-d0"><text>"yes"</text></outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+  <decision id="iv-halfl" name="iv-halfl" camunda:historyTimeToLive="1" operaton:historyTimeToLive="1">
+    <decisionTable id="iv-halfl-t" hitPolicy="FIRST">
+      <input id="iv-halfl-i0"><inputExpression id="iv-halfl-ie0" typeRef="integer"><text>amount</text></inputExpression></input>
+      <output id="iv-halfl-o0" name="hit" typeRef="string"/>
+      <rule id="iv-halfl-r0">
+        <inputEntry id="iv-halfl-r0-c0"><text>(1000..10000]</text></inputEntry>
+        <outputEntry id="iv-halfl-r0-d0"><text>"yes"</text></outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+  <decision id="iv-caretr" name="iv-caretr" camunda:historyTimeToLive="1" operaton:historyTimeToLive="1">
+    <decisionTable id="iv-caretr-t" hitPolicy="FIRST">
+      <input id="iv-caretr-i0"><inputExpression id="iv-caretr-ie0" typeRef="integer"><text>amount</text></inputExpression></input>
+      <output id="iv-caretr-o0" name="hit" typeRef="string"/>
+      <rule id="iv-caretr-r0">
+        <inputEntry id="iv-caretr-r0-c0"><text>]1000..10000]</text></inputEntry>
+        <outputEntry id="iv-caretr-r0-d0"><text>"yes"</text></outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+  <decision id="iv-neg" name="iv-neg" camunda:historyTimeToLive="1" operaton:historyTimeToLive="1">
+    <decisionTable id="iv-neg-t" hitPolicy="FIRST">
+      <input id="iv-neg-i0"><inputExpression id="iv-neg-ie0" typeRef="integer"><text>amount</text></inputExpression></input>
+      <output id="iv-neg-o0" name="hit" typeRef="string"/>
+      <rule id="iv-neg-r0">
+        <inputEntry id="iv-neg-r0-c0"><text>[-10..-1]</text></inputEntry>
+        <outputEntry id="iv-neg-r0-d0"><text>"yes"</text></outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+  <decision id="cmp-neg" name="cmp-neg" camunda:historyTimeToLive="1" operaton:historyTimeToLive="1">
+    <decisionTable id="cmp-neg-t" hitPolicy="FIRST">
+      <input id="cmp-neg-i0"><inputExpression id="cmp-neg-ie0" typeRef="integer"><text>amount</text></inputExpression></input>
+      <output id="cmp-neg-o0" name="hit" typeRef="string"/>
+      <rule id="cmp-neg-r0">
+        <inputEntry id="cmp-neg-r0-c0"><text>&lt; -5</text></inputEntry>
+        <outputEntry id="cmp-neg-r0-d0"><text>"yes"</text></outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+  <decision id="list-int" name="list-int" camunda:historyTimeToLive="1" operaton:historyTimeToLive="1">
+    <decisionTable id="list-int-t" hitPolicy="FIRST">
+      <input id="list-int-i0"><inputExpression id="list-int-ie0" typeRef="integer"><text>amount</text></inputExpression></input>
+      <output id="list-int-o0" name="hit" typeRef="string"/>
+      <rule id="list-int-r0">
+        <inputEntry id="list-int-r0-c0"><text>1, 2, 3</text></inputEntry>
+        <outputEntry id="list-int-r0-d0"><text>"yes"</text></outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+  <decision id="list-cmp" name="list-cmp" camunda:historyTimeToLive="1" operaton:historyTimeToLive="1">
+    <decisionTable id="list-cmp-t" hitPolicy="FIRST">
+      <input id="list-cmp-i0"><inputExpression id="list-cmp-ie0" typeRef="integer"><text>amount</text></inputExpression></input>
+      <output id="list-cmp-o0" name="hit" typeRef="string"/>
+      <rule id="list-cmp-r0">
+        <inputEntry id="list-cmp-r0-c0"><text>&lt;0, &gt;100</text></inputEntry>
+        <outputEntry id="list-cmp-r0-d0"><text>"yes"</text></outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+  <decision id="not-lit" name="not-lit" camunda:historyTimeToLive="1" operaton:historyTimeToLive="1">
+    <decisionTable id="not-lit-t" hitPolicy="FIRST">
+      <input id="not-lit-i0"><inputExpression id="not-lit-ie0" typeRef="integer"><text>amount</text></inputExpression></input>
+      <output id="not-lit-o0" name="hit" typeRef="string"/>
+      <rule id="not-lit-r0">
+        <inputEntry id="not-lit-r0-c0"><text>not(1000)</text></inputEntry>
+        <outputEntry id="not-lit-r0-d0"><text>"yes"</text></outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+  <decision id="not-list" name="not-list" camunda:historyTimeToLive="1" operaton:historyTimeToLive="1">
+    <decisionTable id="not-list-t" hitPolicy="FIRST">
+      <input id="not-list-i0"><inputExpression id="not-list-ie0" typeRef="integer"><text>amount</text></inputExpression></input>
+      <output id="not-list-o0" name="hit" typeRef="string"/>
+      <rule id="not-list-r0">
+        <inputEntry id="not-list-r0-c0"><text>not(&lt; 5, &gt; 10)</text></inputEntry>
+        <outputEntry id="not-list-r0-d0"><text>"yes"</text></outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+  <decision id="dash" name="dash" camunda:historyTimeToLive="1" operaton:historyTimeToLive="1">
+    <decisionTable id="dash-t" hitPolicy="FIRST">
+      <input id="dash-i0"><inputExpression id="dash-ie0" typeRef="integer"><text>amount</text></inputExpression></input>
+      <output id="dash-o0" name="hit" typeRef="string"/>
+      <rule id="dash-r0">
+        <inputEntry id="dash-r0-c0"><text>-</text></inputEntry>
+        <outputEntry id="dash-r0-d0"><text>"yes"</text></outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+</definitions>

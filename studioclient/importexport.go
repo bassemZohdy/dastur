@@ -1,6 +1,7 @@
 package studioclient
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -22,12 +23,27 @@ type ImportReport struct {
 	// Warnings are not errors: differences in the namespaces and
 	// environments, and profiles that were left alone.
 	Warnings []string `json:"warnings"`
+	// Source is set for an import of another language (from=dmn).
+	Source *ImportSource `json:"source,omitempty"`
+}
+
+// ImportSource names the language and the subset version of a translated import.
+type ImportSource struct {
+	Language string `json:"language"`
+	Subset   string `json:"subset"`
+}
+
+// ImportFinding is one warning or refusal of a translation.
+type ImportFinding struct {
+	Code    string `json:"code"`
+	Message string `json:"message"`
+	At      string `json:"at"`
 }
 
 // ImportResult is one policy of an import.
 type ImportResult struct {
 	ID      string `json:"id"`
-	Action  string `json:"action"` // created, replaced, skipped, conflict or invalid
+	Action  string `json:"action"` // created, replaced, skipped, conflict, invalid or refused
 	Message string `json:"message,omitempty"`
 	Issues  []struct {
 		Severity string `json:"severity"`
@@ -35,7 +51,9 @@ type ImportResult struct {
 		Path     string `json:"path"`
 		Message  string `json:"message"`
 	} `json:"issues,omitempty"`
-	Tests int `json:"tests"`
+	Tests    int             `json:"tests"`
+	Warnings []ImportFinding `json:"warnings,omitempty"`
+	Refusals []ImportFinding `json:"refusals,omitempty"`
 }
 
 // ImportTypeResult is one shared outcome type of an import.
@@ -46,11 +64,12 @@ type ImportTypeResult struct {
 }
 
 // Failed reports whether the import has a policy that conflicts or is
-// invalid, or an outcome type that cannot be registered: Studio then
-// stores nothing.
+// invalid, or a decision that was refused, or an outcome type that cannot
+// be registered. Studio then stores none of the translated policies that
+// conflict or are invalid; a refused decision does not undo the others.
 func (r *ImportReport) Failed() bool {
 	for _, p := range r.Policies {
-		if p.Action == "conflict" || p.Action == "invalid" {
+		if p.Action == "conflict" || p.Action == "invalid" || p.Action == "refused" {
 			return true
 		}
 	}
@@ -89,6 +108,12 @@ func (r *ImportReport) Lines() []string {
 			line += " (" + p.Message + ")"
 		}
 		out = append(out, line)
+		for _, w := range p.Warnings {
+			out = append(out, fmt.Sprintf("warning: %s: %s", p.ID, w.line()))
+		}
+		for _, f := range p.Refusals {
+			out = append(out, fmt.Sprintf("refused: %s: %s", p.ID, f.line()))
+		}
 		if p.Action != "invalid" {
 			continue
 		}
@@ -107,6 +132,53 @@ func (r *ImportReport) Lines() []string {
 		out = append(out, "warning: "+w)
 	}
 	return out
+}
+
+// line renders a warning or refusal: CODE message (at).
+func (f ImportFinding) line() string {
+	if f.At == "" {
+		return f.Code + " " + f.Message
+	}
+	return fmt.Sprintf("%s %s (%s)", f.Code, f.Message, f.At)
+}
+
+// ImportDMN sends a DMN file for an import with from=dmn: each decision of
+// it becomes a draft, or is refused (see ImportResult). namespace is the
+// namespace of the drafts; empty means none. onExisting and dryRun are as
+// for Import.
+func (c *Client) ImportDMN(file []byte, namespace, onExisting string, dryRun bool) (*ImportReport, error) {
+	var rep ImportReport
+	path := "/v1/import?" + importQuery("dmn", namespace, onExisting, dryRun)
+	if _, err := c.send(http.MethodPost, path, "application/xml", bytes.NewReader(file), &rep); err != nil {
+		return nil, err
+	}
+	return &rep, nil
+}
+
+// ImportCedar sends a Cedar import with from=cedar: body is the JSON
+// object of spec/studio-api.openapi.yaml, CedarImportInput, the policy set
+// as text and its mapping. The policy set becomes one draft, or is refused.
+func (c *Client) ImportCedar(body json.RawMessage, namespace, onExisting string, dryRun bool) (*ImportReport, error) {
+	var rep ImportReport
+	if _, err := c.Call(http.MethodPost, "/v1/import?"+importQuery("cedar", namespace, onExisting, dryRun), body, &rep); err != nil {
+		return nil, err
+	}
+	return &rep, nil
+}
+
+// importQuery is the query of an import in a language.
+func importQuery(from, namespace, onExisting string, dryRun bool) string {
+	q := url.Values{"from": {from}}
+	if namespace != "" {
+		q.Set("namespace", namespace)
+	}
+	if onExisting != "" {
+		q.Set("onExisting", onExisting)
+	}
+	if dryRun {
+		q.Set("dryRun", "true")
+	}
+	return q.Encode()
 }
 
 // Export returns the export file of the policies, as Studio wrote it; of

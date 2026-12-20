@@ -94,3 +94,39 @@ The UI uses the authorization code flow with PKCE as a public client. The browse
 The record was accepted on 2026-12-13. Its open points were settled as follows.
 
 - Accepted as written: the role table, roles from an identity provider claim, and the `golang-jwt` dependency stand.
+
+## Amendment 1 (2026-12-20): renewing the session
+
+- Status: Proposed (the owner accepts ADRs)
+- Related: FEAT-009.2
+
+### Context
+
+The ID token of the sign-in expires after a few minutes, and the UI then shows the sign-in screen. A person who is working in Studio has to sign in again every few minutes. Providers issue a refresh token with it, and the record above does not say what happens to it.
+
+### Decision
+
+- When the provider's token answer carries a refresh token, `POST /v1/auth/token` returns it in the session as `refreshToken`. The UI keeps it in the tab's sessionStorage, next to the ID token.
+- `POST /v1/auth/refresh` takes `{"refreshToken": "..."}` and exchanges it at the provider's token endpoint with `grant_type=refresh_token`. The new ID token is verified as at sign-in, except that no nonce is checked: a refreshed ID token normally carries none (OIDC Core 12.2). When the request also carries a bearer token that still verifies, the new ID token must name the same subject. The answer is a session, like a sign-in's. A refusal is a 401 with one plain message; the provider's words are logged, not sent.
+- The UI renews once, 60 seconds before the ID token expires, or at half of the time left when less than two minutes remain. A successful renewal replaces the stored token, expiry and refresh token, and schedules the next. A failed renewal changes nothing. The token in use then ends as before, and the next API call shows the sign-in screen.
+- Sign-out and a 401 clear the stored refresh token and cancel the timer.
+- Studio stays stateless. It keeps no session and no refresh token; the client sends the refresh token each time.
+
+### Consequences
+
+- A refresh token lives in sessionStorage of the tab and outlasts the ID token. Anyone who can run script in the page can read it, as they can read the ID token today. The exposure is the same class, but it lasts longer: a refresh token is worth more than a token that expires in minutes.
+- Keycloak rotates the refresh token on each renewal, and Studio keeps the rotated one. A provider that does not rotate keeps the one sent.
+- A provider that issues no refresh token changes nothing: the session ends at its expiry.
+- Studio does not revoke sessions. Revocation stays with the provider, which refuses the refresh token once the session is ended there.
+- The renewal adds one request to the provider per session every few minutes, and one more path that is public, like the code exchange.
+
+### Alternatives considered
+
+| Option | Why not |
+| --- | --- |
+| Server-side sessions with a cookie | Studio would keep state and need CSRF protection; the bearer token keeps the API the same for the UI, the CLI and automation (the reasons of the record above) |
+| Silent re-authentication in a hidden iframe | Depends on third-party cookies and the provider's session check, which browsers block more each year; a failure looks like a sign-in redirect to the person |
+
+### Open for the owner
+
+Should an operator be able to keep refresh tokens out of the browser? For example a setting that makes Studio refuse to return a refresh token, so that a session ends at the ID token's expiry, or one that keeps renewal to a server-side store. Either adds state to Studio, which this amendment avoids. Until the owner decides, the default stays: the browser keeps the refresh token the provider issued.

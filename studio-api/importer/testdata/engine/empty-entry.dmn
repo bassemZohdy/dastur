@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/" xmlns:camunda="http://camunda.org/schema/1.0/dmn" xmlns:operaton="http://operaton.org/schema/1.0/dmn" id="empty-entry.dmn-definitions" name="empty-entry.dmn" namespace="https://dastur.example/test/engine">
+  <decision id="empty-entry" name="empty-entry" camunda:historyTimeToLive="1" operaton:historyTimeToLive="1">
+    <decisionTable id="empty-entry-t" hitPolicy="FIRST">
+      <input id="empty-entry-i0"><inputExpression id="empty-entry-ie0" typeRef="integer"><text>amount</text></inputExpression></input>
+      <output id="empty-entry-o0" name="d" typeRef="string"/>
+      <rule id="empty-entry-r0">
+        <inputEntry id="empty-entry-r0-c0"><text></text></inputEntry>
+        <outputEntry id="empty-entry-r0-d0"><text>"E"</text></outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+</definitions>

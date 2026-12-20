@@ -7,6 +7,8 @@ validates; the components check their behaviour against it.
 |---|---|
 | `policy.schema.json` | Policy JSON Schema |
 | `policy.md` | Semantic rules, input value model, evaluation semantics, the language `cel@1` |
+| `import-dmn.md` | The DMN importer's subset `dmn/1`: what a decision table becomes, the FEEL forms it reads, and every warning and refusal of the importer (ADR-044, FEAT-018.1) |
+| `import-cedar.md` | The Cedar importer's subset `cedar/1`: a policy set as a deny-overrides rule set, the scope and condition forms it reads, the error semantics against Cedar, the input mapping, and every warning and refusal (ADR-044, FEAT-018.4) |
 | `examples/valid/`, `examples/invalid/` | Policy samples used by tests. `invalid/expect.yaml` says what each invalid sample must fail on |
 | `output.schema.json` | The output contract |
 | `decide-request.schema.json` | The transport-neutral decide request |

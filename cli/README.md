@@ -20,6 +20,8 @@ go build -o dastur ./cli/cmd/dastur
 | `dastur promote --policy ID --version N --to ENVIRONMENT [--studio URL]` | Makes a published version active in an environment (ADR-020). `publish` already makes a new version active in the first environment. | yes |
 | `dastur export [-o FILE] [--profiles] [--studio URL] [ID...]` | Writes the policies of Studio (every policy the token may read without IDs), with their test cases and the shared outcome types they name, as an export file. The file also lists Studio's namespaces and environments, for comparison, and the custom profiles (always with no IDs; `--profiles` with IDs). See [docs/import-export.md](../docs/import-export.md). | yes |
 | `dastur import [--on-existing fail\|skip\|replace] [--profiles] [--dry-run] [--json] [--studio URL] FILE` | Imports an export file, a policy document (JSON or YAML) or an array of them as **drafts**; never publishes. All or nothing: prints the report per policy and exits 1 if a policy conflicts or is invalid. `--profiles` also creates or replaces the custom profiles of the file (needs `configure`). Namespaces and environments are never imported; when the file's differ from Studio's, a `warning:` line names each difference (exit code unchanged). | yes |
+| `dastur import --from dmn [--namespace NS] [--on-existing fail\|skip\|replace] [--dry-run] [--json] [--studio URL] FILE` | Imports a DMN decision table file as **drafts**, one per decision, through the same import; never publishes. Prints a `warning:` line per translation warning and a `refused: <id>:` line per decision outside the subset. Exits 1 when a decision is refused, conflicts or is invalid; a refused decision does not stop the others, so 1 does not always mean nothing was imported. `--namespace` gives the drafts their namespace. See [docs/import-export.md](../docs/import-export.md#importing-from-dmn). | yes |
+| `dastur import --from cedar --policy-id ID [--mapping FILE] [--namespace NS] [--on-existing fail\|skip\|replace] [--dry-run] [--json] [--studio URL] FILE` | Imports a Cedar policy set (subset `cedar/1`) as **one draft** with the id `ID` (or the `policyId` of the mapping file, JSON or YAML); never publishes. Prints the warnings and refusals as for DMN. Exits 1 when the set is refused, conflicts or is invalid; 2 for a usage error, such as `--policy-id` and the mapping's `policyId` that differ. See [docs/import-export.md](../docs/import-export.md#importing-from-cedar). | yes |
 | `dastur rules export [-o FILE] [--studio URL] POLICY` | Writes the rules of the policy's top level rule set (`dastur.rules/v1`), from its draft or latest version. | yes |
 | `dastur rules import [--replace] [--studio URL] POLICY FILE` | Adds the rules of the file to the end of the policy's draft, or replaces its rules; a clashing rule id gets a numeric suffix. Starts a draft from the latest version when there is none; lists errors of the saved draft; never publishes. | yes |
 | `dastur table export [-o FILE] [--studio URL] POLICY` | Writes the rows of the policy's decision table as CSV, from its draft or latest version. See [docs/import-export.md](../docs/import-export.md). | yes |
@@ -79,7 +81,7 @@ another is inserted before it; a rule whose position changed is `moved`.
 ## Publish
 
 `dastur publish` needs the address of Studio, from `--studio` or the environment
-variable `POLICY_STUDIO_URL`, and reads the token from `POLICY_STUDIO_TOKEN`.
+variable `DASTUR_STUDIO_URL`, and reads the token from `DASTUR_STUDIO_TOKEN`.
 The token has no flag, so it does not show in process lists.
 
 1. The file is validated and its test cases run locally. On a failure
@@ -112,6 +114,6 @@ one source of truth per policy: the repository or the Studio editor.
 - run: ./dastur sync policies/          # every policy of the directory; see docs/gitops.md
   if: github.ref == 'refs/heads/main'
   env:
-    POLICY_STUDIO_URL: ${{ vars.POLICY_STUDIO_URL }}
-    POLICY_STUDIO_TOKEN: ${{ secrets.POLICY_STUDIO_TOKEN }}
+    DASTUR_STUDIO_URL: ${{ vars.DASTUR_STUDIO_URL }}
+    DASTUR_STUDIO_TOKEN: ${{ secrets.DASTUR_STUDIO_TOKEN }}
 ```

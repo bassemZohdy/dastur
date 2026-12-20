@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/" xmlns:camunda="http://camunda.org/schema/1.0/dmn" xmlns:operaton="http://operaton.org/schema/1.0/dmn" id="numbers.dmn-definitions" name="numbers.dmn" namespace="https://dastur.example/test/engine">
+  <decision id="dbl-lt" name="dbl-lt" camunda:historyTimeToLive="1" operaton:historyTimeToLive="1">
+    <decisionTable id="dbl-lt-t" hitPolicy="FIRST">
+      <input id="dbl-lt-i0"><inputExpression id="dbl-lt-ie0" typeRef="double"><text>amount</text></inputExpression></input>
+      <output id="dbl-lt-o0" name="hit" typeRef="string"/>
+      <rule id="dbl-lt-r0">
+        <inputEntry id="dbl-lt-r0-c0"><text>&lt; 1.5</text></inputEntry>
+        <outputEntry id="dbl-lt-r0-d0"><text>"yes"</text></outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+  <decision id="dbl-whole" name="dbl-whole" camunda:historyTimeToLive="1" operaton:historyTimeToLive="1">
+    <decisionTable id="dbl-whole-t" hitPolicy="FIRST">
+      <input id="dbl-whole-i0"><inputExpression id="dbl-whole-ie0" typeRef="double"><text>amount</text></inputExpression></input>
+      <output id="dbl-whole-o0" name="hit" typeRef="string"/>
+      <rule id="dbl-whole-r0">
+        <inputEntry id="dbl-whole-r0-c0"><text>1000</text></inputEntry>
+        <outputEntry id="dbl-whole-r0-d0"><text>"yes"</text></outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+  <decision id="dbl-neg" name="dbl-neg" camunda:historyTimeToLive="1" operaton:historyTimeToLive="1">
+    <decisionTable id="dbl-neg-t" hitPolicy="FIRST">
+      <input id="dbl-neg-i0"><inputExpression id="dbl-neg-ie0" typeRef="double"><text>amount</text></inputExpression></input>
+      <output id="dbl-neg-o0" name="hit" typeRef="string"/>
+      <rule id="dbl-neg-r0">
+        <inputEntry id="dbl-neg-r0-c0"><text>&lt; -0.5</text></inputEntry>
+        <outputEntry id="dbl-neg-r0-d0"><text>"yes"</text></outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+  <decision id="untyped-ge" name="untyped-ge" camunda:historyTimeToLive="1" operaton:historyTimeToLive="1">
+    <decisionTable id="untyped-ge-t" hitPolicy="FIRST">
+      <input id="untyped-ge-i0"><inputExpression id="untyped-ge-ie0"><text>amount</text></inputExpression></input>
+      <output id="untyped-ge-o0" name="hit" typeRef="string"/>
+      <rule id="untyped-ge-r0">
+        <inputEntry id="untyped-ge-r0-c0"><text>&gt;= 2</text></inputEntry>
+        <outputEntry id="untyped-ge-r0-d0"><text>"yes"</text></outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+  <decision id="untyped-frac" name="untyped-frac" camunda:historyTimeToLive="1" operaton:historyTimeToLive="1">
+    <decisionTable id="untyped-frac-t" hitPolicy="FIRST">
+      <input id="untyped-frac-i0"><inputExpression id="untyped-frac-ie0"><text>amount</text></inputExpression></input>
+      <output id="untyped-frac-o0" name="hit" typeRef="string"/>
+      <rule id="untyped-frac-r0">
+        <inputEntry id="untyped-frac-r0-c0"><text>&lt; 1.5</text></inputEntry>
+        <outputEntry id="untyped-frac-r0-d0"><text>"yes"</text></outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+</definitions>

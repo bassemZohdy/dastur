@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/" id="refused-columns" name="Refused columns" namespace="https://dastur.example/test/refused">
+  <!-- Three inputs. The test caps columns at two, so this table is refused. -->
+  <decision id="too-many-columns" name="Three inputs">
+    <decisionTable id="a" hitPolicy="FIRST">
+      <input id="ai"><inputExpression id="ae" typeRef="integer"><text>amount</text></inputExpression></input>
+      <input id="ai2"><inputExpression id="ae2" typeRef="string"><text>tier</text></inputExpression></input>
+      <input id="ai3"><inputExpression id="ae3" typeRef="string"><text>region</text></inputExpression></input>
+      <output id="ao" name="x" typeRef="string"/>
+      <rule id="ar"><inputEntry id="ac"><text>-</text></inputEntry><inputEntry id="ac2"><text>-</text></inputEntry><inputEntry id="ac3"><text>-</text></inputEntry><outputEntry id="ad"><text>"x"</text></outputEntry></rule>
+    </decisionTable>
+  </decision>
+</definitions>
