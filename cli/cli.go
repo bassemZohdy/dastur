@@ -17,6 +17,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/bassemZohdy/dastur/config"
 	"github.com/bassemZohdy/dastur/core"
 	"github.com/bassemZohdy/dastur/core/engine"
 	"github.com/bassemZohdy/dastur/core/registry"
@@ -31,11 +32,12 @@ const (
 	ExitError  = 2 // the command could not do its work: usage, a file, the network, Studio
 )
 
-// The environment variables the CLI reads. The token has no flag, so it
+// The environment variables the CLI reads. The names are declared in config,
+// which every component uses to ignore them. The token has no flag, so it
 // does not show in process lists or shell history.
 const (
-	EnvStudioURL   = "POLICY_STUDIO_URL"
-	EnvStudioToken = "POLICY_STUDIO_TOKEN"
+	EnvStudioURL   = config.CLIEnvStudioURL
+	EnvStudioToken = config.CLIEnvStudioToken
 )
 
 const usage = `dastur validates, tests, compares and publishes policy files.

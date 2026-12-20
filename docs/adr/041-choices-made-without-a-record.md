@@ -26,7 +26,7 @@ Some choices were made while the specifications and Phases 0 to 2 were written, 
 **3. Authoring workflow (FEAT-005.4, FEAT-005.5).**
 - Saved test cases belong to a version, not to the policy as a whole (changed by the owner, TASK-027). A version is published with its test cases, and they are frozen with it. A new draft starts with the test cases of the version it came from and is edited with them. The publish check runs the draft's own test cases. A rollback brings back the older version's test cases with its document. Fixing a test case of a published version means publishing a new version. Test cases are kept in Studio, not in the bundle.
 - A rollback replaces the draft, test cases included, and is published as a new version through the same gate.
-- `pm` reads `POLICY_STUDIO_URL` and `POLICY_STUDIO_TOKEN`.
+- `pm` reads `POLICY_STUDIO_URL` and `POLICY_STUDIO_TOKEN`. (Note of 2026-12-20: the names became `DASTUR_STUDIO_URL` and `DASTUR_STUDIO_TOKEN`; see ADR-045.)
 - Redaction (`log.redact`) is part of the policy document, not of Verdict's configuration.
 
 **4. Phase 0 specifications (TASK-003).**
