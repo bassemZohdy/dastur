@@ -1069,32 +1069,40 @@ func Handler(s *Service, o HandlerOptions) http.Handler {
 		return exported(w, r, ids, name)
 	})
 	api("POST /v1/import", PermWrite, func(w http.ResponseWriter, r *http.Request) (int, any, *Error) {
-		var in json.RawMessage
-		if e := decodeBody(w, r, o.MaxRequestBytes, false, &in); e != nil {
-			return 0, nil, e
-		}
-		q := r.URL.Query()
-		opt := ImportOptions{OnExisting: q.Get("onExisting")}
-		if v := q.Get("includeProfiles"); v != "" {
-			inc, err := strconv.ParseBool(v)
-			if err != nil {
-				return 0, nil, errf(CodeMalformed, "includeProfiles is true or false")
-			}
-			opt.IncludeProfiles = inc
-		}
-		if v := q.Get("dryRun"); v != "" {
-			dry, err := strconv.ParseBool(v)
-			if err != nil {
-				return 0, nil, errf(CodeMalformed, "dryRun is true or false")
-			}
-			opt.DryRun = dry
-		}
 		caller := identityOf(r.Context())
-		rep, e := s.Import(r.Context(), in, opt, ImportPermissions{
+		perm := ImportPermissions{
 			CanWrite:     func(ns string) bool { return caller.CanIn(PermWrite, ns) },
 			CanConfigure: caller.CanEverywhere(PermConfigure),
-		})
-		return 200, rep, e
+		}
+		switch from := r.URL.Query().Get("from"); from {
+		case "":
+			if r.URL.Query().Has("namespace") {
+				return 0, nil, errf(CodeMalformed, "namespace applies to from=dmn only: a JSON import takes the namespace of each document")
+			}
+			var in json.RawMessage
+			if e := decodeBody(w, r, o.MaxRequestBytes, false, &in); e != nil {
+				return 0, nil, e
+			}
+			opt, e := importOptionsOf(r)
+			if e != nil {
+				return 0, nil, e
+			}
+			rep, e := s.Import(r.Context(), in, opt, perm)
+			return 200, rep, e
+		case "dmn":
+			opt, e := importOptionsOf(r)
+			if e != nil {
+				return 0, nil, e
+			}
+			file, e := readRawBody(w, r, o.MaxRequestBytes)
+			if e != nil {
+				return 0, nil, e
+			}
+			rep, e := s.ImportDMN(r.Context(), file, r.URL.Query().Get("namespace"), opt, perm)
+			return 200, rep, e
+		default:
+			return 0, nil, errf(CodeMalformed, `from is "dmn", or absent for an export file, a policy document or an array of them; got %q`, from)
+		}
 	})
 	api("GET /v1/namespaces", PermRead, func(_ http.ResponseWriter, r *http.Request) (int, any, *Error) {
 		list, e := s.ListNamespaces(r.Context())
@@ -1445,4 +1453,44 @@ func forbiddenIn(permission, namespace string) *Error {
 		return errf(CodeForbidden, "this needs the permission '%s' for policies without a namespace, which none of your roles has", permission)
 	}
 	return errf(CodeForbidden, "this needs the permission '%s' in namespace '%s', which none of your roles has", permission, namespace)
+}
+
+// importOptionsOf reads the query of an import: onExisting, includeProfiles
+// and dryRun.
+func importOptionsOf(r *http.Request) (ImportOptions, *Error) {
+	q := r.URL.Query()
+	opt := ImportOptions{OnExisting: q.Get("onExisting")}
+	if v := q.Get("includeProfiles"); v != "" {
+		inc, err := strconv.ParseBool(v)
+		if err != nil {
+			return opt, errf(CodeMalformed, "includeProfiles is true or false")
+		}
+		opt.IncludeProfiles = inc
+	}
+	if v := q.Get("dryRun"); v != "" {
+		dry, err := strconv.ParseBool(v)
+		if err != nil {
+			return opt, errf(CodeMalformed, "dryRun is true or false")
+		}
+		opt.DryRun = dry
+	}
+	return opt, nil
+}
+
+// readRawBody reads a request body that is not JSON, such as a DMN file,
+// up to max bytes. The request is authenticated by its bearer token, as
+// every API request is, so the content type is not checked.
+func readRawBody(w http.ResponseWriter, r *http.Request, max int64) ([]byte, *Error) {
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, max))
+	if err != nil {
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			return nil, errf(CodeTooLarge, "the request body is larger than %d bytes", max)
+		}
+		return nil, errf(CodeMalformed, "the request body could not be read")
+	}
+	if len(bytes.TrimSpace(body)) == 0 {
+		return nil, errf(CodeMalformed, "the file to import is the request body, and it is empty")
+	}
+	return body, nil
 }

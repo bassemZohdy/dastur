@@ -1098,7 +1098,27 @@ paths:
         are configuration and are never written; when the file's differ from
         this Studio's, each difference is a string of `warnings`, which does
         not stop the import.
+
+        With `from=dmn` the body is a DMN file (XML) and each decision of it
+        is translated to a draft by the DMN subset `dmn/1` (`spec/import-dmn.md`).
+        A decision outside the subset is reported with `action: refused` and
+        its `refusals`, and is not stored; it does not stop the other
+        decisions, whose drafts go through the same checks and the same
+        all-or-nothing store as above. `warnings` of a policy are what its
+        draft keeps and states. The report has `source`, and each draft's
+        audit entry (`policy.import`) records the language, the subset and
+        the warnings. `includeProfiles` does not apply to a DMN file. A file
+        that is not DMN, or is over a limit, is `400` or `413` and nothing is
+        stored. The import never publishes.
       parameters:
+        - name: from
+          in: query
+          description: The language of the body. Absent, the body is an export file, a policy document or an array of them (JSON). `dmn` takes a DMN file (XML).
+          schema: { enum: [dmn] }
+        - name: namespace
+          in: query
+          description: With `from=dmn` only, the namespace of every draft of the import, which a DMN file does not name. Without it the drafts have no namespace. The caller needs `write` for it, as for any policy of the file.
+          schema: { type: string, pattern: '^[a-z][a-z0-9]*(-[a-z0-9]+)*$', maxLength: 63 }
         - name: onExisting
           in: query
           description: What to do with a policy that already exists. `fail` (the default) reports a conflict, `skip` leaves it as it is, `replace` replaces its draft (or starts one from its latest version) and its test cases. A policy's namespace never changes.
@@ -1116,6 +1136,10 @@ paths:
         content:
           application/json:
             schema: { $ref: '#/components/schemas/ImportInput' }
+          application/xml:
+            schema: { type: string, description: 'A DMN file. Only with from=dmn.' }
+          text/xml:
+            schema: { type: string, description: 'A DMN file. Only with from=dmn.' }
       responses:
         '200':
           description: The report.
@@ -3337,12 +3361,29 @@ components:
         - type: array
           maxItems: 500
           items: { type: object }
+    ImportFinding:
+      type: object
+      additionalProperties: false
+      required: [code, message, at]
+      description: A warning or a refusal of a translation. `at` names the element of the source file it is about.
+      properties:
+        code: { type: string }
+        message: { type: string }
+        at: { type: string }
     ImportReport:
       type: object
       additionalProperties: false
       required: [dryRun, applied, policies, outcomeTypes, profiles, models, warnings]
       properties:
         dryRun: { type: boolean }
+        source:
+          type: object
+          additionalProperties: false
+          description: Set for an import of another language (`from=dmn`).
+          required: [language, subset]
+          properties:
+            language: { enum: [dmn] }
+            subset: { type: string, description: 'The subset version the translation followed, e.g. dmn/1.' }
         models:
           type: array
           description: What was done, or would be, to each declaration of the file. `created` is a new model, `replaced` the next version of one (with `onExisting=replace`), `unchanged` says the same as the latest version, `differs` was left alone (without `replace`). `forbidden` and `invalid` stop the import.
@@ -3377,11 +3418,19 @@ components:
             additionalProperties: false
             required: [id, action, tests]
             properties:
-              id: { type: string, description: 'The id of the policy; `#N` for the Nth entry of the file when it has none.' }
-              action: { enum: [created, replaced, skipped, conflict, invalid], description: 'What was done, or with a dry run or a refused import, what would be.' }
+              id: { type: string, description: 'The id of the policy; `#N` for the Nth entry of the file when it has none. For a refused decision, the id it would have had.' }
+              action: { enum: [created, replaced, skipped, conflict, invalid, refused], description: 'What was done, or with a dry run or a refused import, what would be. `refused` is a decision outside the subset of its language; it is not stored and does not stop the others.' }
               message: { type: string }
               issues: { type: array, items: { $ref: '#/components/schemas/Issue' } }
               tests: { type: integer, minimum: 0, description: The number of test cases in the file for this policy. }
+              warnings:
+                type: array
+                description: Differences the translated draft keeps and states (`from=dmn`). Not errors.
+                items: { $ref: '#/components/schemas/ImportFinding' }
+              refusals:
+                type: array
+                description: "Why a decision is refused, with `action: refused`."
+                items: { $ref: '#/components/schemas/ImportFinding' }
         outcomeTypes:
           type: array
           items:

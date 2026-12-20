@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/" id="two-decisions" name="Two decisions" namespace="https://dastur.example/test/two-decisions">
+  <decision id="tier-discount" name="Tier discount">
+    <decisionTable id="t1" hitPolicy="FIRST">
+      <input id="i1"><inputExpression id="e1" typeRef="string"><text>tier</text></inputExpression></input>
+      <output id="o1" name="discount" typeRef="integer"/>
+      <rule id="gold"><inputEntry id="c1"><text>"gold"</text></inputEntry><outputEntry id="d1"><text>10</text></outputEntry></rule>
+      <rule id="other"><inputEntry id="c2"><text>-</text></inputEntry><outputEntry id="d2"><text>0</text></outputEntry></rule>
+    </decisionTable>
+  </decision>
+  <decision id="large-order" name="Large order">
+    <decisionTable id="t2" hitPolicy="UNIQUE">
+      <input id="i2"><inputExpression id="e2" typeRef="integer"><text>amount</text></inputExpression></input>
+      <output id="o2" name="flag" typeRef="string"/>
+      <rule id="big"><inputEntry id="c3"><text>&gt;= 1000</text></inputEntry><outputEntry id="d3"><text>"large"</text></outputEntry></rule>
+      <rule id="small"><inputEntry id="c4"><text>&lt; 1000</text></inputEntry><outputEntry id="d4"><text>"small"</text></outputEntry></rule>
+    </decisionTable>
+  </decision>
+</definitions>
