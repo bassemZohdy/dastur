@@ -150,6 +150,47 @@ paths:
         '400': { $ref: '#/components/responses/MalformedRequest' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /v1/auth/refresh:
+    post:
+      tags: [operations]
+      operationId: refreshSession
+      summary: Renew a session
+      description: |
+        Exchanges the refresh token the identity provider issued at the
+        sign-in for a new ID token, so that a session outlasts the token's
+        `expiresAt`. Studio keeps no session state: the client sends the
+        refresh token and gets the new session back. The new ID token is
+        verified as at sign-in. When the request also carries the bearer
+        token the client still holds, the new token must name the same
+        subject. The answer's `refreshToken` is the one the client keeps
+        from now on: the rotated one when the provider rotates, else the one
+        sent. A refusal is a 401 with one plain message; what the provider
+        said is not sent. Answers 404 when Studio is not in mode `oidc` with
+        a client id.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [refreshToken]
+              properties:
+                refreshToken: { type: string, minLength: 1, description: The refresh token of the session. }
+            examples:
+              refresh: { value: { refreshToken: eyJhbGciOiJIUzI1NiIsInR5cCIgOiAiSldUIn0.eyJ0eXAiOiJSZWZyZXNoIn0.c2ln } }
+      responses:
+        '200':
+          description: The renewed session.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Session' }
+              examples:
+                renewed: { value: { token: eyJhbGciOiJFUzI1NiJ9.e30.c2ln, expiresAt: '2026-12-11T11:31:00Z', actor: dana, roles: [author], permissions: [read, write], refreshToken: eyJhbGciOiJIUzI1NiIsInR5cCIgOiAiSldUIn0.eyJ0eXAiOiJSZWZyZXNoIn0.c2ln } }
+        '400': { $ref: '#/components/responses/MalformedRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /v1/session:
     get:
       tags: [operations]
@@ -2700,8 +2741,9 @@ components:
       additionalProperties: false
       required: [actor, roles, permissions]
       properties:
-        token: { type: string, description: 'Only in the answer of `redeemCode`.' }
-        expiresAt: { type: string, format: date-time, description: 'Only in the answer of `redeemCode`.' }
+        token: { type: string, description: "Only in the answer of `redeemCode` and `refreshSession`." }
+        expiresAt: { type: string, format: date-time, description: "Only in the answer of `redeemCode` and `refreshSession`." }
+        refreshToken: { type: string, description: "Only when the provider issued a refresh token: in the answer of `redeemCode` and `refreshSession`. The client keeps it to renew the session." }
         actor: { type: string, description: The name recorded in the audit log. }
         roles:
           type: array
