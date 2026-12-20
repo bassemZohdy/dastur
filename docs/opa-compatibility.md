@@ -235,6 +235,6 @@ The listener's authentication applies (ADR-019). An OPA client sends its token a
 
 ## Not verified
 
-- **The real `opa` client.** `verdict/opaapi_conformance_test.go` runs the `opa` binary as a client (it calls the endpoint with `http.send` from `opa eval`, since OPA has no client for a remote Data API); it was written without the binary at hand and has not yet run. An OPA SDK working unchanged is not confirmed.
+- **The real `opa` client.** `verdict/opaapi_conformance_test.go` runs the `opa` binary as a client (it calls the endpoint with `http.send` from `opa eval`, since OPA has no client for a remote Data API); the CI job `external-engines` runs it with OPA 1.23.2 (`TestAgainstOPAClient`) and it passes. An OPA SDK working unchanged is not confirmed.
 - **Advisory `advice` and OPA SDKs.** ADR-043 assumes OPA's SDKs ignore the top-level `advice` member. This is not tested.
 - **Status.** ADR-043 is Proposed until the owner accepts it.

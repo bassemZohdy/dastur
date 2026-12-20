@@ -82,8 +82,8 @@ What ran:
 - The CI job `tracing-collector` (`deploy/ci/tracing-collector.sh`) runs the
   same over a real `otel/opentelemetry-collector-contrib` container with a
   file exporter (Studio over OTLP/HTTP, Verdict over OTLP/gRPC) and asserts
-  the spans of one trace in its output. The script was run once by hand
-  against collector 0.116.1 and passed; the CI job itself has not run yet.
+  the spans of one trace in its output. The job runs on every change, against
+  collector 0.116.1, and passes.
 
 Not verified: a tracing backend (Jaeger, Tempo, a vendor). There is no
 sampling option other than the caller's decision, and no export of metrics or

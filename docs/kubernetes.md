@@ -225,9 +225,10 @@ Scale and restart, on the stand-ins (`operator/scale_test.go`, `operator/outage_
 
 Run locally (kind on Docker Desktop, arm64), the script `deploy/kubernetes/ci/test.sh` with `SKIP_BUILD=1` and stand-in images (the Go binaries cross-built on the host, a `FROM scratch` base instead of distroless): **Kubernetes 1.36.1** with kind v0.32.0 (`kindest/node:v1.36.1@sha256:3489c767...`) and **Kubernetes 1.37.0** with kind v0.33.0 (`kindest/node:v1.37.0@sha256:a1ed56cf...`). Both passed: the operator ran as a pod from the manifest of `deploy/kubernetes/operator.yaml` (security context, probes, mounted token, in-cluster API discovery), the example `Policy` reached `Published` against Studio in the cluster, the finalizer was in place, and a spec patch made as the operator's service account was refused by the admission policy. The node image comes from `NODE_IMAGE`; the CI job `kubernetes-pod` runs one cluster for each of those two.
 
+The scale test against a real `kube-apiserver`: `TestOperatorAtScaleAgainstKubernetes` (2,000 objects, with the API server's own metrics counting the operator's writes) runs in the CI job `kubernetes` next to `TestAgainstKubernetes`, against `kube-apiserver` 1.37.4 with etcd, and passes with the ceilings that were set from the stand-in run.
+
 Not verified:
 
-- **The scale test against a real `kube-apiserver`.** `TestOperatorAtScaleAgainstKubernetes` (2,000 objects, with the API server's own metrics counting the operator's writes) is written and CI runs it next to `TestAgainstKubernetes`, but it has not been run: the sandbox where it was written could not download `kube-apiserver` or build etcd. Its ceilings were set from the stand-in run, so they may need a first adjustment.
 - **A restart or partition of a real API server.** The outage test uses the stand-in; a real `kube-apiserver` was not stopped and started under the operator.
 - **Kubernetes 1.38.** There is no kind node image for it yet (kind v0.33.0, the latest, publishes 1.37.0 and 1.36.4 as its newest). kind v0.32.0 publishes only 1.36.1 of the 1.36 to 1.38 range; the 1.37.0 row of the CI matrix therefore uses kind v0.33.0. Add 1.38 to the matrix when a kind release lists an image.
 - The Dockerfiles themselves (the local runs used stand-in images built from the same binaries); the CI job builds them.
