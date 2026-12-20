@@ -41,24 +41,25 @@ func hasOriginCode(list []any, code string) bool {
 	return false
 }
 
-// A policy that was never imported from another language is NOT_FOUND, and
-// so is one that was imported from JSON only.
+// A policy that does not exist is NOT_FOUND. A policy that exists but was
+// never imported from another language is 204 with no body, and so is one
+// that was imported from JSON only.
 func TestImportOriginNotFound(t *testing.T) {
 	_, c := newStudio(t, NewMemoryStore())
 	if s, m, _, _ := c.do("GET", "/v1/policies/nothing-here/import", nil); s != 404 || code(m) != "NOT_FOUND" {
 		t.Errorf("a missing policy: %d %v", s, m)
 	}
 	seedExportable(t, c)
-	if s, m, _, _ := c.do("GET", "/v1/policies/maintenance-window/import", nil); s != 404 || code(m) != "NOT_FOUND" {
-		t.Errorf("a policy saved in the editor: %d %v", s, m)
+	if s, _, _, raw := c.do("GET", "/v1/policies/maintenance-window/import", nil); s != 204 || len(raw) != 0 {
+		t.Errorf("a policy saved in the editor: %d %s", s, raw)
 	}
 	// A JSON import of a policy does not count either.
 	_, one, _, _ := c.do("GET", "/v1/policies/maintenance-window/export", nil)
 	if s, _, _, raw := c.do("POST", "/v1/import?onExisting=replace", one); s != 200 {
 		t.Fatalf("json import: %d %s", s, raw)
 	}
-	if s, m, _, _ := c.do("GET", "/v1/policies/maintenance-window/import", nil); s != 404 || code(m) != "NOT_FOUND" {
-		t.Errorf("a JSON import is not an origin: %d %v", s, m)
+	if s, _, _, raw := c.do("GET", "/v1/policies/maintenance-window/import", nil); s != 204 || len(raw) != 0 {
+		t.Errorf("a JSON import is not an origin: %d %s", s, raw)
 	}
 }
 

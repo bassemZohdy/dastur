@@ -613,6 +613,9 @@ func Handler(s *Service, o HandlerOptions) http.Handler {
 			return 0, nil, e
 		}
 		o, e := s.ImportOriginOf(r.Context(), id)
+		if e == nil && o == nil {
+			return 204, nil, nil
+		}
 		return 200, o, e
 	})
 	api("PUT /v1/policies/{id}/draft", PermWrite, func(w http.ResponseWriter, r *http.Request) (int, any, *Error) {

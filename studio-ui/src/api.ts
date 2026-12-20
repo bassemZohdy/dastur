@@ -280,8 +280,8 @@ export const api = {
     if (opts.dryRun) q.set('dryRun', 'true');
     return call<ImportReport>('POST', `/v1/import?${q}`, undefined, false, false, { text, type: 'application/xml' });
   },
-  // The import a policy came from, when another language made it (NOT_FOUND otherwise).
-  getPolicyImport: (id: string) => call<ImportOrigin>('GET', `/v1/policies/${id}/import`),
+  // The import a policy came from, when another language made it; undefined (204) when none did.
+  getPolicyImport: (id: string) => call<ImportOrigin | undefined>('GET', `/v1/policies/${id}/import`),
   getPolicy: (id: string) => call<PolicySummary>('GET', `/v1/policies/${id}`),
   createPolicy: (document: Doc) => call<Draft>('POST', '/v1/policies', { document }),
   getDraft: (id: string) => call<Draft>('GET', `/v1/policies/${id}/draft`),

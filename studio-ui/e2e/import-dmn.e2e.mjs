@@ -55,8 +55,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   const problems = [];
   page.on('pageerror', e => problems.push(`page error: ${e.message}`));
-  page.on('console', m => { if (m.type() === 'error' && !/status of 404/.test(m.text()) && !m.text().includes('401') && !m.text().includes('422')) problems.push(`console: ${m.text()}`); });
-  page.on('response', r => { if (r.status() === 404 && !r.url().endsWith('/import')) problems.push(`404: ${r.url()}`); });
+  page.on('console', m => { if (m.type() === 'error' && !m.text().includes('401') && !m.text().includes('422')) problems.push(`console: ${m.text()}`); });
   const policies = page.getByRole('navigation', { name: 'Policies' });
 
   await page.goto(base);

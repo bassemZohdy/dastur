@@ -23,7 +23,9 @@ const originPage = 500
 
 // ImportOriginOf returns the latest policy.import entry of a policy that
 // was made by a translation (it names a language). A JSON import writes no
-// language, so it does not count. NOT_FOUND when there is none.
+// language, so it does not count. A policy that exists but was never
+// imported from another language gives (nil, nil): that is not an error.
+// NOT_FOUND only when the policy does not exist.
 func (s *Service) ImportOriginOf(ctx context.Context, id string) (*ImportOrigin, *Error) {
 	var out *ImportOrigin
 	err := s.Store.View(ctx, func(tx Tx) error {
@@ -43,13 +45,20 @@ func (s *Service) ImportOriginOf(ctx context.Context, id string) (*ImportOrigin,
 			}
 			before = entries[len(entries)-1].Seq
 		}
+		if out != nil {
+			return nil
+		}
+		_, found, err := policyNamespace(tx, id)
+		if err != nil {
+			return err
+		}
+		if !found {
+			return errf(CodeNotFound, "policy '%s' does not exist", id)
+		}
 		return nil
 	})
 	if err != nil {
 		return nil, internal(err)
-	}
-	if out == nil {
-		return nil, errf(CodeNotFound, "policy '%s' was not imported from another language", id)
 	}
 	return out, nil
 }

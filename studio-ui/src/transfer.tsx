@@ -219,12 +219,8 @@ export function ImportOriginCard(props: { id: string; draftRevision?: number; re
     let live = true;
     setError('');
     api.getPolicyImport(id)
-      .then(o => { if (live) setOrigin(o); })
-      .catch(e => {
-        if (!live) return;
-        setOrigin(null);
-        if (!(e instanceof ApiError && e.status === 404)) setError(message(e));
-      });
+      .then(o => { if (live) setOrigin(o ?? null); })
+      .catch(e => { if (live) { setOrigin(null); setError(message(e)); } });
     return () => { live = false; };
   }, [id, refresh]);
   if (error) return <p class="field-error" role="alert">{error}</p>;

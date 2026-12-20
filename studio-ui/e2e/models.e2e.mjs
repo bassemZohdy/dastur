@@ -126,9 +126,7 @@ try {
     watch(pg);
     return pg;
   };
-  page.on('console', m => { if (m.type() === 'error' && !/status of 404/.test(m.text()) && !/status of (40[1349]|422|429)/.test(m.text())) problems.push(`console: ${m.text()}`); });
-  // The 404 of a missing model is expected: this page is shown for it on purpose.
-  page.on('response', r => { if (r.status() === 404 && !r.url().endsWith('/import') && !r.url().endsWith('/v1/models/nothing-here')) problems.push(`404: ${r.url()}`); });
+  page.on('console', m => { if (m.type() === 'error' && !/status of (40[1349]|422|429)/.test(m.text())) problems.push(`console: ${m.text()}`); });
   const shot = async name => { if (shots) await page.screenshot({ path: join(shots, `${name}.png`), fullPage: true }); };
 
   await page.addInitScript(t => sessionStorage.setItem('dastur.studio.token', t), people.ann);

@@ -107,8 +107,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   const problems = [];
   page.on('pageerror', e => problems.push(`page error: ${e.message}`));
-  page.on('console', m => { if (m.type() === 'error' && !/status of 404/.test(m.text()) && !m.text().includes('401')) problems.push(`console: ${m.text()}`); });
-  page.on('response', r => { if (r.status() === 404 && !r.url().endsWith('/import')) problems.push(`404: ${r.url()}`); });
+  page.on('console', m => { if (m.type() === 'error' && !m.text().includes('401')) problems.push(`console: ${m.text()}`); });
   page.on('dialog', d => d.accept());
   const shot = async name => { if (shots) await page.screenshot({ path: join(shots, `${name}.png`), fullPage: true }); };
   const signInAs = async user => {

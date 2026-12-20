@@ -72,7 +72,7 @@ The schema is `ExportEnvelope` in
 | `GET /v1/policies/{id}/export` | One policy, sent as the attachment `<id>.policy.json`. | `read` |
 | `GET /v1/export?id=a&id=b` | The policies named; with no `id`, every policy the caller may read. Attachment `policies.export.json`. | `read` |
 | `POST /v1/import` | Import a file as drafts. With `from=dmn`, a DMN file (see [Importing from DMN](#importing-from-dmn)). | `write` |
-| `GET /v1/policies/{id}/import` | The latest import of the policy from another language: the language, the subset, the decision, who and when, the revision and the warnings. `NOT_FOUND` when there is none. | `read` |
+| `GET /v1/policies/{id}/import` | The latest import of the policy from another language: the language, the subset, the decision, who and when, the revision and the warnings. `204` with no body when there is none. | `read` |
 
 A caller limited to a namespace (`role@namespace`) exports and imports only
 that namespace: an export with no `id` leaves the others out, and naming a
@@ -278,7 +278,9 @@ means every decision of the file became a draft (or would, with `--dry-run`).
   History, next to the reviews and the diff, with the warnings of the import
   and who imported it when. A reviewer with `read` sees it without `audit`
   (`GET /v1/policies/{id}/import`). The card says when the draft was edited
-  after the import, and it never blocks a publish.
+  after the import, and it never blocks a publish. A policy that was never
+  imported from another language shows no card: the origin answers `204`,
+  and a browser does not log that as an error.
 
 ## Rules
 

@@ -625,14 +625,16 @@ paths:
         made and the warnings of the draft. The review shows these next to the
         diff. They never block a publish. When the draft has a later revision
         than `revision`, the draft was edited after the import. An import from
-        JSON does not count. `NOT_FOUND` when the policy was not imported from
-        another language. It needs `read` for the policy's namespace.
+        JSON does not count. `204` with no body when the policy was not imported
+        from another language; `NOT_FOUND` only when the policy does not exist.
+        It needs `read` for the policy's namespace.
       responses:
         '200':
           description: The origin of the policy.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ImportOrigin' }
+        '204': { description: The policy exists and was never imported from another language (or only from JSON). No body. }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
