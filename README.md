@@ -15,6 +15,55 @@ The contracts are in [spec/](spec/README.md) and the configuration reference in 
 
 Tests: `bash .todo/check.sh` (backlog lint, Go tests, spec validation)
 
+## Features
+
+Plan ~93% · 2026-12-20
+
+- Policy model: rules, rule sets with combinators, decision tables, policy references, shared outcome types (L · built · 2026-12-20)
+- Studio web UI: author, test, publish, compare and roll back policies, with a visual condition builder (L · built · 2026-12-20)
+- Verdict decision runtime: HTTP, gRPC, batch and Unix socket interfaces, hot swap, offline start (L · built · 2026-12-20)
+- Signed, immutable bundles with rollback protection (M · built · 2026-12-20)
+- Environments and promotion (M · built · 2026-12-20)
+- Review and approval (M · built · 2026-12-20)
+- Shadow and advisory modes (M · built · 2026-12-20)
+- Namespaces and their constraints (M · built · 2026-12-20)
+- Decision store, explorer and replay (M · built · 2026-12-20)
+- Gradual rollout and environment rollback (M · built · 2026-12-20)
+- Authentication: JWT and mTLS for decisions, OIDC sign-in with roles and session renewal (M · built · 2026-12-20)
+- Audit log and log redaction (S · built · 2026-12-20)
+- Evaluator leaves: HTTP, OPA, DMN, classifiers and agents (L · built · 2026-12-20)
+- Model management: declared models, bindings, health, the Jev, OpenAI-compatible and Open Inference adapters (L · built · 2026-12-20)
+- Adapters: AuthZEN, Envoy ext_authz, guardrail webhook (agentgateway), Kubernetes admission, OPA-compatible endpoint (L · built · 2026-12-20)
+- In-process library for Go (M · built · 2026-12-20)
+- Bundle mirror (M · built · 2026-12-20)
+- Client SDKs for Go, Python, TypeScript and Java (M · built · 2026-12-20)
+- The `dastur` command line and GitOps sync (M · built · 2026-12-20)
+- Kubernetes operator (L · built · 2026-12-20)
+- Feedback analytics (M · built · 2026-12-20)
+- OpenTelemetry tracing (S · built · 2026-12-20)
+- Import and export: policies, rules, decision tables as CSV (M · built · 2026-12-20)
+- Importers for DMN decision tables and Cedar policies (L · built · 2026-12-20)
+- Fleet view and bundle notification (S · built · 2026-12-20)
+- Externalized configuration and purpose profiles (M · built · 2026-12-20)
+- Pluggable engines behind a conformance suite (M · built · 2026-12-20)
+- Compose quickstart and ready-made examples (S · built · 2026-12-20)
+- Website and documentation site (S · built · 2026-12-20)
+- Published releases and packages in registries (M · planned · 2026-12-20)
+- A stable 1.0 API for the in-process library (S · planned · 2026-12-20)
+- Sizing figures from a benchmark on dedicated hardware (S · planned · 2026-12-20)
+- Kafka or NATS adapter, OpenFeature provider, Rust runtime or SDK, .NET SDK (only if wanted) (L · planned · 2026-12-20)
+- Importer for Rego rules (M · not planned · 2026-12-20)
+- Importer for XACML (M · not planned · 2026-12-20)
+- Authoring layers per purpose (M · not planned · 2026-12-20)
+- Coverage metrics for rules and table rows (S · not planned · 2026-12-20)
+- Rate limiting and quotas on the decide API (S · not planned · 2026-12-20)
+- Asynchronous decide over a message bus (M · not planned · 2026-12-20)
+- An MCP interface for authoring policies (M · not planned · 2026-12-20)
+- Runtime reload of interface flags (S · not planned · 2026-12-20)
+- Leader election for more than one operator replica (S · not planned · 2026-12-20)
+- Bundle sync helper in the in-process library (S · not planned · 2026-12-20)
+- An OCI wrapper for bundles (S · not planned · 2026-12-20)
+
 ---
 
 ## 1. Problem and goals
