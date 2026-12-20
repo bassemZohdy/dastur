@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/" xmlns:camunda="http://camunda.org/schema/1.0/dmn" xmlns:operaton="http://operaton.org/schema/1.0/dmn" id="collect.dmn-definitions" name="collect.dmn" namespace="https://dastur.example/test/engine">
+  <decision id="coll-single" name="coll-single" camunda:historyTimeToLive="1" operaton:historyTimeToLive="1">
+    <decisionTable id="coll-single-t" hitPolicy="COLLECT">
+      <input id="coll-single-i0"><inputExpression id="coll-single-ie0" typeRef="integer"><text>amount</text></inputExpression></input>
+      <output id="coll-single-o0" name="flag" typeRef="string"/>
+      <rule id="coll-single-r0">
+        <inputEntry id="coll-single-r0-c0"><text>&gt;= 1000</text></inputEntry>
+        <outputEntry id="coll-single-r0-d0"><text>"large"</text></outputEntry>
+      </rule>
+      <rule id="coll-single-r1">
+        <inputEntry id="coll-single-r1-c0"><text>&gt;= 5000</text></inputEntry>
+        <outputEntry id="coll-single-r1-d0"><text>"huge"</text></outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+  <decision id="coll-multi" name="coll-multi" camunda:historyTimeToLive="1" operaton:historyTimeToLive="1">
+    <decisionTable id="coll-multi-t" hitPolicy="COLLECT">
+      <input id="coll-multi-i0"><inputExpression id="coll-multi-ie0" typeRef="integer"><text>amount</text></inputExpression></input>
+      <output id="coll-multi-o0" name="a" typeRef="string"/>
+      <output id="coll-multi-o1" name="b" typeRef="integer"/>
+      <rule id="coll-multi-r0">
+        <inputEntry id="coll-multi-r0-c0"><text>&gt;= 1000</text></inputEntry>
+        <outputEntry id="coll-multi-r0-d0"><text>"large"</text></outputEntry>
+        <outputEntry id="coll-multi-r0-d1"><text>1</text></outputEntry>
+      </rule>
+      <rule id="coll-multi-r1">
+        <inputEntry id="coll-multi-r1-c0"><text>&gt;= 5000</text></inputEntry>
+        <outputEntry id="coll-multi-r1-d0"><text>"huge"</text></outputEntry>
+        <outputEntry id="coll-multi-r1-d1"><text>2</text></outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+  <decision id="coll-none" name="coll-none" camunda:historyTimeToLive="1" operaton:historyTimeToLive="1">
+    <decisionTable id="coll-none-t" hitPolicy="COLLECT">
+      <input id="coll-none-i0"><inputExpression id="coll-none-ie0" typeRef="integer"><text>amount</text></inputExpression></input>
+      <output id="coll-none-o0" name="flag" typeRef="string"/>
+      <rule id="coll-none-r0">
+        <inputEntry id="coll-none-r0-c0"><text>&lt; 0</text></inputEntry>
+        <outputEntry id="coll-none-r0-d0"><text>"neg"</text></outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+</definitions>

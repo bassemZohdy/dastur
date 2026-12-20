@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/" xmlns:camunda="http://camunda.org/schema/1.0/dmn" xmlns:operaton="http://operaton.org/schema/1.0/dmn" id="strings.dmn-definitions" name="strings.dmn" namespace="https://dastur.example/test/engine">
+  <decision id="text-eq" name="text-eq" camunda:historyTimeToLive="1" operaton:historyTimeToLive="1">
+    <decisionTable id="text-eq-t" hitPolicy="FIRST">
+      <input id="text-eq-i0"><inputExpression id="text-eq-ie0" typeRef="string"><text>tier</text></inputExpression></input>
+      <output id="text-eq-o0" name="hit" typeRef="string"/>
+      <rule id="text-eq-r0">
+        <inputEntry id="text-eq-r0-c0"><text>"ALLOW"</text></inputEntry>
+        <outputEntry id="text-eq-r0-d0"><text>"yes"</text></outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+  <decision id="text-comma" name="text-comma" camunda:historyTimeToLive="1" operaton:historyTimeToLive="1">
+    <decisionTable id="text-comma-t" hitPolicy="FIRST">
+      <input id="text-comma-i0"><inputExpression id="text-comma-ie0" typeRef="string"><text>tier</text></inputExpression></input>
+      <output id="text-comma-o0" name="hit" typeRef="string"/>
+      <rule id="text-comma-r0">
+        <inputEntry id="text-comma-r0-c0"><text>"a,b"</text></inputEntry>
+        <outputEntry id="text-comma-r0-d0"><text>"yes"</text></outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+  <decision id="text-quote" name="text-quote" camunda:historyTimeToLive="1" operaton:historyTimeToLive="1">
+    <decisionTable id="text-quote-t" hitPolicy="FIRST">
+      <input id="text-quote-i0"><inputExpression id="text-quote-ie0" typeRef="string"><text>tier</text></inputExpression></input>
+      <output id="text-quote-o0" name="hit" typeRef="string"/>
+      <rule id="text-quote-r0">
+        <inputEntry id="text-quote-r0-c0"><text>"say \"hi\""</text></inputEntry>
+        <outputEntry id="text-quote-r0-d0"><text>"yes"</text></outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+  <decision id="text-backslash" name="text-backslash" camunda:historyTimeToLive="1" operaton:historyTimeToLive="1">
+    <decisionTable id="text-backslash-t" hitPolicy="FIRST">
+      <input id="text-backslash-i0"><inputExpression id="text-backslash-ie0" typeRef="string"><text>tier</text></inputExpression></input>
+      <output id="text-backslash-o0" name="hit" typeRef="string"/>
+      <rule id="text-backslash-r0">
+        <inputEntry id="text-backslash-r0-c0"><text>"back\\slash"</text></inputEntry>
+        <outputEntry id="text-backslash-r0-d0"><text>"yes"</text></outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+  <decision id="text-list" name="text-list" camunda:historyTimeToLive="1" operaton:historyTimeToLive="1">
+    <decisionTable id="text-list-t" hitPolicy="FIRST">
+      <input id="text-list-i0"><inputExpression id="text-list-ie0" typeRef="string"><text>tier</text></inputExpression></input>
+      <output id="text-list-o0" name="hit" typeRef="string"/>
+      <rule id="text-list-r0">
+        <inputEntry id="text-list-r0-c0"><text>"A", "B"</text></inputEntry>
+        <outputEntry id="text-list-r0-d0"><text>"yes"</text></outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+  <decision id="text-not" name="text-not" camunda:historyTimeToLive="1" operaton:historyTimeToLive="1">
+    <decisionTable id="text-not-t" hitPolicy="FIRST">
+      <input id="text-not-i0"><inputExpression id="text-not-ie0" typeRef="string"><text>tier</text></inputExpression></input>
+      <output id="text-not-o0" name="hit" typeRef="string"/>
+      <rule id="text-not-r0">
+        <inputEntry id="text-not-r0-c0"><text>not("A","B")</text></inputEntry>
+        <outputEntry id="text-not-r0-d0"><text>"yes"</text></outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+  <decision id="bool-true" name="bool-true" camunda:historyTimeToLive="1" operaton:historyTimeToLive="1">
+    <decisionTable id="bool-true-t" hitPolicy="FIRST">
+      <input id="bool-true-i0"><inputExpression id="bool-true-ie0" typeRef="boolean"><text>vip</text></inputExpression></input>
+      <output id="bool-true-o0" name="hit" typeRef="string"/>
+      <rule id="bool-true-r0">
+        <inputEntry id="bool-true-r0-c0"><text>true</text></inputEntry>
+        <outputEntry id="bool-true-r0-d0"><text>"yes"</text></outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+</definitions>
