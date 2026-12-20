@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/" xmlns:camunda="http://camunda.org/schema/1.0/dmn" xmlns:operaton="http://operaton.org/schema/1.0/dmn" id="default-output-definitions" name="default-output" namespace="https://dastur.example/test/engine">
+  <!-- Refused by the subset (DEFAULT_OUTPUT). Kept to record what the engine does: no default is applied. -->
+  <decision id="default-output" name="default-output" camunda:historyTimeToLive="1" operaton:historyTimeToLive="1">
+    <decisionTable id="default-output-t" hitPolicy="FIRST">
+      <input id="default-output-i0"><inputExpression id="default-output-ie0" typeRef="integer"><text>amount</text></inputExpression></input>
+      <output id="default-output-o0" name="hit" typeRef="string"><defaultOutputEntry id="default-output-def"><text>"none"</text></defaultOutputEntry></output>
+      <rule id="default-output-r0">
+        <inputEntry id="default-output-r0-c0"><text>&lt; 5</text></inputEntry>
+        <outputEntry id="default-output-r0-d0"><text>"x"</text></outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+</definitions>

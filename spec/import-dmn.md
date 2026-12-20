@@ -80,7 +80,7 @@ With `COLLECT` and no match the draft is `NOT_APPLICABLE` too, where DMN
 returns an empty list.
 
 **Several rules match.** With `UNIQUE` the decision is INDETERMINATE
-with `AMBIGUOUS_MATCH`. DMN reports an error for the same case. Warning
+with `AMBIGUOUS_MATCH`. Operaton 2.2.2 answers an error (HTTP 500) for the same case. Warning
 `UNIQUE_OVERLAP`. With `FIRST` the first matching rule decides, as in DMN.
 With `COLLECT` every matching rule adds its output in rule order, as in DMN.
 
@@ -132,14 +132,20 @@ digit is refused with `ROW_ID_NOT_NORMALIZABLE`.
   refused with `INPUT_TYPE_NOT_SUPPORTED`.
 - No `typeRef` at all: the input has no type in the draft, and the
   finding `INPUT_TYPE_UNSTATED` says so.
-- An input that is missing from the input is null in FEEL, and no entry
-  but `-` matches it. The draft guards each condition with `has(...)`, so
-  a missing input matches nothing but `-`, and the row is not matched.
-- An input that is present but null, or of another JSON type than its
-  `typeRef`, fails the input schema. The decision is INDETERMINATE with
-  `INVALID_INPUT`. DMN reads it as null and no rule matches. The
-  difference is stated by `INVALID_INPUT_INDETERMINATE` on every table
-  with a typed input.
+- A missing input is null. Each condition is guarded with `has(...)`, so a
+  missing input is not matched by a comparison, an interval or a literal.
+  `not(...)` matches it only when every part of its list is a literal.
+  Operaton 2.2.2 gives the same answers (tests `not-lit`, `not-list`, `forms`).
+- An input that is present but of another JSON type than its `typeRef`, or
+  null, fails the input schema for a typed input. The decision is
+  INDETERMINATE with `INVALID_INPUT`. This is the documented difference
+  `INVALID_INPUT_INDETERMINATE`. Operaton 2.2.2 reads a null as no value
+  (a comparison does not match, but `-` does and gives a result), and
+  refuses a fraction for an integer input with HTTP 400. The test asserts
+  both sides of each case.
+- An untyped input has no schema type, so a null is accepted. The draft
+  treats a null of an untyped input as missing, which Operaton 2.2.2 does
+  too (test `untyped-ge`).
 
 Input values follow the value model of `policy.md`: a number in a
 `double` input is a double, and a whole number in an `integer` input is an
@@ -155,12 +161,16 @@ refused with `CELL_NOT_IN_SUBSET`.
 |---|---|---|
 | `-` | `-` | any value, including a missing input. The row needs no condition |
 | literal | `1000`, `"ALLOW"`, `true` | equal to the literal |
-| comparison | `< 1000`, `<= 1000`, `> 1000`, `>= 1000`, `= 7` | the operator on the input |
+| comparison | `< 1000`, `<= 1000`, `> 1000`, `>= 1000` | the operator on the input |
 | closed interval | `[1000..10000]` | `>= 1000` and `<= 10000` |
 | open interval | `(1000..10000)`, `]1000..10000[` | `> 1000` and `< 10000` |
 | half-open interval | `[1000..10000)`, `(1000..10000]`, `]1000..10000]` | a square bracket includes its bound, a round bracket or `]` at the left, `[` or round at the right, excludes it |
 | list | `1, 2, 3`, `<0, >100` | any of the tests |
-| negation | `not(1000)`, `not(< 5, > 10)` | the inner list is false. A missing input never matches |
+| negation | `not(1000)`, `not(< 5, > 10)` | the inner list is false. A missing input matches `not` of literals only |
+
+The form `= 7` is refused with `CELL_NOT_IN_SUBSET`. Operaton 2.2.2 answers
+HTTP 500 for it, for every value, so the subset does not read it. Write the
+literal (`7`) for equality.
 
 Numbers are decimal: an optional minus, digits, and an optional fraction.
 Exponents are not in the subset. A string is in double quotes. Its
@@ -178,9 +188,8 @@ ordering test on text (`< "m"`) is refused with `STRING_ORDER_NOT_SUPPORTED`,
 because the text order of FEEL is not the order of CEL, and the draft does
 not assume they are the same. A boolean is compared for equality only.
 
-**Empty entries.** An empty input entry is refused with `CELL_EMPTY`. Write
-`-` for any value. The subset does not assume how an empty entry reads in
-DMN.
+**Empty entries.** An empty input entry is any value, as `-`. Operaton 2.2.2
+does the same (test `empty-entry`).
 
 **Length.** A condition that is over 4000 characters is refused with
 `EXPRESSION_TOO_LONG`. Break the table into smaller tables instead.
@@ -191,8 +200,10 @@ An output entry is a literal: a string in double quotes, a number, or
 `true` or `false`. A `typeRef` that does not match the literal is refused
 with `OUTPUT_TYPE_MISMATCH`. An expression, or an empty entry, is refused
 with `OUTPUT_NOT_LITERAL`. A `defaultOutputEntry` with a value is refused
-with `DEFAULT_OUTPUT`: DMN would give that value where no rule matches,
-and the draft gives `NOT_APPLICABLE`.
+with `DEFAULT_OUTPUT`. The file says that the value is given where no rule
+matches, but Operaton 2.2.2 applies no default there and answers an empty
+list (test `TestEngineAppliesNoDefaultOutput`). The subset refuses the
+default until the owner decides which reading to keep.
 
 Each rule has one entry per input and one per output. A rule with another
 count is refused with `RULE_SHAPE`.
@@ -210,10 +221,10 @@ warnings is imported. Each warning names the element it is about.
 | `EXTENSION_IGNORED` | attributes of another namespace (Camunda, Operaton, others) are not read. None of the attributes that the subset meets changes a decision, except `inputVariable`, which is refused |
 | `AUTHORITY_REQUIREMENT_IGNORED` | the authority requirements (knowledge sources) are not read. They do not change the decision's logic |
 | `INPUT_TYPE_UNSTATED` | an input has no `typeRef`, so its values are not checked against a type |
-| `UNIQUE_OVERLAP` | a unique table with two matching rules is INDETERMINATE; DMN reports an error for the same case |
+| `UNIQUE_OVERLAP` | a unique table with two matching rules is INDETERMINATE (AMBIGUOUS_MATCH); Operaton 2.2.2 answers an error (HTTP 500) for the same case |
 | `PRIORITY_COMPUTED` | rule priorities are computed from the order of `outputValues` |
 | `MULTIPLE_OUTPUTS_OBJECT` | the outcome is an object with one key per output, not one value |
-| `INVALID_INPUT_INDETERMINATE` | a null or wrongly typed input is INDETERMINATE; DMN reads it as null |
+| `INVALID_INPUT_INDETERMINATE` | a null or wrongly typed input is INDETERMINATE in the draft; Operaton 2.2.2 reads a null as no value and refuses a fraction for an integer (HTTP 400) |
 | `EQUIVALENCE_NOT_CHECKED` | the draft is not checked against the source. Run it in shadow mode beside the source engine (ADR-023) |
 
 ## Refusals
@@ -277,27 +288,60 @@ decision has no document. The import keeps its other decisions.
 
 | Code | Refused because |
 |---|---|
-| `CELL_EMPTY` | an input entry is empty |
-| `CELL_NOT_IN_SUBSET` | an input entry uses a form that is not listed above |
+| `CELL_NOT_IN_SUBSET` | an input entry uses a form that is not listed above, such as `= 7` |
 | `CELL_TYPE_MISMATCH` | a literal does not match the type of its input |
 | `STRING_ORDER_NOT_SUPPORTED` | text is ordered (`<`, `>`), which the subset does not do |
 | `EXPRESSION_TOO_LONG` | a condition is over 4000 characters |
 
-## Known limits and open points
+## Confirmed against Operaton 2.2.2
+
+The differential test `TestAgainstEngine` (run with `DASTUR_TEST_DMN`, in the
+CI job external-engines-dmn) deploys each file of its corpus to Operaton
+2.2.2 and compares every draft with the engine's answer, value by value.
+The corpus has 42 decisions and 836 values with an answer, plus 66 typed
+values of the wrong type, whose documented difference is asserted.
+
+- Rows, no row, COLLECT lists in rule order, and several outputs as an
+  object agree for: the comparisons, every interval form, lists, `not` of
+  a list, text (equality, a comma, an escaped quote, a backslash), booleans,
+  doubles (fraction and whole), an untyped input (whole and fraction),
+  FIRST, UNIQUE without overlap, COLLECT with one output and with two, and
+  the two real files of `evaluators/testdata/dmn`.
+- A dotted path (`customer.tier`) agrees when the engine receives the
+  variable `customer` as a `Json` value. The engine reads a flat variable
+  named `customer.tier` differently; the subset does not use one.
+- An empty input entry is any value, in the engine and in the draft.
+- Namespaces `1.2` (`20180521`), `1.4` (`20211108`) and `1.5` (`20230324`)
+  are deployed and evaluated by the engine. The namespace `1.1` is not in
+  the corpus and is not confirmed.
+
+Where the engine and the draft differ, the difference is documented and
+the test asserts both sides:
+
+- A typed null: the draft is INDETERMINATE. The engine gives no result for
+  a comparison, and gives a result for `-`.
+- A fraction for an integer input: the draft is INDETERMINATE. The engine
+  refuses the value with HTTP 400.
+- UNIQUE with two matching rules: the draft is INDETERMINATE with
+  AMBIGUOUS_MATCH. The engine answers HTTP 500.
+
+## Not confirmed, and why
+
+- PRIORITY. Operaton 2.2.2 does not deploy the PRIORITY hit policy at all
+  (`DMN-02007`). The corpus deploys `priority.dmn` and asserts that refusal.
+  The mapping in this document is therefore not checked against an engine.
+  If an engine that supports the hit policy is used, the test fails at that
+  point, and this section must be updated with the answer.
+- `defaultOutputEntry`. Refused, as above.
+- Namespace `1.1` (`dmn.xsd`) is not in the corpus.
+- A dotted path with a flat variable of the same name.
+- Nested `not(not(...))`, and `not` of an interval with a missing input. Only
+  `not` of literals and of a list of comparisons is in the corpus.
+
+## Known limits
 
 - `REQUIRED_DECISION`: a decision that reads another decision is refused.
   ADR-044 says it becomes a policy reference. A table cannot hold a policy
-  reference (`policy.md`, "References"), so `dmn/1` does not translate
-  it. A later subset may.
-- The mapping of `PRIORITY` follows the order of `outputValues` as DMN
-  describes it. The importer's tests check the mapping's own logic, not an
-  engine. The differential test against an engine (the next leaf of
-  FEAT-018) is where this is confirmed.
-- The namespaces of DMN 1.4 and 1.5 are written from memory. The
-  differential test checks them against the files an engine writes.
-- An empty input entry and `defaultOutputEntry` are refused, because the
-  subset does not assume what DMN does with them. A later subset may
-  accept them once an engine has confirmed it.
-- The behavior of a comparison between a whole number and a fraction in an
-  input with no `typeRef` follows CEL's numeric comparison, which the
-  importer's tests exercise (`untyped against decimal`).
+  reference (`policy.md`, "References"), so `dmn/1` does not translate it.
+  After the import, the owner can add a reference by hand where a rule set
+  calls the other policy.

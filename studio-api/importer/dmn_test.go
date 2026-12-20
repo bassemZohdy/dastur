@@ -243,12 +243,13 @@ func TestFEELForms(t *testing.T) {
 		name, typeRef, expr, cell string
 		yes, no                   []string
 	}{
+		{"empty entry is any", "integer", "amount", "", []string{`{"amount":5}`, `{}`}, nil},
 		{"any", "integer", "amount", "-", []string{`{"amount":5}`, `{}`}, nil},
 		{"less than", "integer", "amount", "< 1000", []string{`{"amount":999}`, `{"amount":-1}`}, []string{`{"amount":1000}`, `{"amount":1001}`, `{}`}},
 		{"less or equal", "integer", "amount", "<= 1000", []string{`{"amount":1000}`}, []string{`{"amount":1001}`}},
 		{"greater", "integer", "amount", "> 1000", []string{`{"amount":1001}`}, []string{`{"amount":1000}`}},
 		{"greater or equal", "integer", "amount", ">= 1000", []string{`{"amount":1000}`}, []string{`{"amount":999}`}},
-		{"equal", "integer", "amount", "= 7", []string{`{"amount":7}`}, []string{`{"amount":8}`}},
+		{"equal", "integer", "amount", "7", []string{`{"amount":7}`}, []string{`{"amount":8}`}},
 		{"closed interval", "integer", "amount", "[1000..10000]", []string{`{"amount":1000}`, `{"amount":10000}`, `{"amount":5000}`}, []string{`{"amount":999}`, `{"amount":10001}`}},
 		{"open interval", "integer", "amount", "(1000..10000)", []string{`{"amount":1001}`, `{"amount":9999}`}, []string{`{"amount":1000}`, `{"amount":10000}`}},
 		{"reversed brackets", "integer", "amount", "]1000..10000[", []string{`{"amount":1001}`}, []string{`{"amount":1000}`, `{"amount":10000}`}},
@@ -259,18 +260,18 @@ func TestFEELForms(t *testing.T) {
 		{"negative comparison", "integer", "amount", "< -5", []string{`{"amount":-6}`}, []string{`{"amount":-5}`, `{"amount":0}`}},
 		{"literal list", "integer", "amount", "1, 2, 3", []string{`{"amount":2}`}, []string{`{"amount":4}`}},
 		{"list of comparisons", "integer", "amount", "<0, >100", []string{`{"amount":-1}`, `{"amount":101}`}, []string{`{"amount":50}`, `{"amount":0}`}},
-		{"not literal", "integer", "amount", "not(1000)", []string{`{"amount":999}`}, []string{`{"amount":1000}`, `{}`}},
-		{"not list", "integer", "amount", "not(< 5, > 10)", []string{`{"amount":7}`}, []string{`{"amount":3}`, `{"amount":11}`}},
+		{"not literal", "integer", "amount", "not(1000)", []string{`{"amount":999}`, `{}`}, []string{`{"amount":1000}`}},
+		{"not list", "integer", "amount", "not(< 5, > 10)", []string{`{"amount":7}`}, []string{`{"amount":3}`, `{"amount":11}`, `{}`}},
 		{"text", "string", "tier", `"ALLOW"`, []string{`{"tier":"ALLOW"}`}, []string{`{"tier":"DENY"}`, `{}`}},
 		{"text with comma", "string", "tier", `"a,b"`, []string{`{"tier":"a,b"}`}, []string{`{"tier":"a"}`}},
 		{"text with quotes", "string", "tier", `"say \"hi\""`, []string{`{"tier":"say \"hi\""}`}, []string{`{"tier":"say hi"}`}},
 		{"text with backslash", "string", "tier", `"back\\slash"`, []string{`{"tier":"back\\slash"}`}, []string{`{"tier":"backslash"}`}},
 		{"text list", "string", "tier", `"A", "B"`, []string{`{"tier":"B"}`}, []string{`{"tier":"C"}`}},
-		{"not text list", "string", "tier", `not("A","B")`, []string{`{"tier":"C"}`}, []string{`{"tier":"A"}`, `{"tier":"B"}`}},
+		{"not text list", "string", "tier", `not("A","B")`, []string{`{"tier":"C"}`, `{}`}, []string{`{"tier":"A"}`, `{"tier":"B"}`}},
 		{"boolean", "boolean", "vip", "true", []string{`{"vip":true}`}, []string{`{"vip":false}`, `{}`}},
 		{"double comparison", "double", "amount", "< 1.5", []string{`{"amount":1}`}, []string{`{"amount":1.5}`, `{"amount":2}`}},
 		{"double whole number", "double", "amount", "1000", []string{`{"amount":1000.0}`}, []string{`{"amount":999.9}`}},
-		{"untyped whole number", "", "amount", ">= 2", []string{`{"amount":2}`}, []string{`{"amount":1}`}},
+		{"untyped whole number", "", "amount", ">= 2", []string{`{"amount":2}`}, []string{`{"amount":1}`, `{"amount":null}`}},
 		{"untyped against decimal", "", "amount", "< 1.5", []string{`{"amount":1}`}, []string{`{"amount":2}`}},
 	}
 	for _, c := range cases {
@@ -365,7 +366,7 @@ func TestRefusals(t *testing.T) {
 			"policy-default-output": "DEFAULT_OUTPUT",
 		}},
 		{"refused-cells.dmn", importer.Options{}, map[string]string{
-			"cell-empty": "CELL_EMPTY", "cell-not-in-subset": "CELL_NOT_IN_SUBSET", "cell-bad-escape": "CELL_NOT_IN_SUBSET",
+			"cell-not-in-subset": "CELL_NOT_IN_SUBSET", "cell-bad-escape": "CELL_NOT_IN_SUBSET", "cell-equals-sign": "CELL_NOT_IN_SUBSET",
 			"cell-type-mismatch": "CELL_TYPE_MISMATCH", "cell-fraction": "CELL_TYPE_MISMATCH", "cell-string-order": "STRING_ORDER_NOT_SUPPORTED",
 			"cell-too-long": "EXPRESSION_TOO_LONG",
 		}},

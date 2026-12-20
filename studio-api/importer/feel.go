@@ -179,7 +179,7 @@ var celReserved = map[string]bool{
 }
 
 // guard is the condition that the input has the path: every prefix of it is
-// present. A missing input is FEEL's null, and no entry but "-" matches null.
+// present. A missing input is FEEL's null.
 func guard(path []string) string {
 	parts := make([]string, 0, len(path))
 	for i := 1; i <= len(path); i++ {
@@ -189,35 +189,56 @@ func guard(path []string) string {
 }
 
 // cell translates one input entry to a condition on input. The result is ""
-// for "-", which matches any value and needs no condition.
+// for "-" and for an empty entry, which match any value and need no condition.
+// Each part of a list carries its own presence guard, so that a not(...) can
+// match a missing input, as Operaton does.
 func cell(text string, path []string, vt valueType) (string, *cellError) {
 	t := strings.TrimSpace(text)
-	switch t {
-	case "":
-		return "", &cellError{code: "CELL_EMPTY", message: "an input entry is empty; write - for any value"}
-	case "-":
+	// An empty entry is any value, as in Operaton 2.2.2 (spec/import-dmn.md).
+	if t == "" || t == "-" {
 		return "", nil
 	}
 	parts, err := splitTop(t)
 	if err != nil {
 		return "", notInSubset("the entry %s: %v", t, err)
 	}
-	alts, cerr := alternatives(parts, "input."+strings.Join(path, "."), vt)
+	alts, cerr := alternatives(parts, path, vt)
 	if cerr != nil {
 		return "", cerr
 	}
-	return guard(path) + " && (" + strings.Join(alts, " || ") + ")", nil
+	return strings.Join(alts, " || "), nil
+}
+
+// presence is the condition that the input is there: every prefix of its
+// path is present. An untyped input also has to be non-null, because no
+// schema refuses a null for it; a typed null is refused by the schema.
+func presence(path []string, vt valueType) string {
+	g := guard(path)
+	if vt == untyped {
+		g += " && input." + strings.Join(path, ".") + " != null"
+	}
+	return g
+}
+
+// allLiterals reports whether every part of a list is a literal.
+func allLiterals(parts []string) bool {
+	for _, p := range parts {
+		if _, err := parseLiteral(strings.TrimSpace(p)); err != nil {
+			return false
+		}
+	}
+	return true
 }
 
 // alternatives translates the parts of a comma list. Each part is a unary test; the list means or.
-func alternatives(parts []string, field string, vt valueType) ([]string, *cellError) {
+func alternatives(parts []string, path []string, vt valueType) ([]string, *cellError) {
 	out := make([]string, 0, len(parts))
 	for _, p := range parts {
 		t := strings.TrimSpace(p)
 		if t == "" || t == "-" {
 			return nil, notInSubset("a list may not hold an empty test or -")
 		}
-		cond, err := unaryTest(t, field, vt)
+		cond, err := unaryTest(t, path, vt)
 		if err != nil {
 			return nil, err
 		}
@@ -226,22 +247,42 @@ func alternatives(parts []string, field string, vt valueType) ([]string, *cellEr
 	return out, nil
 }
 
-var celOperator = map[string]string{"<=": "<=", ">=": ">=", "<": "<", ">": ">", "=": "=="}
+var celOperator = map[string]string{"<=": "<=", ">=": ">=", "<": "<", ">": ">"}
 
-// unaryTest translates one test: not(...), a comparison, an interval or a literal.
-func unaryTest(t, field string, vt valueType) (string, *cellError) {
+// unaryTest translates one test: not(...), a comparison, an interval or a
+// literal. A test other than not(...) is false for a missing or null input.
+// not(...) is the negation of its guarded parts, so a missing input matches it.
+func unaryTest(t string, path []string, vt valueType) (string, *cellError) {
 	if strings.HasPrefix(t, "not(") && strings.HasSuffix(t, ")") {
 		inner, err := splitTop(t[4 : len(t)-1])
 		if err != nil {
 			return "", notInSubset("the test %s: %v", t, err)
 		}
-		alts, cerr := alternatives(inner, field, vt)
+		alts, cerr := alternatives(inner, path, vt)
 		if cerr != nil {
 			return "", cerr
 		}
-		return "!(" + strings.Join(alts, " || ") + ")", nil
+		if allLiterals(inner) {
+			// Equality with a missing input is false, so not(literals) matches it, as Operaton does.
+			return "!(" + strings.Join(alts, " || ") + ")", nil
+		}
+		// An ordering test with a missing input is null, and not(null) matches nothing.
+		return presence(path, vt) + " && !(" + strings.Join(alts, " || ") + ")", nil
 	}
-	for _, op := range []string{"<=", ">=", "<", ">", "="} {
+	if strings.HasPrefix(t, "=") {
+		return "", notInSubset("the form = is not read: write the literal, as Operaton 2.2.2 refuses the = form")
+	}
+	field := "input." + strings.Join(path, ".")
+	cond, cerr := leafTest(t, field, vt)
+	if cerr != nil {
+		return "", cerr
+	}
+	return presence(path, vt) + " && (" + cond + ")", nil
+}
+
+// leafTest translates a comparison, an interval or a literal on field.
+func leafTest(t, field string, vt valueType) (string, *cellError) {
+	for _, op := range []string{"<=", ">=", "<", ">"} {
 		if strings.HasPrefix(t, op) {
 			lit, err := parseLiteral(strings.TrimSpace(t[len(op):]))
 			if err != nil {

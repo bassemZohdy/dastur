@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/" xmlns:camunda="http://camunda.org/schema/1.0/dmn" xmlns:operaton="http://operaton.org/schema/1.0/dmn" id="dotted.dmn-definitions" name="dotted.dmn" namespace="https://dastur.example/test/engine">
+  <decision id="dotted-tier" name="dotted-tier" camunda:historyTimeToLive="1" operaton:historyTimeToLive="1">
+    <decisionTable id="dotted-tier-t" hitPolicy="FIRST">
+      <input id="dotted-tier-i0"><inputExpression id="dotted-tier-ie0" typeRef="string"><text>customer.tier</text></inputExpression></input>
+      <output id="dotted-tier-o0" name="d" typeRef="string"/>
+      <rule id="dotted-tier-r0">
+        <inputEntry id="dotted-tier-r0-c0"><text>"gold"</text></inputEntry>
+        <outputEntry id="dotted-tier-r0-d0"><text>"G"</text></outputEntry>
+      </rule>
+      <rule id="dotted-tier-r1">
+        <inputEntry id="dotted-tier-r1-c0"><text>"silver"</text></inputEntry>
+        <outputEntry id="dotted-tier-r1-d0"><text>"S"</text></outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+  <decision id="dotted-age" name="dotted-age" camunda:historyTimeToLive="1" operaton:historyTimeToLive="1">
+    <decisionTable id="dotted-age-t" hitPolicy="FIRST">
+      <input id="dotted-age-i0"><inputExpression id="dotted-age-ie0" typeRef="integer"><text>customer.age</text></inputExpression></input>
+      <output id="dotted-age-o0" name="d" typeRef="string"/>
+      <rule id="dotted-age-r0">
+        <inputEntry id="dotted-age-r0-c0"><text>&gt;= 18</text></inputEntry>
+        <outputEntry id="dotted-age-r0-d0"><text>"adult"</text></outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+</definitions>

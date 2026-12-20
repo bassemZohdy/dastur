@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/" xmlns:camunda="http://camunda.org/schema/1.0/dmn" xmlns:operaton="http://operaton.org/schema/1.0/dmn" id="unique.dmn-definitions" name="unique.dmn" namespace="https://dastur.example/test/engine">
+  <decision id="unique-bands" name="unique-bands" camunda:historyTimeToLive="1" operaton:historyTimeToLive="1">
+    <decisionTable id="unique-bands-t" hitPolicy="UNIQUE">
+      <input id="unique-bands-i0"><inputExpression id="unique-bands-ie0" typeRef="integer"><text>amount</text></inputExpression></input>
+      <output id="unique-bands-o0" name="d" typeRef="string"/>
+      <rule id="unique-bands-r0">
+        <inputEntry id="unique-bands-r0-c0"><text>&lt; 1000</text></inputEntry>
+        <outputEntry id="unique-bands-r0-d0"><text>"small"</text></outputEntry>
+      </rule>
+      <rule id="unique-bands-r1">
+        <inputEntry id="unique-bands-r1-c0"><text>[1000..10000]</text></inputEntry>
+        <outputEntry id="unique-bands-r1-d0"><text>"big"</text></outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+  <decision id="unique-overlap" name="unique-overlap" camunda:historyTimeToLive="1" operaton:historyTimeToLive="1">
+    <decisionTable id="unique-overlap-t" hitPolicy="UNIQUE">
+      <input id="unique-overlap-i0"><inputExpression id="unique-overlap-ie0" typeRef="integer"><text>amount</text></inputExpression></input>
+      <output id="unique-overlap-o0" name="d" typeRef="string"/>
+      <rule id="unique-overlap-r0">
+        <inputEntry id="unique-overlap-r0-c0"><text>&lt; 5000</text></inputEntry>
+        <outputEntry id="unique-overlap-r0-d0"><text>"x"</text></outputEntry>
+      </rule>
+      <rule id="unique-overlap-r1">
+        <inputEntry id="unique-overlap-r1-c0"><text>&lt; 1000</text></inputEntry>
+        <outputEntry id="unique-overlap-r1-d0"><text>"y"</text></outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+</definitions>

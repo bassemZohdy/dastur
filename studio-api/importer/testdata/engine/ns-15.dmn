@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="https://www.omg.org/spec/DMN/20230324/MODEL/" xmlns:camunda="http://camunda.org/schema/1.0/dmn" xmlns:operaton="http://operaton.org/schema/1.0/dmn" id="ns-15.dmn-definitions" name="ns-15.dmn" namespace="https://dastur.example/test/engine">
+  <decision id="ns-15-band" name="ns-15-band" camunda:historyTimeToLive="1" operaton:historyTimeToLive="1">
+    <decisionTable id="ns-15-band-t" hitPolicy="FIRST">
+      <input id="ns-15-band-i0"><inputExpression id="ns-15-band-ie0" typeRef="integer"><text>amount</text></inputExpression></input>
+      <output id="ns-15-band-o0" name="d" typeRef="string"/>
+      <rule id="ns-15-band-r0">
+        <inputEntry id="ns-15-band-r0-c0"><text>&lt; 1000</text></inputEntry>
+        <outputEntry id="ns-15-band-r0-d0"><text>"small"</text></outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+</definitions>
