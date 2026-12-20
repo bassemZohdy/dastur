@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/" xmlns:camunda="http://camunda.org/schema/1.0/dmn" id="refused-io" name="Refused inputs and outputs" namespace="https://dastur.example/test/refused">
+  <!-- Each decision breaks one rule about its inputs or outputs. -->
+  <decision id="input-not-path" name="Expression">
+    <decisionTable id="a" hitPolicy="FIRST">
+      <input id="ai"><inputExpression id="ae" typeRef="integer"><text>amount + 1</text></inputExpression></input>
+      <output id="ao" name="x" typeRef="string"/>
+      <rule id="ar"><inputEntry id="ac"><text>&lt; 5</text></inputEntry><outputEntry id="ad"><text>"x"</text></outputEntry></rule>
+    </decisionTable>
+  </decision>
+  <decision id="input-reserved" name="Reserved name">
+    <decisionTable id="b" hitPolicy="FIRST">
+      <input id="bi"><inputExpression id="be" typeRef="integer"><text>in</text></inputExpression></input>
+      <output id="bo" name="x" typeRef="string"/>
+      <rule id="br"><inputEntry id="bc"><text>&lt; 5</text></inputEntry><outputEntry id="bd"><text>"x"</text></outputEntry></rule>
+    </decisionTable>
+  </decision>
+  <decision id="input-type-unsupported" name="Date input">
+    <decisionTable id="c" hitPolicy="FIRST">
+      <input id="ci"><inputExpression id="ce" typeRef="date"><text>due</text></inputExpression></input>
+      <output id="co" name="x" typeRef="string"/>
+      <rule id="cr"><inputEntry id="cc"><text>-</text></inputEntry><outputEntry id="cd"><text>"x"</text></outputEntry></rule>
+    </decisionTable>
+  </decision>
+  <decision id="input-path-conflict" name="Conflicting paths">
+    <decisionTable id="d" hitPolicy="FIRST">
+      <input id="di"><inputExpression id="de" typeRef="string"><text>customer</text></inputExpression></input>
+      <input id="di2"><inputExpression id="de2" typeRef="string"><text>customer.tier</text></inputExpression></input>
+      <output id="do" name="x" typeRef="string"/>
+      <rule id="dr"><inputEntry id="dc"><text>-</text></inputEntry><inputEntry id="dc2"><text>-</text></inputEntry><outputEntry id="dd"><text>"x"</text></outputEntry></rule>
+    </decisionTable>
+  </decision>
+  <decision id="input-variable-override" name="Renamed variable">
+    <decisionTable id="e" hitPolicy="FIRST">
+      <input id="ei" camunda:inputVariable="other"><inputExpression id="ee" typeRef="integer"><text>amount</text></inputExpression></input>
+      <output id="eo" name="x" typeRef="string"/>
+      <rule id="er"><inputEntry id="ec"><text>-</text></inputEntry><outputEntry id="ed"><text>"x"</text></outputEntry></rule>
+    </decisionTable>
+  </decision>
+  <decision id="output-type-missing" name="Untyped output">
+    <decisionTable id="f" hitPolicy="FIRST">
+      <input id="fi"><inputExpression id="fe" typeRef="integer"><text>amount</text></inputExpression></input>
+      <output id="fo" name="x"/>
+      <rule id="fr"><inputEntry id="fc"><text>-</text></inputEntry><outputEntry id="fd"><text>"x"</text></outputEntry></rule>
+    </decisionTable>
+  </decision>
+  <decision id="output-type-unsupported" name="Date output">
+    <decisionTable id="g" hitPolicy="FIRST">
+      <input id="gi"><inputExpression id="ge" typeRef="integer"><text>amount</text></inputExpression></input>
+      <output id="go" name="x" typeRef="date"/>
+      <rule id="gr"><inputEntry id="gc"><text>-</text></inputEntry><outputEntry id="gd"><text>"x"</text></outputEntry></rule>
+    </decisionTable>
+  </decision>
+  <decision id="output-not-literal" name="Expression output">
+    <decisionTable id="h" hitPolicy="FIRST">
+      <input id="hi"><inputExpression id="he" typeRef="integer"><text>amount</text></inputExpression></input>
+      <output id="ho" name="x" typeRef="integer"/>
+      <rule id="hr"><inputEntry id="hc"><text>-</text></inputEntry><outputEntry id="hd"><text>amount</text></outputEntry></rule>
+    </decisionTable>
+  </decision>
+  <decision id="output-type-mismatch" name="Text for a number">
+    <decisionTable id="i" hitPolicy="FIRST">
+      <input id="ii"><inputExpression id="ie" typeRef="integer"><text>amount</text></inputExpression></input>
+      <output id="io" name="x" typeRef="integer"/>
+      <rule id="ir"><inputEntry id="ic"><text>-</text></inputEntry><outputEntry id="id"><text>"x"</text></outputEntry></rule>
+    </decisionTable>
+  </decision>
+  <decision id="output-name-missing" name="Unnamed output">
+    <decisionTable id="j" hitPolicy="FIRST">
+      <input id="ji"><inputExpression id="je" typeRef="integer"><text>amount</text></inputExpression></input>
+      <output id="jo" typeRef="string"/>
+      <output id="jo2" name="why" typeRef="string"/>
+      <rule id="jr"><inputEntry id="jc"><text>-</text></inputEntry><outputEntry id="jd"><text>"x"</text></outputEntry><outputEntry id="jd2"><text>"y"</text></outputEntry></rule>
+    </decisionTable>
+  </decision>
+  <decision id="output-name-duplicate" name="Duplicate output name">
+    <decisionTable id="k" hitPolicy="FIRST">
+      <input id="ki"><inputExpression id="ke" typeRef="integer"><text>amount</text></inputExpression></input>
+      <output id="ko" name="why" typeRef="string"/>
+      <output id="ko2" name="why" typeRef="string"/>
+      <rule id="kr"><inputEntry id="kc"><text>-</text></inputEntry><outputEntry id="kd"><text>"x"</text></outputEntry><outputEntry id="kd2"><text>"y"</text></outputEntry></rule>
+    </decisionTable>
+  </decision>
+  <decision id="no-outputs" name="No outputs">
+    <decisionTable id="l" hitPolicy="FIRST">
+      <input id="li"><inputExpression id="le" typeRef="integer"><text>amount</text></inputExpression></input>
+    </decisionTable>
+  </decision>
+</definitions>

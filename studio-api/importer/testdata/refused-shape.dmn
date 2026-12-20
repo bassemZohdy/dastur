@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/" id="refused-shape" name="Refused shape" namespace="https://dastur.example/test/refused">
+  <!-- Rules whose cells do not match the inputs and outputs of their table. -->
+  <decision id="shape-missing-output" name="Missing output cell">
+    <decisionTable id="a" hitPolicy="FIRST">
+      <input id="ai"><inputExpression id="ae" typeRef="integer"><text>amount</text></inputExpression></input>
+      <output id="ao" name="x" typeRef="string"/>
+      <output id="ao2" name="y" typeRef="string"/>
+      <rule id="ar"><inputEntry id="ac"><text>-</text></inputEntry><outputEntry id="ad"><text>"x"</text></outputEntry></rule>
+    </decisionTable>
+  </decision>
+  <decision id="shape-missing-input" name="Missing input cell">
+    <decisionTable id="b" hitPolicy="FIRST">
+      <input id="bi"><inputExpression id="be" typeRef="integer"><text>amount</text></inputExpression></input>
+      <output id="bo" name="x" typeRef="string"/>
+      <rule id="br"><outputEntry id="bd"><text>"x"</text></outputEntry></rule>
+    </decisionTable>
+  </decision>
+</definitions>
