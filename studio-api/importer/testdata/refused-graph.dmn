@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/" id="refused-graph" name="Refused graph" namespace="https://dastur.example/test/refused">
+  <!-- Decision requirements and expressions that are not tables. -->
+  <decision id="graph-required-decision" name="Reads another decision">
+    <informationRequirement id="g1"><requiredDecision href="#policy-any"/></informationRequirement>
+    <decisionTable id="a" hitPolicy="FIRST">
+      <input id="ai"><inputExpression id="ae" typeRef="string"><text>verdict</text></inputExpression></input>
+      <output id="ao" name="x" typeRef="string"/>
+      <rule id="ar"><inputEntry id="ac"><text>"yes"</text></inputEntry><outputEntry id="ad"><text>"x"</text></outputEntry></rule>
+    </decisionTable>
+  </decision>
+  <decision id="graph-knowledge" name="Uses a function">
+    <knowledgeRequirement id="k1"><requiredKnowledge href="#bkm-1"/></knowledgeRequirement>
+    <decisionTable id="b" hitPolicy="FIRST">
+      <input id="bi"><inputExpression id="be" typeRef="string"><text>tier</text></inputExpression></input>
+      <output id="bo" name="x" typeRef="string"/>
+      <rule id="br"><inputEntry id="bc"><text>"gold"</text></inputEntry><outputEntry id="bd"><text>"x"</text></outputEntry></rule>
+    </decisionTable>
+  </decision>
+  <decision id="graph-literal" name="Literal expression">
+    <literalExpression id="c"><text>amount * 2</text></literalExpression>
+  </decision>
+  <decision id="graph-no-expression" name="Nothing"/>
+</definitions>

@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/" id="refused-hit-policy" name="Refused hit policies" namespace="https://dastur.example/test/refused">
+  <!-- Each decision breaks one rule of the subset; its code is its id's expectation in dmn_test.go. -->
+  <decision id="policy-any" name="Any">
+    <decisionTable id="a" hitPolicy="ANY">
+      <input id="ai"><inputExpression id="ae" typeRef="integer"><text>amount</text></inputExpression></input>
+      <output id="ao" name="x" typeRef="string"/>
+      <rule id="ar"><inputEntry id="ac"><text>&lt; 5</text></inputEntry><outputEntry id="ad"><text>"x"</text></outputEntry></rule>
+    </decisionTable>
+  </decision>
+  <decision id="policy-rule-order" name="Rule order">
+    <decisionTable id="b" hitPolicy="RULE ORDER">
+      <input id="bi"><inputExpression id="be" typeRef="integer"><text>amount</text></inputExpression></input>
+      <output id="bo" name="x" typeRef="string"/>
+      <rule id="br"><inputEntry id="bc"><text>&lt; 5</text></inputEntry><outputEntry id="bd"><text>"x"</text></outputEntry></rule>
+    </decisionTable>
+  </decision>
+  <decision id="policy-output-order" name="Output order">
+    <decisionTable id="c" hitPolicy="OUTPUT ORDER">
+      <input id="ci"><inputExpression id="ce" typeRef="integer"><text>amount</text></inputExpression></input>
+      <output id="co" name="x" typeRef="string"/>
+      <rule id="cr"><inputEntry id="cc"><text>&lt; 5</text></inputEntry><outputEntry id="cd"><text>"x"</text></outputEntry></rule>
+    </decisionTable>
+  </decision>
+  <decision id="policy-unknown" name="Unknown">
+    <decisionTable id="d" hitPolicy="FOO">
+      <input id="di"><inputExpression id="de" typeRef="integer"><text>amount</text></inputExpression></input>
+      <output id="do" name="x" typeRef="string"/>
+      <rule id="dr"><inputEntry id="dc"><text>&lt; 5</text></inputEntry><outputEntry id="dd"><text>"x"</text></outputEntry></rule>
+    </decisionTable>
+  </decision>
+  <decision id="policy-collect-sum" name="Collect sum">
+    <decisionTable id="e" hitPolicy="COLLECT" aggregation="SUM">
+      <input id="ei"><inputExpression id="ee" typeRef="integer"><text>amount</text></inputExpression></input>
+      <output id="eo" name="x" typeRef="integer"/>
+      <rule id="er"><inputEntry id="ec"><text>&lt; 5</text></inputEntry><outputEntry id="ed"><text>1</text></outputEntry></rule>
+    </decisionTable>
+  </decision>
+  <decision id="policy-unique-aggregation" name="Unique with aggregation">
+    <decisionTable id="f" hitPolicy="UNIQUE" aggregation="SUM">
+      <input id="fi"><inputExpression id="fe" typeRef="integer"><text>amount</text></inputExpression></input>
+      <output id="fo" name="x" typeRef="string"/>
+      <rule id="fr"><inputEntry id="fc"><text>&lt; 5</text></inputEntry><outputEntry id="fd"><text>"x"</text></outputEntry></rule>
+    </decisionTable>
+  </decision>
+  <decision id="policy-priority-no-values" name="Priority without values">
+    <decisionTable id="g" hitPolicy="PRIORITY">
+      <input id="gi"><inputExpression id="ge" typeRef="string"><text>tier</text></inputExpression></input>
+      <output id="go" name="x" typeRef="string"/>
+      <rule id="gr"><inputEntry id="gc"><text>"gold"</text></inputEntry><outputEntry id="gd"><text>"x"</text></outputEntry></rule>
+    </decisionTable>
+  </decision>
+  <decision id="policy-priority-unknown-value" name="Priority with an unlisted value">
+    <decisionTable id="h" hitPolicy="PRIORITY">
+      <input id="hi"><inputExpression id="he" typeRef="string"><text>tier</text></inputExpression></input>
+      <output id="ho" name="x" typeRef="string"><outputValues id="hv"><text>"high","low"</text></outputValues></output>
+      <rule id="hr"><inputEntry id="hc"><text>"gold"</text></inputEntry><outputEntry id="hd"><text>"medium"</text></outputEntry></rule>
+    </decisionTable>
+  </decision>
+  <decision id="policy-default-output" name="Default output">
+    <decisionTable id="j" hitPolicy="FIRST">
+      <input id="ji"><inputExpression id="je" typeRef="integer"><text>amount</text></inputExpression></input>
+      <output id="jo" name="x" typeRef="string"><defaultOutputEntry id="jdef"><text>"none"</text></defaultOutputEntry></output>
+      <rule id="jr"><inputEntry id="jc"><text>&lt; 5</text></inputEntry><outputEntry id="jd"><text>"x"</text></outputEntry></rule>
+    </decisionTable>
+  </decision>
+</definitions>
