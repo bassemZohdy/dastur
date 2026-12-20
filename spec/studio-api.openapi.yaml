@@ -611,6 +611,31 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/InvalidPolicy' }
+  /v1/policies/{id}/import:
+    parameters:
+      - $ref: '#/components/parameters/PolicyId'
+    get:
+      tags: [policies]
+      operationId: getPolicyImport
+      x-permission: read
+      summary: The import a policy came from, when it came from another language
+      description: |
+        The latest import of the policy that a translation made (`from=dmn`):
+        its language, subset, decision, who and when, the revision the import
+        made and the warnings of the draft. The review shows these next to the
+        diff. They never block a publish. When the draft has a later revision
+        than `revision`, the draft was edited after the import. An import from
+        JSON does not count. `NOT_FOUND` when the policy was not imported from
+        another language. It needs `read` for the policy's namespace.
+      responses:
+        '200':
+          description: The origin of the policy.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportOrigin' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /v1/policies/{id}/diff:
     parameters:
       - $ref: '#/components/parameters/PolicyId'
@@ -3370,6 +3395,21 @@ components:
         code: { type: string }
         message: { type: string }
         at: { type: string }
+    ImportOrigin:
+      type: object
+      additionalProperties: false
+      description: The latest import of a policy from another language (`GET /v1/policies/{id}/import`).
+      required: [language, subset, decision, time, actor, revision, warnings]
+      properties:
+        language: { enum: [dmn] }
+        subset: { type: string, description: 'The subset version the translation followed, e.g. dmn/1.' }
+        decision: { type: string, description: The id of the decision in the file. }
+        time: { type: string, format: date-time }
+        actor: { type: string }
+        revision: { type: integer, minimum: 1, description: The revision of the draft the import made. }
+        warnings:
+          type: array
+          items: { $ref: '#/components/schemas/ImportFinding' }
     ImportReport:
       type: object
       additionalProperties: false

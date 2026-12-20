@@ -605,6 +605,16 @@ func Handler(s *Service, o HandlerOptions) http.Handler {
 		d, e := s.GetDraft(r.Context(), id)
 		return 200, d, e
 	})
+	// The import a policy came from, when it came from another language
+	// (FEAT-018.6): what a reviewer reads, who has read but not audit.
+	api("GET /v1/policies/{id}/import", PermRead, func(_ http.ResponseWriter, r *http.Request) (int, any, *Error) {
+		id, e := pathID(r)
+		if e != nil {
+			return 0, nil, e
+		}
+		o, e := s.ImportOriginOf(r.Context(), id)
+		return 200, o, e
+	})
 	api("PUT /v1/policies/{id}/draft", PermWrite, func(w http.ResponseWriter, r *http.Request) (int, any, *Error) {
 		id, e := pathID(r)
 		if e != nil {

@@ -108,3 +108,10 @@ export function IssueList(props: { issues: Issue[] }) {
 export function issuesUnder(issues: Issue[], prefix: string): Issue[] {
   return issues.filter(i => i.path === prefix || i.path.startsWith(prefix + '/'));
 }
+
+// when formats a time of the API for the reader; the text itself when it is not a time.
+export function when(iso?: string): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  return isNaN(d.getTime()) ? iso : d.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+}

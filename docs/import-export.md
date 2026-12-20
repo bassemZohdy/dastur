@@ -71,7 +71,8 @@ The schema is `ExportEnvelope` in
 |---|---|---|
 | `GET /v1/policies/{id}/export` | One policy, sent as the attachment `<id>.policy.json`. | `read` |
 | `GET /v1/export?id=a&id=b` | The policies named; with no `id`, every policy the caller may read. Attachment `policies.export.json`. | `read` |
-| `POST /v1/import` | Import a file as drafts. | `write` |
+| `POST /v1/import` | Import a file as drafts. With `from=dmn`, a DMN file (see [Importing from DMN](#importing-from-dmn)). | `write` |
+| `GET /v1/policies/{id}/import` | The latest import of the policy from another language: the language, the subset, the decision, who and when, the revision and the warnings. `NOT_FOUND` when there is none. | `read` |
 
 A caller limited to a namespace (`role@namespace`) exports and imports only
 that namespace: an export with no `id` leaves the others out, and naming a
@@ -268,6 +269,16 @@ means every decision of the file became a draft (or would, with `--dry-run`).
   imports the custom profiles; the warnings of the report are listed under
   the result. The button stays off
   until a check without a conflict or an error.
+- The same page takes a **DMN decision table file** (a name ending in `.dmn`
+  or `.xml`, or XML text). It says which subset it reads, offers a namespace
+  for the drafts (when Studio has namespaces), and lists each decision with
+  its warnings; a refused decision does not stop the import. The drafts are
+  in shadow mode and nothing is published.
+- A policy made from a DMN file shows an **Imported from DMN** card in its
+  History, next to the reviews and the diff, with the warnings of the import
+  and who imported it when. A reviewer with `read` sees it without `audit`
+  (`GET /v1/policies/{id}/import`). The card says when the draft was edited
+  after the import, and it never blocks a publish.
 
 ## Rules
 
