@@ -4,12 +4,12 @@ import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { ApiError, api, can, canAnywhere, isReview, canEverywhere, canIn, clearToken, hasToken, scheduleRenewal, setCurrentNamespace, setPermissions, setToken, setUnauthenticatedHandler, storeSession } from './api';
 import { finishSignIn, returning, startSignIn } from './auth';
 import type { AuthInfo, Session, TraceNode, DecisionFilter, DecisionSummary, Analytics, Override, ReplayAnswer, ReplayReport, StoredDecision, Environment, Namespace, Review, Runtime, AuditEntry, Change, Doc, Draft, Issue, Output, PolicySummary, StandIns, Profile, TestCase, TestReport, Validation, Version, VersionSummary, ModelWarning } from './api';
-import { IssueList, JsonField, SelectField, TextField } from './fields';
+import { IssueList, JsonField, SelectField, TextField, when } from './fields';
 import { PolicyForm } from './form';
 import { Models, ModelWarnings } from './models';
 import { OutcomeTypes } from './outcometypes';
 import { Overview } from './overview';
-import { ExportButton, ImportPolicies, RulesTransfer, TableTransfer } from './transfer';
+import { ExportButton, ImportOriginCard, ImportPolicies, RulesTransfer, TableTransfer } from './transfer';
 
 // ---- routing: /, /new, /policies/:id ---------------------------------
 
@@ -33,12 +33,6 @@ function message(e: unknown): string {
 function publishMessage(e: unknown): string {
   if (e instanceof ApiError && e.code === 'MODEL_UNHEALTHY') return `Refused, nothing changed: ${e.message}`;
   return message(e);
-}
-
-function when(iso?: string): string {
-  if (!iso) return '';
-  const d = new Date(iso);
-  return isNaN(d.getTime()) ? iso : d.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 }
 
 const shortHash = (h: string) => h.replace('sha256:', '').slice(0, 12);
@@ -722,6 +716,7 @@ function History({ id, refresh, draftRevision, restored, reviewed, environments 
         </>
       )}
       {open && <><h4>Version {open.version}</h4><pre>{JSON.stringify(open.document, null, 2)}</pre></>}
+      <ImportOriginCard id={id} draftRevision={draftRevision} refresh={refresh + promoted + (draftRevision ?? 0)} />
       <Reviews policy={id} refresh={refresh + promoted + (draftRevision ?? 0)} changed={() => { setPromoted(n => n + 1); reviewed(); }} />
       {can('audit') && <>
       <h4>Activity</h4>

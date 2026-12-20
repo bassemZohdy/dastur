@@ -10,6 +10,7 @@ package importer
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 )
 
@@ -129,7 +130,7 @@ func (r *report) refuse(code, at, format string, args ...any) {
 func DMN(file []byte, opts Options) (Result, error) {
 	o := opts.withDefaults()
 	if len(file) > o.MaxBytes {
-		return Result{}, fmt.Errorf("importer: the file is %d bytes, over the limit of %d", len(file), o.MaxBytes)
+		return Result{}, limitf("importer: the file is %d bytes, over the limit of %d", len(file), o.MaxBytes)
 	}
 	root, err := parseTree(bytes.NewReader(file), o.MaxDepth)
 	if err != nil {
@@ -140,10 +141,10 @@ func DMN(file []byte, opts Options) (Result, error) {
 	}
 	decisions := root.named("decision")
 	if len(decisions) > o.MaxDecisions {
-		return Result{}, fmt.Errorf("importer: %d decisions, over the limit of %d", len(decisions), o.MaxDecisions)
+		return Result{}, limitf("importer: %d decisions, over the limit of %d", len(decisions), o.MaxDecisions)
 	}
 	if n := countRules(decisions); n > o.MaxRules {
-		return Result{}, fmt.Errorf("importer: %d rules, over the limit of %d", n, o.MaxRules)
+		return Result{}, limitf("importer: %d rules, over the limit of %d", n, o.MaxRules)
 	}
 	res := Result{SubsetVersion: SubsetVersion, Policies: []Policy{}}
 	seen := map[string]bool{}
@@ -173,3 +174,17 @@ func countRules(decisions []*element) int {
 	}
 	return n
 }
+
+// ErrLimit is the error of a file that is over a limit of a reader: its size,
+// its nesting, its decisions, its rules or its policies. A file that is not in
+// the language is another error. Test with errors.Is(err, ErrLimit).
+var ErrLimit = errors.New("a limit of the importer is exceeded")
+
+// limitError is a limit error with its message, which matches ErrLimit.
+type limitError struct{ msg string }
+
+func (e limitError) Error() string        { return e.msg }
+func (e limitError) Is(target error) bool { return target == ErrLimit }
+
+// limitf makes a limit error from a format and its arguments.
+func limitf(format string, args ...any) error { return limitError{fmt.Sprintf(format, args...)} }

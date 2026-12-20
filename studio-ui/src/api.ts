@@ -84,10 +84,14 @@ export interface ReplayReport {
   oldest?: string; newest?: string; transitions: { from: string; to: string; count: number }[];
   changes: { decision: string; time: string; environment: string; input: Record<string, unknown>; recorded: ReplayAnswer; replayed: ReplayAnswer }[];
 }
-export interface ImportResult { id: string; action: 'created' | 'replaced' | 'skipped' | 'conflict' | 'invalid'; message?: string; issues?: Issue[]; tests: number }
+// A warning or a refusal of a translated import (FEAT-018.6). at names the element of the source file.
+export interface ImportFinding { code: string; message: string; at: string }
+export interface ImportResult { id: string; action: 'created' | 'replaced' | 'skipped' | 'conflict' | 'invalid' | 'refused'; message?: string; issues?: Issue[]; tests: number; warnings?: ImportFinding[]; refusals?: ImportFinding[] }
+// The import a policy came from, when it came from another language (GET /v1/policies/{id}/import).
+export interface ImportOrigin { language: string; subset: string; decision?: string; time: string; actor: string; revision: number; warnings: ImportFinding[] }
 export interface ImportTypeResult { name: string; action: 'created' | 'exists' | 'differs' | 'forbidden' | 'invalid'; message?: string }
 export interface ImportProfileResult { name: string; action: 'created' | 'replaced' | 'unchanged' | 'forbidden' | 'invalid'; message?: string }
-export interface ImportReport { dryRun: boolean; applied: boolean; policies: ImportResult[]; outcomeTypes: ImportTypeResult[]; profiles: ImportProfileResult[]; warnings: string[] }
+export interface ImportReport { dryRun: boolean; applied: boolean; policies: ImportResult[]; outcomeTypes: ImportTypeResult[]; profiles: ImportProfileResult[]; warnings: string[]; source?: { language: string; subset: string } }
 export type OnExisting = 'fail' | 'skip' | 'replace';
 export interface Rollout {
   share: number; bundle: string; stableBundle: string; startedAt: string; startedBy: string; runtimesInShare: number; runtimesOutside: number;
@@ -202,14 +206,16 @@ export function canEverywhere(p: Permission): boolean { return permissions.inclu
 // call sends the bearer token, unless signing in. A 401 signs the user out,
 // unless signing in or renewing: a refused renewal must not end the session
 // before its token expires.
-async function call<T>(method: string, path: string, body?: unknown, signingIn = false, renewing = false): Promise<T> {
+// raw, when given, is sent as the body instead of the JSON body (a DMN file).
+async function call<T>(method: string, path: string, body?: unknown, signingIn = false, renewing = false, raw?: { text: string; type: string }): Promise<T> {
   const headers: Record<string, string> = {};
   const token = sessionStorage.getItem(TOKEN_KEY);
   if (token && !signingIn) headers['Authorization'] = `Bearer ${token}`;
-  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (raw) headers['Content-Type'] = raw.type;
+  else if (body !== undefined) headers['Content-Type'] = 'application/json';
   let resp: Response;
   try {
-    resp = await fetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+    resp = await fetch(path, { method, headers, body: raw ? raw.text : body === undefined ? undefined : JSON.stringify(body) });
   } catch {
     throw new ApiError(0, 'NETWORK', 'Studio could not be reached. Check that it is running, then try again.');
   }
@@ -267,6 +273,22 @@ export const api = {
   // body is an export file, a policy document or an array of documents.
   importPolicies: (body: unknown, onExisting: OnExisting, dryRun: boolean, includeProfiles = false) =>
     call<ImportReport>('POST', `/v1/import?onExisting=${onExisting}${dryRun ? '&dryRun=true' : ''}${includeProfiles ? '&includeProfiles=true' : ''}`, body),
+  // text is a DMN decision table file (XML). namespace is the namespace of the drafts; empty means none.
+  importDMN: (text: string, opts: { namespace: string; onExisting: OnExisting; dryRun: boolean }) => {
+    const q = new URLSearchParams({ from: 'dmn', onExisting: opts.onExisting });
+    if (opts.namespace) q.set('namespace', opts.namespace);
+    if (opts.dryRun) q.set('dryRun', 'true');
+    return call<ImportReport>('POST', `/v1/import?${q}`, undefined, false, false, { text, type: 'application/xml' });
+  },
+  // The Cedar import (FEAT-018.5): source is the policy set as text; mapping holds the policy id and the paths of the request.
+  importCedar: (source: string, mapping: Record<string, unknown>, opts: { namespace: string; onExisting: OnExisting; dryRun: boolean }) => {
+    const q = new URLSearchParams({ from: 'cedar', onExisting: opts.onExisting });
+    if (opts.namespace) q.set('namespace', opts.namespace);
+    if (opts.dryRun) q.set('dryRun', 'true');
+    return call<ImportReport>('POST', `/v1/import?${q}`, { source, mapping });
+  },
+  // The import a policy came from, when another language made it; undefined (204) when none did.
+  getPolicyImport: (id: string) => call<ImportOrigin | undefined>('GET', `/v1/policies/${id}/import`),
   getPolicy: (id: string) => call<PolicySummary>('GET', `/v1/policies/${id}`),
   createPolicy: (document: Doc) => call<Draft>('POST', '/v1/policies', { document }),
   getDraft: (id: string) => call<Draft>('GET', `/v1/policies/${id}/draft`),

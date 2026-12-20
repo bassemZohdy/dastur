@@ -40,7 +40,7 @@ func parseTree(r io.Reader, maxDepth int) (*element, error) {
 		switch t := tok.(type) {
 		case xml.StartElement:
 			if len(stack) >= maxDepth {
-				return nil, fmt.Errorf("importer: elements nested deeper than %d", maxDepth)
+				return nil, limitf("importer: elements nested deeper than %d", maxDepth)
 			}
 			e := &element{name: t.Name, attrs: t.Attr}
 			if len(stack) == 0 {

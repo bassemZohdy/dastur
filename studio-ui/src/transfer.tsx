@@ -2,11 +2,13 @@
 // button of a policy, the card that moves the rules of a rule set in and
 // out of the editor, and the one that does the same for the rows of a
 // decision table as CSV (FEAT-013.4).
-import { useState } from 'preact/hooks';
-import { ApiError, api, can } from './api';
-import type { Doc, ImportReport, OnExisting } from './api';
+import { useEffect, useState } from 'preact/hooks';
+import { ApiError, api, can, canIn } from './api';
+import type { Doc, ImportFinding, ImportOrigin, ImportReport, Namespace, OnExisting } from './api';
 import { downloadText, readTextFile } from './files';
-import { IssueList } from './fields';
+import { IssueList, SelectField, TextField, when } from './fields';
+import { languageOf } from './importsource';
+import type { Language } from './importsource';
 import { RulesError, mergeRules, parseRulesFile, rulesFileText, rulesOf } from './rules';
 import type { MergeMode, RulesFile } from './rules';
 import { TableCSVError, tableCSV, tableFromCSV } from './tablecsv';
@@ -35,21 +37,53 @@ export function ExportButton({ id, disabled }: { id: string; disabled?: boolean 
 
 const actionText: Record<string, string> = {
   created: 'Will be created as a draft', replaced: 'Its draft will be replaced', skipped: 'Left as it is',
-  conflict: 'Already exists', invalid: 'Cannot be imported',
+  conflict: 'Already exists', invalid: 'Cannot be imported', refused: 'Refused: outside the subset, not imported',
 };
 const doneText: Record<string, string> = { created: 'Created as a draft', replaced: 'Draft replaced' };
-const chipOf = (action: string) => (action === 'conflict' || action === 'invalid' || action === 'forbidden' ? 'chip invalid' : action === 'skipped' || action === 'exists' ? 'chip muted' : 'chip good');
+const chipOf = (action: string) => (action === 'conflict' || action === 'invalid' || action === 'forbidden' || action === 'refused' ? 'chip invalid' : action === 'skipped' || action === 'exists' ? 'chip muted' : 'chip good');
+const languageName: Record<Language, string> = { json: 'JSON', dmn: 'DMN', cedar: 'Cedar' };
 
-// ImportPolicies reads an export file (or a policy document, or an
-// array of them), shows what an import would do, and then imports it.
-// An import creates drafts and publishes nothing.
+// Warnings and refusals of one translated policy: the code, the message, and
+// where in the file it is (when that is not the policy's own id).
+function FindingList(props: { label: string; list: ImportFinding[]; id: string; refused?: boolean }) {
+  if (props.list.length === 0) return null;
+  return (
+    <ul class={props.refused ? 'plain field-error' : 'plain hint'} aria-label={props.label}>
+      {props.list.map((f, j) => (
+        <li key={j}><code>{f.code}</code> {f.message}{f.at && f.at !== props.id ? ` (${f.at})` : ''}</li>
+      ))}
+    </ul>
+  );
+}
+
+// The policy id of a Cedar import is a policy id (the same rule as a new policy).
+const policyIdPattern = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
+const policyIdHint = 'Lower-case letters, digits and single hyphens, starting with a letter, at most 63 characters.';
+const validPolicyId = (id: string) => id.length <= 63 && policyIdPattern.test(id);
+
+// ImportPolicies reads an export file (or a policy document, or an array of
+// them), or a DMN decision table file, or a Cedar policy set, shows what an
+// import would do, and then imports it. An import creates drafts and
+// publishes nothing.
 export function ImportPolicies(props: { go: (to: string) => void; imported: () => void }) {
   const [text, setText] = useState('');
+  const [fileName, setFileName] = useState('');
+  const [choice, setChoice] = useState<'auto' | Language>('auto');
   const [onExisting, setOnExisting] = useState<OnExisting>('fail');
   const [includeProfiles, setIncludeProfiles] = useState(false);
+  const [namespace, setNamespace] = useState('');
+  const [namespaces, setNamespaces] = useState<Namespace[]>([]);
+  const [policyId, setPolicyId] = useState('');
+  const [mappingText, setMappingText] = useState('');
   const [report, setReport] = useState<ImportReport | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState('');
+  const language: Language = choice === 'auto' ? languageOf(fileName, text) : choice;
+  const dmn = language === 'dmn';
+  const cedar = language === 'cedar';
+  useEffect(() => {
+    api.listNamespaces().then(list => setNamespaces(list.filter(n => canIn('write', n.id)))).catch(() => setNamespaces([]));
+  }, []);
   const reset = () => { setReport(null); setError(''); };
   const body = (): unknown | undefined => {
     try { return JSON.parse(text); } catch {
@@ -57,42 +91,87 @@ export function ImportPolicies(props: { go: (to: string) => void; imported: () =
       return undefined;
     }
   };
+  // The mapping of a Cedar import: a JSON object, or nothing for the default.
+  const mappingOf = (): Record<string, unknown> | undefined => {
+    if (!mappingText.trim()) return {};
+    try {
+      const m = JSON.parse(mappingText);
+      if (m && typeof m === 'object' && !Array.isArray(m)) return m as Record<string, unknown>;
+    } catch { /* reported below */ }
+    setError('The mapping is not a JSON object. Leave it empty for the default mapping.');
+    return undefined;
+  };
   const choose = async (e: Event) => {
     const file = (e.target as HTMLInputElement).files?.[0];
     reset();
-    if (!file) return;
+    setFileName(file?.name ?? '');
+    if (!file) { setText(''); return; }
     try { setText(await readTextFile(file)); } catch (err) { setError(message(err)); }
   };
   const run = async (dryRun: boolean) => {
     reset();
-    const b = body();
-    if (b === undefined) return;
+    let parsed: unknown = undefined;
+    let mapping: Record<string, unknown> = {};
+    if (cedar) {
+      const m = mappingOf();
+      if (m === undefined) return;
+      mapping = { ...m, policyId };
+    } else if (!dmn) {
+      parsed = body();
+      if (parsed === undefined) return;
+    }
     setBusy(dryRun ? 'check' : 'import');
     try {
-      const r = await api.importPolicies(b, onExisting, dryRun, includeProfiles);
+      const r = cedar
+        ? await api.importCedar(text, mapping, { namespace, onExisting, dryRun })
+        : dmn
+          ? await api.importDMN(text, { namespace, onExisting, dryRun })
+          : await api.importPolicies(parsed, onExisting, dryRun, includeProfiles);
       setReport(r);
       if (r.applied) props.imported();
     } catch (err) {
       setError(err instanceof ApiError && err.code === 'REQUEST_TOO_LARGE' ? 'The file is larger than this Studio takes in one request. Import it in parts.' : message(err));
     } finally { setBusy(''); }
   };
+  // A refused decision does not stop the import: the others can still be imported.
   const failed = !!report && (report.policies.some(p => p.action === 'conflict' || p.action === 'invalid') || report.outcomeTypes.some(t => t.action === 'forbidden' || t.action === 'invalid') || (report.profiles ?? []).some(t => t.action === 'forbidden' || t.action === 'invalid'));
   const ready = !!report && report.dryRun && !failed;
+  const needsId = cedar && !validPolicyId(policyId);
+  const drafts = report ? report.policies.filter(p => p.action === 'created' || p.action === 'replaced').length : 0;
+  const refused = report ? report.policies.filter(p => p.action === 'refused').length : 0;
+  const unit = report?.source?.language === 'cedar' ? 'policy set' : 'decision';
   return (
     <main class="content">
       <h1>Import policies</h1>
-      <p class="section-note">Brings policies, with their saved test cases and the shared outcome types they name, from an export file of this or another Studio. Every policy becomes a draft that is validated as usual; nothing is published, and publishing, review and the namespace rules apply to the drafts afterwards.</p>
+      <p class="section-note">Brings policies, with their saved test cases and the shared outcome types they name, from an export file of this or another Studio, or makes drafts from a DMN decision table file or a Cedar policy set. Every policy becomes a draft that is validated as usual; nothing is published, and publishing, review and the namespace rules apply to the drafts afterwards.</p>
       <section class="card">
         <h2>1. The file</h2>
         <div class="field">
           <label for="import-file">Export file</label>
-          <input id="import-file" type="file" accept=".json,application/json" onChange={choose} />
-          <p class="hint">An export file (dastur.export/v1), a single policy document, or a JSON array of policy documents.</p>
+          <input id="import-file" type="file" accept=".json,application/json,.dmn,.xml,application/xml,text/xml,.cedar,text/plain" onChange={choose} />
+          <p class="hint">An export file (dastur.export/v1), a single policy document, a JSON array of policy documents, a DMN decision table file (.dmn or .xml), or a Cedar policy set (.cedar).</p>
         </div>
         <div class="field wide">
-          <label for="import-text">Or paste the JSON</label>
-          <textarea id="import-text" class="code" rows={8} value={text} spellcheck={false} onInput={e => { setText((e.target as HTMLTextAreaElement).value); reset(); }} />
+          <label for="import-text">Or paste the JSON, the DMN or the Cedar text</label>
+          <textarea id="import-text" class="code" rows={8} value={text} spellcheck={false} onInput={e => { setText((e.target as HTMLTextAreaElement).value); setFileName(''); reset(); }} />
         </div>
+        <SelectField label="Language of the file" value={choice} onChange={v => { setChoice(v as 'auto' | Language); reset(); }}
+          hint="Detected from the name and the text. Change it if the detection is wrong."
+          options={[{ value: 'auto', label: `Detected: ${languageName[languageOf(fileName, text)]}` }, { value: 'json', label: 'JSON' }, { value: 'dmn', label: 'DMN' }, { value: 'cedar', label: 'Cedar' }]} />
+        {dmn && <p class="notice">DMN decision tables, subset dmn/1. Each decision becomes a draft. A decision that uses something outside the subset is refused and not imported. The subset is described in spec/import-dmn.md.</p>}
+        {cedar && (
+          <>
+            <p class="notice">Cedar policies, subset cedar/1. The policy set becomes one draft, with the policy id you give. A policy set outside the subset is refused and not imported. The subset is described in spec/import-cedar.md.</p>
+            <TextField label="Policy id" value={policyId} onChange={v => { setPolicyId(v); reset(); }} hint={policyIdHint} placeholder="docs-access" code />
+            {policyId && !validPolicyId(policyId) && <p class="field-error" role="alert">The policy id is not valid. {policyIdHint}</p>}
+            <TextField label="Mapping (JSON, optional)" value={mappingText} onChange={v => { setMappingText(v); reset(); }} multiline code
+              hint="The paths of the request in the decision input, for advanced use. Leave it empty for the AuthZEN default (spec/import-cedar.md, Mapping)." />
+          </>
+        )}
+        {language !== 'json' && namespaces.length > 0 && (
+          <SelectField label="Namespace of the drafts" value={namespace} onChange={v => { setNamespace(v); reset(); }} hint="The file names no namespace. The drafts get this one, which you may write in."
+            options={[{ value: '', label: 'No namespace' }, ...namespaces.map(n => ({ value: n.id, label: n.id }))]} />
+        )}
       </section>
       <section class="card">
         <h2>2. If a policy already exists</h2>
@@ -105,15 +184,17 @@ export function ImportPolicies(props: { go: (to: string) => void; imported: () =
           ))}
         </div>
       </section>
-      <section class="card">
-        <h2>3. Custom profiles</h2>
-        <label class="choice">
-          <input type="checkbox" checked={includeProfiles} onChange={e => { setIncludeProfiles((e.target as HTMLInputElement).checked); reset(); }} />
-          <span> Include profiles</span> <span class="hint">Creates or replaces the custom profiles of the file, which needs the permission to configure. Namespaces and environments in the file are never imported; the report warns when they differ from this Studio's.</span>
-        </label>
-      </section>
+      {language === 'json' && (
+        <section class="card">
+          <h2>3. Custom profiles</h2>
+          <label class="choice">
+            <input type="checkbox" checked={includeProfiles} onChange={e => { setIncludeProfiles((e.target as HTMLInputElement).checked); reset(); }} />
+            <span> Include profiles</span> <span class="hint">Creates or replaces the custom profiles of the file, which needs the permission to configure. Namespaces and environments in the file are never imported; the report warns when they differ from this Studio's.</span>
+          </label>
+        </section>
+      )}
       <div class="row">
-        <button type="button" onClick={() => run(true)} disabled={!text.trim() || !!busy}>{busy === 'check' ? 'Checking…' : 'Check the import'}</button>
+        <button type="button" onClick={() => run(true)} disabled={!text.trim() || !!busy || needsId}>{busy === 'check' ? 'Checking…' : 'Check the import'}</button>
         <button type="button" class="primary" onClick={() => run(false)} disabled={!ready || !!busy}
           title={ready ? '' : 'Check the import first: it shows what would happen, and nothing is stored by the check'}>{busy === 'import' ? 'Importing…' : 'Import'}</button>
         <button type="button" class="quiet" onClick={() => props.go('/')}>Close</button>
@@ -123,6 +204,9 @@ export function ImportPolicies(props: { go: (to: string) => void; imported: () =
         {report && (
           <section class="card" aria-label="Import report">
             <h2>{report.applied ? 'Imported' : report.dryRun ? (failed ? 'The import would not go through' : 'This is what the import would do') : 'Nothing was imported'}</h2>
+            {report.source && (
+              <p class="notice" role="status">{drafts} {drafts === 1 ? 'draft' : 'drafts'} {report.applied ? 'made' : 'to be made'}, {refused} {refused === 1 ? unit : `${unit === 'decision' ? 'decisions' : 'policy sets'}`} refused. {languageName[report.source.language as Language] ?? report.source.language} {report.source.language === 'cedar' ? 'policies' : 'decision tables'}, subset {report.source.subset}. The drafts are in shadow mode: each is evaluated beside its source and enforces nothing. Nothing is published.</p>
+            )}
             {report.applied && <p class="notice">Drafts were created for the policies below. Review each, then publish it from its page.</p>}
             {!report.applied && !report.dryRun && <p class="field-error" role="alert">Nothing was stored. Fix what is reported, or choose another way to treat existing policies.</p>}
             {report.outcomeTypes.length > 0 && (
@@ -147,8 +231,10 @@ export function ImportPolicies(props: { go: (to: string) => void; imported: () =
                 <code>{p.id}</code> <span class={chipOf(p.action)}>{report.applied ? (doneText[p.action] ?? actionText[p.action]) : actionText[p.action]}</span>
                 {p.tests > 0 && <span class="hint"> · {p.tests} test {p.tests === 1 ? 'case' : 'cases'}</span>}
                 {report.applied && (p.action === 'created' || p.action === 'replaced') && <> · <a href={`/policies/${p.id}`} onClick={e => { e.preventDefault(); props.go(`/policies/${p.id}`); }}>open</a></>}
-                {p.message && (p.action === 'conflict' || p.action === 'skipped') && <span class="hint"> · {p.message}</span>}
+                {p.message && (p.action === 'conflict' || p.action === 'skipped' || p.action === 'refused') && <span class="hint"> · {p.message}</span>}
                 {p.issues && p.issues.length > 0 && p.action !== 'conflict' && <IssueList issues={p.issues} />}
+                <FindingList label={`Warnings of ${p.id}`} list={p.warnings ?? []} id={p.id} />
+                <FindingList label={`Refusals of ${p.id}`} list={p.refusals ?? []} id={p.id} refused />
               </li>
             ))}</ul>
             {(report.warnings ?? []).length > 0 && (
@@ -161,6 +247,43 @@ export function ImportPolicies(props: { go: (to: string) => void; imported: () =
         )}
       </div>
     </main>
+  );
+}
+
+// ImportOriginCard shows where a policy came from when another language made
+// its draft, with the warnings of that import (FEAT-018.6). It sits next to the
+// reviews and the diff, and it never blocks a publish. Without an import from
+// another language it shows nothing.
+export function ImportOriginCard(props: { id: string; draftRevision?: number; refresh: number }) {
+  const { id, draftRevision, refresh } = props;
+  const [origin, setOrigin] = useState<ImportOrigin | null>(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    let live = true;
+    setError('');
+    api.getPolicyImport(id)
+      .then(o => { if (live) setOrigin(o ?? null); })
+      .catch(e => { if (live) { setOrigin(null); setError(message(e)); } });
+    return () => { live = false; };
+  }, [id, refresh]);
+  if (error) return <p class="field-error" role="alert">{error}</p>;
+  if (!origin) return null;
+  const edited = draftRevision !== undefined && draftRevision !== origin.revision;
+  return (
+    <section class="card" aria-label="Where the policy came from">
+      <h3>Imported from {languageName[origin.language as Language] ?? origin.language} (subset {origin.subset}) on {when(origin.time)} by {origin.actor}</h3>
+      <p class="hint">{origin.decision ? `The decision ${origin.decision} of the file` : 'The policy set of the file'} became this draft. It is in shadow mode: it is evaluated beside its source and enforces nothing.</p>
+      {edited
+        ? <p class="notice" role="status">The draft was edited after the import: the import made revision {origin.revision}, the draft is at revision {draftRevision}.</p>
+        : <p class="hint">The draft may have changed since the import.</p>}
+      {origin.warnings.length > 0 && (
+        <>
+          <h4>Warnings of the import</h4>
+          <FindingList label="Warnings of the import" list={origin.warnings} id={id} />
+        </>
+      )}
+      <p class="hint">The warnings do not block a publish: the saved tests, the validation and the review still gate it.</p>
+    </section>
   );
 }
 

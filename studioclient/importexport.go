@@ -147,7 +147,28 @@ func (f ImportFinding) line() string {
 // namespace of the drafts; empty means none. onExisting and dryRun are as
 // for Import.
 func (c *Client) ImportDMN(file []byte, namespace, onExisting string, dryRun bool) (*ImportReport, error) {
-	q := url.Values{"from": {"dmn"}}
+	var rep ImportReport
+	path := "/v1/import?" + importQuery("dmn", namespace, onExisting, dryRun)
+	if _, err := c.send(http.MethodPost, path, "application/xml", bytes.NewReader(file), &rep); err != nil {
+		return nil, err
+	}
+	return &rep, nil
+}
+
+// ImportCedar sends a Cedar import with from=cedar: body is the JSON
+// object of spec/studio-api.openapi.yaml, CedarImportInput, the policy set
+// as text and its mapping. The policy set becomes one draft, or is refused.
+func (c *Client) ImportCedar(body json.RawMessage, namespace, onExisting string, dryRun bool) (*ImportReport, error) {
+	var rep ImportReport
+	if _, err := c.Call(http.MethodPost, "/v1/import?"+importQuery("cedar", namespace, onExisting, dryRun), body, &rep); err != nil {
+		return nil, err
+	}
+	return &rep, nil
+}
+
+// importQuery is the query of an import in a language.
+func importQuery(from, namespace, onExisting string, dryRun bool) string {
+	q := url.Values{"from": {from}}
 	if namespace != "" {
 		q.Set("namespace", namespace)
 	}
@@ -157,11 +178,7 @@ func (c *Client) ImportDMN(file []byte, namespace, onExisting string, dryRun boo
 	if dryRun {
 		q.Set("dryRun", "true")
 	}
-	var rep ImportReport
-	if _, err := c.send(http.MethodPost, "/v1/import?"+q.Encode(), "application/xml", bytes.NewReader(file), &rep); err != nil {
-		return nil, err
-	}
-	return &rep, nil
+	return q.Encode()
 }
 
 // Export returns the export file of the policies, as Studio wrote it; of

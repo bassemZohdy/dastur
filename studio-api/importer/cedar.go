@@ -116,14 +116,14 @@ func Cedar(file []byte, mapping CedarMapping, opts Options) (Result, error) {
 		return Result{}, err
 	}
 	if len(file) > o.MaxBytes {
-		return Result{}, fmt.Errorf("importer: the file is %d bytes, over the limit of %d", len(file), o.MaxBytes)
+		return Result{}, limitf("importer: the file is %d bytes, over the limit of %d", len(file), o.MaxBytes)
 	}
 	policies, err := parseCedar(file, o.MaxDepth)
 	if err != nil {
 		return Result{}, err
 	}
 	if len(policies) > o.MaxRules {
-		return Result{}, fmt.Errorf("importer: %d policies, over the limit of %d", len(policies), o.MaxRules)
+		return Result{}, limitf("importer: %d policies, over the limit of %d", len(policies), o.MaxRules)
 	}
 	rep := &report{}
 	rules := translateCedarPolicies(policies, paths, rep)

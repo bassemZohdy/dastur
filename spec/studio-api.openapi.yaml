@@ -611,6 +611,33 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/InvalidPolicy' }
+  /v1/policies/{id}/import:
+    parameters:
+      - $ref: '#/components/parameters/PolicyId'
+    get:
+      tags: [policies]
+      operationId: getPolicyImport
+      x-permission: read
+      summary: The import a policy came from, when it came from another language
+      description: |
+        The latest import of the policy that a translation made (`from=dmn`):
+        its language, subset, decision, who and when, the revision the import
+        made and the warnings of the draft. The review shows these next to the
+        diff. They never block a publish. When the draft has a later revision
+        than `revision`, the draft was edited after the import. An import from
+        JSON does not count. `204` with no body when the policy was not imported
+        from another language; `NOT_FOUND` only when the policy does not exist.
+        It needs `read` for the policy's namespace.
+      responses:
+        '200':
+          description: The origin of the policy.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportOrigin' }
+        '204': { description: The policy exists and was never imported from another language (or only from JSON). No body. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /v1/policies/{id}/diff:
     parameters:
       - $ref: '#/components/parameters/PolicyId'
@@ -1113,11 +1140,11 @@ paths:
       parameters:
         - name: from
           in: query
-          description: The language of the body. Absent, the body is an export file, a policy document or an array of them (JSON). `dmn` takes a DMN file (XML).
-          schema: { enum: [dmn] }
+          description: 'The language of the body. Absent, the body is an export file, a policy document or an array of them (JSON). `dmn` takes a DMN file (XML). `cedar` takes a JSON object with the Cedar policy set as text and the mapping of its request (`CedarImportInput`); the policy set becomes one draft.'
+          schema: { enum: [dmn, cedar] }
         - name: namespace
           in: query
-          description: With `from=dmn` only, the namespace of every draft of the import, which a DMN file does not name. Without it the drafts have no namespace. The caller needs `write` for it, as for any policy of the file.
+          description: With `from=dmn` or `from=cedar` only, the namespace of every draft of the import, which the file does not name. Without it the drafts have no namespace. The caller needs `write` for it, as for any policy of the file.
           schema: { type: string, pattern: '^[a-z][a-z0-9]*(-[a-z0-9]+)*$', maxLength: 63 }
         - name: onExisting
           in: query
@@ -3361,6 +3388,40 @@ components:
         - type: array
           maxItems: 500
           items: { type: object }
+    CedarImportInput:
+      type: object
+      additionalProperties: false
+      required: [source, mapping]
+      description: The body of `POST /v1/import?from=cedar`. The policy set is one draft; its id is `mapping.policyId`.
+      properties:
+        source: { type: string, maxLength: 1048576, description: 'The Cedar policy set as text (subset cedar/1, spec/import-cedar.md).' }
+        mapping:
+          type: object
+          additionalProperties: false
+          required: [policyId]
+          description: 'The mapping of the request (spec/import-cedar.md, "Mapping"). Each path is a dotted path into the decision input; a path left out takes the AuthZEN default.'
+          properties:
+            policyId: { type: string, pattern: '^[a-z][a-z0-9]*(-[a-z0-9]+)*$', maxLength: 63, description: 'The id of the draft. Required: a Cedar file names none.' }
+            principal:
+              type: object
+              additionalProperties: false
+              properties:
+                type: { type: string }
+                id: { type: string }
+                attributes: { type: string }
+            action:
+              type: object
+              additionalProperties: false
+              properties:
+                id: { type: string }
+            resource:
+              type: object
+              additionalProperties: false
+              properties:
+                type: { type: string }
+                id: { type: string }
+                attributes: { type: string }
+            context: { type: string }
     ImportFinding:
       type: object
       additionalProperties: false
@@ -3370,6 +3431,21 @@ components:
         code: { type: string }
         message: { type: string }
         at: { type: string }
+    ImportOrigin:
+      type: object
+      additionalProperties: false
+      description: The latest import of a policy from another language (`GET /v1/policies/{id}/import`).
+      required: [language, subset, time, actor, revision, warnings]
+      properties:
+        language: { enum: [dmn, cedar] }
+        subset: { type: string, description: 'The subset version the translation followed, e.g. dmn/1 or cedar/1.' }
+        decision: { type: string, description: 'The id of the decision in the file. Absent for a Cedar draft, which is one policy set.' }
+        time: { type: string, format: date-time }
+        actor: { type: string }
+        revision: { type: integer, minimum: 1, description: The revision of the draft the import made. }
+        warnings:
+          type: array
+          items: { $ref: '#/components/schemas/ImportFinding' }
     ImportReport:
       type: object
       additionalProperties: false
@@ -3382,7 +3458,7 @@ components:
           description: Set for an import of another language (`from=dmn`).
           required: [language, subset]
           properties:
-            language: { enum: [dmn] }
+            language: { enum: [dmn, cedar] }
             subset: { type: string, description: 'The subset version the translation followed, e.g. dmn/1.' }
         models:
           type: array

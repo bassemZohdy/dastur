@@ -50,16 +50,18 @@ func (a *app) export(args []string) error {
 	return nil
 }
 
-// importCmd brings an export file, a policy document or a DMN decision table
-// file into Studio as drafts. It never publishes.
+// importCmd brings an export file, a policy document, a DMN decision table
+// file or a Cedar policy set into Studio as drafts. It never publishes.
 func (a *app) importCmd(args []string) error {
 	fs := a.flags("import")
 	onExisting := fs.String("on-existing", "fail", "what to do with a policy that exists: fail, skip or replace")
 	dryRun := fs.Bool("dry-run", false, "report what would happen and change nothing")
 	asJSON := fs.Bool("json", false, "print the report as JSON")
 	profiles := fs.Bool("profiles", false, "also import the custom profiles of the file (needs the permission configure)")
-	from := fs.String("from", "", "the language of FILE: dmn for a DMN decision table file (default: a JSON export file, policy or array)")
-	namespace := fs.String("namespace", "", "with --from dmn: the namespace of every draft (a DMN file names none)")
+	from := fs.String("from", "", "the language of FILE: dmn (a DMN decision table file) or cedar (a Cedar policy set); default: a JSON export file, policy or array")
+	namespace := fs.String("namespace", "", "with --from dmn or cedar: the namespace of the drafts (the file names none)")
+	policyID := fs.String("policy-id", "", "with --from cedar: the id of the draft (a Cedar file names none)")
+	mapping := fs.String("mapping", "", "with --from cedar: a JSON or YAML file with the mapping of the request (spec/import-cedar.md); its policyId must agree with --policy-id when both are given")
 	studioURL := fs.String("studio", "", "the Studio URL")
 	if err := fs.Parse(args); err != nil {
 		return usageError{err.Error()}
@@ -72,17 +74,25 @@ func (a *app) importCmd(args []string) error {
 	default:
 		return usageError{"--on-existing is fail, skip or replace"}
 	}
-	if *from != "" && *from != "dmn" {
-		return usageError{"--from is dmn"}
+	switch *from {
+	case "", "dmn", "cedar":
+	default:
+		return usageError{"--from is dmn or cedar"}
 	}
-	if *namespace != "" && *from != "dmn" {
-		return usageError{"--namespace needs --from dmn"}
+	if *namespace != "" && *from == "" {
+		return usageError{"--namespace needs --from dmn or cedar"}
+	}
+	if (*policyID != "" || *mapping != "") && *from != "cedar" {
+		return usageError{"--policy-id and --mapping need --from cedar"}
 	}
 	studio := a.studio(*studioURL)
 	if err := ready(studio); err != nil {
 		return err
 	}
-	rep, err := a.sendImport(studio, fs.Arg(0), *from, *namespace, *onExisting, *dryRun, *profiles)
+	rep, err := a.sendImport(studio, importArgs{
+		file: fs.Arg(0), from: *from, namespace: *namespace, onExisting: *onExisting, dryRun: *dryRun, profiles: *profiles,
+		policyID: *policyID, mapping: *mapping,
+	})
 	if err != nil {
 		return err
 	}
@@ -109,20 +119,66 @@ func (a *app) importCmd(args []string) error {
 	return nil
 }
 
-// sendImport reads the file and sends it: a DMN file with from=dmn, else a JSON import.
-func (a *app) sendImport(studio *studioclient.Client, file, from, namespace, onExisting string, dryRun, profiles bool) (*studioclient.ImportReport, error) {
-	if from == "dmn" {
-		body, err := os.ReadFile(file)
+// importArgs are the arguments of an import, as the command line gives them.
+type importArgs struct {
+	file, from, namespace, onExisting, policyID, mapping string
+	dryRun, profiles                                     bool
+}
+
+// sendImport reads the file and sends it: a DMN file with from=dmn, a Cedar
+// policy set with from=cedar, else a JSON import.
+func (a *app) sendImport(studio *studioclient.Client, in importArgs) (*studioclient.ImportReport, error) {
+	switch in.from {
+	case "dmn":
+		body, err := os.ReadFile(in.file)
 		if err != nil {
 			return nil, err
 		}
-		return studio.ImportDMN(body, namespace, onExisting, dryRun)
+		return studio.ImportDMN(body, in.namespace, in.onExisting, in.dryRun)
+	case "cedar":
+		source, err := os.ReadFile(in.file)
+		if err != nil {
+			return nil, err
+		}
+		body, err := cedarBody(source, in.policyID, in.mapping)
+		if err != nil {
+			return nil, err
+		}
+		return studio.ImportCedar(body, in.namespace, in.onExisting, in.dryRun)
 	}
-	body, err := readImportFile(file)
+	body, err := readImportFile(in.file)
 	if err != nil {
 		return nil, err
 	}
-	return studio.Import(body, onExisting, dryRun, profiles)
+	return studio.Import(body, in.onExisting, in.dryRun, in.profiles)
+}
+
+// cedarBody is the body of a Cedar import: the policy set and its mapping,
+// with the id of the draft. The id is --policy-id or the mapping's policyId;
+// when both are given they must be equal. A Cedar file names no policy, so
+// one of the two is required.
+func cedarBody(source []byte, policyID, mappingFile string) (json.RawMessage, error) {
+	mapping := map[string]any{}
+	if mappingFile != "" {
+		raw, err := readImportFile(mappingFile)
+		if err != nil {
+			return nil, err
+		}
+		if err := json.Unmarshal(raw, &mapping); err != nil {
+			return nil, fmt.Errorf("%s: the mapping must be an object: %w", mappingFile, err)
+		}
+	}
+	id, _ := mapping["policyId"].(string)
+	switch {
+	case policyID != "" && id != "" && policyID != id:
+		return nil, usageError{fmt.Sprintf("--policy-id is %s but the mapping's policyId is %s: they differ", policyID, id)}
+	case policyID != "":
+		id = policyID
+	case id == "":
+		return nil, usageError{"a Cedar file names no policy: give --policy-id, or policyId in --mapping"}
+	}
+	mapping["policyId"] = id
+	return json.Marshal(map[string]any{"source": string(source), "mapping": mapping})
 }
 
 // countDrafts counts the policies that were created or replaced.
@@ -136,14 +192,18 @@ func countDrafts(rep *studioclient.ImportReport) int {
 	return n
 }
 
-// failureNote says what a failed import left behind. A refused decision
-// fails the command, but the other decisions of a DMN file are stored when
-// they are applied.
+// failureNote says what a failed import left behind. A refused unit fails
+// the command, but the other units of a DMN file are stored when they are
+// applied; a refused Cedar policy set is the whole file.
 func failureNote(rep *studioclient.ImportReport) string {
 	if !rep.Applied {
 		return "Nothing was imported: fix what is reported and import again."
 	}
-	return fmt.Sprintf("Imported %d draft(s); the refused decisions were not imported.", countDrafts(rep))
+	what := "the refused decisions were not imported"
+	if rep.Source != nil && rep.Source.Language == "cedar" {
+		what = "the refused policy set was not imported"
+	}
+	return fmt.Sprintf("Imported %d draft(s); %s.", countDrafts(rep), what)
 }
 
 // readImportFile reads JSON, or a YAML policy document, as a request body.
