@@ -25,6 +25,10 @@ everything is upper case. `verdict.sync.interval` is `DASTUR_VERDICT_SYNC_INTERV
 A secret can also be read from a file: append `_FILE` to its variable and set it to a path, for example
 `DASTUR_VERDICT_INTERFACES_HTTP_AUTH_API_KEY_FILE=/run/secrets/verdict-api-key`. Setting both forms is an error.
 
+The dastur command line reads `DASTUR_STUDIO_URL` (the address of Studio) and `DASTUR_STUDIO_TOKEN` (its token). These are not
+options of a component: every component ignores them, so the same environment can serve the command line and Studio or Verdict.
+Any other unknown `DASTUR_` name is refused.
+
 ## Validation
 
 The effective configuration is validated at startup against `config/config.schema.json`. An unknown option, file key,
