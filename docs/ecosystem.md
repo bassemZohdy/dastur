@@ -57,12 +57,12 @@ Analytics need decision records, so a region behind a mirror must leave the mirr
 - SDKs: each SDK's own tests, and the conformance vectors through every SDK against a running Verdict (`DASTUR_SDK_REQUIRE=all` makes a missing toolchain a failure).
 - GitOps: `dastur sync` against a real Studio, including a publish that goes through review, and the commit as the note.
 - Operator: against a stand-in for the API server, and against a real `kube-apiserver` 1.37 with etcd when `DASTUR_TEST_KUBE_APISERVER` and `DASTUR_TEST_ETCD` name the binaries.
-- Evaluators: against a real Open Policy Agent (`TestAgainstOPA`, CI job `external-engines`), and against a classifier that runs as its own process (`TestAgainstClassifierProcess`, runs everywhere `go` does). The DMN mapping has a test against a real engine (`TestAgainstCamunda`, `DASTUR_TEST_DMN`, CI job `external-engines-dmn`, Operaton as a stand-in for Camunda 7 because its Docker Hub image is gone), but that job has not yet been run, so the mapping counts as tested against a stand-in only.
+- Evaluators: against a real Open Policy Agent (`TestAgainstOPA`, CI job `external-engines`), and against a classifier that runs as its own process (`TestAgainstClassifierProcess`, runs everywhere `go` does). The DMN mapping has a test against a real engine (`TestAgainstCamunda`, `DASTUR_TEST_DMN`, CI job `external-engines-dmn`, Operaton 2.2.2 as a stand-in for Camunda 7 because its Docker Hub image is gone); the job runs and passes, so the mapping is tested against a real engine that keeps the Camunda 7 REST API, not against Camunda 7 itself.
 - Evaluators, `systemone` (Jev of TypeSafe AI): written from the official documentation, tested against a stand-in server (`TestSystemOne*`) and, on 2026-12-16, against the real API (`TestSystemOneLive`, opt-in with `DASTUR_TEST_LIVE_JEV=1` and `TYPESAFE_API_KEY`; one call with `jev-1.14.0`, the probe, yes-no, choice and score answers all mapped as documented). Run it in shadow mode before enforcing; rate limits and other models are not exercised.
 - Analytics: with the memory store and PostgreSQL, and in the browser test of the UI against a real Verdict that ships its records.
 
-The [CI run on `main`](https://github.com/bassemZohdy/dastur/actions/runs/49234176588)
-passed all eight jobs. The `quickstart` job built and started the Compose
+The [CI run on `main`](https://github.com/bassemZohdy/dastur/actions/runs/50712403823)
+of 2026-12-21 passed all fourteen jobs. The `quickstart` job built and started the Compose
 stack, ran the demo requests, and verified that Studio and Verdict ran as
 non-root users. The `kubernetes` job tested the operator against a real
 Kubernetes API server and etcd. The two container smoke jobs built the mirror
