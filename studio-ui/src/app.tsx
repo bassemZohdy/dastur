@@ -10,6 +10,8 @@ import { Models, ModelWarnings } from './models';
 import { OutcomeTypes } from './outcometypes';
 import { Overview } from './overview';
 import { ExportButton, ImportOriginCard, ImportPolicies, RulesTransfer, TableTransfer } from './transfer';
+import { RawDocument, freshRaw } from './rawdoc';
+import type { RawState } from './rawdoc';
 
 // ---- routing: /, /new, /policies/:id ---------------------------------
 
@@ -745,7 +747,7 @@ function History({ id, refresh, draftRevision, restored, reviewed, environments 
 // ---- editor ----------------------------------------------------------
 
 type Tab = 'form' | 'raw' | 'test' | 'history' | 'analytics';
-const TABS: { id: Tab; label: string }[] = [{ id: 'form', label: 'Edit' }, { id: 'raw', label: 'Raw JSON' }, { id: 'test', label: 'Test' }, { id: 'history', label: 'History' }, { id: 'analytics', label: 'Analytics' }];
+const TABS: { id: Tab; label: string }[] = [{ id: 'form', label: 'Edit' }, { id: 'raw', label: 'Raw' }, { id: 'test', label: 'Test' }, { id: 'history', label: 'History' }, { id: 'analytics', label: 'Analytics' }];
 
 function Editor(props: { id: string; go: (to: string) => void; changed: () => void; environments: Environment[] }) {
   const { id } = props;
@@ -754,6 +756,9 @@ function Editor(props: { id: string; go: (to: string) => void; changed: () => vo
   const [dirty, setDirty] = useState(false);
   const [validation, setValidation] = useState<Validation | null>(null);
   const [tab, setTab] = useState<Tab>('form');
+  const [raw, setRaw] = useState<RawState>(freshRaw);
+  // While the Raw text does not parse, saving is off: the document saved would be the last valid one.
+  const rawBroken = raw.problem !== null;
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -766,7 +771,7 @@ function Editor(props: { id: string; go: (to: string) => void; changed: () => vo
     try {
       const d = await api.getDraft(id);
       setCurrentNamespace(typeof d.document.namespace === 'string' ? d.document.namespace : '');
-      setDraft(d); setDoc(d.document); setValidation(d.validation); setDirty(false);
+      setDraft(d); setDoc(d.document); setValidation(d.validation); setDirty(false); setRaw(r => ({ ...r, text: null, problem: null }));
     } catch (e) {
       setDraft(null);
       setError(e instanceof ApiError && e.code === 'NOT_FOUND' ? `There is no policy named ${id}.` : message(e));
@@ -784,13 +789,13 @@ function Editor(props: { id: string; go: (to: string) => void; changed: () => vo
     return () => clearTimeout(t);
   }, [doc, dirty]);
 
-  // Leaving with unsaved changes asks first.
+  // Leaving with unsaved changes, or with Raw text that does not parse, asks first.
   useEffect(() => {
-    if (!dirty) return;
+    if (!dirty && !rawBroken) return;
     const on = (e: BeforeUnloadEvent) => { e.preventDefault(); };
     addEventListener('beforeunload', on);
     return () => removeEventListener('beforeunload', on);
-  }, [dirty]);
+  }, [dirty, rawBroken]);
 
   // A document that comes from outside (imported rules) replaces the one being edited.
   const replaceDoc = useCallback((next: Doc, note: string) => { setDoc(next); setDirty(true); setNotice(note); }, []);
@@ -805,6 +810,8 @@ function Editor(props: { id: string; go: (to: string) => void; changed: () => vo
   const issues = validation?.issues ?? [];
   const errors = issues.filter(i => i.severity === 'error').length;
   const warnings = issues.filter(i => i.severity === 'warning');
+  // Undo goes back to the stored document when the Raw text does not parse; Discard draft is for a clean draft.
+  const discardsDraft = stored && can('write') && !rawBroken;
   const act = async (label: string, fn: () => Promise<void>) => {
     setBusy(label); setError(''); setNotice(''); setModelWarnings([]);
     try { await fn(); } catch (e) {
@@ -851,19 +858,22 @@ function Editor(props: { id: string; go: (to: string) => void; changed: () => vo
       <header class="editor-head">
         <div>
           <h1>{id}</h1>
-          <p class="state">{state}{dirty ? ' · unsaved changes' : ''}{draft.updatedAt ? ` · saved ${when(draft.updatedAt)}` : ''}</p>
+          <p class="state">{state}{dirty ? ' · unsaved changes' : ''}{rawBroken ? ' · the Raw text does not parse' : ''}{draft.updatedAt ? ` · saved ${when(draft.updatedAt)}` : ''}</p>
         </div>
         <div class="row">
           <ExportButton id={id} disabled={!!busy} />
-          {can('write') && <button type="button" onClick={() => act('save', async () => { await save(); setNotice('Draft saved.'); })} disabled={!dirty || !!busy}>{busy === 'save' ? 'Saving…' : 'Save draft'}</button>}
-          {can('publish') && <button type="button" class="primary" onClick={publish} disabled={!!busy || errors > 0 || (!stored && !dirty) || (dirty && !can('write'))}
-            title={errors > 0 ? 'Fix the errors first' : (!stored && !dirty ? 'There are no changes to publish' : (dirty && !can('write') ? 'Your role publishes what is saved. Undo your changes first.' : ''))}>{busy === 'publish' ? 'Publishing…' : (dirty && can('write') ? 'Save and publish' : 'Publish')}</button>}
-          {((stored && can('write')) || dirty) && <button type="button" class="quiet danger" onClick={stored && can('write') ? discard : () => load()} disabled={!!busy}>{stored && can('write') ? 'Discard draft' : 'Undo changes'}</button>}
+          {can('write') && <button type="button" onClick={() => act('save', async () => { await save(); setNotice('Draft saved.'); })} disabled={!dirty || !!busy || rawBroken}
+            title={rawBroken ? 'Fix the Raw text first: it does not parse yet' : ''}>{busy === 'save' ? 'Saving…' : 'Save draft'}</button>}
+          {can('publish') && <button type="button" class="primary" onClick={publish} disabled={!!busy || errors > 0 || rawBroken || (!stored && !dirty) || (dirty && !can('write'))}
+            title={rawBroken ? 'Fix the Raw text first: it does not parse yet' : errors > 0 ? 'Fix the errors first' : (!stored && !dirty ? 'There are no changes to publish' : (dirty && !can('write') ? 'Your role publishes what is saved. Undo your changes first.' : ''))}>{busy === 'publish' ? 'Publishing…' : (dirty && can('write') ? 'Save and publish' : 'Publish')}</button>}
+          {((stored && can('write')) || dirty || rawBroken) && <button type="button" class="quiet danger" onClick={discardsDraft ? discard : () => load()} disabled={!!busy}
+            title={rawBroken ? 'Goes back to the stored document and drops the Raw text' : ''}>{discardsDraft ? 'Discard draft' : 'Undo changes'}</button>}
         </div>
       </header>
       {!can('write') && <p class="section-note" role="note">{can('publish') ? 'Your role publishes drafts and cannot change them. Changes you make here cannot be saved.' : 'You can read this policy. Your role does not let you change it; changes you make here cannot be saved.'}</p>}
       <div aria-live="polite">
         {notice && <p class="notice">{notice}</p>}
+        {rawBroken && tab !== 'raw' && <p class="notice">The Raw tab has text that does not parse yet. Saving is off until it parses. Changes made here are replaced by the Raw text once it parses.</p>}
         <ModelWarnings list={modelWarnings} />
         {error && <p class="field-error" role="alert">{error}</p>}
       </div>
@@ -896,9 +906,8 @@ function Editor(props: { id: string; go: (to: string) => void; changed: () => vo
         {tab === 'raw' && (
           <section class="card">
             <h3>Policy document</h3>
-            <p class="section-note">The same document the form edits. Changes here show in the form and the other way round.</p>
-            <JsonField label="Document (JSON)" wide value={doc} rows={28}
-              onChange={v => { if (typeof v === 'object' && v !== null && !Array.isArray(v)) { setDoc(v as Doc); setDirty(true); setNotice(''); } }} />
+            <p class="section-note">The same document the form edits. Changes here show in the form and the other way round. YAML comments and layout are not stored, because the policy is saved as JSON.</p>
+            <RawDocument doc={doc} raw={raw} onRaw={setRaw} onDoc={d => { setDoc(d); setDirty(true); setNotice(''); }} />
             <IssueList issues={issues} />
           </section>
         )}
