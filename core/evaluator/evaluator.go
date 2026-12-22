@@ -12,6 +12,7 @@ package evaluator
 
 import (
 	"context"
+	"regexp"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -82,6 +83,36 @@ type Result struct {
 	// Model is the id of the model that answered, when the evaluator
 	// reports it. It is recorded in the trace.
 	Model string
+
+	// Version is the version of the evaluator that answered, when its
+	// protocol has a place for it. The trace records it as the leaf's
+	// evaluatorVersion when it is a valid version (see CleanVersion);
+	// otherwise the configured version of the evaluator is recorded. It
+	// never changes the status or the outcome.
+	Version string
+}
+
+// MaxVersionLength is the longest version a trace records, in characters.
+const MaxVersionLength = 64
+
+// versionPattern is what a version may be: a token of letters, digits and
+// . _ + : - that starts with a letter or digit. It has no space, no slash
+// and no @, so an address, a path or a credential with those does not fit,
+// and no control character fits.
+var versionPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:+-]{0,63}$`)
+
+// VersionPattern is the pattern of a version in the output contract and the
+// evaluators file (spec/output.schema.json, spec/evaluators.schema.json).
+const VersionPattern = `^[A-Za-z0-9][A-Za-z0-9._:+-]{0,63}$`
+
+// CleanVersion returns v when it is a valid version, and "" otherwise. A
+// version that is reported by an evaluator is untrusted text: a value that
+// does not fit is refused, not repaired, and the decision does not fail.
+func CleanVersion(v string) string {
+	if len(v) > MaxVersionLength || !versionPattern.MatchString(v) {
+		return ""
+	}
+	return v
 }
 
 // Evaluator answers leaves. Evaluate must be safe for concurrent use and
