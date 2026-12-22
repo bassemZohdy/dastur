@@ -13,6 +13,7 @@ package operator
 import (
 	"bytes"
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -154,6 +155,14 @@ func (r *Runtime) Start(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("interfaces.listen: %w", err)
 	}
+	if r.cfg.Bool("interfaces.tls.enabled") {
+		tc, err := config.ReloadingTLS(r.cfg.String("interfaces.tls.certFile"), r.cfg.String("interfaces.tls.keyFile"), r.log)
+		if err != nil {
+			ln.Close()
+			return fmt.Errorf("interfaces.tls: %w", err)
+		}
+		ln = tls.NewListener(ln, tc)
+	}
 	r.listener = ln
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
@@ -169,7 +178,8 @@ func (r *Runtime) Start(ctx context.Context) error {
 		}
 		io.WriteString(w, `{"status":"ready"}`+"\n")
 	})
-	r.server = &http.Server{Handler: mux, ReadHeaderTimeout: 5 * time.Second}
+	budget := r.cfg.Duration("interfaces.requestTimeout")
+	r.server = &http.Server{Handler: mux, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: budget, WriteTimeout: config.ResponseWriteLimit(budget)}
 	go func() {
 		if err := r.server.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			r.serveErr <- err

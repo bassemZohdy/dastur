@@ -155,7 +155,7 @@ Both were checked: with Verdict scaled to zero a pod with the label was refused 
 
 ### Certificates
 
-The webhook needs a serving certificate for `verdict.verdict-system.svc` (the name of the Service, with `.svc` and `.svc.cluster.local` as subject alternative names) and a CA the API server trusts, which goes base64 into `caBundle`. The script makes them with `openssl req -x509` for the CA and `openssl x509 -req -extfile` for the certificate (extended key usage `serverAuth`); in a cluster use cert-manager or your own CA, and rotate the certificate before it expires: an expired certificate is a failed call, so `failurePolicy` decides. Verdict reads the certificate files at start, so a rotation is a restart.
+The webhook needs a serving certificate for `verdict.verdict-system.svc` (the name of the Service, with `.svc` and `.svc.cluster.local` as subject alternative names) and a CA the API server trusts, which goes base64 into `caBundle`. The script makes them with `openssl req -x509` for the CA and `openssl x509 -req -extfile` for the certificate (extended key usage `serverAuth`); in a cluster use cert-manager or your own CA, and rotate the certificate before it expires: an expired certificate is a failed call, so `failurePolicy` decides. Verdict reads the certificate and key again when the files change, so a rotation needs no restart: the renewed pair is served from the next handshake, within a second. A pair that does not load keeps the old one, and Verdict logs why. A new CA is different: the `caBundle` of the webhook configuration changes with it, and `auth.mtls.clientCaFile` is read only at start.
 
 ### Authentication
 

@@ -45,6 +45,13 @@ func DecisionsURL(bundleURL string) string {
 	return head + "/decisions"
 }
 
+// ResponseWriteLimit is the write limit of a listener whose request timeout
+// bounds only the reading of a request: the response may take 20 s longer
+// than that timeout to be written.
+func ResponseWriteLimit(requestTimeout time.Duration) time.Duration {
+	return requestTimeout + 20*time.Second
+}
+
 // Listen binds a listen address: host:port over TCP, or unix:/path as a
 // Unix domain socket with the given file mode ("0660"). A socket file left
 // behind by a process that is gone is replaced; one that still answers is

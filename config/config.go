@@ -53,8 +53,8 @@ var components = []string{Verdict, Studio, Mirror, Operator}
 // ignores them, so one shell or CI job can export them for the command line and
 // then start Studio or Verdict without a refusal. No other name is exempt.
 const (
-	CLIEnvStudioURL   = "DASTUR_STUDIO_URL"
-	CLIEnvStudioToken = "DASTUR_STUDIO_TOKEN"
+	CLIEnvStudioURL   = "DASTUR_CLI_STUDIO_URL"
+	CLIEnvStudioToken = "DASTUR_CLI_STUDIO_TOKEN"
 )
 
 // isCLIEnv reports whether name is one of the command-line variables.
@@ -712,6 +712,9 @@ func (c *Config) Warnings() []string {
 			}
 		}
 	}
+	if c.component == Verdict && c.Bool("interfaces.http.enabled") && c.Bool("interfaces.http.adapters.admission") && !c.Bool("interfaces.http.tls.enabled") {
+		out = append(out, "interfaces.http.adapters.admission is on and interfaces.http has no TLS: the Kubernetes API server calls HTTPS only, so the admission webhook works only behind something that terminates TLS in front of Verdict")
+	}
 	if c.component == Verdict {
 		for _, k := range []string{"sync.url", "sync.push.url"} {
 			u := c.String(k)
@@ -764,6 +767,10 @@ func isLoopback(listen string) bool {
 	ip := net.ParseIP(host)
 	return ip != nil && ip.IsLoopback()
 }
+
+// minRequestTimeout is the shortest read limit of a listener's request
+// timeout. Zero would mean no limit at all.
+const minRequestTimeout = 100 * time.Millisecond
 
 // crossChecks are the rules that span several options (FR-8.4, FR-8.6).
 func (c *Config) crossChecks() []string {
@@ -880,11 +887,17 @@ func (c *Config) crossChecks() []string {
 				problems = append(problems, "verdict.decisionLog.ship.interval must be at least 100ms")
 			}
 		}
+		if c.Bool("interfaces.management.enabled") && c.Duration("interfaces.management.requestTimeout") < minRequestTimeout {
+			problems = append(problems, fmt.Sprintf("verdict.interfaces.management.requestTimeout must be at least %s: a shorter limit cuts off the operations endpoints", minRequestTimeout))
+		}
 		if !c.Bool("interfaces.grpc.enabled") && !c.Bool("interfaces.http.endpoints.decide") && !c.Bool("interfaces.http.endpoints.batch") {
 			problems = append(problems, "verdict.interfaces: no decision interface is enabled; verdict.interfaces.http.endpoints.decide and .batch are false and verdict.interfaces.grpc is off")
 		}
 	case Operator:
 		listen("interfaces.listen")
+		if c.Duration("interfaces.requestTimeout") < minRequestTimeout {
+			problems = append(problems, fmt.Sprintf("operator.interfaces.requestTimeout must be at least %s: zero or a shorter limit would drop the health requests", minRequestTimeout))
+		}
 		if c.String("studio.url") == "" {
 			problems = append(problems, "operator.studio.url is required: the operator has nowhere to bring policies to")
 		}
@@ -896,6 +909,9 @@ func (c *Config) crossChecks() []string {
 		}
 	case Mirror:
 		listen("interfaces.listen")
+		if c.Duration("interfaces.requestTimeout") < minRequestTimeout {
+			problems = append(problems, fmt.Sprintf("mirror.interfaces.requestTimeout must be at least %s: zero or a shorter limit would cut off the requests of runtimes", minRequestTimeout))
+		}
 		if c.String("upstream.url") == "" {
 			problems = append(problems, "mirror.upstream.url is required: the mirror has nothing to serve without an upstream")
 		}

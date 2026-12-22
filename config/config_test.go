@@ -113,18 +113,18 @@ func TestValidExamples(t *testing.T) {
 	}
 }
 
-// The command line reads DASTUR_STUDIO_URL and DASTUR_STUDIO_TOKEN. Every
-// component must ignore them, and must not show them as options or leak the
-// token into the effective configuration.
+// The command line reads DASTUR_CLI_STUDIO_URL and DASTUR_CLI_STUDIO_TOKEN.
+// Every component, Studio included, must ignore them, and must not show them as
+// options or leak the token into the effective configuration.
 func TestCLIVariablesAreIgnoredByEveryComponent(t *testing.T) {
 	const cliToken = "cli-only-token-0123456789"
-	cliEnv := []string{"DASTUR_STUDIO_URL=http://127.0.0.1:18400", "DASTUR_STUDIO_TOKEN=" + cliToken}
+	cliEnv := []string{"DASTUR_CLI_STUDIO_URL=http://127.0.0.1:18400", "DASTUR_CLI_STUDIO_TOKEN=" + cliToken}
 	opts, err := Options()
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, o := range opts {
-		if o.Env() == "DASTUR_STUDIO_URL" || o.Env() == "DASTUR_STUDIO_TOKEN" {
+		if o.Env() == "DASTUR_CLI_STUDIO_URL" || o.Env() == "DASTUR_CLI_STUDIO_TOKEN" {
 			t.Errorf("%s must not be a component option", o.Env())
 		}
 	}
@@ -142,11 +142,14 @@ func TestCLIVariablesAreIgnoredByEveryComponent(t *testing.T) {
 }
 
 // Only the two exact command-line names are known. Other names that carry a
-// component's prefix or the DASTUR_ prefix are still refused, and the value of
-// a refused name never appears in the error.
+// component's prefix or the DASTUR_ prefix are still refused, the old
+// DASTUR_STUDIO_URL and DASTUR_STUDIO_TOKEN included, and the value of a
+// refused name never appears in the error.
 func TestOnlyTheCLINamesAreKnown(t *testing.T) {
 	const secret = "must-not-leak-0123456789"
 	refused := []string{
+		"DASTUR_STUDIO_URL",
+		"DASTUR_STUDIO_TOKEN",
 		"DASTUR_STUDIO_NONSENSE",
 		"DASTUR_STUDIO_URL_FILE",
 		"DASTUR_STUDIO_TOKENS",

@@ -22,7 +22,7 @@ A release is cut by hand from the Actions tab: the workflow [`.github/workflows/
 | Secret `NPM_TOKEN` | The environment `release`: an npm automation token that may publish the package. |
 | PyPI trusted publisher | On pypi.org, for the project: this repository, workflow `release.yml`, environment `release`. No secret. |
 | GHCR | `GITHUB_TOKEN` is enough (`packages: write`). After the first push, set the packages public if the images are public. |
-| Maven Central | Not automated yet: the group `dev.dastur` must be verified in the Central Portal (proof of control of `dastur.dev`). Then add the secrets `MAVEN_CENTRAL_USERNAME`, `MAVEN_CENTRAL_PASSWORD`, `MAVEN_GPG_PRIVATE_KEY`, `MAVEN_GPG_PASSPHRASE`, the sources and javadoc jars and the signing and publishing plugins to `sdk/java/pom.xml`, and replace the TODO block in the workflow. Until then, build with `mvn -B package` in `sdk/java` and upload by hand. |
+| Maven Central | Not part of 0.1.0 (owner, 2026-12-22), and not automated yet: the group `dev.dastur` must be verified in the Central Portal (proof of control of `dastur.dev`). Then add the secrets `MAVEN_CENTRAL_USERNAME`, `MAVEN_CENTRAL_PASSWORD`, `MAVEN_GPG_PRIVATE_KEY`, `MAVEN_GPG_PASSPHRASE`, the sources and javadoc jars and the signing and publishing plugins to `sdk/java/pom.xml`, and replace the TODO block in the workflow. Until then, build with `mvn -B package` in `sdk/java` and upload by hand. |
 
 Verify a published image:
 
@@ -37,7 +37,7 @@ cosign verify ghcr.io/<owner>/dastur-verdict@<digest> \
 ADR-014 and ADR-045 make these checks a condition of the first publish. After it the Go module, the Maven group and the CRD group cannot be renamed. They are the owner's to do:
 
 - **Trademarks:** search the UAE and the Saudi registers (software classes 9 and 42, and class 45), and look again at Dastra (France, EU) and M.N. Dastur & Company (India, class 42).
-- **Artifact names:** check once more that the names are free on GHCR, PyPI, Maven Central and npm.
+- **Artifact names:** check once more that the names are free on GHCR, PyPI, Maven Central and npm. Maven Central is checked although 0.1.0 does not publish there, because the Java package name is fixed with the first release.
 
 ## The npm name
 
