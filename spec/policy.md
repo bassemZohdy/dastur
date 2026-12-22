@@ -543,9 +543,14 @@ A runtime without a list of evaluators, which is how Studio validates and
 test-runs by default, checks a leaf for its form only; evaluated there, the
 leaf is `I` with `EVALUATOR_UNAVAILABLE`.
 
-In the trace the node carries `evaluator` and `evaluatorType`. A decision
-with a leaf is as reproducible as the evaluator is: the trace says that
-one was asked, and replaying such a decision asks it again.
+In the trace the node carries `evaluator` and `evaluatorType`, and
+`evaluatorVersion` when the evaluator that answered has a version: the one it
+reported or the one configured for it (see
+[The version of an evaluator](evaluator-protocol.md#the-version-of-an-evaluator)).
+A decision with a leaf is as reproducible as the evaluator is: the trace says
+that one was asked, and replaying such a decision asks it again. A replay in
+Studio shows the recorded version; it does not promise that the same version
+answers again.
 
 ## Modes
 

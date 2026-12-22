@@ -32,6 +32,37 @@ The `input` of every request below is that object, or the whole input when the
 leaf has no `send`. Use `https` for one that is not on the same host, and treat
 what the evaluator logs as you treat the decision log.
 
+## The version of an evaluator
+
+The trace node of an evaluator leaf carries `evaluatorVersion` when the
+evaluator that answered has a version. It is the version the evaluator
+reported with its answer, or else the version configured for it in the
+evaluators file (`version`). After a fallback it is the fallback's version.
+It is absent when nothing answered, when no version is known, for a stand-in
+of a Studio test run (which is not the evaluator the policy names), and when
+the answer is the fixed or skipped value of `onUnavailable`.
+
+Where a version comes from:
+
+| Protocol | Reported with the answer | Configured |
+|---|---|---|
+| `http` | the optional string member `version` of the answer | yes |
+| `opa` | the revision of the bundle that answered, from the `provenance` of OPA's answer, when exactly one bundle is in it and has a revision | yes |
+| `dmn` | none: the answer of a decision service carries no version | yes |
+| `openai`, `systemone`, `kserve` | the model id that answered (the same value as `modelId` of a declared model) | yes |
+
+A reported version is untrusted text. It is used when it is a token of
+letters, digits and `. _ + : -`, that starts with a letter or a digit, and is
+at most 64 characters long. Any other value is refused: the configured version
+is used instead, or none. A refused value never fails the decision. The
+configured `version` of the evaluators file follows the same pattern, and a
+reload of the file changes the version of the next decision.
+
+The version never changes a decision: the status, the outcome and the
+reason are the same with or without it. No rule reads it, and it is not part
+of the bundle. In Studio a replay shows the version the decision log recorded;
+it does not promise that the same version answers again.
+
 ## Protocol `http`: the evaluator protocol
 
 For a service written to be an evaluator. The request goes to the
@@ -64,6 +95,10 @@ The answer is one of:
 type; `reason` and `obligations` are optional. Any other status is a
 failure. An evaluator that cannot answer says so with an HTTP status
 other than 200, not with a status in the body.
+
+`version` is optional: a string that the trace records as the version of
+the evaluator (see [The version of an evaluator](#the-version-of-an-evaluator)).
+Any other type is no version, and the answer stands.
 
 ### A classifier asked for scores
 
@@ -136,14 +171,19 @@ default allow := false
 allow if input.tool == "search"
 ```
 
-What is lost: OPA's decision id, metrics and provenance are not asked for
-and not recorded; the trace says that the engine answered and what, not
-which Rego rules led to it. A document that does not exist is undefined
-to OPA and therefore `NOT_APPLICABLE` here, the same as a rule that did
-not apply: a wrong `path` shows up as a leaf that never fires.
+The request asks OPA for its `provenance` (`?provenance=true`), so the trace
+can record the revision of the bundle that answered as the leaf's
+`evaluatorVersion`, when exactly one bundle answered. A server that does not
+know the parameter ignores it.
+
+What is lost: OPA's decision id and metrics are not asked for and not
+recorded; the trace says that the engine answered and what, not which Rego
+rules led to it. A document that does not exist is undefined to OPA and
+therefore `NOT_APPLICABLE` here, the same as a rule that did not apply: a
+wrong `path` shows up as a leaf that never fires.
 
 Tested against OPA 1.23 (`evaluators/evaluators_test.go`,
-`TestAgainstOPA`, run in CI).
+`TestAgainstOPA` and `TestAgainstOPAProvenance` in `evaluators/version_test.go`, run in CI).
 
 ## Protocol `dmn`: a DMN decision service
 
@@ -183,7 +223,9 @@ The answer is a list with one entry for each rule that matched:
 | The output named is not there, or several outputs and none named | A failure |
 
 What is lost: outputs other than the outcome and the reason, the typed
-values of DMN (a date arrives as its text), and which rule matched.
+values of DMN (a date arrives as its text), and which rule matched. The
+answer carries no version, so a DMN evaluator's `evaluatorVersion` is the
+one configured for it, when there is one.
 
 Tests against a real engine: `TestAgainstCamunda`
 (`evaluators/evaluators_test.go`) deploys the tables of
