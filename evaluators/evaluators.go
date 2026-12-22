@@ -315,12 +315,22 @@ func known(params map[string]any, keys ...string) error {
 // plain speaks the evaluator protocol.
 type plain struct{ *client }
 
+// wireResult is the answer of the evaluator protocol. Version is optional
+// and read leniently: a member that is not a text is no version, and it
+// never fails the answer (spec/evaluator-protocol.md).
 type wireResult struct {
 	Scores      map[string]*float64 `json:"scores"`
 	Status      string              `json:"status"`
 	Outcome     any                 `json:"outcome"`
 	Reason      string              `json:"reason"`
 	Obligations []map[string]any    `json:"obligations"`
+	Version     any                 `json:"version"`
+}
+
+// reportedVersion is the version member of an answer, when it is a text.
+func reportedVersion(v any) string {
+	s, _ := v.(string)
+	return s
 }
 
 func (p *plain) Evaluate(ctx context.Context, req evaluator.Request) (evaluator.Result, error) {
@@ -350,16 +360,16 @@ func (p *plain) Evaluate(ctx context.Context, req evaluator.Request) (evaluator.
 				scores[label] = *score
 			}
 		}
-		return evaluator.Result{Scores: scores}, nil
+		return evaluator.Result{Scores: scores, Version: reportedVersion(out.Version)}, nil
 	}
 	switch out.Status {
 	case evaluator.Fired:
 		if out.Outcome == nil {
 			return evaluator.Result{}, fmt.Errorf("the evaluator answered FIRED without an outcome")
 		}
-		return evaluator.Result{Status: evaluator.Fired, Outcome: out.Outcome, Reason: out.Reason, Obligations: out.Obligations}, nil
+		return evaluator.Result{Status: evaluator.Fired, Outcome: out.Outcome, Reason: out.Reason, Obligations: out.Obligations, Version: reportedVersion(out.Version)}, nil
 	case evaluator.NotApplicable:
-		return evaluator.Result{Status: evaluator.NotApplicable}, nil
+		return evaluator.Result{Status: evaluator.NotApplicable, Version: reportedVersion(out.Version)}, nil
 	}
 	return evaluator.Result{}, fmt.Errorf("the evaluator answered with a status that is not FIRED or NOT_APPLICABLE")
 }

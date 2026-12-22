@@ -42,23 +42,61 @@ func (o *opa) Evaluate(ctx context.Context, req evaluator.Request) (evaluator.Re
 		return evaluator.Result{}, err
 	}
 	path, _ := pathParam(req.Params, "path")
+	// provenance asks OPA for the bundle revisions it answered with. A server
+	// that does not know the parameter ignores it.
 	var out struct {
-		Result json.RawMessage `json:"result"`
+		Result     json.RawMessage `json:"result"`
+		Provenance json.RawMessage `json:"provenance"`
 	}
-	if err := o.post(ctx, o.base+"/v1/data/"+path, map[string]any{"input": req.Input}, &out); err != nil {
+	if err := o.post(ctx, o.base+"/v1/data/"+path+"?provenance=true", map[string]any{"input": req.Input}, &out); err != nil {
 		return evaluator.Result{}, err
 	}
-	if len(out.Result) == 0 {
+	res, err := answer(req.Params, out.Result)
+	if err != nil {
+		return res, err
+	}
+	res.Version = opaRevision(out.Provenance)
+	return res, nil
+}
+
+// opaRevision is the revision of the bundle that answered, from the
+// provenance member of an OPA answer, when there is exactly one bundle and
+// it has a text revision. OPA does not say which bundle answered a path
+// when there are more, so that is no version. Anything else is no version.
+func opaRevision(raw json.RawMessage) string {
+	var p struct {
+		Bundles map[string]json.RawMessage `json:"bundles"`
+	}
+	if json.Unmarshal(raw, &p) != nil || len(p.Bundles) != 1 {
+		return ""
+	}
+	for _, b := range p.Bundles {
+		var bundle struct {
+			Revision any `json:"revision"`
+		}
+		if json.Unmarshal(b, &bundle) != nil {
+			return ""
+		}
+		s, _ := bundle.Revision.(string)
+		return s
+	}
+	return ""
+}
+
+// answer is what the result of a Data API answer says, read as the comment
+// of opa says. Without a result the document is undefined: NOT_APPLICABLE.
+func answer(params map[string]any, raw json.RawMessage) (evaluator.Result, error) {
+	if len(raw) == 0 {
 		return evaluator.Result{Status: evaluator.NotApplicable}, nil
 	}
-	result, err := decode(out.Result)
+	result, err := decode(raw)
 	if err != nil {
 		return evaluator.Result{}, fmt.Errorf("the answer of the evaluator is not JSON")
 	}
-	if outcomes, ok := req.Params["outcomes"].(map[string]any); ok {
+	if outcomes, ok := params["outcomes"].(map[string]any); ok {
 		key, isText := result.(string)
 		if !isText {
-			key = string(out.Result)
+			key = string(raw)
 		}
 		outcome, found := outcomes[key]
 		if !found {
