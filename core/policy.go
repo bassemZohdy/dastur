@@ -95,6 +95,10 @@ type Options struct {
 	// evaluator without a declaration is unchanged; a declaration that no
 	// leaf uses is no error.
 	Models map[string]*model.Declaration
+	// InputValidator validates inputs against inputSchema (FR-6.13, ADR-015).
+	// nil: the JSON Schema implementation. A test double or another
+	// implementation replaces it; it must decide the same way.
+	InputValidator InputValidator
 }
 
 // MaxEvaluatorTimeout is the longest timeout a leaf may ask for.
@@ -124,7 +128,7 @@ type Policy struct {
 
 	eng         engine.Engine
 	index       *ruleIndex // nil: every rule is evaluated
-	inputSchema *jsonschema.Schema
+	inputSchema InputSchema
 	inputTypes  *typeNode
 	outcome     outcomeType
 	root        *node
@@ -442,7 +446,11 @@ func Compile(doc map[string]any, engines engine.Resolver, opts Options) (*Policy
 	p.eng = eng
 
 	inputSchema, _ := doc["inputSchema"].(map[string]any)
-	p.inputSchema, err = compileSchema(inputSchema)
+	validator := opts.InputValidator
+	if validator == nil {
+		validator = jsonSchemaValidator{}
+	}
+	p.inputSchema, err = validator.Compile(inputSchema)
 	if err != nil {
 		fail("INVALID_INPUT_SCHEMA", "/inputSchema", "inputSchema is not a valid JSON Schema: %v", firstLine(err))
 	}
