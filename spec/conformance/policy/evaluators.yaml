@@ -283,6 +283,53 @@ policies:
     requestedBy: dana
     approvedBy: rae
     review: 7
+- id: leaf-send
+  version: 1
+  scope:
+    kind: conformance
+  inputSchema:
+    type: object
+  language: neutral@1
+  outcomeType:
+    kind: enum
+    values:
+    - ALLOW
+    - DENY
+    - REVIEW
+    closed: DENY
+    open: ALLOW
+  body:
+    kind: ruleSet
+    combinator: first-match
+    rules:
+    - id: r1
+      when: r1
+      then:
+        outcome: DENY
+        reason: Blocked
+    - id: ask
+      kind: evaluator
+      evaluator: scripted-engine
+      type: engine
+      timeout: 1s
+      send: [tool]
+      params:
+        script:
+        - when:
+            secret: kept
+          result:
+            status: FIRED
+            outcome: ALLOW
+            reason: Secret seen
+        - when:
+            tool: shell
+          result:
+            status: FIRED
+            outcome: DENY
+            reason: No shell
+  default: none
+  onIndeterminate: error
+  mode: enforce
 cases:
 - name: an evaluator decides, and the trace names it
   covers:
@@ -722,3 +769,32 @@ cases:
           status: INDETERMINATE
           evaluator: scripted-agent
           evaluatorType: agent
+- name: a leaf that names its fields is sent those fields only
+  covers:
+  - fr-1.11/fired
+  - fr-1.11/trace
+  policy: leaf-send
+  input:
+    tool: shell
+    secret: kept
+  conditions:
+    r1: false
+  expect:
+    output:
+      status: FIRED
+      outcome: DENY
+      reason: No shell
+      obligations: []
+      trace:
+        policy: leaf-send
+        version: 1
+        mode: enforce
+        defaultApplied: false
+        onIndeterminateApplied: false
+        evaluated:
+        - rule: r1
+          status: NOT_APPLICABLE
+        - rule: ask
+          status: FIRED
+          evaluator: scripted-engine
+          evaluatorType: engine

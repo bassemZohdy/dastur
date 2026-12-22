@@ -169,7 +169,7 @@ func scaleOnStandIn(t *testing.T, n int) time.Duration {
 	} else {
 		w = startWith(t, newStudioStandIn(), studioToken, "DASTUR_OPERATOR_RESYNC=10m")
 	}
-	w.api.pageSize = 250 // what the operator asks for
+	w.api.setPageSize(250) // what the operator asks for
 	return scaleRun(t, w, scaleBackend{
 		create: func(i int) { w.apply("policies", scaleName(i), window(scaleName(i), 20+i%4)) },
 		phases: func(n int) (int, int) {
@@ -448,7 +448,7 @@ func orEmptyList(raw json.RawMessage) []byte {
 // the objects were created.
 func TestStandInCountsAListOncePerList(t *testing.T) {
 	w := startWith(t, newStudioStandIn(), studioToken, "DASTUR_OPERATOR_RESYNC=10m")
-	w.api.pageSize = 2
+	w.api.setPageSize(2)
 	for i := 0; i < 5; i++ {
 		w.apply("policies", scaleName(i), window(scaleName(i), 20+i%4))
 	}

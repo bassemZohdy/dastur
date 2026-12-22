@@ -158,7 +158,14 @@ func splitTop(s string) ([]string, error) {
 // inputPath reads an input expression: a name, or names joined by dots. Each
 // name must be a CEL identifier that is not a reserved word.
 func inputPath(text string) ([]string, *cellError) {
-	segments := strings.Split(strings.TrimSpace(text), ".")
+	trimmed := strings.TrimSpace(text)
+	if len(trimmed) > maxInputPathChars {
+		return nil, &cellError{code: "INPUT_PATH_TOO_LONG", message: fmt.Sprintf("the input expression is over %d characters", maxInputPathChars)}
+	}
+	segments := strings.Split(trimmed, ".")
+	if len(segments) > maxInputSegments {
+		return nil, &cellError{code: "INPUT_PATH_TOO_LONG", message: fmt.Sprintf("the input expression has %d names, over the limit of %d", len(segments), maxInputSegments)}
+	}
 	for _, s := range segments {
 		if !identifier.MatchString(s) {
 			return nil, &cellError{code: "INPUT_EXPRESSION_NOT_PATH", message: fmt.Sprintf("the input expression %q is not a name or a dotted path of names", text)}
@@ -169,6 +176,14 @@ func inputPath(text string) ([]string, *cellError) {
 	}
 	return segments, nil
 }
+
+// maxInputSegments and maxInputPathChars bound an input path. Each guard of a
+// cell repeats the prefixes of its path, so a long path costs memory that
+// grows with the square of its length.
+const (
+	maxInputSegments  = 16
+	maxInputPathChars = 256
+)
 
 var identifier = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 
@@ -233,6 +248,7 @@ func allLiterals(parts []string) bool {
 // alternatives translates the parts of a comma list. Each part is a unary test; the list means or.
 func alternatives(parts []string, path []string, vt valueType) ([]string, *cellError) {
 	out := make([]string, 0, len(parts))
+	size := 0
 	for _, p := range parts {
 		t := strings.TrimSpace(p)
 		if t == "" || t == "-" {
@@ -241,6 +257,11 @@ func alternatives(parts []string, path []string, vt valueType) ([]string, *cellE
 		cond, err := unaryTest(t, path, vt)
 		if err != nil {
 			return nil, err
+		}
+		// Each test repeats the guard of the path: the list is refused as soon as it is over the limit.
+		size += len(cond) + 2
+		if size > maxCELChars {
+			return nil, &cellError{code: "EXPRESSION_TOO_LONG", message: fmt.Sprintf("the entry is over %d characters", maxCELChars)}
 		}
 		out = append(out, "("+cond+")")
 	}

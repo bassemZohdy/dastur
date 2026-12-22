@@ -1,4 +1,4 @@
-import { render } from 'preact';
+import { Fragment, render } from 'preact';
 import type { ComponentChildren } from 'preact';
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { ApiError, api, can, canAnywhere, isReview, canEverywhere, canIn, clearToken, hasToken, scheduleRenewal, setCurrentNamespace, setPermissions, setToken, setUnauthenticatedHandler, storeSession } from './api';
@@ -520,7 +520,12 @@ function Reviews(props: { policy?: string; refresh?: number; changed?: () => voi
     api.listReviews(props.policy, props.policy ? undefined : 'pending').then(r => { setList(r.reviews); setRequired(r.required); }).catch(e => setError(message(e)));
   }, [props.policy, props.refresh, done]);
   const after = (p: Promise<unknown>) => { setError(''); p.then(() => { setDone(n => n + 1); props.changed?.(); }).catch(e => setError(message(e))); };
-  const asks = (r: Review) => (r.kind === 'promote' ? `Promote version ${r.version} to ${r.environment}` : (r.status === 'approved' ? `Publish draft revision ${r.revision} (version ${r.version})` : `Publish draft revision ${r.revision}`));
+  const asks = (r: Review) => {
+    if (r.kind === 'retire') return 'Retire the policy';
+    if (r.kind === 'promote') return `Promote version ${r.version} to ${r.environment}`;
+    return r.status === 'approved' ? `Publish draft revision ${r.revision} (version ${r.version})` : `Publish draft revision ${r.revision}`;
+  };
+  const effect = (r: Review) => (r.kind === 'retire' ? `retire ${r.policy}` : `${asks(r).toLowerCase()} of ${r.policy}`);
   const state = (r: Review) => {
     switch (r.status) {
       case 'pending': return 'Waiting for a second person';
@@ -547,7 +552,7 @@ function Reviews(props: { policy?: string; refresh?: number; changed?: () => voi
             <td>{r.requestedBy}<span class="sub">{when(r.requestedAt)}</span></td>
             <td>{state(r)}</td>
             <td>{r.status === 'pending' && <>
-              {canIn('review', r.namespace ?? '') && <button type="button" class="quiet" onClick={() => { if (confirm(`Approve review ${r.id}? This will ${asks(r).toLowerCase()} of ${r.policy} now.`)) after(api.approveReview(r.id)); }} aria-label={`Approve review ${r.id}`}>Approve</button>}
+              {canIn('review', r.namespace ?? '') && <button type="button" class="quiet" onClick={() => { if (confirm(`Approve review ${r.id}? This will ${effect(r)} now.`)) after(api.approveReview(r.id)); }} aria-label={`Approve review ${r.id}`}>Approve</button>}
               {canIn('review', r.namespace ?? '') && <button type="button" class="quiet danger" onClick={() => reject(r)} aria-label={`Reject review ${r.id}`}>Reject</button>}
               {canIn('publish', r.namespace ?? '') && <button type="button" class="quiet" onClick={() => after(api.withdrawReview(r.id))} aria-label={`Withdraw review ${r.id}`}>Withdraw</button>}
             </>}</td>
@@ -626,7 +631,11 @@ function History({ id, refresh, draftRevision, restored, reviewed, environments 
   const retire = () => {
     if (!confirm(`Retire ${id}? It leaves the bundle of every environment at once, so runtimes stop evaluating it at their next poll. Its versions and activity stay, and publishing it again brings it back.`)) return;
     setError(''); setNotice('');
-    api.retire(id).then(() => { setPromoted(n => n + 1); setNotice(`${id} is retired.`); }).catch(e => setError(message(e)));
+    api.retire(id).then(r => {
+      setPromoted(n => n + 1);
+      if (isReview(r)) { setNotice(`Review ${r.id} asks to retire ${id}. It happens when a second person approves it.`); return; }
+      setNotice(`${id} is retired.`);
+    }).catch(e => setError(message(e)));
   };
   const unretire = () => {
     setError(''); setNotice('');
@@ -647,7 +656,7 @@ function History({ id, refresh, draftRevision, restored, reviewed, environments 
       case 'policy.retire': return 'Retired the policy: removed from every environment';
       case 'policy.unretire': return 'Lifted the retirement';
       case 'policy.rollback': return `Restored version ${d.fromVersion} as the draft`;
-      case 'review.request': return `Asked for review ${d.review}: ${d.kind === 'promote' ? `promote version ${d.version} to ${d.environment}` : `publish draft revision ${d.revision}`}`;
+      case 'review.request': return `Asked for review ${d.review}: ${d.kind === 'retire' ? 'retire the policy' : d.kind === 'promote' ? `promote version ${d.version} to ${d.environment}` : `publish draft revision ${d.revision}`}`;
       case 'review.approve': return `Approved review ${d.review}, asked for by ${d.requestedBy}`;
       case 'review.reject': return `Rejected review ${d.review}: ${d.reason}`;
       case 'review.withdraw': return `Withdrew review ${d.review}`;
@@ -1443,7 +1452,12 @@ function Fleet() {
                     <td>{r.push === 'connected' ? 'Listening' : r.push === 'disconnected' ? 'Stream down, polling' : 'Polling only'}</td>
                     <td>
                       {r.adapters ? Object.entries(r.adapters).map(([name, b]) => (
-                        <span class="sub" key={name}><code>{name}</code> shadow-only {b.onShadowOnly}, indeterminate {b.onIndeterminate}, escalate {b.onEscalate}{b.resultShape ? `, shape ${b.resultShape}` : ''}</span>
+                        <Fragment key={name}>
+                          <span class="sub"><code>{name}</code> shadow-only {b.onShadowOnly}, indeterminate {b.onIndeterminate}, escalate {b.onEscalate}{b.resultShape ? `, shape ${b.resultShape}` : ''}</span>
+                          {b.resultShapes && Object.entries(b.resultShapes).map(([path, shape]) => (
+                            <span class="sub" key={path}>path <code>{path}</code>, result {shape}</span>
+                          ))}
+                        </Fragment>
                       )) : <span class="sub">not reported</span>}
                     </td>
                   </tr>

@@ -265,6 +265,31 @@ try {
   await page.getByRole('row').filter({ hasText: 'Publish draft revision 1 (version 1)' }).getByText('Approved by rex').waitFor();
   await page.getByRole('row', { name: /^v1/ }).waitFor();
 
+  // Retirement waits for the same review (FR-2.15, ADR-038): the publisher
+  // asks, the notice says it waits, and the reviewer sees and approves it.
+  await signOut();
+  await signInAs('pia');
+  await page.getByText('pia · author@pricing, publisher@pricing').waitFor();
+  await page.getByRole('navigation', { name: 'Policies' }).getByRole('link', { name: /price-guardrail/ }).click();
+  await page.getByRole('tab', { name: 'History' }).click();
+  await page.getByRole('button', { name: 'Retire this policy' }).click();
+  await page.getByText('Review 2 asks to retire price-guardrail. It happens when a second person approves it.').waitFor();
+  await page.getByRole('tab', { name: 'History' }).click();
+  await page.getByRole('row').filter({ hasText: 'Retire the policy' }).getByText('Waiting for a second person').waitFor();
+  assert.equal(await page.getByText('This policy is retired').count(), 0, 'the policy is not retired before the approval');
+  await signOut();
+  await signInAs('rex');
+  await page.getByText('rex · reviewer@pricing').waitFor();
+  await page.getByRole('link', { name: 'Reviews' }).click();
+  await page.getByRole('row').filter({ hasText: 'Retire the policy' }).getByText('pia').waitFor();
+  await page.getByRole('button', { name: 'Approve review 2' }).click();
+  await page.getByText('Nothing is waiting for review.').waitFor();
+  await page.getByRole('link', { name: /Dastur/ }).click();
+  await page.getByRole('navigation', { name: 'Policies' }).getByRole('link', { name: /price-guardrail/ }).click();
+  await page.getByRole('tab', { name: 'History' }).click();
+  await page.getByText('This policy is retired').waitFor();
+  await page.getByRole('row').filter({ hasText: 'Retire the policy' }).getByText('Approved by rex').waitFor();
+
   assert.deepEqual(problems.filter(p => !p.includes('403')), [], 'the page logged errors');
   console.log('UI sign-in e2e passed: sign-in through an identity provider, and what an author, a publisher, a reviewer and a user without a role can do, a promotion from dev to prod, and a role limited to a namespace whose constraint stopped a publish until the default was corrected, and a publish that waited for a reviewer');
 } catch (e) {

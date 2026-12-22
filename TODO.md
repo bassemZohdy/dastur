@@ -15,12 +15,13 @@
 - [ ] **FEAT-014** · P1 · mid · First release 0.1.0
   - Done when: `bash .todo/check.sh` passes and the release notes are in CHANGELOG.md
   - Links: Depends: FEAT-009, FEAT-019 · Lane: release
-  - [ ] **FEAT-014.3** · low · Decide the criteria for 1.0 of the embedded library and freeze its API (ADR-035)
-    - Done when: `go test ./embedded/...` passes and docs/embedding.md no longer says experimental
-    - Links: Ref: tier=mid; files=embedded,docs/embedding.md,docs/adr/035-in-process-library.md
+  - [!] **FEAT-014.6** · low · Trademark searches and a last check of the artifact names, before the first publish (ADR-014, ADR-045)
+    - Done when: `bash .todo/check.sh` passes and docs/releasing.md has the date and the result of each search
+    - Links: Ref: tier=cheap; files=docs/releasing.md; docs=docs/adr/045-project-name.md
+    - Blocked: the searches are the owner's by ADR-045 → no register was searched → the owner searches the UAE and Saudi registers and looks again at Dastra and M.N. Dastur
   - [ ] **FEAT-014.4** · low · Turn the Unreleased section of CHANGELOG.md into the 0.1.0 release notes
     - Done when: `grep -c "## \[0.1.0\]" CHANGELOG.md` prints 1 and `bash .todo/todo-lint.sh TODO.md CHANGELOG.md` passes
-    - Links: Depends: FEAT-014.2, FEAT-014.3 · Ref: tier=cheap; files=CHANGELOG.md,VERSION
+    - Links: Depends: FEAT-014.2, FEAT-014.6 · Ref: tier=cheap; files=CHANGELOG.md,VERSION
 - [ ] **FEAT-015** · P2 · high · Only if wanted: Kafka or NATS adapter, OpenFeature provider, Rust runtime or SDK, .NET SDK
   - Done when: `bash .todo/check.sh` passes and each chosen item has an Accepted ADR
   - Links: Ref: docs/adr/017-runtime-flavors-and-performance-budget.md · Lane: reach

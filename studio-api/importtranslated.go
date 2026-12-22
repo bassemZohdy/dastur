@@ -12,7 +12,7 @@ import (
 
 // The import of a file in another language (ADR-044): a translator turns the
 // file into policies, and the policies go through the JSON import's own path.
-// Every language has one entry point (ImportDMN, ImportCedar) and shares this
+// Every language has one entry point (ImportDMN, ImportCedar, ImportRego) and shares this
 // file, so that the report, the audit entry and the origin read the same for
 // each. A refused unit does not stop the others, and the importer never publishes.
 
@@ -20,21 +20,25 @@ import (
 const (
 	dmnLanguage   = "dmn"
 	cedarLanguage = "cedar"
+	regoLanguage  = "rego"
 )
 
 // translation is what an import entry keeps from its translation.
 type translation struct {
-	language string          // dmn or cedar
+	language string          // dmn, cedar or rego
 	subset   string          // the subset version the translation followed, e.g. dmn/1
-	unit     string          // the unit of the file the draft came from: a DMN decision; empty when the file names none
+	unit     string          // the unit of the file the draft came from: a DMN decision or a Rego rule; empty when the file names none
 	warnings []ImportFinding // what the draft keeps and states
 	refusals []ImportFinding // why the unit is outside the subset; a refused entry has no document
 }
 
 // refusedMessage says, for a refused entry, why it is not imported.
 func (t *translation) refusedMessage() string {
-	if t.language == cedarLanguage {
+	switch t.language {
+	case cedarLanguage:
 		return "the policy set is outside the subset of the language and is not imported"
+	case regoLanguage:
+		return "the rule is outside the subset of the language and is not imported"
 	}
 	return "the decision is outside the subset of the language and is not imported"
 }
@@ -87,6 +91,8 @@ func languageLabel(language string) string {
 		return "DMN file"
 	case cedarLanguage:
 		return "Cedar policy set"
+	case regoLanguage:
+		return "Rego module"
 	}
 	return language
 }

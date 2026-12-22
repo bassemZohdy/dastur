@@ -272,6 +272,9 @@ func (r *Runtime) Start(ctx context.Context) (err error) {
 			return fmt.Errorf("interfaces.http.opa.behavior.%w", err)
 		}
 		r.logBehavior(InterfaceOPA, s)
+		if shapes := pairs(r.cfg.String("interfaces.http.opa.resultShapes")); len(shapes) > 0 {
+			r.log.Info("adapter behavior of paths", "adapter", InterfaceOPA, "resultShapes", shapes)
+		}
 	}
 	if r.verifier != nil {
 		r.log.Info("only signed bundles are accepted", "trustedKeyIds", strings.Join(r.verifier.KeyIDs(), ","))
@@ -491,7 +494,7 @@ func (r *Runtime) record(iface, caller string, input map[string]any, out core.Ou
 				result = "differs"
 			}
 		}
-		r.metrics.inc("verdict_shadow_decisions_total", labels("policy", s.Output.Trace.Policy, "result", result))
+		r.metrics.inc("verdict_shadow_decisions_total", labels("interface", iface, "policy", s.Output.Trace.Policy, "result", result))
 		r.dlog.logShadow(iface, caller, input, s.Output, s.Policy.Redaction(), took, now, answered, dryRun)
 	}
 	return id

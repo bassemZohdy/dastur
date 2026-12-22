@@ -276,6 +276,8 @@ func modelLeafPolicy(t *testing.T, ns string, u map[string]any) map[string]any {
 	d := agentPolicy(t, "advisory")
 	d["namespace"] = ns
 	leaf := d["body"].(map[string]any)["rules"].([]any)[1].(map[string]any)
+	// A declared llm is never sent the whole input (FEAT-027).
+	leaf["send"] = []any{"tool"}
 	if u != nil {
 		leaf["onUnavailable"] = u
 	}

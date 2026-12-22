@@ -41,6 +41,7 @@ these. Core reports each with a stable code. The files under
 | `OUTCOME_TYPE_NOT_FOUND` | An outcome type given by name alone is one that is registered. |
 | `REFERENCE_NOT_FOUND`, `REFERENCE_INVALID`, `REFERENCE_CYCLE`, `REFERENCE_TOO_DEEP`, `REFERENCE_OUTCOME_TYPE`, `REFERENCE_MODE`, `REFERENCE_AS_BODY` | The rules for a reference to another policy; see [References](#references). |
 | `EVALUATOR_NOT_FOUND`, `EVALUATOR_TYPE`, `EVALUATOR_PARAMS`, `EVALUATOR_TIMEOUT`, `EVALUATOR_AS_BODY`, `CLASSIFY_TYPE`, `AGENT_MODE`, `AGENT_ORDER`, `AGENT_APPROVAL` | The rules for an evaluator leaf; see [Evaluator leaves](#evaluator-leaves). |
+| `SEND_INVALID`, `SEND_CLASSIFY`, `MODEL_SEND_REQUIRED` | The `send` part of a leaf and what a leaf of a declared model must name; see [What an evaluator is sent](#what-an-evaluator-is-sent). |
 | `NESTING_NOT_SUPPORTED` | Phase 1 accepts one rule, or one rule set over leaf rules (ADR-013). The schema already admits deeper trees. |
 | `DUPLICATE_RULE_ID` | Node ids are unique within a policy. |
 | `INVALID_OUTCOME_TYPE` | `closed` and `open` are members of `values` and differ. `outcomeType.schema` is a valid JSON Schema. |
@@ -465,6 +466,40 @@ without the record is a warning, `AGENT_NEEDS_REVIEW`; a runtime refuses
 it. Core checks that the record is there. That a second person made it is
 Studio's doing, and for a bundle built another way, the doing of whoever
 signs the bundle.
+
+### What an evaluator is sent
+
+The leaf says what its evaluator is sent (FEAT-027):
+
+| Leaf | The evaluator is sent |
+|---|---|
+| A classifier with `classify` | The text and the labels, and nothing else of the input. |
+| Any other leaf with `send` | An object with only the fields `send` names, nested as in the input. |
+| Any other leaf without `send` | The whole input. This is the case for an evaluator that is not declared as a model. |
+| A leaf that uses a declared model | It must have `send`, or `classify` where it asks for scores. Without either the policy does not compile (`MODEL_SEND_REQUIRED`). |
+
+```yaml
+- kind: evaluator
+  id: judge-reason
+  evaluator: refund-reviewer
+  type: agent
+  timeout: 10s
+  send: [amount, reason, customer.email]
+```
+
+`send` is a non-empty list of unique input paths, dotted for a nested field,
+at most 50 of them. A path that is not in the input is left out of the
+object. `send` is not allowed with `classify` (`SEND_CLASSIFY`): a classifier
+leaf says what it is sent through `classify`. The paths are not checked
+against `inputSchema`.
+
+A named field that `log.redact` covers, by its own path, by a parent or by a
+child of it, is not sent. The leaf is `I` with cause `INVALID_INPUT`, and the
+evaluator is not asked, as for `classify.text` (ADR-032). A fallback of
+`onUnavailable` is sent the same fields as the leaf.
+
+Log redaction does not apply to what a whole-input call sends: that case
+sends the whole input, and redaction changes only what is logged.
 
 ### Classifier leaves
 

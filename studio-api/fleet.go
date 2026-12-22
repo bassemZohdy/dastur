@@ -3,7 +3,9 @@ package studio
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -53,6 +55,24 @@ type AdapterBehavior struct {
 	OnIndeterminate string `json:"onIndeterminate,omitempty"`
 	OnEscalate      string `json:"onEscalate,omitempty"`
 	ResultShape     string `json:"resultShape,omitempty"`
+	// ResultShapes are the shapes that paths of the OPA-style endpoint set
+	// for themselves, by path. The instance sends as many as fit its header.
+	ResultShapes map[string]string `json:"resultShapes,omitempty"`
+}
+
+// wellFormedShapes keeps the path shapes with a value of the closed set; nil
+// when none is left. The header that carries them is bounded (2048 bytes).
+func wellFormedShapes(in map[string]string) map[string]string {
+	var out map[string]string
+	for _, path := range slices.Sorted(maps.Keys(in)) {
+		if behaviorValues[in[path]] {
+			if out == nil {
+				out = map[string]string{}
+			}
+			out[path] = in[path]
+		}
+	}
+	return out
 }
 
 var adapterNames = map[string]bool{"authzen": true, "guardrail": true, "admission": true, "extAuthz": true, "opa": true}
@@ -79,6 +99,7 @@ func parseAdapters(header string) map[string]AdapterBehavior {
 				*v = ""
 			}
 		}
+		b.ResultShapes = wellFormedShapes(b.ResultShapes)
 		out[name] = b
 	}
 	if len(out) == 0 {

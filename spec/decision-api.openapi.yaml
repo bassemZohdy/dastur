@@ -16,6 +16,17 @@ info:
     Decision endpoints and operations endpoints are served by two separate
     listeners, each with its own switch (FR-8.7). The `servers` entry of each
     path says which listener serves it.
+
+    Three interfaces of Verdict have a contract that another project owns, so
+    they are not described here, or only in part. All are off by default:
+
+    - the Kubernetes admission webhook, `POST /admission/v1/review`, in
+      `admission.md` (ADR-042);
+    - the OPA-compatible endpoint, `POST /v1/data/{path}`, in
+      `docs/opa-compatibility.md` (ADR-043);
+    - the guardrail webhook in the shape of a gateway, in
+      `guardrail-webhook.md` (ADR-034): `POST /guardrail/agentgateway/{request,response}`. Dastur's own shape,
+      `/guardrail/v1/check`, is below.
   license:
     name: MIT
     identifier: MIT

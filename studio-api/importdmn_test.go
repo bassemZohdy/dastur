@@ -126,7 +126,7 @@ func TestImportDMNOnExisting(t *testing.T) {
 			t.Fatalf("conflict: %d %s", s, raw)
 		}
 		s, m, raw = postDMN(c, "/v1/import?from=dmn&onExisting=skip", file)
-		if s != 200 || m["applied"] != true || resultsOf(m) != "tier-discount:skipped large-order:skipped" {
+		if s != 200 || m["applied"] != false || resultsOf(m) != "tier-discount:skipped large-order:skipped" {
 			t.Fatalf("skip: %d %s", s, raw)
 		}
 		s, m, raw = postDMN(c, "/v1/import?from=dmn&onExisting=replace", file)

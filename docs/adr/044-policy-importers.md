@@ -1,6 +1,6 @@
 # ADR-044: Policy importers from Rego, Cedar, XACML and DMN decision tables
 
-- Status: Proposed
+- Status: Accepted (decided by the owner on 2026-12-22, with one change of the text)
 - Date: 2026-12-15
 - Decision ID: D40
 - Related: ADR-003, ADR-010, ADR-011, ADR-015, ADR-017, ADR-023, ADR-025, ADR-028, ADR-030, ADR-031, ADR-034, FR-1.8, FR-6.2
@@ -96,17 +96,17 @@ A translated draft is never described as equivalent. The import report and the d
 
 ## Owner's decisions (2026-12-15)
 
-The record stays Proposed until the owner accepts it.
+The owner accepted the record on 2026-12-22, with the notes below on what was built, and with one change: the DMN importer is checked against the Operaton engine, not with the DMN Technology Compatibility Kit (TCK), which was not run.
 
 - **Importer wanted now (point 1):** yes, option 2, a one-way importer for a written subset that creates drafts and never publishes. The first slice is DMN decision tables and Cedar permit and forbid policies; Rego is limited to simple boolean rules; XACML is not in the first release.
 - **Warnings (point 3):** shown in review next to the diff, they do not block a publish; the saved tests, validation and review still gate it.
-- **Not asked, so the draft stands:** the warnings appear in `pm import` output and in the API report (point 4); entity and attribute mapping uses an owner-written mapping file (point 5); DMN TCK cases are not translated to saved tests in the first slice, but the TCK is used to verify the importer's semantics (point 6).
+- **Not asked, so the draft stands:** the warnings appear in `pm import` output and in the API report (point 4); entity and attribute mapping uses an owner-written mapping file (point 5); DMN TCK cases are not translated to saved tests in the first slice, and the importer's semantics are checked against the Operaton engine (point 6).
 
 ## Built on 2026-12-20 (FEAT-018)
 
-The record is still Proposed. The first slice is built for DMN and Cedar, and it differs from the text above in these points, for the owner to accept or change with the record:
+The first slice is built for DMN and Cedar, and it differs from the text above in these points, which the owner accepted with the record:
 
-- **Rego is not built.** The owner's decisions put simple boolean Rego rules in the first slice; the backlog task covered DMN and Cedar only.
+- **Rego was not built then.** The owner's decisions put simple boolean Rego rules in the first slice; the backlog task covered DMN and Cedar only. It was built on 2026-12-22, see below.
 - **A DMN decision that reads another decision is refused**, not turned into a policy reference. A decision table cannot hold a reference (`spec/policy.md`), so `dmn/1` refuses it with `REQUIRED_DECISION`.
 - **`PRIORITY` is translated but not confirmed.** Operaton, the engine of the differential test, does not support it. The draft carries the warning `PRIORITY_COMPUTED`.
 - **The engine corrected the DMN subset** in four places, listed in `spec/import-dmn.md`: an empty cell, the `= 7` form, `not()` with a missing input, and an untyped null.
@@ -114,3 +114,13 @@ The record is still Proposed. The first slice is built for DMN and Cedar, and it
 - **Cedar is compared with cedar-go**, the Cedar engine in Go, in a module of its own, not with the Rust command line. The main module does not depend on it.
 - **`action in [...]` is refused** for Cedar, because the file does not show the action hierarchy.
 - The warnings are in the API report, in the output of `dastur import`, and in the UI, on the Import page and next to the review, as points 3 and 4 decide.
+
+## Rego built on 2026-12-22 (FEAT-026)
+
+The subset is `rego/1` ([spec/import-rego.md](../../spec/import-rego.md)). With it the owner's first slice is complete.
+
+- **One module is one file, and each rule name is one draft.** A rule outside the subset is refused alone; the other rules of the module are kept, as for a DMN decision.
+- **`else` and `default` are kept.** The draft is a `first-match` rule set. Several definitions of one name must give the same value, otherwise the name is refused, because Rego reports such a conflict as an error when it evaluates.
+- **A missing input is not an error in Rego**, so each condition first checks that its path exists. The draft then decides as Rego does for `not` on a missing value.
+- **One difference is kept and stated.** Rego orders values of different types (a string is greater than a number). The draft answers INDETERMINATE there and carries the warning `TYPE_ORDER_NOT_KEPT`.
+- **It is compared with Open Policy Agent 1.23.2**: on a grid of inputs for a corpus of modules, and with a second test that no draft is made from a file OPA rejects. The review of the first version found that a line break before `[` was read as part of the reference, which changed the answer; the second test and the layout rules in the spec come from that.

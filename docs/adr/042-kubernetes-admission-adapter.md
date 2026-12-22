@@ -1,6 +1,6 @@
 # ADR-042: A Kubernetes admission webhook as an adapter: one policy per resource with a default, advice as warnings, and failure left to the webhook's failurePolicy
 
-- Status: Proposed
+- Status: Accepted (decided by the owner on 2026-12-22)
 - Date: 2026-12-15
 - Decision ID: D38
 - Related: ADR-006, ADR-011, ADR-016, ADR-023, ADR-034, ADR-039
@@ -99,7 +99,7 @@ Forces:
 
 ## Owner's decisions (2026-12-15)
 
-Answers to the open points that blocked the build. The record stays Proposed until the owner accepts it.
+Answers to the open points that blocked the build. The owner accepted the record as written on 2026-12-22.
 
 - **Authentication of the API server's call (point 3):** chosen by configuration, not fixed. The admission endpoint supports mTLS (the API server presents a client certificate through its AdmissionConfiguration kubeConfigFile; this is the recommended default), a bearer token, JWT, and no authentication, which Verdict refuses on a non-loopback address unless the acknowledgment of ADR-041 is set. The mode is platform configuration only: a credential setting is not stored in Studio.
 - **Shadow-only policy (point 2):** the default is to allow and log the answer it would have given. It is configurable in Studio (per policy or namespace) and in platform configuration, platform winning (ADR-007, amended 2026-12-15).

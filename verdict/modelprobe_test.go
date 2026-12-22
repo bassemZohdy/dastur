@@ -215,7 +215,7 @@ func TestDisabledModelIsNotProbedAndIsUnknown(t *testing.T) {
 	n := &atomic.Int32{}
 	reg := rt.loadOptions.Compile.Evaluators.(*evaluator.Registry)
 	reg.Register(probed{Scripted: evaluator.Scripted{Name: "jev", Type: evaluator.TypeAgent}, n: n, probe: func(context.Context) error { return errors.New("down") }})
-	pol := leafPolicy(t, "with-model", `{kind: evaluator, id: risk, evaluator: jev, type: agent, timeout: 2s}`)
+	pol := leafPolicy(t, "with-model", `{kind: evaluator, id: risk, evaluator: jev, type: agent, timeout: 2s, send: [message.text]}`)
 	pol["mode"] = "advisory"
 	decl := map[string]any{"name": "jev", "version": 1, "kind": "llm", "locality": "internal", "pinnedModel": "jev-latest", "disabled": true}
 	raw, _, err := bundle.BuildFull("test", 1, []map[string]any{pol}, []map[string]any{decl})

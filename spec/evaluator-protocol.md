@@ -25,9 +25,12 @@ What all three share:
 - A leaf's `params` are checked when a policy is loaded (`EVALUATOR_PARAMS`),
   so a bundle with params an evaluator cannot work with is refused.
 
-The input of a decision is sent to the evaluator. Use `https` for one that
-is not on the same host, and treat what the evaluator logs as you treat
-the decision log.
+The input of a decision is sent to the evaluator. A leaf with `send` is sent
+only the fields it names, and a leaf that uses a declared `llm` model must name
+them (see [What an evaluator is sent](policy.md#what-an-evaluator-is-sent)).
+The `input` of every request below is that object, or the whole input when the
+leaf has no `send`. Use `https` for one that is not on the same host, and treat
+what the evaluator logs as you treat the decision log.
 
 ## Protocol `http`: the evaluator protocol
 

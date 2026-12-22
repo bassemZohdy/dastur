@@ -176,6 +176,23 @@ try {
   const saved = JSON.stringify(draft.document ?? draft);
   for (const word of ['pinnedModel', 'screen-2026-02', 'questions', 'locality', 'channel', 'instructions']) assert.ok(!saved.includes(word), `the policy mentions ${word}`);
 
+  // An llm is used by an agent leaf, and that leaf names the fields it is sent (FEAT-027).
+  await call('PUT', '/v1/models/local-llm', { kind: 'llm', locality: 'internal', pinnedModel: 'llm-2026-06', defaults: { timeout: '2s' } });
+  // The list of declared models is read every few seconds: reload to see the new one.
+  await page.reload();
+  await page.getByRole('heading', { name: 'leaf-policy', level: 1 }).waitFor();
+  await page.getByRole('button', { name: 'Ask an evaluator' }).click();
+  const three = leaf(2);
+  await three.getByLabel('Declared model').selectOption('local-llm');
+  assert.equal(await three.getByLabel('Type', { exact: true }).inputValue(), 'agent');
+  await three.getByText('Required for a declared llm').waitFor();
+  await three.getByLabel('Input fields sent').fill('tool, amount');
+  const llm = (await rawLeaves()).find(l => l.evaluator === 'local-llm');
+  assert.deepEqual(llm, { kind: 'evaluator', id: 'rule-4', evaluator: 'local-llm', type: 'agent', timeout: '2s', send: ['tool', 'amount'] });
+  await three.getByLabel('Input fields sent').fill('');
+  assert.equal((await rawLeaves()).find(l => l.evaluator === 'local-llm').send, undefined, 'an empty list is not written');
+  await three.getByLabel('Input fields sent').fill('tool, amount');
+
   // Markup in a declaration is text, wherever it is shown.
   assert.equal(await page.locator('main img').count(), 0);
   assert.equal(await page.evaluate(() => window.pwned), undefined);

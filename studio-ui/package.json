@@ -8,9 +8,9 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "build": "node build.mjs",
-    "test": "node test/conditions.test.mjs && node test/rules.test.mjs && node test/tablecsv.test.mjs && node test/renewal.test.mjs && node test/importsource.test.mjs",
+    "test": "node test/conditions.test.mjs && node test/rules.test.mjs && node test/tablecsv.test.mjs && node test/renewal.test.mjs && node test/importsource.test.mjs && node test/send.test.mjs",
     "check": "npm run typecheck && npm run test && npm run build && node build.mjs --verify",
-    "e2e": "node e2e/ui.e2e.mjs && node e2e/signin.e2e.mjs && node e2e/keycloak.e2e.mjs && node e2e/rollout.e2e.mjs && node e2e/model.e2e.mjs && node e2e/models.e2e.mjs && node e2e/model-leaf.e2e.mjs && node e2e/transfer.e2e.mjs && node e2e/import-dmn.e2e.mjs && node e2e/import-cedar.e2e.mjs"
+    "e2e": "node e2e/ui.e2e.mjs && node e2e/signin.e2e.mjs && node e2e/keycloak.e2e.mjs && node e2e/rollout.e2e.mjs && node e2e/model.e2e.mjs && node e2e/models.e2e.mjs && node e2e/model-leaf.e2e.mjs && node e2e/transfer.e2e.mjs && node e2e/import-dmn.e2e.mjs && node e2e/import-cedar.e2e.mjs && node e2e/import-rego.e2e.mjs"
   },
   "dependencies": {
     "preact": "10.25.4"

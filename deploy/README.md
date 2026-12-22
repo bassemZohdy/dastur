@@ -125,6 +125,7 @@ cp .env.example .env
 | `DASTUR_DEMO_BUNDLE_KEY` | `dev-only-bundle-key` | Key Verdict presents to Studio for bundles |
 | `DASTUR_DEMO_VERDICT_API_KEY` | `dev-only-verdict-api-key` | Key callers present to Verdict |
 | `DASTUR_DEMO_SYNC_INTERVAL` | `2s` | How often Verdict asks Studio for a new bundle |
+| `DASTUR_DEMO_DECISION_RETENTION` | `168h` | How long Studio keeps decisions |
 
 These names belong to this Compose file. Inside the containers the components
 read only their own `DASTUR_STUDIO_*` and `DASTUR_VERDICT_*` settings, listed in

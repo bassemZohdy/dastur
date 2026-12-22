@@ -14,17 +14,17 @@
 # of code. Review and approval (ADR-025) use the permission `review`.
 permissions:
   - id: read
-    description: See policies, drafts, versions, saved test cases, differences and profiles; validate a document and run it against an input, which stores nothing
+    description: See policies, drafts, versions, saved test cases, differences, reviews, profiles, models, outcome types, environments, namespaces and runtimes; validate a document and run it against an input, which stores nothing
   - id: write
-    description: Create a policy, save or discard its draft, replace its saved test cases, restore an earlier version as the draft
+    description: Create a policy, save or discard its draft, replace its saved test cases, restore an earlier version as the draft, roll a policy back, replace a model declaration, check the models of an environment, and import policies as drafts
   - id: publish
-    description: Publish a draft as the next version, which makes it active in the first environment, and promote a version to a later environment. Without a namespace limit, also raise the share of a rollout and roll an environment back
+    description: Publish a draft as the next version, which makes it active in the first environment, promote a version to a later environment, retire a policy from every environment and unretire it, and withdraw a pending review. Without a namespace limit, also raise the share of a rollout and roll an environment back
   - id: audit
     description: Read the audit log and the stored decisions, which hold request inputs, and replay those inputs against a version or a draft. Read the analytics of those decisions and record that a person overrode one, which changes no policy
   - id: review
-    description: Approve or reject a publish or a promotion that waits for review. Nobody approves a change they asked for or wrote
+    description: Approve or reject a publish, a promotion or a retirement that waits for review, and approve the external declaration of a model. Nobody approves a change they asked for or wrote
   - id: configure
-    description: Add, replace and remove custom profiles
+    description: Add, replace and remove custom profiles and outcome types
 roles:
   - id: viewer
     description: Reads everything except the audit log and the stored decisions

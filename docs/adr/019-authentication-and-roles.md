@@ -97,7 +97,7 @@ The record was accepted on 2026-12-13. Its open points were settled as follows.
 
 ## Amendment 1 (2026-12-20): renewing the session
 
-- Status: Proposed (the owner accepts ADRs)
+- Status: Accepted (decided by the owner on 2026-12-22)
 - Related: FEAT-009.2
 
 ### Context
@@ -127,6 +127,6 @@ The ID token of the sign-in expires after a few minutes, and the UI then shows t
 | Server-side sessions with a cookie | Studio would keep state and need CSRF protection; the bearer token keeps the API the same for the UI, the CLI and automation (the reasons of the record above) |
 | Silent re-authentication in a hidden iframe | Depends on third-party cookies and the provider's session check, which browsers block more each year; a failure looks like a sign-in redirect to the person |
 
-### Open for the owner
+### Settled by the owner
 
-Should an operator be able to keep refresh tokens out of the browser? For example a setting that makes Studio refuse to return a refresh token, so that a session ends at the ID token's expiry, or one that keeps renewal to a server-side store. Either adds state to Studio, which this amendment avoids. Until the owner decides, the default stays: the browser keeps the refresh token the provider issued.
+Should an operator be able to keep refresh tokens out of the browser? For example a setting that makes Studio refuse to return a refresh token, so that a session ends at the ID token's expiry, or one that keeps renewal to a server-side store. Either adds state to Studio, which this amendment avoids. The owner accepted the amendment as written on 2026-12-22: the browser keeps the refresh token the provider issued, and there is no such setting.

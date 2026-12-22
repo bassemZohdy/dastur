@@ -101,6 +101,28 @@ A classifier leaf names the evaluator, the input field it sends (`classify.text`
     reason: The fraud model is not available, a person reviews
 ```
 
+An agent leaf that uses a declared `llm` names the input fields it is sent with `send`, and the model is never sent the whole input. A policy whose leaf uses an `llm` without `send` does not compile (`MODEL_SEND_REQUIRED`), so Studio refuses it and refuses a declaration that would leave such a leaf behind:
+
+```yaml
+- kind: evaluator
+  id: judge-reason
+  evaluator: support-llm
+  type: agent
+  timeout: 10s
+  send: [amount, reason, customer.email]
+```
+
+What each kind of leaf is sent (FEAT-027):
+
+| Leaf | Sent to the evaluator |
+| --- | --- |
+| A classifier with `classify` | the text and the labels, nothing else |
+| A leaf with `send` | only the named fields, nested as in the input; a field that is not there is left out |
+| A leaf without `send` whose evaluator is not declared as a model | the whole input, as before. Log redaction does not apply to this call: it changes only what is logged |
+| A leaf that uses a declared model | it must have `send`, or `classify` where it asks for scores; the whole input is never sent |
+
+A named field that `log.redact` covers is not sent: the leaf is INDETERMINATE with cause `INVALID_INPUT`, and the model is not asked. A fallback model gets the same fields.
+
 "Unavailable" is every case where the leaf gets no usable answer: timeout, error, a bad answer, an open breaker, no binding, and a disabled model. The mode says what the leaf is then:
 
 | Mode | The leaf is |

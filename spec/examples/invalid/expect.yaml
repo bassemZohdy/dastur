@@ -184,3 +184,6 @@ cases:
 - file: adapter-unknown-name.yaml
   layer: schema
   reason: adapters names an adapter that does not exist
+- file: send-with-classify.yaml
+  layer: schema
+  reason: a leaf with classify has no send part (FEAT-027)

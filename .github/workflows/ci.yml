@@ -72,6 +72,10 @@ jobs:
         run: DASTUR_TEST_OPA="$RUNNER_TEMP/bin/opa" go test -count=1 -v -run TestAgainstOPA ./evaluators/
       - name: Verdict's OPA endpoint answered to the opa binary as a client
         run: DASTUR_TEST_OPA="$RUNNER_TEMP/bin/opa" go test -count=1 -v -run TestAgainstOPAClient ./verdict/
+      # FEAT-026.1: the Rego importer's drafts against OPA on a grid of inputs,
+      # and no draft from a file OPA rejects (spec/import-rego.md). Same binary.
+      - name: The Rego importer's drafts decide as OPA does
+        run: DASTUR_TEST_OPA="$RUNNER_TEMP/bin/opa" go test -count=1 -v -run "TestRegoAgainstOPA|TestRegoAcceptsNoFileOPARejects" ./studio-api/importer/
       # FEAT-018.4: the Cedar importer's drafts against cedar-go, the Cedar
       # engine in Go. It is a module of its own, so that the main module does
       # not depend on cedar-go (spec/import-cedar.md).
@@ -136,15 +140,19 @@ jobs:
             echo "Expected a non-root numeric UID for $IMAGE, got '$user'" >&2
             exit 1
           fi
-      - name: Run the image without an upstream
+      # Once as the configured user and once under another UID in the root
+      # group (NFR-10): the image must start and read its configuration.
+      - name: Run the image without an upstream, as the configured user and under another UID
         run: |
-          status=0
-          output=$(timeout --kill-after=5s 30s docker run --rm --network none "$IMAGE" 2>&1) || status=$?
-          printf '%s\n' "$output"
-          if [[ "$status" -ne 1 || "$output" != *"$MISSING_UPSTREAM"* ]]; then
-            echo "Expected exit 1 with the missing upstream error, got exit $status" >&2
-            exit 1
-          fi
+          for user in "" "--user 12345:0"; do
+            status=0
+            output=$(timeout --kill-after=5s 30s docker run --rm --network none $user "$IMAGE" 2>&1) || status=$?
+            printf '%s\n' "$output"
+            if [[ "$status" -ne 1 || "$output" != *"$MISSING_UPSTREAM"* ]]; then
+              echo "Expected exit 1 with the missing upstream error for '${user:-the configured user}', got exit $status" >&2
+              exit 1
+            fi
+          done
 
   # The operator and the manifests of deploy/kubernetes against Kubernetes
   # itself: a real kube-apiserver with etcd, and nothing else of a cluster.
@@ -350,6 +358,17 @@ jobs:
             user=$(docker inspect --format '{{.Config.User}}' "$(docker compose ps -q $s)")
             echo "$s runs as $user"
             case "$user" in ""|0|0:*|root|root:*) echo "$s runs as root"; exit 1;; esac
+          done
+      # The same images under an arbitrary UID in the root group (NFR-10),
+      # started from the images just built, and the demo answered again.
+      - name: Studio and Verdict under another UID
+        run: |
+          docker compose -f compose.yaml -f ci/arbitrary-uid.compose.yaml up -d --no-build --force-recreate studio verdict
+          docker compose -f compose.yaml -f ci/arbitrary-uid.compose.yaml run --rm --no-deps demo try
+          for s in studio verdict; do
+            user=$(docker inspect --format '{{.Config.User}}' "$(docker compose ps -q $s)")
+            echo "$s runs as $user"
+            [ "$user" = "12345:0" ] || { echo "$s does not run as 12345:0"; exit 1; }
           done
       - name: Logs
         if: always()

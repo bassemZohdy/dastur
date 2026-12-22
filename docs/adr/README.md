@@ -41,7 +41,7 @@ Accepting a record means changing its status and date in the same commit that ca
 | [016](016-decision-interfaces-and-feature-flags.md) | Interfaces and interface feature flags | Accepted | D12 | TASK-001.10 |
 | [017](017-runtime-flavors-and-performance-budget.md) | Runtime flavors and performance budget | Accepted (2026-12-13) | D13 | TASK-009 |
 | [018](018-bundle-signing.md) | Bundle signing | Accepted (decided 2026-12-13) | D14 | FEAT-005.6, TASK-018 |
-| [019](019-authentication-and-roles.md) | Authentication modes and Studio roles | Accepted (2026-12-13); amendment 1 (session renewal) Proposed 2026-12-20 | D15 | FEAT-005.7, FEAT-009.11 |
+| [019](019-authentication-and-roles.md) | Authentication modes and Studio roles | Accepted (2026-12-13); amendment 1 (session renewal) accepted 2026-12-22 | D15 | FEAT-005.7, FEAT-009.11 |
 | [020](020-environments-and-promotion.md) | Environments and promotion | Accepted (2026-12-13) | D16 | FEAT-005.8 |
 | [021](021-fleet-view-and-bundle-notification.md) | Fleet view from bundle requests, and how bundle notification works | Accepted (2026-12-13) | D17 | FEAT-005.9 |
 | [022](022-bundle-sequence-and-rollback-protection.md) | A sequence in every bundle, and refusing bundles that are not newer | Accepted (2026-12-13) | D18 | TASK-010 |
@@ -64,13 +64,13 @@ Accepting a record means changing its status and date in the same commit that ca
 | [039](039-kubernetes-operator.md) | A Kubernetes operator that is a client of Studio | Accepted | D35 | FEAT-008.5 |
 | [040](040-feedback-analytics.md) | Feedback analytics are a report from the stored decisions, and an override is a note on one | Accepted (2026-12-13) | D36 | FEAT-008.6 |
 | [041](041-choices-made-without-a-record.md) | Choices made without a record | Accepted (decided 2026-12-13, built by TASK-027 to TASK-029) | D37 | |
-| [042](042-kubernetes-admission-adapter.md) | A Kubernetes admission webhook as an adapter: one policy per resource with a default, advice as warnings, and failure left to the webhook's failurePolicy | Proposed | D38 | FEAT-011 |
-| [043](043-opa-compatible-endpoint.md) | An OPA-compatible data endpoint on Verdict, as an adapter for the read path of the Data API | Proposed | D39 | FEAT-012 |
-| [044](044-policy-importers.md) | Policy importers from Rego, Cedar, XACML and DMN decision tables | Proposed; built for DMN and Cedar (2026-12-20) | D40 | FEAT-013, FEAT-018 |
+| [042](042-kubernetes-admission-adapter.md) | A Kubernetes admission webhook as an adapter: one policy per resource with a default, advice as warnings, and failure left to the webhook's failurePolicy | Accepted (2026-12-22) | D38 | FEAT-011 |
+| [043](043-opa-compatible-endpoint.md) | An OPA-compatible data endpoint on Verdict, as an adapter for the read path of the Data API | Accepted (2026-12-22) | D39 | FEAT-012 |
+| [044](044-policy-importers.md) | Policy importers from Rego, Cedar, XACML and DMN decision tables | Accepted (2026-12-22); built for DMN and Cedar (2026-12-20) and simple Rego rules (2026-12-22) | D40 | FEAT-013, FEAT-018, FEAT-026 |
 | [045](045-project-name.md) | The project name: keep Policy Manager or rename, candidates and availability | Accepted | D41 | FEAT-019 |
-| [046](046-models-as-declared-evaluators.md) | Models are declared evaluators: the declaration travels in the signed bundle, the binding stays on the node | Proposed | D42 | FEAT-021 |
-| [047](047-model-unavailability-and-external-models.md) | A model that cannot answer is handled by a stated `onUnavailable` on the leaf, fail closed by default; an external model needs a recorded approval | Proposed | D43 | FEAT-021 |
-| [048](048-model-health-reporting.md) | Nodes report model health through the existing poll, Studio shows it and warns at publish | Proposed | D44 | FEAT-021 |
+| [046](046-models-as-declared-evaluators.md) | Models are declared evaluators: the declaration travels in the signed bundle, the binding stays on the node | Accepted (2026-12-22) | D42 | FEAT-021 |
+| [047](047-model-unavailability-and-external-models.md) | A model that cannot answer is handled by a stated `onUnavailable` on the leaf, fail closed by default; an external model needs a recorded approval | Accepted (2026-12-22) | D43 | FEAT-021 |
+| [048](048-model-health-reporting.md) | Nodes report model health through the existing poll, Studio shows it and warns at publish | Accepted (2026-12-22) | D44 | FEAT-021 |
 
 D8 (authoring layer per purpose) has no record yet; it matters later and is revisited when its phase starts. D9 (outcome-type registry) is settled with D24 in ADR-028.
 

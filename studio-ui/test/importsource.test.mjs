@@ -23,6 +23,16 @@ assert.equal(languageOf('unnamed', 'permit (principal, action, resource);'), 'ce
 assert.equal(languageOf('unnamed', 'forbid (principal, action, resource)\nwhen { true };'), 'cedar', 'forbid');
 assert.equal(languageOf('unnamed', '// who may read\n\n@id("own")\npermit (principal, action, resource);'), 'cedar', 'comments and an annotation first');
 assert.equal(languageOf('unnamed', 'permitted = 1'), 'json', 'a word that only starts like permit');
+// Rego: by name, or by a package line after comments.
+assert.equal(languageOf('authz.rego', '{}'), 'rego', 'a .rego name');
+assert.equal(languageOf('Authz.REGO', ''), 'rego', 'the extension in any case');
+assert.equal(languageOf('unnamed', 'package authz\n\nimport rego.v1\n'), 'rego', 'a package line');
+assert.equal(languageOf('unnamed', '# who may act\n\n  # and how\npackage pricing.discount\n'), 'rego', 'comments and blank lines before the package');
+assert.equal(languageOf('access.cedar', 'package authz'), 'cedar', 'the name of a Cedar file wins');
+assert.equal(languageOf('unnamed', '<package/>'), 'dmn', 'XML is not Rego');
+assert.equal(languageOf('unnamed', '{"package": "authz"}'), 'json', 'a JSON key named package is not Rego');
+assert.equal(languageOf('unnamed', 'packaged = 1'), 'json', 'a word that only starts like package');
+assert.equal(languageOf('unnamed', 'package'), 'json', 'the word alone is not a package line');
 // JSON, and nothing chosen.
 assert.equal(languageOf('policy.json', '{"id": "x"}'), 'json', 'JSON');
 assert.equal(languageOf('export.json', '[]'), 'json', 'a JSON array');

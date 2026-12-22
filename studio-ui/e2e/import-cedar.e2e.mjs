@@ -106,13 +106,14 @@ try {
   // A policy set outside the subset is pasted: refused, and nothing is stored.
   await page.goto(base);
   await page.getByRole('button', { name: 'Import', exact: true }).click();
-  await page.getByLabel('Or paste the JSON, the DMN or the Cedar text').fill('permit (principal in Group::"admins", action, resource);');
+  await page.getByLabel('Or paste the JSON, the DMN, the Cedar or the Rego text').fill('permit (principal in Group::"admins", action, resource);');
   await page.getByLabel('Policy id').fill('refused-set');
   await form.getByRole('button', { name: 'Check the import' }).click();
   await page.getByText('1 policy set refused.').waitFor();
   await page.getByLabel('Refusals of refused-set').getByText('SCOPE_IN').waitFor();
   await form.getByRole('button', { name: 'Import', exact: true }).click();
-  await page.getByRole('heading', { name: 'Imported', exact: true }).waitFor();
+  // Nothing is stored, so nothing is applied: the report says so.
+  await page.getByRole('heading', { name: 'Nothing was imported', exact: true }).waitFor();
   await page.getByText('0 drafts made, 1 policy set refused.').waitFor();
   assert.equal((await call('GET', '/v1/policies/refused-set/draft')).status, 404, 'a refused policy set is not stored');
 

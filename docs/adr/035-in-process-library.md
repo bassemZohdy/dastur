@@ -53,3 +53,13 @@ The record was accepted on 2026-12-13. Its open points were settled as follows.
 - Bundle sync as a helper: not now.
 - One shared function for the bundle checks: not now.
 - The package name and API are not stable yet: the library is experimental until a 1.0 release, and `docs/embedding.md` says so.
+
+## Criteria for 1.0 (decided by the owner on 2026-12-22)
+
+Release 0.1.0 ships the library as experimental. It stops being experimental, and its API is frozen, when all three hold:
+
+1. Two releases in a row had no breaking change of the exported API of package `embedded`.
+2. At least one real program, outside this repository's tests and examples, uses it.
+3. Every transport-neutral conformance vector passes through its public API (`go test ./embedded/...`), as today.
+
+From then on a breaking change needs a new major version.

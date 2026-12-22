@@ -39,7 +39,8 @@ const (
 	// Saved test cases of a policy (FR-2.7).
 	TestCasesSchema = "test-cases.schema.json"
 	// A model declaration (FEAT-021.2).
-	ModelSchema = "model.schema.json"
+	ModelSchema      = "model.schema.json"
+	NamespacesSchema = "namespaces.schema.json"
 )
 
 var (

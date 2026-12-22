@@ -18,7 +18,7 @@ Run these in this folder (Node 20 or newer):
 | `npm ci` | Install the pinned dependencies |
 | `npm run build` | Build into `../studio-api/ui/dist` |
 | `npm run check` | Type-check, build, and verify the committed `dist` matches the sources |
-| `npm run e2e` | Start a real Studio binary and drive the UI in Chromium: create, test and publish a policy; then sign in through an identity provider and check what each role sees; then roll a change out to a share of the runtimes, raise the share and roll it back |
+| `npm run e2e` | Start a real Studio binary and drive the UI in Chromium: authoring and publishing, sign-in and roles, sign-in through a real Keycloak (needs Docker; skipped without it unless `DASTUR_E2E_REQUIRE_KEYCLOAK=1`), rollout, models, and the export and import pages. The scripts are listed below |
 
 `npm run e2e` needs Go (to build Studio) and Playwright with Chromium. Playwright
 is not a dependency of this package; install it once (`npm i --no-save
@@ -39,8 +39,14 @@ After changing anything under `src/`, run `npm run build` and commit the changed
 | `src/builder.tsx` | The condition builder of a rule and the decision table editor |
 | `src/conditions.ts` | Reads and writes the conditions the builder can show; tested by `test/conditions.test.mjs` (`npm test`) |
 | `src/fields.tsx` | Shared form controls |
+| `src/overview.tsx`, `src/models.tsx`, `src/outcometypes.tsx` | The Overview, Models and outcome type pages |
+| `src/transfer.tsx`, `src/importsource.ts` | The export and import pages, and the detection of a file's language |
+| `src/rules.ts`, `src/tablecsv.ts`, `src/files.ts` | Rules and decision tables as files, and downloads |
 | `src/styles.css` | All styles |
 | `e2e/ui.e2e.mjs` | Browser test against a real Studio |
 | `e2e/signin.e2e.mjs` | Browser test of sign-in and roles, with an identity provider that runs inside the script |
 | `e2e/rollout.e2e.mjs` | Browser test of gradual rollout and rollback on the Runtimes page |
+| `e2e/keycloak.e2e.mjs` | Browser test of sign-in and session renewal against a real Keycloak |
 | `e2e/model.e2e.mjs` | Browser test of a shared outcome type, a reference to another policy and escalate |
+| `e2e/models.e2e.mjs`, `e2e/model-leaf.e2e.mjs` | Browser tests of the Models page and of a leaf that uses a declared model |
+| `e2e/transfer.e2e.mjs`, `e2e/import-dmn.e2e.mjs`, `e2e/import-cedar.e2e.mjs`, `e2e/import-rego.e2e.mjs` | Browser tests of export and import |

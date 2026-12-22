@@ -43,7 +43,7 @@ const (
 	ImportSkipped  = "skipped"
 	ImportConflict = "conflict"
 	ImportInvalid  = "invalid"
-	ImportRefused  = "refused" // a decision outside the subset of its language (from=dmn)
+	ImportRefused  = "refused" // a decision or rule outside the subset of its language (from=dmn, cedar or rego)
 )
 
 // The results of an import, per shared outcome type.
@@ -128,7 +128,7 @@ type (
 		// namespaces and environments and this Studio's, and profiles that
 		// were left alone.
 		Warnings []string `json:"warnings"`
-		// Source is set for an import of another language (from=dmn or cedar).
+		// Source is set for an import of another language (from=dmn, cedar or rego).
 		Source *ImportSource `json:"source,omitempty"`
 	}
 	ImportResult struct {
@@ -137,7 +137,7 @@ type (
 		Message string       `json:"message,omitempty"`
 		Issues  []core.Issue `json:"issues,omitempty"`
 		Tests   int          `json:"tests"`
-		// Warnings and Refusals come from a translation (from=dmn): what the
+		// Warnings and Refusals come from a translation (from=dmn, cedar or rego): what the
 		// draft keeps and states, and what put the decision out of the subset.
 		Warnings []ImportFinding `json:"warnings,omitempty"`
 		Refusals []ImportFinding `json:"refusals,omitempty"`
@@ -440,6 +440,25 @@ func (s *Service) parseEntry(i int, raw json.RawMessage) importEntry {
 
 var errImportRollback = errors.New("the import is not applied")
 
+// storedSomething reports whether the import stored a draft, an outcome type,
+// a model or a profile: what applied tells (ImportReport). An import that only
+// refuses, skips or leaves unchanged its units stores nothing.
+func storedSomething(rep *ImportReport) bool {
+	for _, p := range rep.Policies {
+		if p.Action == ImportCreated || p.Action == ImportReplaced {
+			return true
+		}
+	}
+	for _, list := range [][]ImportTypeResult{rep.OutcomeTypes, rep.Models, rep.Profiles} {
+		for _, t := range list {
+			if t.Action == TypeCreated || t.Action == ProfileReplaced {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // Import creates or replaces drafts from an import file. It checks every
 // policy with the validation a draft is saved with and a publish demands,
 // and stores nothing unless all of them pass (or are skipped); with
@@ -534,7 +553,7 @@ func (s *Service) runImport(ctx context.Context, entries []importEntry, types []
 	if err != nil && !errors.Is(err, errImportRollback) {
 		return nil, internal(err)
 	}
-	rep.Applied = err == nil
+	rep.Applied = err == nil && storedSomething(rep)
 	if rep.Policies == nil {
 		rep.Policies = []ImportResult{}
 	}

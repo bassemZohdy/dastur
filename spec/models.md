@@ -15,7 +15,7 @@ are not part of the declaration. Design: `docs/superpowers/specs/2026-12-16-mode
 |---|---|
 | `name` | The name policies use for the model. Kebab-case, at most 64 characters. |
 | `version` | The declaration's version. Starts at 1. |
-| `kind` | `llm` (used by an `agent` leaf) or `system-one` (used by a `classifier` leaf). |
+| `kind` | `llm` (used by an `agent` leaf) or `system-one` (used by a `classifier` leaf). A leaf that uses an `llm` must name the input fields it is sent (`send`); it is never sent the whole input (`MODEL_SEND_REQUIRED` otherwise). |
 | `locality` | `internal` or `external`. An external model needs `externalApproval` before a policy may use it. |
 | `pinnedModel` | The versioned id a node must see, for example `jev-1.14.0`. A system-one model never pins an alias such as `jev-latest` or `jev-preview`. |
 | `questions` | Required for `system-one` (at least one); an `llm` declares none. |
@@ -75,4 +75,4 @@ externalApproval:        # recorded by Studio when a second person approves; nev
 
 A declaration that validates can still be refused by a policy that uses it
 (a leaf whose type or labels do not match the declaration, or an external
-model without approval); that check belongs to the policy compile.
+model without approval, or an `llm` leaf without `send`); that check belongs to the policy compile.

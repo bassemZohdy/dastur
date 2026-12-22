@@ -17,6 +17,9 @@ func decls(ds ...*model.Declaration) map[string]*model.Declaration {
 	return m
 }
 
+// llmSend is the send part a leaf that uses a declared llm must have.
+const llmSend = "\n      send: [message.text]"
+
 func llmDecl(name string) *model.Declaration {
 	return &model.Declaration{Name: name, Version: 1, Kind: "llm", Locality: "internal", PinnedModel: "jev-latest"}
 }
@@ -61,7 +64,7 @@ func TestModelTypeMustMatchTheKind(t *testing.T) {
 		leaf string
 		want string
 	}{
-		{"llm as agent", modelLeaf("jev", "agent", ""), ""},
+		{"llm as agent", modelLeaf("jev", "agent", llmSend), ""},
 		{"llm as classifier", classifyLabels("jev", "is-urgent"), "MODEL_TYPE"},
 		{"system-one as classifier", classifyLabels("triage", "is-urgent"), ""},
 		{"system-one as agent", modelLeaf("triage", "agent", ""), "MODEL_TYPE"},
@@ -119,7 +122,7 @@ func TestExternalModelNeedsApproval(t *testing.T) {
 	f := &fake{typ: evaluator.TypeAgent}
 	ext := llmDecl("jev")
 	ext.Locality = "external"
-	leaf := modelLeaf("jev", "agent", "")
+	leaf := modelLeaf("jev", "agent", llmSend)
 	if p, issues := compileModel(t, leaf, "advisory", decls(ext), named{f, "jev"}); p != nil || !hasCode(issues, "MODEL_EXTERNAL_APPROVAL") {
 		t.Fatalf("no approval: %v", issues)
 	}
@@ -136,7 +139,7 @@ func TestExternalModelNeedsApproval(t *testing.T) {
 	bk := llmDecl("backup")
 	bk.Locality = "external"
 	fb := &fake{typ: evaluator.TypeAgent}
-	leaf = modelLeaf("jev", "agent", "\n      onUnavailable: {mode: fallback, fallback: backup}")
+	leaf = modelLeaf("jev", "agent", llmSend+"\n      onUnavailable: {mode: fallback, fallback: backup}")
 	if p, issues := compileModel(t, leaf, "advisory", decls(in, bk), named{f, "jev"}, named{fb, "backup"}); p != nil || !hasCode(issues, "MODEL_EXTERNAL_APPROVAL") {
 		t.Fatalf("external fallback: %v", issues)
 	}
@@ -154,7 +157,7 @@ func TestDisabledModelResolvesThroughOnUnavailable(t *testing.T) {
 		{"\n      onUnavailable: {mode: fixed, outcome: ALLOW, reason: Off}", "FIRED"},
 		{"\n      onUnavailable: {mode: skip}", "NOT_APPLICABLE"},
 	} {
-		p, issues := compileModel(t, modelLeaf("jev", "agent", c.extra), "advisory", decls(d), named{f, "jev"})
+		p, issues := compileModel(t, modelLeaf("jev", "agent", llmSend+c.extra), "advisory", decls(d), named{f, "jev"})
 		if p == nil {
 			t.Fatal(issues)
 		}

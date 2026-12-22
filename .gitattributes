@@ -1,0 +1,2 @@
+# A raw string with a CRLF inside is what this file tests (spec/import-rego.md).
+studio-api/importer/testdata/rego/diff/layout_crlf.rego -text

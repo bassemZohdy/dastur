@@ -150,6 +150,7 @@ paths:
         '400': { $ref: '#/components/responses/MalformedRequest' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '413': { $ref: '#/components/responses/RequestTooLarge' }
   /v1/auth/refresh:
     post:
       tags: [operations]
@@ -191,6 +192,7 @@ paths:
         '400': { $ref: '#/components/responses/MalformedRequest' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '413': { $ref: '#/components/responses/RequestTooLarge' }
   /v1/session:
     get:
       tags: [operations]
@@ -486,6 +488,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/RequestTooLarge' }
         '422': { $ref: '#/components/responses/NotPublishable' }
   /v1/policies/{id}/tests:
     parameters:
@@ -620,7 +623,7 @@ paths:
       x-permission: read
       summary: The import a policy came from, when it came from another language
       description: |
-        The latest import of the policy that a translation made (`from=dmn`):
+        The latest import of the policy that a translation made (`from=dmn`, `from=cedar` or `from=rego`):
         its language, subset, decision, who and when, the revision the import
         made and the warnings of the draft. The review shows these next to the
         diff. They never block a publish. When the draft has a later revision
@@ -891,6 +894,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/RequestTooLarge' }
   /v1/policies/{id}/retire:
     parameters:
       - $ref: '#/components/parameters/PolicyId'
@@ -912,16 +916,36 @@ paths:
 
         A policy that other active policies still refer to cannot be
         retired (`CONFLICT`): the bundles would not run.
+
+        When a review is required (`studio.review.required`, or the policy's
+        namespace), nothing is retired: the request is stored as a review of
+        kind `retire`, and `202` answers it. Approving the review retires the
+        policy; `comment` is kept with the review (at most 2000 characters).
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                comment: { type: string, maxLength: 2000, description: 'Why the policy is retired. Kept with the review when one is required.' }
       responses:
         '200':
           description: The policy, now retired.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/PolicySummary' }
+        '202':
+          description: A review was stored and the policy is not retired yet.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Review' }
+        '400': { $ref: '#/components/responses/MalformedRequest' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/RequestTooLarge' }
   /v1/policies/{id}/unretire:
     parameters:
       - $ref: '#/components/parameters/PolicyId'
@@ -1034,6 +1058,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ExportEnvelope' }
+        '400': { $ref: '#/components/responses/MalformedRequest' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -1090,6 +1115,7 @@ paths:
                     outcomeTypes: []
                     namespaces: []
                     environments: [dev]
+        '400': { $ref: '#/components/responses/MalformedRequest' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -1128,23 +1154,35 @@ paths:
 
         With `from=dmn` the body is a DMN file (XML) and each decision of it
         is translated to a draft by the DMN subset `dmn/1` (`spec/import-dmn.md`).
-        A decision outside the subset is reported with `action: refused` and
+        With `from=cedar` the body is a JSON object, `CedarImportInput`: the
+        Cedar policy set as text and its mapping. The set is one draft, all or
+        nothing: a construct outside the subset `cedar/1` (`spec/import-cedar.md`)
+        refuses the whole set with `action: refused`.
+        With `from=rego` the body is the Rego module as text (one file, one
+        module), translated by the subset `rego/1` (`spec/import-rego.md`).
+        Each rule name of the module is one draft, named `<package>.<rule>`,
+        so the request has no mapping and no policy id. The body is read as
+        text whatever its content type, so send `text/plain`.
+        A decision or rule outside the subset is reported with `action: refused` and
         its `refusals`, and is not stored; it does not stop the other
-        decisions, whose drafts go through the same checks and the same
+        decisions or rules, whose drafts go through the same checks and the same
         all-or-nothing store as above. `warnings` of a policy are what its
         draft keeps and states. The report has `source`, and each draft's
         audit entry (`policy.import`) records the language, the subset and
-        the warnings. `includeProfiles` does not apply to a DMN file. A file
-        that is not DMN, or is over a limit, is `400` or `413` and nothing is
-        stored. The import never publishes.
+        the warnings. `includeProfiles` does not apply to a DMN, a Cedar or a Rego file.
+        A file that is not in its language, or is over a limit, is `400` or
+        `413` and nothing is stored; a Rego syntax error is `400` with the line
+        and the column of the first wrong token. The limit of a DMN, Cedar or
+        Rego file is
+        `studio.limits.maxPolicyBytes` (262144 by default). The import never publishes.
       parameters:
         - name: from
           in: query
-          description: 'The language of the body. Absent, the body is an export file, a policy document or an array of them (JSON). `dmn` takes a DMN file (XML). `cedar` takes a JSON object with the Cedar policy set as text and the mapping of its request (`CedarImportInput`); the policy set becomes one draft.'
-          schema: { enum: [dmn, cedar] }
+          description: 'The language of the body. Absent, the body is an export file, a policy document or an array of them (JSON). `dmn` takes a DMN file (XML). `cedar` takes a JSON object with the Cedar policy set as text and the mapping of its request (`CedarImportInput`); the policy set becomes one draft. `rego` takes a Rego module as text; each rule becomes one draft.'
+          schema: { enum: [dmn, cedar, rego] }
         - name: namespace
           in: query
-          description: With `from=dmn` or `from=cedar` only, the namespace of every draft of the import, which the file does not name. Without it the drafts have no namespace. The caller needs `write` for it, as for any policy of the file.
+          description: With `from=dmn`, `from=cedar` or `from=rego` only, the namespace of every draft of the import, which the file does not name. Without it the drafts have no namespace. The caller needs `write` for it, as for any policy of the file.
           schema: { type: string, pattern: '^[a-z][a-z0-9]*(-[a-z0-9]+)*$', maxLength: 63 }
         - name: onExisting
           in: query
@@ -1160,6 +1198,7 @@ paths:
           schema: { type: boolean, default: false }
       requestBody:
         required: true
+        description: 'By `from`: absent, an export file, a policy document or an array of them (JSON, ImportInput); `dmn`, a DMN file (XML); `cedar`, a JSON object (CedarImportInput); `rego`, a Rego module as text.'
         content:
           application/json:
             schema: { $ref: '#/components/schemas/ImportInput' }
@@ -1167,6 +1206,8 @@ paths:
             schema: { type: string, description: 'A DMN file. Only with from=dmn.' }
           text/xml:
             schema: { type: string, description: 'A DMN file. Only with from=dmn.' }
+          text/plain:
+            schema: { type: string, description: 'A Rego module (subset rego/1). Only with from=rego; any content type is read as text.' }
       responses:
         '200':
           description: The report.
@@ -1275,6 +1316,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/RequestTooLarge' }
         '422': { $ref: '#/components/responses/NotPublishable' }
   /v1/reviews/{review}/reject:
     parameters:
@@ -1306,6 +1348,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/RequestTooLarge' }
         '422': { $ref: '#/components/responses/NotPublishable' }
   /v1/reviews/{review}/withdraw:
     parameters:
@@ -1872,10 +1915,12 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Model' }
+        '400': { $ref: '#/components/responses/MalformedRequest' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/RequestTooLarge' }
         '422': { $ref: '#/components/responses/InvalidPolicy' }
   /v1/outcome-types:
     get:
@@ -2103,6 +2148,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/RequestTooLarge' }
   /v1/environments/{environment}/rollback:
     parameters:
       - $ref: '#/components/parameters/EnvironmentName'
@@ -2247,6 +2293,7 @@ paths:
               schema: { $ref: 'error.schema.json' }
               examples:
                 skipped: { value: { error: { code: CONFLICT, message: "version 3 of 'maintenance-window' was never active in staging; promote it there first" } } }
+        '413': { $ref: '#/components/responses/RequestTooLarge' }
   /v1/bundles/latest:
     get:
       tags: [bundles]
@@ -2309,7 +2356,7 @@ paths:
           schema: { type: string, maxLength: 2048 }
         - name: X-Verdict-Adapters
           in: header
-          description: 'The behavior each enabled adapter of the instance has from platform configuration and defaults, as JSON by adapter name (`authzen`, `guardrail`, `admission`, `extAuthz`, `opa`): `{"admission":{"onShadowOnly":"allow","onIndeterminate":"error","onEscalate":"error"}}`. Studio keeps the known adapters and values and drops the rest.'
+          description: 'The behavior each enabled adapter of the instance has from platform configuration and defaults, as JSON by adapter name (`authzen`, `guardrail`, `admission`, `extAuthz`, `opa`): `{"admission":{"onShadowOnly":"allow","onIndeterminate":"error","onEscalate":"error"}}`. For `opa`, `resultShapes` carries the shape of each path that sets its own, in path order, as many as fit the header; the header is at most 2048 bytes and a path shape that does not fit is left out. Studio keeps the known adapters and values and drops the rest.'
           schema: { type: string, maxLength: 2048 }
       responses:
         '200':
@@ -2349,6 +2396,7 @@ paths:
               description: A token that asks the instance to probe its models once (FEAT-022.5). Present for an hour after a check was requested for the environment, on every answer (`200`, `304` and `404`). An instance that does not know it ignores it.
               required: false
               schema: { type: string, pattern: '^[0-9a-f]{32}$' }
+        '400': { $ref: '#/components/responses/MalformedRequest' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '404':
           description: Nothing has been published yet (`NOT_FOUND`), or the bundle endpoint is switched off (`ENDPOINT_DISABLED`).
@@ -2980,6 +3028,10 @@ components:
         onIndeterminate: { enum: [error, deny, allow-with-warning] }
         onEscalate: { enum: [error, deny, allow-with-warning] }
         resultShape: { enum: [value, boolean] }
+        resultShapes:
+          description: The result shape that paths of the OPA-style endpoint set for themselves, by path; in path order, as many as fit the header.
+          type: object
+          additionalProperties: { enum: [value, boolean] }
     Environment:
       type: object
       additionalProperties: false
@@ -3394,7 +3446,7 @@ components:
       required: [source, mapping]
       description: The body of `POST /v1/import?from=cedar`. The policy set is one draft; its id is `mapping.policyId`.
       properties:
-        source: { type: string, maxLength: 1048576, description: 'The Cedar policy set as text (subset cedar/1, spec/import-cedar.md).' }
+        source: { type: string, description: 'The Cedar policy set as text (subset cedar/1, spec/import-cedar.md). At most studio.limits.maxPolicyBytes bytes (262144 by default); a larger set is 413.' }
         mapping:
           type: object
           additionalProperties: false
@@ -3437,9 +3489,9 @@ components:
       description: The latest import of a policy from another language (`GET /v1/policies/{id}/import`).
       required: [language, subset, time, actor, revision, warnings]
       properties:
-        language: { enum: [dmn, cedar] }
-        subset: { type: string, description: 'The subset version the translation followed, e.g. dmn/1 or cedar/1.' }
-        decision: { type: string, description: 'The id of the decision in the file. Absent for a Cedar draft, which is one policy set.' }
+        language: { enum: [dmn, cedar, rego] }
+        subset: { type: string, description: 'The subset version the translation followed, e.g. dmn/1, cedar/1 or rego/1.' }
+        decision: { type: string, description: 'The id of the decision in the file, or for Rego the rule as `<package>.<rule>`. Absent for a Cedar draft, which is one policy set.' }
         time: { type: string, format: date-time }
         actor: { type: string }
         revision: { type: integer, minimum: 1, description: The revision of the draft the import made. }
@@ -3455,11 +3507,11 @@ components:
         source:
           type: object
           additionalProperties: false
-          description: Set for an import of another language (`from=dmn`).
+          description: Set for an import of another language (`from=dmn`, `from=cedar` or `from=rego`).
           required: [language, subset]
           properties:
-            language: { enum: [dmn, cedar] }
-            subset: { type: string, description: 'The subset version the translation followed, e.g. dmn/1.' }
+            language: { enum: [dmn, cedar, rego] }
+            subset: { type: string, description: 'The subset version the translation followed, e.g. dmn/1, cedar/1 or rego/1.' }
         models:
           type: array
           description: What was done, or would be, to each declaration of the file. `created` is a new model, `replaced` the next version of one (with `onExisting=replace`), `unchanged` says the same as the latest version, `differs` was left alone (without `replace`). `forbidden` and `invalid` stop the import.
@@ -3486,7 +3538,7 @@ components:
           type: array
           description: Not errors. Namespaces and environments of the file that differ from this Studio's configuration, one string for each difference, and profiles left alone.
           items: { type: string }
-        applied: { type: boolean, description: 'True when the drafts and outcome types were stored. False for a dry run and when any policy conflicts or is invalid; then nothing was stored.' }
+        applied: { type: boolean, description: 'True when a draft, an outcome type, a model or a profile was stored. False for a dry run, when any policy conflicts or is invalid (then nothing was stored), and when every unit was refused, skipped or unchanged (then nothing was stored either).' }
         policies:
           type: array
           items:
@@ -3501,7 +3553,7 @@ components:
               tests: { type: integer, minimum: 0, description: The number of test cases in the file for this policy. }
               warnings:
                 type: array
-                description: Differences the translated draft keeps and states (`from=dmn`). Not errors.
+                description: Differences the translated draft keeps and states (`from=dmn`, `from=cedar` or `from=rego`). Not errors.
                 items: { $ref: '#/components/schemas/ImportFinding' }
               refusals:
                 type: array

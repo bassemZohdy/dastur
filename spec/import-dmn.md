@@ -23,12 +23,21 @@ evidence for each rule below.
   import fails with an error. So is a file that is not well-formed.
 - A file is read as XML only. A DOCTYPE is refused, and no entity is
   expanded. Nothing is fetched and no file is opened.
-- Limits, each one an option with a default: size 1 MiB (`MaxBytes`),
-  element nesting 64 (`MaxDepth`), decisions per file 100
-  (`MaxDecisions`), rules per file 2000 (`MaxRules`), inputs per table 50
-  (`MaxColumns`). A file over the file limits is an error. A table over
-  the column limit is refused. The work is linear in the size of the
-  file, so there is no time limit.
+- Limits, each one an option with a default: size 1 MiB (`MaxBytes`; Studio
+  passes `studio.limits.maxPolicyBytes`, 262144 by default), element nesting
+  64 (`MaxDepth`), decisions per file 100 (`MaxDecisions`), rules per file
+  2000 (`MaxRules`), inputs per table 50 (`MaxColumns`), outputs per table 50
+  (`MaxOutputs`). A file over the file limits is an error. A table over the
+  column or output limit is refused with `TOO_MANY_COLUMNS` or
+  `TOO_MANY_OUTPUTS`.
+- Fixed limits of the subset: an input expression has at most 16 names and
+  is at most 256 characters (`INPUT_PATH_TOO_LONG`); a decision keeps at most
+  100 warnings and 100 refusals, and a last finding `FINDINGS_OMITTED` says
+  how many were left out; a finding quotes at most 200 characters of the
+  file.
+- The work is bounded: each condition is checked against its length limit
+  while it is built, so the time and the memory stay within a constant factor
+  of the file size, and no time limit is needed.
 
 ## Decisions
 
@@ -265,6 +274,9 @@ decision has no document. The import keeps its other decisions.
 | `PRIORITY_OUTPUT_VALUE_UNKNOWN` | a rule gives an output that is not in `outputValues` |
 | `NO_OUTPUTS` | the table has no output |
 | `TOO_MANY_COLUMNS` | the table has more inputs than `MaxColumns` |
+| `TOO_MANY_OUTPUTS` | the table has more outputs than `MaxOutputs` |
+| `INPUT_PATH_TOO_LONG` | an input expression has more than 16 names or is over 256 characters |
+| `FINDINGS_OMITTED` | more findings of the decision were left out; the last one says how many |
 | `RULE_SHAPE` | a rule does not have one entry per input and one per output |
 | `OUTPUT_TYPE_MISSING` | an output has no `typeRef` |
 | `OUTPUT_TYPE_NOT_SUPPORTED` | an output has a type the subset does not read |

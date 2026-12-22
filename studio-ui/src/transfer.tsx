@@ -41,7 +41,13 @@ const actionText: Record<string, string> = {
 };
 const doneText: Record<string, string> = { created: 'Created as a draft', replaced: 'Draft replaced' };
 const chipOf = (action: string) => (action === 'conflict' || action === 'invalid' || action === 'forbidden' || action === 'refused' ? 'chip invalid' : action === 'skipped' || action === 'exists' ? 'chip muted' : 'chip good');
-const languageName: Record<Language, string> = { json: 'JSON', dmn: 'DMN', cedar: 'Cedar' };
+const languageName: Record<Language, string> = { json: 'JSON', dmn: 'DMN', cedar: 'Cedar', rego: 'Rego' };
+// The words the page uses for the units of each language (one, several) and for the file's kind.
+const unitWords: Record<string, { one: string; many: string; kind: string }> = {
+  dmn: { one: 'decision', many: 'decisions', kind: 'decision tables' },
+  cedar: { one: 'policy set', many: 'policy sets', kind: 'policies' },
+  rego: { one: 'rule', many: 'rules', kind: 'modules' },
+};
 
 // Warnings and refusals of one translated policy: the code, the message, and
 // where in the file it is (when that is not the policy's own id).
@@ -62,7 +68,7 @@ const policyIdHint = 'Lower-case letters, digits and single hyphens, starting wi
 const validPolicyId = (id: string) => id.length <= 63 && policyIdPattern.test(id);
 
 // ImportPolicies reads an export file (or a policy document, or an array of
-// them), or a DMN decision table file, or a Cedar policy set, shows what an
+// them), or a DMN decision table file, a Cedar policy set or a Rego module, shows what an
 // import would do, and then imports it. An import creates drafts and
 // publishes nothing.
 export function ImportPolicies(props: { go: (to: string) => void; imported: () => void }) {
@@ -81,6 +87,7 @@ export function ImportPolicies(props: { go: (to: string) => void; imported: () =
   const language: Language = choice === 'auto' ? languageOf(fileName, text) : choice;
   const dmn = language === 'dmn';
   const cedar = language === 'cedar';
+  const rego = language === 'rego';
   useEffect(() => {
     api.listNamespaces().then(list => setNamespaces(list.filter(n => canIn('write', n.id)))).catch(() => setNamespaces([]));
   }, []);
@@ -116,7 +123,7 @@ export function ImportPolicies(props: { go: (to: string) => void; imported: () =
       const m = mappingOf();
       if (m === undefined) return;
       mapping = { ...m, policyId };
-    } else if (!dmn) {
+    } else if (!dmn && !rego) {
       parsed = body();
       if (parsed === undefined) return;
     }
@@ -126,7 +133,9 @@ export function ImportPolicies(props: { go: (to: string) => void; imported: () =
         ? await api.importCedar(text, mapping, { namespace, onExisting, dryRun })
         : dmn
           ? await api.importDMN(text, { namespace, onExisting, dryRun })
-          : await api.importPolicies(parsed, onExisting, dryRun, includeProfiles);
+          : rego
+            ? await api.importRego(text, { namespace, onExisting, dryRun })
+            : await api.importPolicies(parsed, onExisting, dryRun, includeProfiles);
       setReport(r);
       if (r.applied) props.imported();
     } catch (err) {
@@ -139,7 +148,7 @@ export function ImportPolicies(props: { go: (to: string) => void; imported: () =
   const needsId = cedar && !validPolicyId(policyId);
   const drafts = report ? report.policies.filter(p => p.action === 'created' || p.action === 'replaced').length : 0;
   const refused = report ? report.policies.filter(p => p.action === 'refused').length : 0;
-  const unit = report?.source?.language === 'cedar' ? 'policy set' : 'decision';
+  const words = unitWords[report?.source?.language ?? 'dmn'] ?? unitWords.dmn;
   return (
     <main class="content">
       <h1>Import policies</h1>
@@ -148,16 +157,17 @@ export function ImportPolicies(props: { go: (to: string) => void; imported: () =
         <h2>1. The file</h2>
         <div class="field">
           <label for="import-file">Export file</label>
-          <input id="import-file" type="file" accept=".json,application/json,.dmn,.xml,application/xml,text/xml,.cedar,text/plain" onChange={choose} />
-          <p class="hint">An export file (dastur.export/v1), a single policy document, a JSON array of policy documents, a DMN decision table file (.dmn or .xml), or a Cedar policy set (.cedar).</p>
+          <input id="import-file" type="file" accept=".json,application/json,.dmn,.xml,application/xml,text/xml,.cedar,.rego,text/plain" onChange={choose} />
+          <p class="hint">An export file (dastur.export/v1), a single policy document, a JSON array of policy documents, a DMN decision table file (.dmn or .xml), a Cedar policy set (.cedar), or a Rego module (.rego).</p>
         </div>
         <div class="field wide">
-          <label for="import-text">Or paste the JSON, the DMN or the Cedar text</label>
+          <label for="import-text">Or paste the JSON, the DMN, the Cedar or the Rego text</label>
           <textarea id="import-text" class="code" rows={8} value={text} spellcheck={false} onInput={e => { setText((e.target as HTMLTextAreaElement).value); setFileName(''); reset(); }} />
         </div>
         <SelectField label="Language of the file" value={choice} onChange={v => { setChoice(v as 'auto' | Language); reset(); }}
           hint="Detected from the name and the text. Change it if the detection is wrong."
-          options={[{ value: 'auto', label: `Detected: ${languageName[languageOf(fileName, text)]}` }, { value: 'json', label: 'JSON' }, { value: 'dmn', label: 'DMN' }, { value: 'cedar', label: 'Cedar' }]} />
+          options={[{ value: 'auto', label: `Detected: ${languageName[languageOf(fileName, text)]}` }, { value: 'json', label: 'JSON' }, { value: 'dmn', label: 'DMN' }, { value: 'cedar', label: 'Cedar' }, { value: 'rego', label: 'Rego' }]} />
+        {rego && <p class="notice">Rego modules, subset rego/1. Each rule becomes a draft, named by its package and rule. A rule outside the subset is refused and not imported. The subset is described in spec/import-rego.md.</p>}
         {dmn && <p class="notice">DMN decision tables, subset dmn/1. Each decision becomes a draft. A decision that uses something outside the subset is refused and not imported. The subset is described in spec/import-dmn.md.</p>}
         {cedar && (
           <>
@@ -205,7 +215,7 @@ export function ImportPolicies(props: { go: (to: string) => void; imported: () =
           <section class="card" aria-label="Import report">
             <h2>{report.applied ? 'Imported' : report.dryRun ? (failed ? 'The import would not go through' : 'This is what the import would do') : 'Nothing was imported'}</h2>
             {report.source && (
-              <p class="notice" role="status">{drafts} {drafts === 1 ? 'draft' : 'drafts'} {report.applied ? 'made' : 'to be made'}, {refused} {refused === 1 ? unit : `${unit === 'decision' ? 'decisions' : 'policy sets'}`} refused. {languageName[report.source.language as Language] ?? report.source.language} {report.source.language === 'cedar' ? 'policies' : 'decision tables'}, subset {report.source.subset}. The drafts are in shadow mode: each is evaluated beside its source and enforces nothing. Nothing is published.</p>
+              <p class="notice" role="status">{drafts} {drafts === 1 ? 'draft' : 'drafts'} {report.applied || !report.dryRun ? 'made' : 'to be made'}, {refused} {refused === 1 ? words.one : words.many} refused. {languageName[report.source.language as Language] ?? report.source.language} {words.kind}, subset {report.source.subset}. The drafts are in shadow mode: each is evaluated beside its source and enforces nothing. Nothing is published.</p>
             )}
             {report.applied && <p class="notice">Drafts were created for the policies below. Review each, then publish it from its page.</p>}
             {!report.applied && !report.dryRun && <p class="field-error" role="alert">Nothing was stored. Fix what is reported, or choose another way to treat existing policies.</p>}
@@ -272,7 +282,7 @@ export function ImportOriginCard(props: { id: string; draftRevision?: number; re
   return (
     <section class="card" aria-label="Where the policy came from">
       <h3>Imported from {languageName[origin.language as Language] ?? origin.language} (subset {origin.subset}) on {when(origin.time)} by {origin.actor}</h3>
-      <p class="hint">{origin.decision ? `The decision ${origin.decision} of the file` : 'The policy set of the file'} became this draft. It is in shadow mode: it is evaluated beside its source and enforces nothing.</p>
+      <p class="hint">{origin.decision ? (origin.language === 'rego' ? `The rule ${origin.decision} of the module` : `The decision ${origin.decision} of the file`) : 'The policy set of the file'} became this draft. It is in shadow mode: it is evaluated beside its source and enforces nothing.</p>
       {edited
         ? <p class="notice" role="status">The draft was edited after the import: the import made revision {origin.revision}, the draft is at revision {draftRevision}.</p>
         : <p class="hint">The draft may have changed since the import.</p>}

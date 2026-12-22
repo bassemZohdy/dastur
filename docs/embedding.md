@@ -11,7 +11,7 @@ not written in Go, when several programs should share one runtime, or
 when you want its operations (sync, health, metrics, decision log) without
 writing them.
 
-The package is experimental until a 1.0 release: its name and API may still change (ADR-035).
+The package is experimental until a 1.0 release: its name and API may still change. [ADR-035](adr/035-in-process-library.md) has the criteria for 1.0.
 
 ## The same decisions
 
@@ -111,7 +111,7 @@ in the trace.
 
 ## Limits
 
-- Go only. Other languages use Verdict over HTTP or gRPC; SDKs are Phase 5.
+- Go only. Other languages use Verdict over HTTP or gRPC, or one of the client SDKs ([sdk/README.md](../sdk/README.md)).
 - The library is this module, so the program takes its dependencies (the
   CEL engine among them).
 - The API may still change before a 1.0 of the project.

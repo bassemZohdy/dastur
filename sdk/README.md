@@ -60,5 +60,5 @@ The SDKs take the product's version, the one line of the `VERSION` file at the r
 ## What is not here
 
 - No retries, no caching of decisions, no circuit breaker. A decision may depend on data that changed.
-- No gRPC client: Verdict's gRPC interface has a published proto file (`spec/decision.proto`) to generate one from.
+- No gRPC client: Verdict's gRPC interface has a published proto file (`spec/decision-api.proto`) to generate one from.
 - None of the SDKs is published to a package registry. Publishing is the owner's decision.

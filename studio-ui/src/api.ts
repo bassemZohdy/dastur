@@ -41,17 +41,17 @@ export interface Session { token?: string; expiresAt?: string; refreshToken?: st
 export interface Namespace { id: string; description?: string; constraints?: { defaultOutcome?: unknown[]; indeterminateOutcome?: unknown[]; modes?: string[] }; adapters?: Record<string, Record<string, string>> }
 export type Permission = 'read' | 'write' | 'publish' | 'audit' | 'review' | 'configure';
 export interface Review {
-  id: number; kind: 'publish' | 'promote'; policy: string; namespace?: string; revision?: number; version?: number; environment?: string;
+  id: number; kind: 'publish' | 'promote' | 'retire'; policy: string; namespace?: string; revision?: number; version?: number; environment?: string;
   status: 'pending' | 'approved' | 'rejected' | 'withdrawn' | 'outdated'; requestedBy: string; requestedAt: string; comment?: string;
   authors?: string[]; decidedBy?: string; decidedAt?: string; reason?: string; agentEnforcement?: boolean;
 }
-// A publish or a promotion answers with the change, or with the review it now waits for.
+// A publish, a promotion or a retirement answers with the change, or with the review it now waits for.
 export function isReview(v: unknown): v is Review { return typeof v === 'object' && v !== null && 'requestedBy' in v; }
 export interface Runtime {
   id: string; environment: string; status: 'healthy' | 'behind' | 'failing' | 'silent';
   bundle?: string; expectedBundle?: string; lastSeen: string; startedAt?: string; pollSeconds?: number;
   push?: 'connected' | 'disconnected'; lastError?: string; rollout?: 'new' | 'stable';
-  adapters?: Record<string, { onShadowOnly?: string; onIndeterminate?: string; onEscalate?: string; resultShape?: string }>;
+  adapters?: Record<string, { onShadowOnly?: string; onIndeterminate?: string; onEscalate?: string; resultShape?: string; resultShapes?: Record<string, string> }>;
 }
 export interface DecisionSummary {
   id: string; time: string; environment: string; runtime?: string; policy: string; version: number; status: string; outcome?: string;
@@ -119,6 +119,13 @@ const EXPIRY_KEY = 'dastur.studio.expiresAt';
 const REFRESH_KEY = 'dastur.studio.refresh';
 let onUnauthenticated: () => void = () => {};
 let renewTimer: ReturnType<typeof setTimeout> | undefined;
+// The least time between two stored sessions (ADR-019, amendment 1): a browser
+// clock ahead of the server makes every new session look expired, and without
+// a floor the renewals would follow each other at once.
+const MIN_RENEWAL_SPACING_MS = 30_000;
+// setTimeout fires at once for a delay above 2^31 - 1 ms; a longer wait is armed again.
+const MAX_TIMER_MS = 2_147_483_647;
+let renewalFloor: { at: number; spacing: number } | undefined;
 
 export function setUnauthenticatedHandler(fn: () => void) { onUnauthenticated = fn; }
 export function setToken(token: string) { sessionStorage.setItem(TOKEN_KEY, token); }
@@ -145,7 +152,18 @@ export function storeSession(s: Session): void {
   setToken(s.token ?? '');
   if (s.expiresAt) sessionStorage.setItem(EXPIRY_KEY, s.expiresAt); else sessionStorage.removeItem(EXPIRY_KEY);
   if (s.refreshToken) sessionStorage.setItem(REFRESH_KEY, s.refreshToken); else sessionStorage.removeItem(REFRESH_KEY);
+  const expiresAt = Date.parse(s.expiresAt ?? '');
+  const now = Date.now();
+  renewalFloor = Number.isNaN(expiresAt) ? undefined : { at: now, spacing: renewalSpacing(expiresAt, now) };
   scheduleRenewal();
+}
+
+// renewalSpacing is the least time after a stored session before the next
+// renewal: 30 s, or half the life of a token shorter than that. A session that
+// has expired by the browser's clock keeps the 30 s.
+function renewalSpacing(expiresAt: number, now: number): number {
+  const remaining = expiresAt - now;
+  return remaining > 0 ? Math.min(MIN_RENEWAL_SPACING_MS, remaining / 2) : MIN_RENEWAL_SPACING_MS;
 }
 
 // scheduleRenewal arms one renewal for the stored session, if it has a
@@ -155,7 +173,16 @@ export function scheduleRenewal(): void {
   cancelRenewal();
   const expiry = Date.parse(sessionStorage.getItem(EXPIRY_KEY) ?? '');
   if (!sessionStorage.getItem(REFRESH_KEY) || Number.isNaN(expiry)) return;
-  renewTimer = setTimeout(() => { renewTimer = undefined; void renewSession(); }, renewalDelay(expiry, Date.now()));
+  const now = Date.now();
+  let wait = renewalDelay(expiry, now);
+  if (renewalFloor) wait = Math.max(wait, renewalFloor.at + renewalFloor.spacing - now);
+  const due = now + wait;
+  renewTimer = setTimeout(() => {
+    renewTimer = undefined;
+    // A timer fires at most after MAX_TIMER_MS: before the due time, it only arms the rest.
+    if (Date.now() < due) { scheduleRenewal(); return; }
+    void renewSession();
+  }, Math.min(wait, MAX_TIMER_MS));
 }
 
 function cancelRenewal() {
@@ -202,6 +229,15 @@ export function canAnywhere(p: Permission): boolean {
 }
 // canEverywhere: held without a namespace limit.
 export function canEverywhere(p: Permission): boolean { return permissions.includes(p); }
+
+// importText sends a file of another language, as its raw text, to the import
+// route with from set to the language. The file is not JSON, so its type is given.
+function importText(from: 'dmn' | 'rego', text: string, type: string, opts: { namespace: string; onExisting: OnExisting; dryRun: boolean }): Promise<ImportReport> {
+  const q = new URLSearchParams({ from, onExisting: opts.onExisting });
+  if (opts.namespace) q.set('namespace', opts.namespace);
+  if (opts.dryRun) q.set('dryRun', 'true');
+  return call<ImportReport>('POST', `/v1/import?${q}`, undefined, false, false, { text, type });
+}
 
 // call sends the bearer token, unless signing in. A 401 signs the user out,
 // unless signing in or renewing: a refused renewal must not end the session
@@ -274,12 +310,11 @@ export const api = {
   importPolicies: (body: unknown, onExisting: OnExisting, dryRun: boolean, includeProfiles = false) =>
     call<ImportReport>('POST', `/v1/import?onExisting=${onExisting}${dryRun ? '&dryRun=true' : ''}${includeProfiles ? '&includeProfiles=true' : ''}`, body),
   // text is a DMN decision table file (XML). namespace is the namespace of the drafts; empty means none.
-  importDMN: (text: string, opts: { namespace: string; onExisting: OnExisting; dryRun: boolean }) => {
-    const q = new URLSearchParams({ from: 'dmn', onExisting: opts.onExisting });
-    if (opts.namespace) q.set('namespace', opts.namespace);
-    if (opts.dryRun) q.set('dryRun', 'true');
-    return call<ImportReport>('POST', `/v1/import?${q}`, undefined, false, false, { text, type: 'application/xml' });
-  },
+  importDMN: (text: string, opts: { namespace: string; onExisting: OnExisting; dryRun: boolean }) =>
+    importText('dmn', text, 'application/xml', opts),
+  // text is a Rego module (FEAT-026.2): each rule becomes a draft, or is refused.
+  importRego: (text: string, opts: { namespace: string; onExisting: OnExisting; dryRun: boolean }) =>
+    importText('rego', text, 'text/plain', opts),
   // The Cedar import (FEAT-018.5): source is the policy set as text; mapping holds the policy id and the paths of the request.
   importCedar: (source: string, mapping: Record<string, unknown>, opts: { namespace: string; onExisting: OnExisting; dryRun: boolean }) => {
     const q = new URLSearchParams({ from: 'cedar', onExisting: opts.onExisting });
@@ -317,7 +352,7 @@ export const api = {
   listAudit: (id: string) => call<{ entries: AuditEntry[] }>('GET', `/v1/audit?policy=${encodeURIComponent(id)}&limit=50`).then(r => r.entries),
   listEnvironments: () => call<{ environments: Environment[] }>('GET', '/v1/environments').then(r => r.environments),
   raiseRollout: (environment: string, share: number) => call<Environment>('POST', `/v1/environments/${environment}/rollout`, { share }),
-  retire: (id: string) => call<PolicySummary>('POST', `/v1/policies/${id}/retire`),
+  retire: (id: string) => call<PolicySummary | Review>('POST', `/v1/policies/${id}/retire`),
   unretire: (id: string) => call<PolicySummary>('POST', `/v1/policies/${id}/unretire`),
   rollBackEnvironment: (environment: string) => call<Environment>('POST', `/v1/environments/${environment}/rollback`),
   promote: (id: string, version: number, environment: string) => call<{ bundle: string; modelWarnings?: ModelWarning[] } | Review>('POST', `/v1/policies/${id}/promote`, { version, environment }),

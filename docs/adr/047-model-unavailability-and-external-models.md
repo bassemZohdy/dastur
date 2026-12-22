@@ -1,6 +1,6 @@
 # ADR-047: A model that cannot answer is handled by a stated `onUnavailable` on the leaf, fail closed by default; an external model needs a recorded approval
 
-- Status: Proposed
+- Status: Accepted (decided by the owner on 2026-12-22)
 - Date: 2026-12-16
 - Decision ID: D43
 - Related: ADR-006, ADR-007, ADR-011, ADR-024, ADR-030, ADR-031, ADR-032, ADR-033, ADR-046
@@ -21,7 +21,7 @@ Owner's decisions (2026-12-16):
 - The default `onUnavailable` is set on the model, a leaf may override it, and the default is fail closed.
 - An external model needs a recorded approval before its first use: the declaration carries `externalApproval: { requestedBy, approvedBy, review? }`, with two different people, added when a review is approved. Core refuses a policy that uses an external model without it, following the pattern of `agentEnforcement` (ADR-033).
 
-Proposals (from "My calls", not yet confirmed by the owner):
+Proposals (from "My calls", accepted by the owner on 2026-12-22):
 
 - "Unavailable" means every way a leaf fails to give an answer today (timeout, error, a bad or out-of-range answer, an open breaker) plus a model that is unbound on the node or declared `disabled`.
 - The four values of `onUnavailable` and what each gives:
@@ -59,3 +59,7 @@ Proposals (from "My calls", not yet confirmed by the owner):
 - Whether the namespace constraints on `locality` and `onUnavailable` are needed before stage 2 or can wait for stage 3.
 - Whether a Jev declaration is `external` in every environment, or only where the account's data-handling terms are not confirmed.
 - The exact names and fields of `externalApproval.review`, which are left to the builder.
+
+## Built on 2026-12-22 (FEAT-027)
+
+The leaf's `send` names the input fields its evaluator is sent, and a leaf that uses a declared model must have it, unless it has `classify` (`MODEL_SEND_REQUIRED`). An undeclared evaluator without `send` is still sent the whole input. See [What an evaluator is sent](../../spec/policy.md#what-an-evaluator-is-sent).

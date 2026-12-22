@@ -239,6 +239,15 @@ func (p *Policy) askLeaf(n *node, in evalInput) result {
 		return result{status: Indeterminate, cause: cause, rule: n.id, message: fmt.Sprintf(format, a...)}
 	}
 	req := evaluator.Request{Policy: p.ID, Version: p.Version, Node: n.id, Input: in.raw, Params: l.params, Declaration: l.declMap}
+	if l.send != nil {
+		// A leaf that names its fields is sent those only, and not the
+		// whole input (FEAT-027). A redacted field is not sent at all.
+		sent, bad := l.sendFields(p.redaction, in.raw)
+		if bad != "" {
+			return ind(CauseInvalidInput, "the field input.%s that the evaluator is sent is redacted by the policy", bad)
+		}
+		req.Input = sent
+	}
 	if c := l.classify; c != nil {
 		// A text that is not there is not labelled, and the classifier is
 		// not asked: the leaf does not apply.
