@@ -3,7 +3,7 @@
 // one document, string keys, and only values JSON can hold.   node test/rawformat.test.mjs
 import { build } from 'esbuild';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -107,5 +107,11 @@ assert.deepEqual(value('just text\n'), 'just text');
   assert.equal(r.ok, false);
   assert.ok(r.message.length > 0);
   assert.equal(parseRaw('json', '{"a": 1}').value.a, 1);
+}
+// The same YAML values are read by the Go side (studio-api/yaml_meanings_test.go).
+for (const c of JSON.parse(readFileSync(join(root, 'test', 'testdata', 'yaml-meanings.json'), 'utf8'))) {
+  const r = yaml(c.yaml);
+  assert.equal(r.ok, true, `${c.name}: ${JSON.stringify(r)}`);
+  assert.deepEqual(r.value, c.value, c.name);
 }
 console.log('ok rawformat');
