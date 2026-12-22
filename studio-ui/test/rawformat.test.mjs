@@ -1,0 +1,111 @@
+// Unit test of the JSON and YAML text of the policy document (FR-2.2).
+// The YAML rules follow the Go side (spec.Decode): YAML 1.2 core schema,
+// one document, string keys, and only values JSON can hold.   node test/rawformat.test.mjs
+import { build } from 'esbuild';
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const root = fileURLToPath(new URL('..', import.meta.url));
+const dir = mkdtempSync(join(tmpdir(), 'studio-ui-rawformat-'));
+const out = join(dir, 'rawformat.mjs');
+await build({ entryPoints: [join(root, 'src', 'rawformat.ts')], bundle: true, format: 'esm', outfile: out, logLevel: 'warning' });
+const { parseRaw, printRaw } = await import(pathToFileURL(out).href);
+rmSync(dir, { recursive: true, force: true });
+
+const yaml = text => parseRaw('yaml', text);
+const value = text => { const r = yaml(text); assert.equal(r.ok, true, `expected ${JSON.stringify(text)} to parse: ${JSON.stringify(r)}`); return r.value; };
+const refused = text => { const r = yaml(text); assert.equal(r.ok, false, `expected ${JSON.stringify(text)} to be refused`); return r; };
+const at = (text, line, column) => { const r = refused(text); assert.deepEqual([r.at?.line, r.at?.column], [line, column], `position of ${JSON.stringify(r)}`); return r; };
+
+// Round trip: what the view prints is read back as the same document.
+const docs = [
+  { name: 'Ada', rules: [{ when: 'a', then: 1 }], enabled: true, nothing: null },
+  { a: 'no', b: 'yes', c: 'on', d: 'off', e: 'true', f: 'null', g: '~' },
+  { version: '1.0', n: '1', date: '2026-12-22', time: '2026-12-22T10:00:00Z', hex: '0x1F', signed: '+1' },
+  { empty: '', spaces: '  lead and trail  ', tab: 'a\tb', newline: 'x\n', lines: 'one\ntwo  \n\n three' },
+  { unicode: 'héllo ✓ 日本', dash: '- item', hash: '# not a comment', colon: 'a: b', quote: '"dq" and \'sq\'' },
+  { cel: 'request.amount > 100 && user.name == "x" # note', pattern: '^[a-z]+$', star: '*alias', amp: '&anchor' },
+  { list: [1, 'two', { w: false }, [], {}], deep: { deeper: { deepest: 0.5 } }, big: 1e21, small: 1e-7, minus: -3 },
+  { '': 'empty key', 'with space': 1, 'x:y': 2, '1': 'numeric key text' },
+  { order: 1, alpha: 2, zeta: 3 },
+];
+for (const doc of docs) {
+  const text = printRaw('yaml', doc);
+  assert.deepEqual(value(text), doc, `round trip of\n${text}`);
+}
+// Key order is kept.
+assert.deepEqual(Object.keys(value(printRaw('yaml', { z: 1, a: 2, m: 3 }))), ['z', 'a', 'm']);
+// A string that looks like another type is printed quoted, so it stays a string.
+assert.equal(value(printRaw('yaml', { v: '1.0' })).v, '1.0');
+assert.equal(value(printRaw('yaml', { v: 'no' })).v, 'no');
+// Negative zero is stored as zero.
+assert.equal(Object.is(value('a: -0.0').a, 0), true);
+
+// YAML 1.2 core meanings.
+assert.deepEqual(value('a: no\nb: on\nc: yes\nd: off\n'), { a: 'no', b: 'on', c: 'yes', d: 'off' });
+assert.equal(value('a: True').a, true);
+assert.equal(value('a: FALSE').a, false);
+assert.equal(value('"on": 1').on, 1);
+assert.equal(value('a: 1.0').a, 1);
+assert.equal(value('a: 0o17').a, 15);
+assert.equal(value('a: 0x1F').a, 31);
+assert.equal(value('a: .5').a, 0.5);
+assert.equal(value('a: 1e3').a, 1000);
+assert.equal(value('a: 2026-12-22').a, '2026-12-22', 'dates stay text');
+assert.equal(value('a: 2026-12-22T10:00:00Z').a, '2026-12-22T10:00:00Z', 'times stay text');
+assert.equal(value('a: ~').a, null);
+assert.equal(value('a: null').a, null);
+assert.equal(value('a:').a, null);
+assert.equal(value('a: "1"').a, '1');
+assert.equal(value('a: 9007199254740992').a, 9007199254740992, 'the largest exact integer is kept');
+assert.equal(value('a: -9007199254740992').a, -9007199254740992);
+assert.equal(value('# a comment only\na: 1 # trailing\n').a, 1, 'comments are read and dropped');
+assert.deepEqual(value('base: &b {k: 1}\ncopy: *b\n').copy, { k: 1 }, 'an alias is expanded');
+assert.deepEqual(value(''), null, 'an empty text is no value');
+assert.deepEqual(value('just text\n'), 'just text');
+
+// Refusals, each with the position of the first problem.
+{ const r = at('a: 1\na: 2\n', 2, 1); assert.match(r.message, /written twice/); }
+{ const r = refused('a: 1\n---\nb: 2\n'); assert.match(r.message, /more than one/); assert.equal(r.at.line, 2); }
+{ const r = at('a: 1\nb: !foo bar\n', 2, 4); assert.match(r.message, /tag/i); }
+{ const r = at('a: !!binary aGk=\n', 1, 4); assert.match(r.message, /tag/i); }
+{ const r = at('a: !!str no\n', 1, 4); assert.match(r.message, /tag/i, 'even the core string tag is refused'); }
+{ const r = at('a: 1\nb: .nan\n', 2, 4); assert.match(r.message, /NaN|infinit/i); }
+{ const r = at('a: .inf\n', 1, 4); assert.match(r.message, /NaN|infinit/i); }
+{ const r = at('a: -.inf\n', 1, 4); assert.match(r.message, /NaN|infinit/i); }
+{ const r = at('a: 1\nb: 9007199254740993\n', 2, 4); assert.match(r.message, /9007199254740993/); assert.match(r.message, /exactly/); }
+{ const r = at('a: -9007199254740993\n', 1, 4); assert.match(r.message, /exactly/); }
+{ const r = at('a: 1' + '0'.repeat(400) + '\n', 1, 4); assert.match(r.message, /exactly/); }
+{ const r = at('1: x\n', 1, 1); assert.match(r.message, /text/); }
+{ const r = at('true: x\n', 1, 1); assert.match(r.message, /text/); }
+{ const r = at('~: x\n', 1, 1); assert.match(r.message, /text/); }
+{ const r = at('a:\n  b: 1\n c: 2\n', 3, 1); assert.ok(r.message.length > 0); }
+{ const r = refused('a: [1, 2'); assert.equal(r.at.line, 1); assert.ok(r.at.column >= 1); assert.ok(r.message.length > 0); }
+{ const r = refused('a: 1\n\tb: 2\n'); assert.ok(r.at.line >= 1); }
+
+// Alias bombs and self references are refused quickly.
+{
+  const laughs = ['a: &a [x,x,x,x,x,x,x,x,x,x]'];
+  for (let i = 1; i < 9; i++) laughs.push(`l${i}: &l${i} [${Array(10).fill(`*l${i - 1}`).join(',')}]`);
+  const started = Date.now();
+  const r = refused(laughs.join('\n') + '\n');
+  assert.match(r.message, /alias|expand/i);
+  assert.ok(Date.now() - started < 2000, 'the alias bomb is refused quickly');
+}
+{ const r = refused('a: &a [*a]\n'); assert.match(r.message, /itself|alias/i); }
+{
+  // Aliases that stay small are accepted.
+  assert.deepEqual(value('x: &x [1, 2]\ny: *x\nz: *x\n'), { x: [1, 2], y: [1, 2], z: [1, 2] });
+}
+
+// JSON keeps its rules; a position comes from the parser's message when it has one.
+{
+  const r = parseRaw('json', '{"a": 1,}');
+  assert.equal(r.ok, false);
+  assert.ok(r.message.length > 0);
+  assert.equal(parseRaw('json', '{"a": 1}').value.a, 1);
+}
+console.log('ok rawformat');
