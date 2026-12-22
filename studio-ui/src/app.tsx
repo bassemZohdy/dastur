@@ -1,4 +1,4 @@
-import { render } from 'preact';
+import { Fragment, render } from 'preact';
 import type { ComponentChildren } from 'preact';
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { ApiError, api, can, canAnywhere, isReview, canEverywhere, canIn, clearToken, hasToken, scheduleRenewal, setCurrentNamespace, setPermissions, setToken, setUnauthenticatedHandler, storeSession } from './api';
@@ -1452,7 +1452,12 @@ function Fleet() {
                     <td>{r.push === 'connected' ? 'Listening' : r.push === 'disconnected' ? 'Stream down, polling' : 'Polling only'}</td>
                     <td>
                       {r.adapters ? Object.entries(r.adapters).map(([name, b]) => (
-                        <span class="sub" key={name}><code>{name}</code> shadow-only {b.onShadowOnly}, indeterminate {b.onIndeterminate}, escalate {b.onEscalate}{b.resultShape ? `, shape ${b.resultShape}` : ''}</span>
+                        <Fragment key={name}>
+                          <span class="sub"><code>{name}</code> shadow-only {b.onShadowOnly}, indeterminate {b.onIndeterminate}, escalate {b.onEscalate}{b.resultShape ? `, shape ${b.resultShape}` : ''}</span>
+                          {b.resultShapes && Object.entries(b.resultShapes).map(([path, shape]) => (
+                            <span class="sub" key={path}>path <code>{path}</code>, result {shape}</span>
+                          ))}
+                        </Fragment>
                       )) : <span class="sub">not reported</span>}
                     </td>
                   </tr>

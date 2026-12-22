@@ -1,6 +1,7 @@
 package verdict
 
 import (
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"maps"
@@ -190,35 +191,22 @@ func (r *Runtime) settingOf(iface string) (adapterSetting, bool) {
 	return adapterSetting{}, false
 }
 
-// maxReportedShapes bounds the per-path result shapes in the fleet view.
-// The view travels in one header, and Studio reads a header of at most 2048
-// bytes; the start log names every path.
-const maxReportedShapes = 8
+// maxAdaptersHeaderBytes is the most the adapter report may take in its
+// header. Studio reads a header of at most 2048 bytes and drops the whole
+// report above that, so path shapes are left out before anything else.
+const maxAdaptersHeaderBytes = 2048
 
 // ReportedAdapter is one adapter as the fleet view receives it: its effective
 // behavior and, for the OPA-style endpoint, the result shapes that paths set
-// for themselves (ADR-007 amendment), at most maxReportedShapes in path order.
+// for themselves (ADR-007 amendment).
 type ReportedAdapter struct {
 	AdapterBehavior
 	ResultShapes map[string]string `json:"resultShapes,omitempty"`
 }
 
-// boundedShapes is the first maxReportedShapes entries of a path list, in
-// path order; nil when there are none.
-func boundedShapes(list string) map[string]string {
-	all := pairs(list)
-	if len(all) == 0 {
-		return nil
-	}
-	out := map[string]string{}
-	for _, k := range slices.Sorted(maps.Keys(all))[:min(len(all), maxReportedShapes)] {
-		out[k] = all[k]
-	}
-	return out
-}
-
 // reported is the effective platform behavior of every enabled adapter,
-// by the name it has in a policy, as sent to Studio's fleet view.
+// by the name it has in a policy, with every path shape of the OPA-style
+// endpoint.
 func (r *Runtime) reported() map[string]ReportedAdapter {
 	out := map[string]ReportedAdapter{}
 	for _, a := range adapterSpecs {
@@ -228,9 +216,44 @@ func (r *Runtime) reported() map[string]ReportedAdapter {
 	}
 	if r.cfg.Bool("interfaces.http.adapters.opa") {
 		out["opa"] = ReportedAdapter{AdapterBehavior: r.opaSetting("interfaces.http.opa").effective(),
-			ResultShapes: boundedShapes(r.cfg.String("interfaces.http.opa.resultShapes"))}
+			ResultShapes: pairs(r.cfg.String("interfaces.http.opa.resultShapes"))}
 	}
 	return out
+}
+
+// adaptersHeader is the JSON of the fleet report for the header, or empty
+// when there is nothing to report. Path shapes go in path order, and only
+// while the whole report stays within maxAdaptersHeaderBytes.
+func (r *Runtime) adaptersHeader() string {
+	a := r.reported()
+	if len(a) == 0 {
+		return ""
+	}
+	opa, ok := a["opa"]
+	if !ok || len(opa.ResultShapes) == 0 {
+		b, _ := json.Marshal(a)
+		return string(b)
+	}
+	all := opa.ResultShapes
+	kept := map[string]string{}
+	var best []byte
+	for _, path := range slices.Sorted(maps.Keys(all)) {
+		kept[path] = all[path]
+		opa.ResultShapes = kept
+		a["opa"] = opa
+		b, err := json.Marshal(a)
+		if err != nil || len(b) > maxAdaptersHeaderBytes {
+			delete(kept, path)
+			break
+		}
+		best = b
+	}
+	if best == nil {
+		opa.ResultShapes = nil
+		a["opa"] = opa
+		best, _ = json.Marshal(a)
+	}
+	return string(best)
 }
 
 // Layers a setting can come from.
