@@ -26,6 +26,9 @@ const ESCAPED = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u2028\u2029\ufeff\ufff
 // Text with a character from either list, or a tab, is printed in double quotes.
 const FORCE_DOUBLE = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u2028\u2029\ufeff\ufffe\uffff]/;
 
+// An anchor or alias name, as Go's reader takes it.
+const ANCHOR_NAME = /^[A-Za-z0-9_-]+$/;
+
 const YAML_OPTIONS = { version: '1.2', schema: 'core', uniqueKeys: true, intAsBigInt: true, maxAliasCount: MAX_ALIAS_COUNT, prettyErrors: false } as const;
 
 /** Reads a text in the given format. A value is returned only when the whole text is accepted. */
@@ -81,11 +84,18 @@ function parseYaml(text: string): ParseResult {
     const start = node.range ? /!\S*\s*$/.exec(text.slice(0, node.range[0]))?.index : undefined;
     refuse(start ?? node.range?.[0], `The tag ${node.tag.replace('tag:yaml.org,2002:', '!!')} is not supported; write the value without a tag`);
   };
+  // An anchor name is read by Go up to the first character outside letters, digits, - and _.
+  const anchored = (node: Node) => {
+    const name = (node as { anchor?: string }).anchor;
+    if (name === undefined || ANCHOR_NAME.test(name)) return;
+    refuse(node.range ? text.lastIndexOf(`&${name}`, node.range[0]) : undefined, `The anchor name &${name} may only hold letters, digits, - and _`);
+  };
   let firstAlias: number | undefined;
   visit(doc, {
     // yaml calls only the most specific of these for a node, so each one checks tags.
     Collection(_, node) {
       tagged(node);
+      anchored(node);
     },
     Pair(_, pair) {
       const key = pair.key as Node | null;
@@ -95,6 +105,7 @@ function parseYaml(text: string): ParseResult {
     },
     Scalar(_, node) {
       tagged(node);
+      anchored(node);
       const v = node.value;
       if (typeof v === 'bigint' && !exactNumber(v)) refuse(node.range?.[0], `The integer ${text.slice(node.range?.[0], node.range?.[1])} cannot be stored exactly; use text, or a number JSON holds exactly`);
       else if (node.type === 'PLAIN' && node.range && readsDifferently(v, goInput(text, node.range))) {
@@ -105,6 +116,8 @@ function parseYaml(text: string): ParseResult {
     },
     Alias(_, node) {
       if (firstAlias === undefined) firstAlias = node.range?.[0];
+      const name = node.source ?? '';
+      if (!ANCHOR_NAME.test(name)) refuse(node.range ? text.indexOf(`*${name}`, node.range[0]) : undefined, `The alias name *${name} may only hold letters, digits, - and _`);
     },
   });
   if (refusals.length > 0) {
@@ -181,7 +194,14 @@ function printYaml(value: unknown): string {
 // something else: another type or value in Go's reader, the merge key, or a
 // character that has to be an escape.
 function needsDoubleQuotes(s: string): boolean {
-  return s === '<<' || FORCE_DOUBLE.test(s) || goResolve(s).kind !== 'str';
+  return s === '<<' || FORCE_DOUBLE.test(s) || goResolve(s).kind !== 'str' || (s.includes('\n') && !blockSafe(s));
+}
+
+// blockSafe tells whether a block scalar reads a text with line breaks back
+// exactly: no line starts or ends with a space or a tab, and the text does not
+// start with a line break.
+function blockSafe(s: string): boolean {
+  return !s.startsWith('\n') && s.split('\n').every(line => !/^[ \t]/.test(line) && !/[ \t]$/.test(line));
 }
 
 // The text Go's reader resolves for a plain scalar: its own text, with the
@@ -246,7 +266,6 @@ function isGoTimestamp(s: string): boolean {
       const [hour, minute, second] = [Number(m[4]), Number(m[5]), Number(m[6])];
       if (hour > 23 || minute > 59 || second > 59) return false;
     }
-    if (m[7] !== undefined && (Number(m[8]) > 23 || Number(m[9]) > 59)) return false;
     return true;
   }
   return false;
@@ -264,6 +283,27 @@ function goInt(plain: string): number | undefined {
   return Number(value);
 }
 
+// goPrefixedInt reads the lower-case 0b and 0o forms as yaml.v3 does after its
+// general integer reading fails: the rest is read with its own sign, so 0b-1 is -1.
+function goPrefixedInt(plain: string): number | undefined {
+  const forms: [RegExp, number, number][] = [
+    [/^0b([-+]?)([01]+)$/, 2, 1],
+    [/^0o([-+]?)([0-7]+)$/, 8, 1],
+    [/^-0b([01]+)$/, 2, -1],
+    [/^-0o([0-7]+)$/, 8, -1],
+  ];
+  for (const [re, base, outer] of forms) {
+    const m = re.exec(plain);
+    if (!m) continue;
+    const digits = m[m.length - 1];
+    const inner = m.length > 2 && m[1] === '-' ? -1 : 1;
+    const value = BigInt(base === 2 ? `0b${digits}` : `0o${digits}`) * BigInt(inner * outer);
+    if (value < -(BigInt(2) ** BigInt(63)) || value >= BigInt(2) ** BigInt(64)) return undefined;
+    return Number(value);
+  }
+  return undefined;
+}
+
 function finiteOrText(n: number): GoValue {
   return Number.isFinite(n) ? { kind: 'num', value: n } : STR;
 }
@@ -272,11 +312,15 @@ function finiteOrText(n: number): GoValue {
 function goResolve(s: string): GoValue {
   const word = GO_WORDS.get(s);
   if (word) return word;
-  if (/^\.[0-9]+([eE][-+]?[0-9]+)?$/.test(s)) return finiteOrText(Number(s));
+  // A decimal that starts with a dot is read with its underscores removed (.9_1 is 0.91).
+  if (s.startsWith('.')) {
+    const dotted = s.replace(/_/g, '');
+    return /^\.[0-9]+([eE][-+]?[0-9]+)?$/.test(dotted) ? finiteOrText(Number(dotted)) : STR;
+  }
   if (!/^[-+0-9]/.test(s)) return STR;
   if (isGoTimestamp(s)) return { kind: 'timestamp' };
   const plain = s.replace(/_/g, '');
-  const int = goInt(plain);
+  const int = goInt(plain) ?? goPrefixedInt(plain);
   if (int !== undefined) return { kind: 'num', value: int };
   if (/^[-+]?(\.[0-9]+|[0-9]+(\.[0-9]*)?)([eE][-+]?[0-9]+)?$/.test(plain)) return finiteOrText(Number(plain));
   return STR;

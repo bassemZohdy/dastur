@@ -117,11 +117,46 @@ for (const [text, expected] of [
   assert.equal(r.ok, true, `${text}: ${JSON.stringify(r)}`);
   assert.equal(r.value.a, expected, text);
 }
+// Go reads a sign after a lower-case 0b or 0o prefix (0b-1 is -1, 0o-0 is 0), so
+// those texts are refused too.
+for (const text of ['a: 0b-1', 'a: 0o-0', 'a: 0b+1', '- 0b-1']) {
+  const r = yaml(text + '\n');
+  assert.equal(r.ok, false, text);
+  assert.match(r.message, /read differently by other YAML tools/, text);
+}
+// A decimal that starts with a dot and holds underscores is read by Go with them
+// removed (.9_1 is 0.91), so it is refused like the other underscore forms.
+for (const [text, col] of [['a: .9_1', 4], ['a: .171_19e2', 4], ['a: .71e+0_1', 4]]) {
+  const r = at(text + '\n', 1, col);
+  assert.match(r.message, /read differently by other YAML tools/, text);
+}
+// A timestamp shape is a timestamp for Go whatever its zone, so an impossible
+// zone is refused as well: refusing a little too much is harmless. A space before
+// a time takes no zone in Go's layouts, so a zone after it is text.
+assert.equal(value('a: 2026-12-22 10:00:00+02:60').a, '2026-12-22 10:00:00+02:60');
+for (const text of ['a: 2026-12-22T10:00:00+02:60', 'a: 2026-12-22T10:00:00+24:08']) {
+  const r = refused(text + '\n');
+  assert.match(r.message, /read differently by other YAML tools/, text);
+}
+// An anchor or alias name holds only letters, digits, - and _; with any other
+// character Go reads the name short and the rest as text.
+{ const r = at('a: &1?8+9 x\n', 1, 4); assert.match(r.message, /anchor name/); }
+{ const r = refused('a: &ok x\nb: *ok.z\n'); assert.ok(r.message.length > 0); }
+assert.equal(value('a: &ok-1_B x\nb: *ok-1_B\n').b, 'x', 'a valid anchor name is accepted');
+
 // A raw character Go refuses cannot appear in the text; it is written as an escape.
 { const r = at('a: "x\u0085y"\n', 1, 1 + 'a: "x'.length); assert.match(r.message, /escape/); }
 { const r = at('a: \u2028\n', 1, 4); assert.match(r.message, /escape/); }
 { const r = at('a: \uffff\n', 1, 4); assert.match(r.message, /escape/); }
 assert.equal(value('a: "\\u0085"').a, '\u0085', 'an escaped character is text');
+
+// A multi-line text that Go would not read back exactly is printed in double quotes.
+for (const s of [' \n\n', '\n a', 'a \nb', 'a\n \nb', 'a\n\tb', '\nb']) {
+  const printed = printRaw('yaml', { a: s });
+  assert.deepEqual(value(printed), { a: s }, JSON.stringify(s) + ' in ' + printed);
+  assert.doesNotMatch(printed, /: \|/, 'a text that Go would not read back is not a block scalar: ' + JSON.stringify(s));
+}
+assert.match(printRaw('yaml', { a: 'one\ntwo' }), /a: \|-\n  one\n  two\n/, 'ordinary multi-line text stays a block scalar');
 
 // Printing: a string Go or the UI would not read back as text from its plain
 // form is written in double quotes, as a value and as a key.
