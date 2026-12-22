@@ -75,7 +75,8 @@ func TestRolesPerEndpoint(t *testing.T) {
 		"author":    {"read", "write"},
 		"reviewer":  {"read", "audit", "review"},
 		"publisher": {"read", "publish"},
-		"admin":     {"read", "write", "publish", "audit", "review", "configure"},
+		"releaser":  {"read", "publish", "release"},
+		"admin":     {"read", "write", "publish", "release", "audit", "review", "configure"},
 	}
 	if fmt.Sprint(roleTable) != fmt.Sprint(grants) {
 		t.Fatalf("spec/roles.yaml is %v, this test expects %v", roleTable, grants)

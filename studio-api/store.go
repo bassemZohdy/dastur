@@ -92,6 +92,10 @@ type Review struct {
 	// Authors are the people who wrote what is to be published; none of
 	// them may approve it.
 	Authors []string `json:"authors,omitempty"`
+	// Released: the one who asked held release, because the change reached
+	// a protected environment when it was asked (FEAT-030.3). Approving such
+	// a review needs review alone.
+	Released bool `json:"released,omitempty"`
 	// AgentEnforcement: approving this publish lets an agent leaf enforce
 	// (FR-6.4). The reviewer is told, and the version records who approved.
 	AgentEnforcement bool       `json:"agentEnforcement,omitempty"`
@@ -224,6 +228,10 @@ type Tx interface {
 	// Deployed reports whether this version was ever active in the
 	// environment.
 	Deployed(environment, id string, version int) (bool, error)
+	// Reached reports whether the policy was ever active in the environment,
+	// including before it was retired: a retirement removes it from the
+	// environment but does not forget it (FEAT-030.3).
+	Reached(environment, id string) (bool, error)
 	// History returns the versions of a policy that were made active in
 	// the environment since it was last removed from it, newest first; the
 	// first one is the active version.
@@ -777,6 +785,15 @@ func (t *memTx) Active(environment string) (map[string]int, error) {
 func (t *memTx) Deployed(environment, id string, version int) (bool, error) {
 	for _, d := range t.d.deployed {
 		if d.Environment == environment && d.PolicyID == id && d.Version == version && !d.Removed {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+func (t *memTx) Reached(environment, id string) (bool, error) {
+	for _, d := range t.d.deployed {
+		if d.Environment == environment && d.PolicyID == id && !d.Removed {
 			return true, nil
 		}
 	}

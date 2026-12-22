@@ -1162,6 +1162,12 @@
           "pattern": "^[a-z][a-z0-9-]*(,[a-z][a-z0-9-]*)*$",
           "default": "default"
         },
+        "protectedEnvironments": {
+          "description": "The environments that need the permission release for a change to them, besides the one the operation needs (FEAT-030.3, ADR-020), separated by commas, for example prod. A promotion into one, a publish when it is the first environment, a rollout raise or rollback of it, and a retirement or unretirement of a policy that is or was in it need release: the role releaser, or releaser@namespace for the policies of that namespace (whole-environment changes need it without a namespace limit). Approving a review that was asked for while the environment was protected needs review alone; one asked for before needs release as well. Names must be listed in studio.environments. Empty: nothing changes. Shared token and mode none act as admin and keep working. Refused changes are answered FORBIDDEN and name the permission and the environment.",
+          "type": "string",
+          "pattern": "^([a-z][a-z0-9-]*(,[a-z][a-z0-9-]*)*)?$",
+          "default": ""
+        },
         "modelCheck": {
           "description": "What a publish or a promotion into an environment does when a model its policy uses is not healthy there, as environment=warn|block entries separated by commas, for example prod=block. A model that is unbound, unreachable, degraded or drifted on any node of the environment is reported as modelWarnings in the answer and the audit entry; with block the change is refused with MODEL_UNHEALTHY, naming the model. A model no node reports on (or only stale reports) is a warning with the state unknown and never a block. A rollback is never refused for model health. An environment that is not listed warns.",
           "type": "string",

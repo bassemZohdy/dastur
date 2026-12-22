@@ -126,6 +126,10 @@ type Service struct {
 	// ReviewRequired: every publish and promotion waits for the approval
 	// of a second person (FR-2.15). A namespace can require it for itself.
 	ReviewRequired bool
+	// ProtectedEnvironments are the environments that need the permission
+	// release for a change to them, besides the one the operation needs
+	// (studio.protectedEnvironments, FEAT-030.3, ADR-020). Empty: none.
+	ProtectedEnvironments []string
 	// ReviewEnvironments limits review to changes that reach these
 	// environments (ADR-025); empty means every environment.
 	ReviewEnvironments []string
@@ -595,6 +599,13 @@ func (s *Service) Publish(ctx context.Context, id string, revision *int) (*Versi
 		return nil, e
 	}
 	err := s.Store.Update(ctx, func(tx Tx) (err error) {
+		ns, _, err := policyNamespace(tx, id)
+		if err != nil {
+			return err
+		}
+		if _, e := s.checkRelease(ctx, ns, s.firstEnvironment()); e != nil {
+			return e
+		}
 		out, err = s.publishTx(ctx, tx, id, revision, false, nil)
 		return err
 	})
