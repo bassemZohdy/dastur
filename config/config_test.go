@@ -186,6 +186,7 @@ func TestInvalidExamples(t *testing.T) {
 		"management-non-loopback":           {Verdict, "verdict.interfaces.management.allowUnauthenticatedNonLoopback: true"},
 		"api-key-missing":                   {Verdict, "needs a key of at least 16 characters"},
 		"tls-without-certificate":           {Verdict, "required when TLS is enabled"},
+		"management-tls-without-certificate": {Verdict, "verdict.interfaces.management.tls.certFile is required when TLS is enabled"},
 		"studio-postgres-without-url":       {Studio, "studio.registry.databaseUrl is required when studio.registry.store is postgres"},
 		"studio-token-missing":              {Studio, "needs a token of at least 16 characters"},
 		"studio-review-without-people":      {Studio, "studio.review.required needs studio.auth.mode oidc"},
@@ -440,6 +441,37 @@ func TestDefaultPollingMeetsThePropagationTarget(t *testing.T) {
 	}
 	if worst := cfg.Duration("sync.interval") + cfg.Duration("sync.timeout"); worst <= 0 || worst > 30*time.Second {
 		t.Errorf("default sync.interval + sync.timeout = %s, NFR-4 allows 30s", worst)
+	}
+}
+
+// The operations interface takes the same TLS options as the decision
+// listeners (FR-8.5): off by default, and a certificate and key when on.
+func TestManagementTLSOptions(t *testing.T) {
+	base := []string{"DASTUR_VERDICT_SYNC_URL=http://s/b", "DASTUR_VERDICT_INTERFACES_MANAGEMENT_ALLOW_UNAUTHENTICATED_NON_LOOPBACK=true"}
+	cfg, err := Load(Verdict, Source{Env: base})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Bool("interfaces.management.tls.enabled") {
+		t.Error("TLS on the operations interface must be off by default")
+	}
+	for _, tc := range []struct {
+		name string
+		env  []string
+		want string
+	}{
+		{"enabled without certificate and key", []string{"DASTUR_VERDICT_INTERFACES_MANAGEMENT_TLS_ENABLED=true"}, "verdict.interfaces.management.tls.certFile is required"},
+		{"enabled without key", []string{"DASTUR_VERDICT_INTERFACES_MANAGEMENT_TLS_ENABLED=true", "DASTUR_VERDICT_INTERFACES_MANAGEMENT_TLS_CERT_FILE=/run/c.pem"}, "verdict.interfaces.management.tls.keyFile is required"},
+	} {
+		_, err := Load(Verdict, Source{Env: append(append([]string{}, base...), tc.env...)})
+		if err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("%s: want %q, got %v", tc.name, tc.want, err)
+		}
+	}
+	on := append(append([]string{}, base...), "DASTUR_VERDICT_INTERFACES_MANAGEMENT_TLS_ENABLED=true",
+		"DASTUR_VERDICT_INTERFACES_MANAGEMENT_TLS_CERT_FILE=/run/c.pem", "DASTUR_VERDICT_INTERFACES_MANAGEMENT_TLS_KEY_FILE=/run/k.pem")
+	if _, err := Load(Verdict, Source{Env: on}); err != nil {
+		t.Errorf("TLS with a certificate and a key must load: %v", err)
 	}
 }
 
