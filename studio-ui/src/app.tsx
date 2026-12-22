@@ -617,7 +617,7 @@ function History({ id, refresh, draftRevision, restored, reviewed, environments,
   // after one it is active in, unless it is active there already.
   const activeIn = (v: number) => names.filter(n => deployed[n] === v);
   const nextFor = (v: number) => names.filter((n, i) => i > 0 && deployed[names[i - 1]] === v && deployed[n] !== v);
-  // Retiring reaches the protected environments the policy is active in now; the API checks every namespace exactly.
+  // Retiring reaches the protected environments the policy is active in now; the API decides exactly.
   const reachesProtected = environments.some(e => e.protected && deployed[e.name] !== undefined);
   const retireMay = can('publish') && (!reachesProtected || canIn('release', namespace));
   const promote = (v: number, to: string) => {
