@@ -32,8 +32,6 @@ go run ./bench/cmd/dasturbench -h          # the benchmark (bench/README.md)
 - The benchmark ran on a shared 4-core cloud VM with the load generator in the same process. It is a baseline to compare against, not a sizing figure.
 - The operator's role can patch `Policy` objects; a ValidatingAdmissionPolicy limits the patch to the finalizers on Kubernetes 1.30 or later. This and the other points recorded without a change are in [security-review.md](security-review.md).
 - `spec/validate.sh` fails on macOS system Ruby 2.6 for `single-rule-no-default.yaml`; CI passes it.
-- `operator.TestOperatorGoesThroughReview` failed once under load with an expired token. If it returns, look at the lifetime of the test issuer's tokens.
-- `operator.TestOperatorSurvivesAnAPIServerOutage` failed once (2026-12-20) with "the pauses between reconnects do not grow: 2.04s, then 2.00s", while two other test runs shared the machine. It compares the times of log lines with pauses of 1 s, 2 s and 4 s, so a busy machine can stretch the first one. Alone it passed three times in a row; the operator had not changed.
 - Importing a policy that refers to another needs the other one published in the target Studio first ([import-export.md](import-export.md)).
 
 ## Not scheduled

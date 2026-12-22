@@ -428,8 +428,10 @@ func TestOperatorGoesThroughReview(t *testing.T) {
 	const audience = "policy-studio"
 	iss := authntest.New(audience)
 	defer iss.Close()
-	bot := iss.Token("policy-operator", map[string]any{"roles": []any{"author", "publisher", "viewer"}})
-	reviewer := iss.Token("rae", map[string]any{"roles": []any{"reviewer"}})
+	// The tokens are used for the whole test. They live for an hour, not the
+	// issuer's five minutes, so a slow run cannot expire them (FEAT-031.2).
+	bot := iss.Token("policy-operator", map[string]any{"roles": []any{"author", "publisher", "viewer"}, "exp": time.Now().Add(time.Hour).Unix()})
+	reviewer := iss.Token("rae", map[string]any{"roles": []any{"reviewer"}, "exp": time.Now().Add(time.Hour).Unix()})
 	w := start(t, []string{"DASTUR_STUDIO_AUTH_MODE=oidc", "DASTUR_STUDIO_AUTH_OIDC_ISSUER=" + iss.URL, "DASTUR_STUDIO_AUTH_OIDC_AUDIENCE=" + audience, "DASTUR_STUDIO_REVIEW_REQUIRED=true"}, bot,
 		"DASTUR_OPERATOR_KUBERNETES_NAMESPACE=policies")
 
