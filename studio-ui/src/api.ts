@@ -30,7 +30,8 @@ export interface Output {
 
 export type StandIns = Record<string, Record<string, unknown>>;
 export interface TestCase { name: string; input: Record<string, unknown>; expect: Record<string, unknown>; standIns?: StandIns }
-export interface TestReport { passed: boolean; total: number; failed: number; results: { name: string; passed: boolean; failures?: string[]; output: Output }[] }
+export interface Coverage { rules: number; covered: number; uncovered: string[] }
+export interface TestReport { passed: boolean; total: number; failed: number; results: { name: string; passed: boolean; failures?: string[]; output: Output }[]; coverage: Coverage }
 export interface Change { path: string; op: 'added' | 'removed' | 'changed' | 'moved'; from?: unknown; to?: unknown }
 
 export interface AuditEntry { seq: number; time: string; actor: string; action: string; policy: string; details?: Record<string, unknown> }

@@ -395,8 +395,20 @@ func (a *app) test(args []string) error {
 		} else {
 			a.printJSON(map[string]any{"valid": true, "report": rep})
 		}
+	} else if rep.Total > 0 {
+		fmt.Fprintln(a.out, coverageLine(rep.Coverage))
 	}
 	return err
+}
+
+// coverageLine says how many rules the saved cases reach, and names the
+// ones they never fire. It is information only: it fails no run.
+func coverageLine(c core.Coverage) string {
+	line := fmt.Sprintf("rules reached: %d of %d", c.Covered, c.Rules)
+	if len(c.Uncovered) > 0 {
+		line += "; never fired: " + strings.Join(c.Uncovered, ", ")
+	}
+	return line
 }
 
 // document reads one side of a diff: a file, or studio:ID@REF.

@@ -146,6 +146,67 @@ func TestTest(t *testing.T) {
 	}
 }
 
+// Three rules in a first-match rule set: a case that fires r1 never reaches
+// r2 or r3.
+const coverageSet = `id: coverage-set
+scope: { kind: deployment }
+inputSchema: { type: object, properties: { a: { type: integer } } }
+language: cel@1
+outcomeType: { kind: enum, values: [ALLOW, DENY], closed: DENY, open: ALLOW }
+body:
+  kind: ruleSet
+  combinator: first-match
+  rules:
+  - { id: r1, when: input.a == 1, then: { outcome: DENY } }
+  - { id: r2, when: input.a == 2, then: { outcome: DENY } }
+  - { id: r3, when: input.a == 3, then: { outcome: ALLOW } }
+default: { outcome: ALLOW }
+onIndeterminate: fail-closed
+mode: enforce
+`
+
+// dastur test says which rules the saved cases reach, after the summary.
+func TestTestReportsRuleCoverage(t *testing.T) {
+	dir := t.TempDir()
+	policy := write(t, dir, "set.yaml", coverageSet)
+
+	// Only one rule is reached: the others are named.
+	write(t, dir, "set.tests.yaml", "tests:\n- {name: one, input: {a: 1}, expect: {outcome: DENY}}\n")
+	code, out, _ := run(t, nil, "test", policy)
+	if code != cli.ExitOK || !strings.Contains(out, "1 test cases, 0 failed\nrules reached: 1 of 3; never fired: r2, r3\n") {
+		t.Errorf("partial coverage: %d %s", code, out)
+	}
+	code, out, _ = run(t, nil, "test", "--json", policy)
+	var res struct {
+		Report struct {
+			Coverage struct {
+				Rules     int
+				Covered   int
+				Uncovered []string
+			}
+		}
+	}
+	if err := json.Unmarshal([]byte(out), &res); err != nil || code != cli.ExitOK || res.Report.Coverage.Rules != 3 || res.Report.Coverage.Covered != 1 || strings.Join(res.Report.Coverage.Uncovered, ",") != "r2,r3" {
+		t.Errorf("json coverage: %d %v %s", code, err, out)
+	}
+
+	// Every rule reached: no list of names.
+	write(t, dir, "set.tests.yaml", `tests:
+- {name: one, input: {a: 1}, expect: {outcome: DENY}}
+- {name: two, input: {a: 2}, expect: {outcome: DENY}}
+- {name: three, input: {a: 3}, expect: {outcome: ALLOW}}
+`)
+	if code, out, _ := run(t, nil, "test", policy); code != cli.ExitOK || !strings.Contains(out, "rules reached: 3 of 3\n") || strings.Contains(out, "never fired") {
+		t.Errorf("full coverage: %d %s", code, out)
+	}
+
+	// No cases: nothing to say about coverage.
+	write(t, dir, "set.tests.yaml", "tests: []\n")
+	if code, out, _ := run(t, nil, "test", policy); code != cli.ExitOK || strings.Contains(out, "rules reached") {
+		t.Errorf("no cases: %d %s", code, out)
+	}
+}
+
 func TestDiffFiles(t *testing.T) {
 	dir := t.TempDir()
 	doc := example(t, "valid/authorization-records-access.yaml")

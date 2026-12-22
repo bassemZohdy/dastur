@@ -66,6 +66,20 @@ or table row that must have fired). Numbers compare by value.
 
 A policy without test cases passes `dastur test`: there is nothing to fail.
 
+After the summary line, `dastur test` says which rules the cases reach:
+
+```
+window.yaml: 3 test cases, 0 failed
+rules reached: 1 of 2; never fired: r2
+```
+
+A rule is reached when a case fires it, whether or not that case passes.
+The rules are the rules, table rows, evaluator leaves and references of the
+policy itself. A rule set is not counted, and neither are the rules of a
+policy it refers to. The line is information only: it does not fail the run,
+and `publish` and `sync` do not print it. `--json` puts the same numbers in
+`report.coverage`: `rules`, `covered` and `uncovered` (the ids, in order).
+
 ## Diff
 
 `OLD` and `NEW` are files, or references into Studio: `studio:ID@3` is

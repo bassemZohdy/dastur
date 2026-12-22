@@ -3,7 +3,7 @@ import type { ComponentChildren } from 'preact';
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { ApiError, api, can, canAnywhere, isReview, canEverywhere, canIn, clearToken, hasToken, scheduleRenewal, setCurrentNamespace, setPermissions, setToken, setUnauthenticatedHandler, storeSession } from './api';
 import { finishSignIn, returning, startSignIn } from './auth';
-import type { AuthInfo, Session, TraceNode, DecisionFilter, DecisionSummary, Analytics, Override, ReplayAnswer, ReplayReport, StoredDecision, Environment, Namespace, Review, Runtime, AuditEntry, Change, Doc, Draft, Issue, Output, PolicySummary, StandIns, Profile, TestCase, TestReport, Validation, Version, VersionSummary, ModelWarning } from './api';
+import type { AuthInfo, Session, TraceNode, DecisionFilter, DecisionSummary, Analytics, Override, ReplayAnswer, ReplayReport, StoredDecision, Environment, Namespace, Review, Runtime, AuditEntry, Change, Doc, Draft, Issue, Output, PolicySummary, StandIns, Profile, TestCase, TestReport, Coverage, Validation, Version, VersionSummary, ModelWarning } from './api';
 import { IssueList, JsonField, SelectField, TextField, when } from './fields';
 import { PolicyForm } from './form';
 import { Models, ModelWarnings } from './models';
@@ -501,12 +501,21 @@ function SavedTests({ id, refresh, draftStarted }: { id: string; refresh: number
           </table>
           <div class="row">
             <button type="button" onClick={run}>Run saved test cases</button>
-            {report && <span role="status">{report.passed ? `All ${report.total} passed` : `${report.failed} of ${report.total} failed`}</span>}
+            {report && <span role="status">{[report.passed ? `All ${report.total} passed.` : `${report.failed} of ${report.total} failed.`, coverageText(report.coverage)].filter(Boolean).join(' ')}</span>}
           </div>
         </>
       )}
     </>
   );
+}
+
+// coverageText says in plain words which rules the saved cases reach. It is
+// empty for a policy without rules.
+function coverageText(c: Coverage): string {
+  if (c.rules === 0) return '';
+  const rule = c.rules === 1 ? 'rule' : 'rules';
+  if (c.covered === c.rules) return `The test cases reach all ${c.rules} ${rule}.`;
+  return `The test cases reach ${c.covered} of ${c.rules} ${rule}. Never fired: ${c.uncovered.join(', ')}.`;
 }
 
 // ---- reviews ---------------------------------------------------------

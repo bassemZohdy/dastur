@@ -823,6 +823,10 @@ func TestSavedTestsDiffAndRollback(t *testing.T) {
 			t.Fatalf("run: %d %s", s, raw)
 		}
 		conforms(t, "runTests", api+"TestReport", raw)
+		// One rule, reached by the first case: the answer says so.
+		if cov, _ := m["coverage"].(map[string]any); cov["rules"] != float64(1) || cov["covered"] != float64(1) || fmt.Sprint(cov["uncovered"]) != "[]" {
+			t.Errorf("coverage of the saved cases: %s", raw)
+		}
 		if s, _, _, raw := c.do("POST", p+"/publish", nil); s != 201 {
 			t.Fatalf("publish with passing tests: %d %s", s, raw)
 		}
