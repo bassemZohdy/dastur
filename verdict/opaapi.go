@@ -34,15 +34,19 @@ type opa struct {
 }
 
 func newOPA(policies, shapes string, behavior adapterSetting) *opa {
-	o := &opa{behavior: behavior, byPath: map[string]string{}, shapes: map[string]string{}}
-	for table, list := range map[*map[string]string]string{&o.byPath: policies, &o.shapes: shapes} {
-		for _, entry := range strings.Split(list, ",") {
-			if k, v, ok := strings.Cut(entry, "="); ok {
-				(*table)[strings.TrimSpace(k)] = strings.TrimSpace(v)
-			}
+	return &opa{behavior: behavior, byPath: pairs(policies), shapes: pairs(shapes)}
+}
+
+// pairs reads the key=value entries of an OPA setting, separated by commas.
+// An entry without '=' is left out.
+func pairs(list string) map[string]string {
+	out := map[string]string{}
+	for _, entry := range strings.Split(list, ",") {
+		if k, v, ok := strings.Cut(entry, "="); ok {
+			out[strings.TrimSpace(k)] = strings.TrimSpace(v)
 		}
 	}
-	return o
+	return out
 }
 
 // behaviorOfOPA reads the platform layer of the adapter and resolves it

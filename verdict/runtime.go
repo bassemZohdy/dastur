@@ -272,6 +272,9 @@ func (r *Runtime) Start(ctx context.Context) (err error) {
 			return fmt.Errorf("interfaces.http.opa.behavior.%w", err)
 		}
 		r.logBehavior(InterfaceOPA, s)
+		if shapes := pairs(r.cfg.String("interfaces.http.opa.resultShapes")); len(shapes) > 0 {
+			r.log.Info("adapter behavior of paths", "adapter", InterfaceOPA, "resultShapes", shapes)
+		}
 	}
 	if r.verifier != nil {
 		r.log.Info("only signed bundles are accepted", "trustedKeyIds", strings.Join(r.verifier.KeyIDs(), ","))

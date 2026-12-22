@@ -3,6 +3,8 @@ package verdict
 import (
 	"fmt"
 	"log/slog"
+	"maps"
+	"slices"
 
 	"github.com/bassemZohdy/dastur/core"
 	"github.com/bassemZohdy/dastur/core/service"
@@ -188,17 +190,45 @@ func (r *Runtime) settingOf(iface string) (adapterSetting, bool) {
 	return adapterSetting{}, false
 }
 
+// maxReportedShapes bounds the per-path result shapes in the fleet view.
+// The view travels in one header, and Studio reads a header of at most 2048
+// bytes; the start log names every path.
+const maxReportedShapes = 8
+
+// ReportedAdapter is one adapter as the fleet view receives it: its effective
+// behavior and, for the OPA-style endpoint, the result shapes that paths set
+// for themselves (ADR-007 amendment), at most maxReportedShapes in path order.
+type ReportedAdapter struct {
+	AdapterBehavior
+	ResultShapes map[string]string `json:"resultShapes,omitempty"`
+}
+
+// boundedShapes is the first maxReportedShapes entries of a path list, in
+// path order; nil when there are none.
+func boundedShapes(list string) map[string]string {
+	all := pairs(list)
+	if len(all) == 0 {
+		return nil
+	}
+	out := map[string]string{}
+	for _, k := range slices.Sorted(maps.Keys(all))[:min(len(all), maxReportedShapes)] {
+		out[k] = all[k]
+	}
+	return out
+}
+
 // reported is the effective platform behavior of every enabled adapter,
 // by the name it has in a policy, as sent to Studio's fleet view.
-func (r *Runtime) reported() map[string]AdapterBehavior {
-	out := map[string]AdapterBehavior{}
+func (r *Runtime) reported() map[string]ReportedAdapter {
+	out := map[string]ReportedAdapter{}
 	for _, a := range adapterSpecs {
 		if r.cfg.Bool(a.on) {
-			out[a.key] = r.behaviorOver(a.key, a.def, a.prefix).effective()
+			out[a.key] = ReportedAdapter{AdapterBehavior: r.behaviorOver(a.key, a.def, a.prefix).effective()}
 		}
 	}
 	if r.cfg.Bool("interfaces.http.adapters.opa") {
-		out["opa"] = r.opaSetting("interfaces.http.opa").effective()
+		out["opa"] = ReportedAdapter{AdapterBehavior: r.opaSetting("interfaces.http.opa").effective(),
+			ResultShapes: boundedShapes(r.cfg.String("interfaces.http.opa.resultShapes"))}
 	}
 	return out
 }
