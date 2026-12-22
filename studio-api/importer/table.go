@@ -60,8 +60,10 @@ func translateDecision(d *element, o Options, seen map[string]bool) Policy {
 		rep.finish()
 		return Policy{ID: id, Source: raw, Warnings: rep.warnings, Refusals: rep.refusals}
 	}
-	rep.warn("EQUIVALENCE_NOT_CHECKED", raw, "the draft is not checked against the decision it came from; run it in shadow mode beside the source (ADR-023)")
+	// The standing warning is appended after the cap, so that a decision with
+	// many findings still carries it (as the Cedar translation does).
 	rep.finish()
+	rep.warnings = append(rep.warnings, Finding{Code: "EQUIVALENCE_NOT_CHECKED", At: raw, Message: "the draft is not checked against the decision it came from; run it in shadow mode beside the source (ADR-023)"})
 	doc := map[string]any{
 		"id":              id,
 		"scope":           map[string]any{"kind": "dmn"},
