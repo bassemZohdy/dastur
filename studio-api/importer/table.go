@@ -57,9 +57,11 @@ func translateDecision(d *element, o Options, seen map[string]bool) Policy {
 		rep.refuse("DESCRIPTION_TOO_LONG", raw, "the decision name is over %d characters", maxDescriptionChars)
 	}
 	if len(rep.refusals) > 0 || draft == nil {
+		rep.finish()
 		return Policy{ID: id, Source: raw, Warnings: rep.warnings, Refusals: rep.refusals}
 	}
 	rep.warn("EQUIVALENCE_NOT_CHECKED", raw, "the draft is not checked against the decision it came from; run it in shadow mode beside the source (ADR-023)")
+	rep.finish()
 	doc := map[string]any{
 		"id":              id,
 		"scope":           map[string]any{"kind": "dmn"},
@@ -165,6 +167,9 @@ func translateTable(t *element, raw string, o Options, rep *report) *tableDraft 
 		return nil
 	case len(ins) > o.MaxColumns:
 		rep.refuse("TOO_MANY_COLUMNS", raw, "the table has %d inputs, over the limit of %d", len(ins), o.MaxColumns)
+		return nil
+	case len(outs) > o.MaxOutputs:
+		rep.refuse("TOO_MANY_OUTPUTS", raw, "the table has %d outputs, over the limit of %d", len(outs), o.MaxOutputs)
 		return nil
 	case !ok:
 		return nil

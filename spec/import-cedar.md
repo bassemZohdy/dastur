@@ -17,9 +17,18 @@ A construct that this page does not list is refused. The package is
   `NO_POLICIES`.
 - The grammar read is the Cedar policy grammar. A file that does not parse is
   an error, with the line and the column of the first token that is wrong. A
-  file over the size limit (1 MiB), a file with more policies than
-  `MaxRules` (2000), or expressions nested deeper than `MaxDepth` (64) is an
-  error too. Nothing is fetched and no file is opened.
+  file over the size limit (`studio.limits.maxPolicyBytes`, 262144 by default
+  in Studio; 1 MiB when the library is used alone), a file with more policies
+  than `MaxRules` (2000), or expressions nested deeper than `MaxDepth` (64) is
+  an error too. Nothing is fetched and no file is opened.
+- A relation is not chained: `a has b has c`, `a < b < c` and `a == b == c`
+  are syntax errors, as in Cedar's grammar.
+- The mapping paths have at most 16 names and 256 characters; a longer path
+  is an error of the mapping.
+- Each condition is checked against the 4000-character limit while it is
+  built, so the work stays within a constant factor of the file size. Findings
+  are capped as in `spec/import-dmn.md`: 100 per list, and a last
+  `FINDINGS_OMITTED` finding; a finding quotes at most 200 characters of the file.
 - The draft is all or nothing. A construct outside the subset refuses the
   whole policy set, and every refusal is listed with its position. A missing
   rule would change decisions, so no rule is left out.
@@ -231,6 +240,7 @@ A refusal names the construct and its position. A refused file has no document.
 | `ROW_ID_DUPLICATE` | two policies have the same rule id |
 | `NO_POLICIES` | the file has no policy |
 | `EXPRESSION_TOO_LONG` | a condition is over 4000 characters |
+| `FINDINGS_OMITTED` | more findings of the policy were left out; the last one says how many |
 
 ## Known limits
 

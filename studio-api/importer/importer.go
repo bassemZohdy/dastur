@@ -12,6 +12,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"unicode/utf8"
 )
 
 // SubsetVersion names the subset this package translates. Every import
@@ -24,6 +25,7 @@ var WarningCodes = []string{
 	"ID_NORMALIZED", "ROW_ID_NORMALIZED", "ROW_ID_GENERATED", "EXTENSION_IGNORED",
 	"AUTHORITY_REQUIREMENT_IGNORED", "INPUT_TYPE_UNSTATED", "UNIQUE_OVERLAP", "PRIORITY_COMPUTED",
 	"MULTIPLE_OUTPUTS_OBJECT", "INVALID_INPUT_INDETERMINATE", "EQUIVALENCE_NOT_CHECKED",
+	"FINDINGS_OMITTED",
 }
 
 // RefusalCodes are the codes that refuse a decision: a construct outside the
@@ -37,10 +39,11 @@ var RefusalCodes = []string{
 	"PRIORITY_OUTPUT_VALUE_UNKNOWN", "DEFAULT_OUTPUT", "NO_OUTPUTS", "TOO_MANY_COLUMNS", "RULE_SHAPE",
 	"ROW_ID_NOT_NORMALIZABLE", "ROW_ID_DUPLICATE",
 	"INPUT_EXPRESSION_NOT_PATH", "INPUT_NAME_RESERVED", "INPUT_TYPE_NOT_SUPPORTED",
-	"INPUT_PATH_CONFLICT", "INPUT_VARIABLE_OVERRIDE",
+	"INPUT_PATH_CONFLICT", "INPUT_VARIABLE_OVERRIDE", "INPUT_PATH_TOO_LONG",
 	"OUTPUT_TYPE_MISSING", "OUTPUT_TYPE_NOT_SUPPORTED", "OUTPUT_NOT_LITERAL", "OUTPUT_TYPE_MISMATCH",
-	"OUTPUT_NAME_MISSING", "OUTPUT_NAME_DUPLICATE",
+	"OUTPUT_NAME_MISSING", "OUTPUT_NAME_DUPLICATE", "TOO_MANY_OUTPUTS",
 	"CELL_NOT_IN_SUBSET", "CELL_TYPE_MISMATCH", "STRING_ORDER_NOT_SUPPORTED", "EXPRESSION_TOO_LONG",
+	"FINDINGS_OMITTED",
 }
 
 // Options are the limits of one import. A zero field takes its default.
@@ -56,6 +59,9 @@ type Options struct {
 	// MaxColumns is the number of inputs one table may have. A table over it
 	// is refused. Default 50.
 	MaxColumns int
+	// MaxOutputs is the number of outputs one table may have. A table over it
+	// is refused. Default 50.
+	MaxOutputs int
 }
 
 func (o Options) withDefaults() Options {
@@ -73,6 +79,9 @@ func (o Options) withDefaults() Options {
 	}
 	if o.MaxColumns <= 0 {
 		o.MaxColumns = 50
+	}
+	if o.MaxOutputs <= 0 {
+		o.MaxOutputs = 50
 	}
 	return o
 }
@@ -105,18 +114,74 @@ type Finding struct {
 	At      string
 }
 
+// maxFindings is the number of findings one list of a decision keeps. The
+// findings beyond it are counted and stated by one last finding, so a file
+// that refuses many times cannot make a report of gigabytes.
+const maxFindings = 100
+
+// maxFindingText is the longest text of a file that a finding quotes. Longer
+// text is cut and ends in "...".
+const maxFindingText = 200
+
 // report collects the findings of one decision.
 type report struct {
 	warnings []Finding
 	refusals []Finding
+	// omittedWarnings and omittedRefusals count the findings past maxFindings.
+	omittedWarnings, omittedRefusals int
 }
 
 func (r *report) warn(code, at, format string, args ...any) {
-	r.warnings = append(r.warnings, Finding{Code: code, Message: fmt.Sprintf(format, args...), At: at})
+	if len(r.warnings) >= maxFindings {
+		r.omittedWarnings++
+		return
+	}
+	r.warnings = append(r.warnings, newFinding(code, at, format, args...))
 }
 
 func (r *report) refuse(code, at, format string, args ...any) {
-	r.refusals = append(r.refusals, Finding{Code: code, Message: fmt.Sprintf(format, args...), At: at})
+	if len(r.refusals) >= maxFindings {
+		r.omittedRefusals++
+		return
+	}
+	r.refusals = append(r.refusals, newFinding(code, at, format, args...))
+}
+
+// finish ends the report: when findings were left out, its last finding of
+// each list says how many. Call it once, when the decision is translated.
+func (r *report) finish() {
+	if r.omittedWarnings > 0 {
+		r.warnings = append(r.warnings, omitted(r.omittedWarnings))
+	}
+	if r.omittedRefusals > 0 {
+		r.refusals = append(r.refusals, omitted(r.omittedRefusals))
+	}
+}
+
+func omitted(n int) Finding {
+	return Finding{Code: "FINDINGS_OMITTED", At: "report", Message: fmt.Sprintf("%d more findings of this decision were left out", n)}
+}
+
+// newFinding makes a finding whose file text is cut to maxFindingText.
+func newFinding(code, at, format string, args ...any) Finding {
+	for i, a := range args {
+		if s, ok := a.(string); ok {
+			args[i] = clipText(s)
+		}
+	}
+	return Finding{Code: code, Message: fmt.Sprintf(format, args...), At: clipText(at)}
+}
+
+// clipText cuts s to maxFindingText bytes on a rune boundary, and marks the cut with "...".
+func clipText(s string) string {
+	if len(s) <= maxFindingText {
+		return s
+	}
+	cut := maxFindingText
+	for cut > 0 && !utf8.RuneStart(s[cut]) {
+		cut--
+	}
+	return s[:cut] + "..."
 }
 
 // DMN translates the decision tables of one DMN file. It returns an error
@@ -125,8 +190,9 @@ func (r *report) refuse(code, at, format string, args ...any) {
 //
 // Untrusted input: the size, the nesting depth, the number of decisions and
 // the number of rules are capped. The XML reader does not expand entities,
-// and a DOCTYPE is refused. The work is linear in the size of the file, so no
-// time limit is needed; a limit that is still hit is an error.
+// and a DOCTYPE is refused. The work is bounded by a constant factor of the
+// size of the file, so no time limit is needed; a limit that is still hit is
+// an error.
 func DMN(file []byte, opts Options) (Result, error) {
 	o := opts.withDefaults()
 	if len(file) > o.MaxBytes {
