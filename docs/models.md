@@ -119,7 +119,7 @@ What each kind of leaf is sent (FEAT-027):
 | A classifier with `classify` | the text and the labels, nothing else |
 | A leaf with `send` | only the named fields, nested as in the input; a field that is not there is left out |
 | A leaf without `send` whose evaluator is not declared as a model | the whole input, as before. Log redaction does not apply to this call: it changes only what is logged |
-| A leaf that uses a declared `llm` | it must have `send` (see above) |
+| A leaf that uses a declared model | it must have `send`, or `classify` where it asks for scores; the whole input is never sent |
 
 A named field that `log.redact` covers is not sent: the leaf is INDETERMINATE with cause `INVALID_INPUT`, and the model is not asked. A fallback model gets the same fields.
 

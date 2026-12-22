@@ -26,8 +26,10 @@ func (l *leafEval) applyModel(opts Options, path string, labels []string, fail f
 	case d.Kind == "system-one" && l.typ != evaluator.TypeClassifier:
 		fail("MODEL_TYPE", path, "model %s is a system-one model and is used as a leaf of type classifier, not %s", l.name, l.typ)
 	}
-	if d.Kind == "llm" && l.send == nil {
-		fail("MODEL_SEND_REQUIRED", path, "model %s is an llm: a leaf that uses it names the input fields it is sent (send), and the whole input is not sent to it", l.name)
+	// The whole input is never sent to a declared model (ADR-046): the leaf
+	// says what is, with send, or with classify where it asks for scores.
+	if l.send == nil && l.classify == nil {
+		fail("MODEL_SEND_REQUIRED", path, "%s is a declared model: a leaf that uses it names the input fields it is sent (send), and the whole input is not sent to it", l.name)
 	}
 	if d.Locality == "external" {
 		a := d.ExternalApproval

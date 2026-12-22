@@ -62,4 +62,4 @@ Proposals (from "My calls", not yet confirmed by the owner):
 
 ## Built on 2026-12-22 (FEAT-027)
 
-The leaf's `send` names the input fields its evaluator is sent, and a leaf that uses a declared `llm` must have it (`MODEL_SEND_REQUIRED`). An undeclared evaluator without `send` is still sent the whole input. See [What an evaluator is sent](../../spec/policy.md#what-an-evaluator-is-sent).
+The leaf's `send` names the input fields its evaluator is sent, and a leaf that uses a declared model must have it, unless it has `classify` (`MODEL_SEND_REQUIRED`). An undeclared evaluator without `send` is still sent the whole input. See [What an evaluator is sent](../../spec/policy.md#what-an-evaluator-is-sent).

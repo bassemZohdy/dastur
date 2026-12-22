@@ -41,7 +41,7 @@ these. Core reports each with a stable code. The files under
 | `OUTCOME_TYPE_NOT_FOUND` | An outcome type given by name alone is one that is registered. |
 | `REFERENCE_NOT_FOUND`, `REFERENCE_INVALID`, `REFERENCE_CYCLE`, `REFERENCE_TOO_DEEP`, `REFERENCE_OUTCOME_TYPE`, `REFERENCE_MODE`, `REFERENCE_AS_BODY` | The rules for a reference to another policy; see [References](#references). |
 | `EVALUATOR_NOT_FOUND`, `EVALUATOR_TYPE`, `EVALUATOR_PARAMS`, `EVALUATOR_TIMEOUT`, `EVALUATOR_AS_BODY`, `CLASSIFY_TYPE`, `AGENT_MODE`, `AGENT_ORDER`, `AGENT_APPROVAL` | The rules for an evaluator leaf; see [Evaluator leaves](#evaluator-leaves). |
-| `SEND_INVALID`, `SEND_CLASSIFY`, `MODEL_SEND_REQUIRED` | The `send` part of a leaf and what a declared `llm` must name; see [What an evaluator is sent](#what-an-evaluator-is-sent). |
+| `SEND_INVALID`, `SEND_CLASSIFY`, `MODEL_SEND_REQUIRED` | The `send` part of a leaf and what a leaf of a declared model must name; see [What an evaluator is sent](#what-an-evaluator-is-sent). |
 | `NESTING_NOT_SUPPORTED` | Phase 1 accepts one rule, or one rule set over leaf rules (ADR-013). The schema already admits deeper trees. |
 | `DUPLICATE_RULE_ID` | Node ids are unique within a policy. |
 | `INVALID_OUTCOME_TYPE` | `closed` and `open` are members of `values` and differ. `outcomeType.schema` is a valid JSON Schema. |
@@ -476,7 +476,7 @@ The leaf says what its evaluator is sent (FEAT-027):
 | A classifier with `classify` | The text and the labels, and nothing else of the input. |
 | Any other leaf with `send` | An object with only the fields `send` names, nested as in the input. |
 | Any other leaf without `send` | The whole input. This is the case for an evaluator that is not declared as a model. |
-| A leaf that uses a declared model of kind `llm` | It must have `send`. Without it the policy does not compile (`MODEL_SEND_REQUIRED`). |
+| A leaf that uses a declared model | It must have `send`, or `classify` where it asks for scores. Without either the policy does not compile (`MODEL_SEND_REQUIRED`). |
 
 ```yaml
 - kind: evaluator

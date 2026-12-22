@@ -173,6 +173,18 @@ func TestDeclaredLLMNeedsSend(t *testing.T) {
 	}
 }
 
+// The rule is for every declared model: a system-one leaf without classify
+// would otherwise be sent the whole input too.
+func TestDeclaredClassifierWithoutClassifyNeedsSend(t *testing.T) {
+	d := llmDecl("jev")
+	d.Kind = "system-one"
+	leaf := strings.Replace(agentLeaf("jev", ""), "type: agent", "type: classifier", 1)
+	p, issues := compileModel(t, leaf, "advisory", decls(d), named{&fake{typ: evaluator.TypeClassifier}, "jev"})
+	if p != nil || !hasCode(issues, "MODEL_SEND_REQUIRED") {
+		t.Fatalf("want MODEL_SEND_REQUIRED, got %v", issues)
+	}
+}
+
 // An undeclared evaluator without send keeps today's behaviour: no issue.
 func TestUndeclaredEvaluatorWithoutSendIsUnchanged(t *testing.T) {
 	s := &inputSpy{name: "risk-agent", typ: evaluator.TypeAgent}
