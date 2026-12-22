@@ -223,7 +223,7 @@ The policy is published from Studio, and the path is mapped in the table. A clie
 
 ## Authentication
 
-The listener's authentication applies (ADR-019). An OPA client sends its token as `Authorization: Bearer <token>`, the form the listener's `jwt` mode checks and the `apiKey` mode accepts (`verdict/opaapi.go`, `verdict/verdict_test.go`). A client that holds a valid token for Dastur does not need another change. The listener has no roles on decision paths, so the path table is the only control on which policy a caller reaches.
+The listener's authentication applies (ADR-019). An OPA client sends its token as `Authorization: Bearer <token>`, the form the listener's `jwt` mode checks and the `apiKey` mode accepts (`verdict/opaapi.go`, `verdict/verdict_test.go`). A client that holds a valid token for Dastur does not need another change, except the high-level Java client, which sends query parameters that Dastur refuses (see [Client libraries](#client-libraries)). The listener has no roles on decision paths, so the path table is the only control on which policy a caller reaches.
 
 ## Known differences from OPA
 
@@ -231,9 +231,55 @@ The listener's authentication applies (ADR-019). An OPA client sends its token a
 - **Query parameters.** Only `pretty` changes the output. `explain`, `provenance`, `metrics`, `instrument` and `strict-builtin-errors` are refused with 400, and other parameters are ignored, as OPA ignores them (ADR-043).
 - **Undefined versus error.** OPA returns undefined in some cases where Dastur returns an error. A missing or wrong input is an error (500 `internal_error`), not `{}`. INDETERMINATE and ESCALATE are errors by default, and a client that reads undefined as deny will see an error. ADR-043 asks clients to treat any non-200 as deny.
 - **Non-boolean outcomes** are strings or numbers unless `resultShape` is `boolean`.
-- **`advice`** is an extra top-level member for advisory policies. Whether OPA's SDKs ignore it is not tested (see below).
+- **`advice`** is an extra top-level member for advisory policies. The TypeScript and Java client libraries ignore it: the answer is read as `result` alone (see [Client libraries](#client-libraries)).
+- **Query parameters from the client.** The Java high-level client adds `explain`, `provenance`, `metrics`, `instrument` and `strict-builtin-errors` to every request, and Dastur refuses them, so that client fails on every call.
+
+## Client libraries
+
+`e2e/opa_clients_test.go` (`TestOPAClients`) runs the client libraries that the Open Policy Agent project publishes for the REST API against a Dastur started in the test, with the OPA adapter on and the policies of the table. It is opt-in: `DASTUR_TEST_OPA_CLIENTS=1` runs it, and then a missing toolchain fails it. Run on 2026-12-22.
+
+| Library | Version | Where it is published |
+| --- | --- | --- |
+| TypeScript, `@open-policy-agent/opa` | 2.0.0 (npm, pinned in `e2e/opa-clients/typescript/package-lock.json`) | repository `open-policy-agent/opa-typescript`; npm maintainers are Styra staff |
+| Java, `io.github.open-policy-agent:opa` | 2.2.0 (Maven Central, pinned in `e2e/opa-clients/java/pom.xml`) | repository `open-policy-agent/opa-java`; the Styra-supported Java SDK |
+
+The Java client is named `com.styra:opa` on the OPA ecosystem page. That artifact is not on Maven Central; the one above is, and its repository is the OPA one.
+
+The OPA Go `sdk` package (`github.com/open-policy-agent/opa/v1/sdk`) is not a client of the Data API: it is an embedded engine that loads bundles and evaluates locally. It does not apply here, and no test uses it.
+
+The Java library has two APIs, and both were run: the high-level `OPAClient` and the low-level `OpaApiClient`. Each row is what the library gave for the call; "error" means the library raised an error.
+
+| Call | TypeScript `OPAClient` | Java `OPAClient` (high-level) | Java `OpaApiClient` (low-level) |
+| --- | --- | --- | --- |
+| Boolean true, false | `true`, `false` | error: `explain` refused (400) | `true`, `false` |
+| String, object | `"PERMIT"`, object | error (400) | `"PERMIT"`, object |
+| No rule applies (`{}`) | undefined | error (400) | undefined |
+| Advisory policy with `advice` | `true`, `advice` ignored | error (400) | `true`, `advice` ignored |
+| Shadow-only policy | `false` | error (400) | `false` |
+| INDETERMINATE | error, 500 `internal_error` | error (400) | error, 500 `internal_error` |
+| ESCALATE | error, 503 | error (400) | error, 503 |
+| Unknown path | error, 404 | error (400) | error, 404 |
+| Bearer token refused, none sent | error, 401 | error, 401 | error, 401 |
+| Default path (`POST /`, no path) | error, 404 `NOT_FOUND` | error, 404 `NOT_FOUND` | error, 404 `NOT_FOUND` |
+| Batch (`POST /v1/batch/data/{path}`) | error, 404 `NOT_FOUND` | falls back to one call per input; the call to `/v1/data/{path}` is refused (400) | error, 404 `NOT_FOUND` |
+| `GET /v1/data/{path}` | error, 405 `METHOD_NOT_ALLOWED` | error, 405 (low-level call) | error, 405 |
+
+What the libraries send and what Dastur answers:
+
+- **High-level Java client.** Every call carries `pretty=false&provenance=false&explain=notes&metrics=false&instrument=false&strict-builtin-errors=false`. Dastur refuses the request with 400 `invalid_argument` ("the query parameter 'explain' is not supported"). The test checks the first refusal only; it did not test whether `=false` on the other four is refused too. The library has no public setting to leave them out. A caller must use the low-level `OpaApiClient`, which sends none of them, or call Dastur directly over HTTP. Changing Dastur to accept them is an owner's decision; it was not changed here.
+- **Batch.** The high-level Java client falls back to one call per input when the batch path answers 404, so a batch makes a second call. The TypeScript client does not fall back by default.
+- **Default path.** Both libraries post to `/` (the root, not `/v1/data`), which Dastur answers 404 with `{"error":{"code":"NOT_FOUND"}}`. That is not OPA's error envelope, so each library raises a validation or deserialisation error instead of its error type. It is still an error, so the call denies. A caller should use the path form.
+- **Other calls.** No other request reached Dastur: each library made exactly the calls of the table, with no telemetry or extra request. The TypeScript client sends a `User-Agent` of `speakeasy-sdk/typescript ...`. The Java client sends none that the test recorded.
+
+What a caller has to do:
+
+1. Pin the library version and the Dastur base URL and token; the path table must hold every path the client calls.
+2. For Java, use `OpaApiClient` for decisions. The high-level `OPAClient` cannot be used against Dastur as it is.
+3. Treat any error as deny, and use the path form (`/v1/data/{path}`), not the default path or batch.
+
+How to run it: `DASTUR_TEST_OPA_CLIENTS=1 go test -count=1 ./e2e/ -run TestOPAClients` needs Node 22 with npm, a JDK 17 with `javac` and Maven 3.8. In the Linux build container it took about 8 seconds with the dependencies cached. Nothing in `.github/workflows` runs it.
 
 ## Not verified
 
-- **The real `opa` client.** `verdict/opaapi_conformance_test.go` runs the `opa` binary as a client (it calls the endpoint with `http.send` from `opa eval`, since OPA has no client for a remote Data API); the CI job `external-engines` runs it with OPA 1.23.2 (`TestAgainstOPAClient`) and it passes. An OPA SDK working unchanged is not confirmed.
-- **Advisory `advice` and OPA SDKs.** ADR-043 assumes OPA's SDKs ignore the top-level `advice` member. This is not tested.
+- **The real `opa` client.** `verdict/opaapi_conformance_test.go` runs the `opa` binary as a client (it calls the endpoint with `http.send` from `opa eval`, since OPA has no client for a remote Data API); the CI job `external-engines` runs it with OPA 1.23.2 (`TestAgainstOPAClient`) and it passes.
+- **C#.** The OPA C# SDK (`open-policy-agent/opa-csharp`) was not run: no .NET toolchain was available in the build container.
