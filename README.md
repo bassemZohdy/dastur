@@ -523,7 +523,7 @@ Phase 1 is valid when all of these hold:
 
 ## 8. Open decisions
 
-D1 to D7, D9 to D37 and D41 are settled and their records in [docs/adr](docs/adr/README.md) are accepted. D38 to D40 and D42 to D44 are proposed: the code for most of them is built, and their records wait for the owner to accept or change them. Amendment 1 of ADR-019 (the session renewal, D15) is proposed too. D8 only matters later, so it is revisited when its phase starts.
+D1 to D7 and D9 to D44 are settled and their records in [docs/adr](docs/adr/README.md) are accepted. D8 only matters later, so it is revisited when its phase starts.
 
 | # | Decision | Notes |
 |---|---|---|
@@ -564,13 +564,13 @@ D1 to D7, D9 to D37 and D41 are settled and their records in [docs/adr](docs/adr
 | D35 | Kubernetes operator | Accepted 2026-12-13: a `Policy` custom resource whose operator is a client of Studio's API and of nothing else; it holds no state and is not in the decision path, and it calls the Kubernetes API directly instead of through client-go ([ADR-039](docs/adr/039-kubernetes-operator.md)). |
 | D36 | Feedback analytics | Accepted (decided by the owner 2026-12-13, the decision id built by TASK-019): a report computed from the stored decisions, exact because the evaluator names the rules that decided beside the output and outside the output contract; an override is a note on a stored decision; nothing changes a policy by itself ([ADR-040](docs/adr/040-feedback-analytics.md)). |
 | D37 | Choices made without a record | Accepted 2026-12-13 and built (TASK-027 to TASK-029): the combinator and decision-table semantics, redaction in the policy and the Phase 0 specification choices are kept; saved test cases belong to a version; a non-loopback operations interface needs the acknowledgment; `onChildIndeterminate` gains a stated outcome, amending ADR-011 ([ADR-041](docs/adr/041-choices-made-without-a-record.md)). |
-| D38 | Kubernetes admission adapter | Proposed (2026-12-15), the owner decided the authentication, shadow and INDETERMINATE points on 2026-12-15; see [ADR-042](docs/adr/042-kubernetes-admission-adapter.md): which answer INDETERMINATE gets, shadow-only policies, and how the API server calls without a token. |
-| D39 | OPA-compatible decision endpoint | Proposed (2026-12-15), the owner decided the result shape and the failure default on 2026-12-15; see [ADR-043](docs/adr/043-opa-compatible-endpoint.md): the path table, non-boolean outcomes, and ESCALATE. |
-| D40 | Policy importers | Proposed (2026-12-15), the recommendation and its open points are in [ADR-044](docs/adr/044-policy-importers.md): a one-way importer for a written subset, drafts only. Built on 2026-12-20 for DMN decision tables ([spec/import-dmn.md](spec/import-dmn.md)) and Cedar permit and forbid policies ([spec/import-cedar.md](spec/import-cedar.md)), and on 2026-12-22 for simple boolean Rego rules ([spec/import-rego.md](spec/import-rego.md)). |
+| D38 | Kubernetes admission adapter | Accepted 2026-12-22 (written 2026-12-15), the owner decided the authentication, shadow and INDETERMINATE points on 2026-12-15; see [ADR-042](docs/adr/042-kubernetes-admission-adapter.md): which answer INDETERMINATE gets, shadow-only policies, and how the API server calls without a token. |
+| D39 | OPA-compatible decision endpoint | Accepted 2026-12-22 (written 2026-12-15), the owner decided the result shape and the failure default on 2026-12-15; see [ADR-043](docs/adr/043-opa-compatible-endpoint.md): the path table, non-boolean outcomes, and ESCALATE. |
+| D40 | Policy importers | Accepted 2026-12-22 (written 2026-12-15), the recommendation and its open points are in [ADR-044](docs/adr/044-policy-importers.md): a one-way importer for a written subset, drafts only. Built on 2026-12-20 for DMN decision tables ([spec/import-dmn.md](spec/import-dmn.md)) and Cedar permit and forbid policies ([spec/import-cedar.md](spec/import-cedar.md)), and on 2026-12-22 for simple boolean Rego rules ([spec/import-rego.md](spec/import-rego.md)). |
 | D41 | Project name | Accepted 2026-12-16: the project is renamed to **Dastur** (دستور), `dastur.dev`; module `github.com/bassemZohdy/dastur`, prefix `DASTUR_`, command `dastur`. The options, the candidate names with their registry and DNS checks, the Dastur checks and the rename plan are in [ADR-045](docs/adr/045-project-name.md). The rename is applied by FEAT-019; trademark checks for the UAE and Saudi Arabia are still open. |
-| D42 | Models as declared evaluators | Proposed (2026-12-16): a model is a declared evaluator; its declaration travels in the signed bundle and its binding stays on the node. The owner's approach B is decided; the split is proposed. [ADR-046](docs/adr/046-models-as-declared-evaluators.md). |
-| D43 | Model unavailability and external models | Proposed (2026-12-16): `onUnavailable` on the leaf, fail closed by default and overridable per leaf; an external model needs a recorded approval by two people. The four values and their meanings are proposed. [ADR-047](docs/adr/047-model-unavailability-and-external-models.md). |
-| D44 | Model health reporting | Proposed (2026-12-16): health rides the existing poll, a check from Studio is a flag on the poll answer, publish warns on an unhealthy model and an environment may block. [ADR-048](docs/adr/048-model-health-reporting.md). |
+| D42 | Models as declared evaluators | Accepted 2026-12-22 (written 2026-12-16): a model is a declared evaluator; its declaration travels in the signed bundle and its binding stays on the node. [ADR-046](docs/adr/046-models-as-declared-evaluators.md). |
+| D43 | Model unavailability and external models | Accepted 2026-12-22 (written 2026-12-16): `onUnavailable` on the leaf, fail closed by default and overridable per leaf; an external model needs a recorded approval by two people. [ADR-047](docs/adr/047-model-unavailability-and-external-models.md). |
+| D44 | Model health reporting | Accepted 2026-12-22 (written 2026-12-16): health rides the existing poll, a check from Studio is a flag on the poll answer, publish warns on an unhealthy model and an environment may block. [ADR-048](docs/adr/048-model-health-reporting.md). |
 
 Where each decision is recorded:
 
@@ -619,7 +619,7 @@ Where each decision is recorded:
 | D44 | ADR-048 |
 
 ADR-001 to ADR-005 record decisions already taken in this document (process, plane separation, policy contract, determinism, bundles). ADR-006 (configurable default posture, section 2), ADR-007 (externalized configuration, section 5.7), ADR-015 (pluggable engines and ports, section 5.6) and ADR-016 (interfaces and interface feature flags, section 5.8) record requirements stated in sections 2, 5.7, 5.6 and 5.8 and were accepted 2026-12-09 (ADR-006 and ADR-007 under TASK-001.3, ADR-015 under TASK-001.9, ADR-016 under TASK-001.10).
-ADR-017 to ADR-040 were written between 2026-12-09 and 2026-12-11; the owner settled them on 2026-12-13. Each record ends with the owner's decisions on its open points. ADR-018, ADR-037, ADR-039 and ADR-040 were accepted when the code that follows each decision was built. ADR-042 to ADR-044 and ADR-046 to ADR-048 are proposed.
+ADR-017 to ADR-040 were written between 2026-12-09 and 2026-12-11; the owner settled them on 2026-12-13. Each record ends with the owner's decisions on its open points. ADR-018, ADR-037, ADR-039 and ADR-040 were accepted when the code that follows each decision was built. ADR-042 to ADR-044, ADR-046 to ADR-048 and amendment 1 of ADR-019 were accepted on 2026-12-22.
 
 ---
 

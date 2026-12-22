@@ -24,16 +24,15 @@ Settled on 2026-12-19, do not reopen:
 
 ## Where things stand (2026-12-22)
 
-- **Importers:** DMN (`dmn/1`), Cedar (`cedar/1`) and simple Rego rules (`rego/1`), through Studio, `dastur import --from` and the Import page. Drafts only, in shadow mode. The subsets are `spec/import-*.md`; the guide is `docs/import-export.md`. ADR-044 is still Proposed and ends with notes of what the build changed.
+- **Importers:** DMN (`dmn/1`), Cedar (`cedar/1`) and simple Rego rules (`rego/1`), through Studio, `dastur import --from` and the Import page. Drafts only, in shadow mode. The subsets are `spec/import-*.md`; the guide is `docs/import-export.md`. ADR-044 ends with notes of what the build changed.
 - **A leaf that uses a declared model must have `send`** (or `classify`). This changes behavior: a policy without it no longer compiles. Nothing is released, so nobody is affected.
 - agentgateway 1.8.1 does not call the answer webhook for a streamed answer; the example configuration overrides `stream` to false, and `spec/guardrail-webhook.md` says what that costs.
 - The website's "Project status" section is hand-written in `website/src/landing.html`: update it when a lane closes.
-- Model management is built through stages 0 to 4 (ADR-046 to 048 Proposed); the `openai` and `kserve` adapters are tested against stand-in servers only.
+- Model management is built through stages 0 to 4 (ADR-046 to 048); the `openai` and `kserve` adapters are tested against stand-in servers only.
 
 ## Open for the owner
 
-- Accept or change the Proposed records: ADR-042, 043, 044 (with its notes of 2026-12-20 and 2026-12-22), 046 to 048, and ADR-019 amendment 1 (the session renewal).
-- **Refresh tokens in the browser** (ADR-019 amendment 1): the tab's sessionStorage holds the refresh token. Should an operator be able to keep it out of the browser?
+- **Decided on 2026-12-22, not started:** build YAML in the raw editor (FR-2.2), TLS on the operations interface (FR-8.5), the evaluator version in the decision record (ADR-004) and a separate permission for production (ADR-020). The owner said to wait with all four until the remaining decisions are made.
 - **Importer.** The DMN hit policy `PRIORITY` is translated from the DMN specification and no engine at hand confirms it: keep it with its warning, or refuse it until an engine does? `defaultOutputEntry` is refused because Operaton ignores it: refuse, or follow the file?
 - **FEAT-014.3 as written blocks the 0.1.0 release on a 1.0 decision** ("docs/embedding.md no longer says experimental"), while ADR-035 says the library is experimental until 1.0. Either write the 1.0 criteria into ADR-035 and keep the word, or freeze the API now.
 - **Names.** `DASTUR_STUDIO_TOKEN` (what the command line sends) sits next to Studio's option `DASTUR_STUDIO_AUTH_TOKEN` (what Studio expects). `DASTUR_CLI_STUDIO_URL` and `DASTUR_CLI_STUDIO_TOKEN` would follow the component scheme, if the pair reads as confusing.
@@ -41,14 +40,10 @@ Settled on 2026-12-19, do not reopen:
 - Existing adapters (AuthZEN, guardrail, ext_authz) still default to deny, deny, deny; move them to allow, error, error?
 - Editing an approved external model drops its approval, so a change means declaring a new model. Confirmed in practice? (asked, not answered)
 - **Requirements that the code does not meet, or not as written** (audit of 2026-12-22). For each: build it, or change the text?
-  - FR-2.2: the raw editor takes JSON only; the text says YAML too.
   - FR-6.13, ADR-015: the input validator is not a replaceable port.
-  - FR-8.5: the operations interface has no TLS and no timeout options.
-  - ADR-004: a decision record does not have the version of the evaluator that answered.
-  - ADR-020: `publish` covers every environment; there is no separate permission for production.
-  - ADR-043: a path mapped to a policy that is not in the bundle is to be refused as a configuration error; it is accepted, and a request gets 404. No run with OPA's own SDKs.
-  - ADR-044: the DMN Technology Compatibility Kit was to verify the importer; it is not run (Operaton is the check).
-  - ADR-048: model health travels in a poll header, not to an endpoint of its own, and there are no recorded sample answers for models that take data only.
+  - FR-8.5: the operations interface has no timeout options (its TLS is decided, above).
+  - ADR-042: the admission adapter needs the TLS of the listener; it starts on plain HTTP without a warning.
+  - ADR-043: the endpoint was to be tested with OPA's own SDKs; only the `opa` binary was used.
 - Release prerequisites (FEAT-014): the `release` environment with reviewers, `NPM_TOKEN`, a PyPI trusted publisher, Go tags.
 
 ## Not proven, so do not claim it

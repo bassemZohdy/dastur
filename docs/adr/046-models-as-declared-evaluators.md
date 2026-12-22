@@ -1,6 +1,6 @@
 # ADR-046: Models are declared evaluators: the declaration travels in the signed bundle, the binding stays on the node
 
-- Status: Proposed
+- Status: Accepted (decided by the owner on 2026-12-22)
 - Date: 2026-12-16
 - Decision ID: D42
 - Related: ADR-002, ADR-005, ADR-007, ADR-021, ADR-022, ADR-024, ADR-030, ADR-031, ADR-032, ADR-033, ADR-038
@@ -27,7 +27,7 @@ Owner's decisions (2026-12-16):
 - Model configuration is kept on the control plane and the node gets it from there. Node status and health tell which models work.
 - Two kinds: `llm` and `system-one`. Jev (TypeSafe AI) is the first system-one model. Other providers are reached through standard APIs where they exist, behind one adapter interface.
 
-Proposals (from "My calls", not yet confirmed by the owner):
+Proposals (from "My calls", accepted by the owner on 2026-12-22):
 
 - A model is a declared evaluator on top of the existing leaves, not a new leaf kind. An `llm` model is used by an `agent` leaf (ADR-033); a `system-one` model is used by a `classifier` leaf (ADR-032) and its typed questions become the labels of `classify`. No migration: an evaluator without a declaration keeps working and shows in Studio as undeclared.
 - The declaration (name, version, kind, locality, typed questions or output structure, defaults) is in the bundle. The binding (protocol, address, credential reference, TLS) is in the node's evaluators file and never leaves the node. The evaluators file becomes reloadable: re-read on SIGHUP or when it changes; calls in flight finish, new calls use the new binding.

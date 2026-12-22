@@ -38,7 +38,7 @@ DASTUR_VERDICT_INTERFACES_HTTP_OPA_POLICIES=authz/allow=records-access,acct/deci
 DASTUR_VERDICT_INTERFACES_HTTP_OPA_RESULT_SHAPES=authz/allow=boolean
 ```
 
-The path is written as the client writes it after `/v1/data/`, decoded, with no leading slash. A path that is not in the table is answered with 404 `not_found`. The flag on with no table stops the start with a message. A policy id that is not in the bundle does not, although ADR-043 calls it a configuration error: bundles change while Verdict runs, so such a path is answered with an error on each request.
+The path is written as the client writes it after `/v1/data/`, decoded, with no leading slash. A path that is not in the table is answered with 404 `not_found`. The flag on with no table stops the start with a message. A policy id that is not in the bundle does not (ADR-043): bundles change while Verdict runs, so such a path is answered with 404 until the policy is published.
 
 ## The request
 
@@ -237,4 +237,3 @@ The listener's authentication applies (ADR-019). An OPA client sends its token a
 
 - **The real `opa` client.** `verdict/opaapi_conformance_test.go` runs the `opa` binary as a client (it calls the endpoint with `http.send` from `opa eval`, since OPA has no client for a remote Data API); the CI job `external-engines` runs it with OPA 1.23.2 (`TestAgainstOPAClient`) and it passes. An OPA SDK working unchanged is not confirmed.
 - **Advisory `advice` and OPA SDKs.** ADR-043 assumes OPA's SDKs ignore the top-level `advice` member. This is not tested.
-- **Status.** ADR-043 is Proposed until the owner accepts it.

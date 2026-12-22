@@ -1,6 +1,6 @@
 # ADR-043: An OPA-compatible data endpoint on Verdict, as an adapter for the read path of the Data API
 
-- Status: Proposed
+- Status: Accepted (decided by the owner on 2026-12-22, with one change of the text)
 - Date: 2026-12-15
 - Decision ID: D39
 - Related: ADR-011, ADR-016, ADR-019, ADR-023, ADR-029, ADR-031, ADR-034, FR-6.2, FR-8.14
@@ -44,7 +44,7 @@ Forces:
 
 **Flag and routes.** `verdict.interfaces.http.adapters.opa` turns the adapter on. It is off by default, and with the flag off the route does not exist. It is served by the HTTP decision listener, next to `/v1/decide`. Authentication, TLS, the size limit and the request timeout are those of the listener. Starting with the flag on and no table is a configuration error.
 
-**Which policy answers.** `verdict.interfaces.http.opa.policies` maps paths to policy ids, written as the decoded path without the `/v1/data/` prefix (`a/b=policy-b`). A path that is not in the table is answered with 404 and the OPA code `not_found`. The table is read at startup, and a policy id that is not in the bundle is a configuration error. A path that names no policy never reaches the engine.
+**Which policy answers.** `verdict.interfaces.http.opa.policies` maps paths to policy ids, written as the decoded path without the `/v1/data/` prefix (`a/b=policy-b`). A path that is not in the table is answered with 404 and the OPA code `not_found`. The table is read at startup. A policy id that is not in the bundle does not stop the start: a request for its path is answered with 404 `not_found`, because the policy may be published later. A path that names no policy never reaches the engine.
 
 **Request.** `POST /v1/data/{path}` with `Content-Type: application/json` and the body `{"input": <object>}`. The body may have no other members; any other member is a malformed request. The `input` is the input of the policy, unchanged, and is validated against the policy's `inputSchema` like any other request. An absent `input` is an empty object. An `input` that is not a JSON object is a malformed request, because every policy input is an object.
 
@@ -118,7 +118,7 @@ For an advisory policy the answer is yes (ADR-034). The result is `true` whateve
 
 ## Owner's decisions (2026-12-15)
 
-The record stays Proposed until the owner accepts it.
+The owner accepted the record on 2026-12-22 with one change: a path mapped to a policy that is not in the bundle answers 404, as built, where the text called it a configuration error.
 
 - **Result for a non-boolean outcome (point 2):** configurable per path, from Studio and from platform configuration, platform winning (ADR-007, amended 2026-12-15). The default is the outcome value as it is; `true`/`false` is the other value.
 - **INDETERMINATE and ESCALATE (point 3):** configurable the same way. The default is an error in OPA's envelope: 500 for INDETERMINATE and 503 for ESCALATE, which matches how OPA, the Envoy OPA plugin and Kubernetes webhooks leave a failure to the caller's fail-open or fail-closed setting. Undefined `{}` and `false` are the other values. The comparison with other platforms was made from memory on 2026-12-15, not re-checked online.

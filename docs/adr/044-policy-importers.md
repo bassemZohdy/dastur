@@ -1,6 +1,6 @@
 # ADR-044: Policy importers from Rego, Cedar, XACML and DMN decision tables
 
-- Status: Proposed
+- Status: Accepted (decided by the owner on 2026-12-22, with one change of the text)
 - Date: 2026-12-15
 - Decision ID: D40
 - Related: ADR-003, ADR-010, ADR-011, ADR-015, ADR-017, ADR-023, ADR-025, ADR-028, ADR-030, ADR-031, ADR-034, FR-1.8, FR-6.2
@@ -96,15 +96,15 @@ A translated draft is never described as equivalent. The import report and the d
 
 ## Owner's decisions (2026-12-15)
 
-The record stays Proposed until the owner accepts it.
+The owner accepted the record on 2026-12-22, with the notes below on what was built, and with one change: the DMN importer is checked against the Operaton engine, not with the DMN Technology Compatibility Kit (TCK), which was not run.
 
 - **Importer wanted now (point 1):** yes, option 2, a one-way importer for a written subset that creates drafts and never publishes. The first slice is DMN decision tables and Cedar permit and forbid policies; Rego is limited to simple boolean rules; XACML is not in the first release.
 - **Warnings (point 3):** shown in review next to the diff, they do not block a publish; the saved tests, validation and review still gate it.
-- **Not asked, so the draft stands:** the warnings appear in `pm import` output and in the API report (point 4); entity and attribute mapping uses an owner-written mapping file (point 5); DMN TCK cases are not translated to saved tests in the first slice, but the TCK is used to verify the importer's semantics (point 6).
+- **Not asked, so the draft stands:** the warnings appear in `pm import` output and in the API report (point 4); entity and attribute mapping uses an owner-written mapping file (point 5); DMN TCK cases are not translated to saved tests in the first slice, and the importer's semantics are checked against the Operaton engine (point 6).
 
 ## Built on 2026-12-20 (FEAT-018)
 
-The record is still Proposed. The first slice is built for DMN and Cedar, and it differs from the text above in these points, for the owner to accept or change with the record:
+The first slice is built for DMN and Cedar, and it differs from the text above in these points, which the owner accepted with the record:
 
 - **Rego was not built then.** The owner's decisions put simple boolean Rego rules in the first slice; the backlog task covered DMN and Cedar only. It was built on 2026-12-22, see below.
 - **A DMN decision that reads another decision is refused**, not turned into a policy reference. A decision table cannot hold a reference (`spec/policy.md`), so `dmn/1` refuses it with `REQUIRED_DECISION`.
