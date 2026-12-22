@@ -612,6 +612,7 @@ paths:
                           status: NOT_APPLICABLE
                           obligations: []
                           trace: { policy: maintenance-window, version: 0, bundle: draft, mode: enforce, defaultApplied: false, onIndeterminateApplied: false, evaluated: [{ rule: night-freeze, status: NOT_APPLICABLE }] }
+                    coverage: { rules: 1, covered: 0, uncovered: [night-freeze] }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -2886,7 +2887,7 @@ components:
     TestReport:
       type: object
       additionalProperties: false
-      required: [passed, total, failed, results]
+      required: [passed, total, failed, results, coverage]
       properties:
         passed: { type: boolean }
         total: { type: integer }
@@ -2902,6 +2903,17 @@ components:
               passed: { type: boolean }
               failures: { type: array, items: { type: string }, description: One line per expected part that differs. }
               output: { $ref: 'output.schema.json' }
+        coverage:
+          $ref: '#/components/schemas/Coverage'
+    Coverage:
+      type: object
+      description: Which rules of the policy the saved test cases reach. Information only; it changes no decision and fails no run. The rules are the rules, table rows, evaluator leaves and references of the policy's own document; a rule set is not counted, and neither are the rules of a referenced policy.
+      additionalProperties: false
+      required: [rules, covered, uncovered]
+      properties:
+        rules: { type: integer, minimum: 0, description: The number of rules of the policy. }
+        covered: { type: integer, minimum: 0, description: The number of those rules that were FIRED in the trace of at least one case, whether or not that case passed. }
+        uncovered: { type: array, items: { type: string }, description: The ids of the rules no case reaches, in document order. Never null; empty when every rule is reached. }
     AuditEntry:
       type: object
       additionalProperties: false

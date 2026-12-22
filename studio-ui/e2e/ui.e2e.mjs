@@ -170,6 +170,7 @@ try {
   await page.getByRole('cell', { name: 'external email is denied', exact: true }).waitFor();
   await page.getByRole('button', { name: 'Run saved test cases' }).click();
   await page.getByText('All 1 passed').waitFor();
+  await page.getByText('The test cases reach all 1 rule.').waitFor();
   await shot('5-saved-tests');
 
   // A change that breaks the saved case is not published.

@@ -146,6 +146,67 @@ func TestTest(t *testing.T) {
 	}
 }
 
+// Three rules in a first-match rule set: a case that fires r1 never reaches
+// r2 or r3.
+const coverageSet = `id: coverage-set
+scope: { kind: deployment }
+inputSchema: { type: object, properties: { a: { type: integer } } }
+language: cel@1
+outcomeType: { kind: enum, values: [ALLOW, DENY], closed: DENY, open: ALLOW }
+body:
+  kind: ruleSet
+  combinator: first-match
+  rules:
+  - { id: r1, when: input.a == 1, then: { outcome: DENY } }
+  - { id: r2, when: input.a == 2, then: { outcome: DENY } }
+  - { id: r3, when: input.a == 3, then: { outcome: ALLOW } }
+default: { outcome: ALLOW }
+onIndeterminate: fail-closed
+mode: enforce
+`
+
+// dastur test says which rules the saved cases reach, after the summary.
+func TestTestReportsRuleCoverage(t *testing.T) {
+	dir := t.TempDir()
+	policy := write(t, dir, "set.yaml", coverageSet)
+
+	// Only one rule is reached: the others are named.
+	write(t, dir, "set.tests.yaml", "tests:\n- {name: one, input: {a: 1}, expect: {outcome: DENY}}\n")
+	code, out, _ := run(t, nil, "test", policy)
+	if code != cli.ExitOK || !strings.Contains(out, "1 test cases, 0 failed\nrules reached: 1 of 3; never fired: r2, r3\n") {
+		t.Errorf("partial coverage: %d %s", code, out)
+	}
+	code, out, _ = run(t, nil, "test", "--json", policy)
+	var res struct {
+		Report struct {
+			Coverage struct {
+				Rules     int
+				Covered   int
+				Uncovered []string
+			}
+		}
+	}
+	if err := json.Unmarshal([]byte(out), &res); err != nil || code != cli.ExitOK || res.Report.Coverage.Rules != 3 || res.Report.Coverage.Covered != 1 || strings.Join(res.Report.Coverage.Uncovered, ",") != "r2,r3" {
+		t.Errorf("json coverage: %d %v %s", code, err, out)
+	}
+
+	// Every rule reached: no list of names.
+	write(t, dir, "set.tests.yaml", `tests:
+- {name: one, input: {a: 1}, expect: {outcome: DENY}}
+- {name: two, input: {a: 2}, expect: {outcome: DENY}}
+- {name: three, input: {a: 3}, expect: {outcome: ALLOW}}
+`)
+	if code, out, _ := run(t, nil, "test", policy); code != cli.ExitOK || !strings.Contains(out, "rules reached: 3 of 3\n") || strings.Contains(out, "never fired") {
+		t.Errorf("full coverage: %d %s", code, out)
+	}
+
+	// No cases: nothing to say about coverage.
+	write(t, dir, "set.tests.yaml", "tests: []\n")
+	if code, out, _ := run(t, nil, "test", policy); code != cli.ExitOK || strings.Contains(out, "rules reached") {
+		t.Errorf("no cases: %d %s", code, out)
+	}
+}
+
 func TestDiffFiles(t *testing.T) {
 	dir := t.TempDir()
 	doc := example(t, "valid/authorization-records-access.yaml")
@@ -238,6 +299,61 @@ func TestPublish(t *testing.T) {
 	bad := write(t, dir, "bad.yaml", example(t, "invalid/duplicate-rule-ids.yaml"))
 	if code, out, _ := run(t, env, "publish", bad); code != cli.ExitFailed || !strings.Contains(out, "invalid") {
 		t.Errorf("invalid policy: %d %s", code, out)
+	}
+}
+
+// The stand-in answers of a saved case reach Studio: publish sends them, and
+// a later sync of the same files finds nothing to change.
+func TestPublishKeepsStandIns(t *testing.T) {
+	cfg, err := config.Load(config.Studio, config.Source{Env: []string{"DASTUR_STUDIO_REGISTRY_STORE=memory", "DASTUR_STUDIO_AUTH_TOKEN=" + token, "DASTUR_STUDIO_INTERFACES_LISTEN=127.0.0.1:0"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rt, err := studio.New(context.Background(), cfg, studio.Options{Log: io.Discard})
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(rt.Handler())
+	defer srv.Close()
+	env := map[string]string{cli.EnvStudioURL: srv.URL, cli.EnvStudioToken: token}
+
+	dir := t.TempDir()
+	doc := example(t, "valid/guardrail-with-evaluator.yaml")
+	parsed, err := spec.Decode("guard.yaml", []byte(doc))
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := parsed.(map[string]any)["id"].(string)
+	policy := write(t, dir, "guard.yaml", doc)
+	write(t, dir, "guard.tests.yaml", `tests:
+- name: engine denies
+  input: { tool: browser }
+  standIns: { risk-check: { status: FIRED, outcome: DENY, reason: no } }
+  expect: { outcome: DENY }
+`)
+	if code, out, errOut := run(t, env, "publish", policy); code != cli.ExitOK {
+		t.Fatalf("publish: %d %s %s", code, out, errOut)
+	}
+	// The same files again: sync finds the policy and its cases unchanged.
+	if code, out, errOut := run(t, env, "sync", dir); code != cli.ExitOK || !strings.Contains(out, id+" is unchanged at version 1") || strings.Contains(out, "differ") {
+		t.Errorf("sync of the same files: %d %s %s", code, out, errOut)
+	}
+	req, _ := http.NewRequest("GET", srv.URL+"/v1/policies/"+id+"/tests", nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	var saved struct {
+		Tests []map[string]any `json:"tests"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&saved); err != nil || len(saved.Tests) != 1 {
+		t.Fatalf("saved cases: %v %+v", err, saved)
+	}
+	got, _ := json.Marshal(saved.Tests[0]["standIns"])
+	if string(got) != `{"risk-check":{"outcome":"DENY","reason":"no","status":"FIRED"}}` {
+		t.Errorf("Studio has the stand-ins: %s", got)
 	}
 }
 

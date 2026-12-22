@@ -34,10 +34,23 @@ type TestResult struct {
 
 // TestReport is the result of running every test case of a policy.
 type TestReport struct {
-	Passed  bool         `json:"passed"`
-	Total   int          `json:"total"`
-	Failed  int          `json:"failed"`
-	Results []TestResult `json:"results"`
+	Passed   bool         `json:"passed"`
+	Total    int          `json:"total"`
+	Failed   int          `json:"failed"`
+	Results  []TestResult `json:"results"`
+	Coverage Coverage     `json:"coverage"`
+}
+
+// Coverage says which rules of a policy the test cases reach. It changes no
+// decision and fails no run. Rules counts the rules, table rows, evaluator
+// leaves and references of the policy's own document; a rule set is not
+// counted, and neither are the rules of a policy it refers to. A rule is
+// covered when it was FIRED in the trace of at least one case.
+type Coverage struct {
+	Rules   int `json:"rules"`
+	Covered int `json:"covered"`
+	// Uncovered are the ids of the rules no case reaches, in document order.
+	Uncovered []string `json:"uncovered"`
 }
 
 // ParseTestCases decodes and checks a test-cases document, JSON or YAML by
@@ -63,7 +76,7 @@ func ParseTestCases(name string, raw []byte) ([]TestCase, error) {
 			return nil, fmt.Errorf("%s: two test cases are named %q", name, c.Name)
 		}
 		seen[c.Name] = true
-		if si, ok := m["standIns"].(map[string]any); ok {
+		if si, ok := m["standIns"].(map[string]any); ok && len(si) > 0 {
 			c.StandIns = evaluator.StandIns{}
 			for node, a := range si {
 				c.StandIns[node] = a.(map[string]any)
@@ -78,8 +91,10 @@ func ParseTestCases(name string, raw []byte) ([]TestCase, error) {
 // expects. Only the parts a case names are compared.
 func (p *Policy) RunTests(cases []TestCase) TestReport {
 	rep := TestReport{Passed: true, Total: len(cases), Results: []TestResult{}}
+	fired := map[string]bool{}
 	for _, c := range cases {
 		out := p.EvaluateContext(evaluator.WithStandIns(context.Background(), c.StandIns), c.Input)
+		markFired(fired, out.Trace.Evaluated)
 		res := TestResult{Name: c.Name, Output: out}
 		if err := p.CheckStandIns(c.StandIns); err != nil {
 			res.Failures = append(res.Failures, "standIns: "+err.Error())
@@ -126,7 +141,56 @@ func (p *Policy) RunTests(cases []TestCase) TestReport {
 		}
 		rep.Results = append(rep.Results, res)
 	}
+	rep.Coverage = p.coverage(fired)
 	return rep
+}
+
+// markFired records the rules that were FIRED in a trace. Only this policy's
+// own trace is read: the trace of a reference is not descended into, so a
+// rule of the other policy with the same id is not counted here.
+func markFired(fired map[string]bool, trace []TraceNode) {
+	for _, n := range trace {
+		if n.Status == Fired {
+			fired[n.Rule] = true
+		}
+	}
+}
+
+// coverage counts the rules of this policy against the rules that fired.
+func (p *Policy) coverage(fired map[string]bool) Coverage {
+	ids := p.ruleIDs()
+	c := Coverage{Rules: len(ids), Uncovered: []string{}}
+	for _, id := range ids {
+		if fired[id] {
+			c.Covered++
+		} else {
+			c.Uncovered = append(c.Uncovered, id)
+		}
+	}
+	return c
+}
+
+// ruleIDs are the ids of the leaf rules of this policy's own document, in
+// document order: rules, table rows, evaluator leaves and references. Rule
+// sets and tables are containers and are not listed. Ids are unique within a
+// policy (DUPLICATE_RULE_ID), so an id names one rule.
+func (p *Policy) ruleIDs() []string {
+	ids := []string{}
+	var walk func(n *node)
+	walk = func(n *node) {
+		if n == nil {
+			return
+		}
+		if n.set {
+			for _, child := range n.children {
+				walk(child)
+			}
+			return
+		}
+		ids = append(ids, n.id)
+	}
+	walk(p.root)
+	return ids
 }
 
 // Summary is the failed cases as text, one line per difference.

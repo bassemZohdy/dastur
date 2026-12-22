@@ -46,7 +46,6 @@ go run ./bench/cmd/dasturbench -h          # the benchmark (bench/README.md)
 - Authoring layers per purpose (decision tables for analysts, Rego for engineers) compiled to the generic model.
 - Whether classifier-based guardrails need a different trace shape than rule-based ones.
 - Evaluating a visual editor library against the in-house one.
-- Coverage metrics for rules and table rows.
 - Rate limiting and quotas on the decide API.
 - Asynchronous decide over a message bus for batch and audit work, never on the interactive decision path (ADR-016).
 - An MCP interface for authoring policies from agents, not for decisions, because a tool the agent chooses to call is not enforcement (ADR-003, ADR-016).

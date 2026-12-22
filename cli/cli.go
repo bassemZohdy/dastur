@@ -308,6 +308,16 @@ func testsFile(policyFile, named string) (string, error) {
 	return "", nil
 }
 
+// testCaseJSON is one saved case as the test-cases document has it. The
+// standIns key is left out when the case has none, as the schema allows.
+func testCaseJSON(tc core.TestCase) map[string]any {
+	m := map[string]any{"name": tc.Name, "input": tc.Input, "expect": tc.Expect}
+	if len(tc.StandIns) > 0 {
+		m["standIns"] = tc.StandIns
+	}
+	return m
+}
+
 // runTests validates a policy file and runs its test cases. It prints
 // findings and failures, and returns errFailed when the policy is invalid
 // or a case fails. rawTests is the test-cases document as JSON, or nil.
@@ -338,7 +348,7 @@ func (a *app) runTests(policyFile, named string, quiet bool) (c *compiled, rawTe
 		doc := map[string]any{"tests": []any{}}
 		list := make([]any, 0, len(cases))
 		for _, tc := range cases {
-			list = append(list, map[string]any{"name": tc.Name, "input": tc.Input, "expect": tc.Expect})
+			list = append(list, testCaseJSON(tc))
 		}
 		doc["tests"] = list
 		if rawTests, err = json.Marshal(doc); err != nil {
@@ -385,8 +395,20 @@ func (a *app) test(args []string) error {
 		} else {
 			a.printJSON(map[string]any{"valid": true, "report": rep})
 		}
+	} else if rep.Total > 0 {
+		fmt.Fprintln(a.out, coverageLine(rep.Coverage))
 	}
 	return err
+}
+
+// coverageLine says how many rules the saved cases reach, and names the
+// ones they never fire. It is information only: it fails no run.
+func coverageLine(c core.Coverage) string {
+	line := fmt.Sprintf("rules reached: %d of %d", c.Covered, c.Rules)
+	if len(c.Uncovered) > 0 {
+		line += "; never fired: " + strings.Join(c.Uncovered, ", ")
+	}
+	return line
 }
 
 // document reads one side of a diff: a file, or studio:ID@REF.
