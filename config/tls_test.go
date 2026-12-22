@@ -267,3 +267,42 @@ func TestReloadingTLSIsSafeForConcurrentHandshakes(t *testing.T) {
 	}
 	wg.Wait()
 }
+
+// A key file that goes missing, comes back with the bytes in use, and goes
+// missing again is logged twice: each outage is a new problem.
+func TestReloadingTLSLogsAnOutageAgainAfterARecovery(t *testing.T) {
+	f := newReloadFixture(t)
+	key, err := os.ReadFile(f.keyFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	os.Remove(f.keyFile)
+	f.clock.Advance(time.Second)
+	f.served()
+	f.writeKey(key)
+	f.clock.Advance(time.Second)
+	if got := f.served(); got != "old" {
+		t.Fatalf("the restored files serve %q, want old", got)
+	}
+	os.Remove(f.keyFile)
+	f.clock.Advance(time.Second)
+	f.served()
+	if n := strings.Count(f.logs.String(), "keeping the one in use"); n != 2 {
+		t.Errorf("two outages are logged %d times, want 2", n)
+	}
+}
+
+// An unchanged pair that does not load is logged once, however many checks
+// look at it.
+func TestReloadingTLSLogsAnUnchangedBadPairOnce(t *testing.T) {
+	f := newReloadFixture(t)
+	_, otherKey := testPair(t, "other", fixtureExpiry)
+	f.writeKey(otherKey)
+	for i := 0; i < 5; i++ {
+		f.clock.Advance(time.Second)
+		f.served()
+	}
+	if n := strings.Count(f.logs.String(), "keeping the one in use"); n != 1 {
+		t.Errorf("an unchanged bad pair is logged %d times, want 1", n)
+	}
+}

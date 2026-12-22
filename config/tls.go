@@ -69,6 +69,7 @@ type certReloader struct {
 	cert     *tls.Certificate
 	seenCert []byte // the certificate file as last read
 	seenKey  []byte // the key file as last read
+	seenErr  string // why the bytes last read do not load; empty when they do
 	checked  time.Time
 	problem  string // the last problem logged; empty while the files load
 }
@@ -95,14 +96,19 @@ func (r *certReloader) refresh() {
 		return
 	}
 	if bytes.Equal(certPEM, r.seenCert) && bytes.Equal(keyPEM, r.seenKey) {
+		// Unchanged bytes: the problem is what they were last found to be,
+		// so a recovery followed by an outage is logged again.
+		r.problem = r.seenErr
 		return
 	}
 	cert, err := tls.X509KeyPair(certPEM, keyPEM)
 	r.seenCert, r.seenKey = certPEM, keyPEM
 	if err != nil {
+		r.seenErr = err.Error()
 		r.fail(err)
 		return
 	}
+	r.seenErr = ""
 	r.cert = &cert
 	r.problem = ""
 	expiry := "unknown"
