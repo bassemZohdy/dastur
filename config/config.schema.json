@@ -704,6 +704,9 @@
                   "description": "Acknowledges serving the operations interface, which has no authentication, on a non-loopback address or on a Unix socket every local user can open (ADR-041). Without it Verdict refuses to start in that case. The effective-configuration log warns about it.",
                   "type": "boolean",
                   "default": false
+                },
+                "tls": {
+                  "$ref": "#/$defs/tls"
                 }
               }
             },

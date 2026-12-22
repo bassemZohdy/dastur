@@ -350,9 +350,16 @@ func (r *Runtime) Start(ctx context.Context) (err error) {
 		start = append(start, pending{InterfaceGRPC, func() error { return r.grpcSrv.Serve(l) }})
 	}
 	if r.cfg.Bool("interfaces.management.enabled") {
+		tc, err := r.tlsConfig("interfaces.management")
+		if err != nil {
+			return err
+		}
 		l, err := bind(InterfaceManagement, "interfaces.management")
 		if err != nil {
 			return err
+		}
+		if tc != nil {
+			l = tls.NewListener(l, tc)
 		}
 		srv := &http.Server{Handler: r.managementHandler(), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: idleTimeout}
 		r.httpSrvs = append(r.httpSrvs, srv)
