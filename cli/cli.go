@@ -51,7 +51,7 @@ Usage:
   dastur promote  --policy ID --version N --to ENVIRONMENT [--studio URL]
   dastur export   [-o FILE] [--profiles] [--studio URL] [ID...]
   dastur import   [--on-existing fail|skip|replace] [--profiles] [--dry-run] [--json]
-                  [--from dmn|cedar] [--namespace NS] [--policy-id ID] [--mapping FILE]
+                  [--from dmn|cedar|rego] [--namespace NS] [--policy-id ID] [--mapping FILE]
                   [--studio URL] FILE
   dastur rules export [-o FILE] [--studio URL] POLICY
   dastur rules import [--replace] [--studio URL] POLICY FILE

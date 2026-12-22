@@ -23,7 +23,7 @@ type ImportReport struct {
 	// Warnings are not errors: differences in the namespaces and
 	// environments, and profiles that were left alone.
 	Warnings []string `json:"warnings"`
-	// Source is set for an import of another language (from=dmn).
+	// Source is set for an import of another language (from=dmn, cedar or rego).
 	Source *ImportSource `json:"source,omitempty"`
 }
 
@@ -161,6 +161,19 @@ func (c *Client) ImportDMN(file []byte, namespace, onExisting string, dryRun boo
 func (c *Client) ImportCedar(body json.RawMessage, namespace, onExisting string, dryRun bool) (*ImportReport, error) {
 	var rep ImportReport
 	if _, err := c.Call(http.MethodPost, "/v1/import?"+importQuery("cedar", namespace, onExisting, dryRun), body, &rep); err != nil {
+		return nil, err
+	}
+	return &rep, nil
+}
+
+// ImportRego sends a Rego module for an import with from=rego: each rule of
+// it becomes a draft, named <package>.<rule>, or is refused (see
+// ImportResult). The module is text, so the body is sent as text/plain.
+// namespace, onExisting and dryRun are as for ImportDMN.
+func (c *Client) ImportRego(file []byte, namespace, onExisting string, dryRun bool) (*ImportReport, error) {
+	var rep ImportReport
+	path := "/v1/import?" + importQuery("rego", namespace, onExisting, dryRun)
+	if _, err := c.send(http.MethodPost, path, "text/plain", bytes.NewReader(file), &rep); err != nil {
 		return nil, err
 	}
 	return &rep, nil
