@@ -80,6 +80,9 @@ assert.deepEqual(value('just text\n'), 'just text');
 { const r = at('a: -9007199254740993\n', 1, 4); assert.match(r.message, /exactly/); }
 { const r = at('a: 1' + '0'.repeat(400) + '\n', 1, 4); assert.match(r.message, /exactly/); }
 { const r = at('1: x\n', 1, 1); assert.match(r.message, /text/); }
+// A plain merge key is refused: Go merges the fields, so the text would mean something else here.
+{ const r = at('base: &b {k: 1}\nx: {<<: *b, j: 2}\n', 2, 5); assert.match(r.message, /merge/); }
+assert.deepEqual(value('"<<": 1\n'), { '<<': 1 }, 'a quoted << is only text');
 { const r = at('true: x\n', 1, 1); assert.match(r.message, /text/); }
 { const r = at('~: x\n', 1, 1); assert.match(r.message, /text/); }
 { const r = at('a:\n  b: 1\n c: 2\n', 3, 1); assert.ok(r.message.length > 0); }

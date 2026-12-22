@@ -77,7 +77,9 @@ function parseYaml(text: string): ParseResult {
     },
     Pair(_, pair) {
       const key = pair.key as Node | null;
-      if (!isScalar(key) || typeof key.value !== 'string') refuse(key?.range?.[0], 'A key must be text: numbers, true, false and null are not keys');
+      if (!isScalar(key) || typeof key.value !== 'string') { refuse(key?.range?.[0], 'A key must be text: numbers, true, false and null are not keys'); return; }
+      // A plain << is a merge key in Go's reader and text in the core schema; it is refused rather than read differently.
+      if (key.value === '<<' && key.range && text.slice(key.range[0], key.range[1]) === '<<') refuse(key.range[0], 'The merge key << is not supported; write the fields out');
     },
     Scalar(_, node) {
       tagged(node);

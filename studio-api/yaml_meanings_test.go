@@ -62,3 +62,20 @@ func TestBareDateIsTimestampInGoButTextInTheUI(t *testing.T) {
 		t.Errorf("Go reads a bare date as %v, expected %s", got.(map[string]any)["a"], want)
 	}
 }
+
+// A plain merge key (<<) is merged by Go's reader. The UI refuses it rather
+// than read it as text (studio-ui/test/rawformat.test.mjs), so the difference
+// is recorded here.
+func TestMergeKeyIsMergedByGo(t *testing.T) {
+	got, err := spec.Decode("case.yaml", []byte("base: &b {k: 1}\nx: {<<: *b, j: 2}\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	x, err := json.Marshal(got.(map[string]any)["x"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(x) != `{"j":2,"k":1}` {
+		t.Errorf("Go reads the merge key as %s", x)
+	}
+}
