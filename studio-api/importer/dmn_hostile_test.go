@@ -140,3 +140,43 @@ func TestCedarLongMappingPathIsRefused(t *testing.T) {
 		t.Errorf("allocated %d bytes in %v; want under %d bytes", alloc, elapsed, hostileAllocCeiling)
 	}
 }
+
+// A decision with more findings than the list keeps still carries the standing
+// warning EQUIVALENCE_NOT_CHECKED, as the last warning; FINDINGS_OMITTED counts
+// only the findings that were really left out.
+func TestDMNStandingWarningSurvivesTheCap(t *testing.T) {
+	const rules = 150
+	var b strings.Builder
+	b.WriteString(`<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/" id="h" name="h" namespace="https://dastur.example/test">
+<decision id="many" name="many"><decisionTable id="t" hitPolicy="FIRST">
+<input id="i0"><inputExpression id="ie0" typeRef="integer"><text>customer.age</text></inputExpression></input>
+<output id="o0" name="d" typeRef="string"/>`)
+	for i := 0; i < rules; i++ {
+		// No rule id: each rule gets a generated one, and a ROW_ID_GENERATED warning.
+		fmt.Fprintf(&b, `<rule><inputEntry id="c%d"><text>%d</text></inputEntry><outputEntry id="d%d"><text>"x"</text></outputEntry></rule>`, i, i, i)
+	}
+	b.WriteString(`</decisionTable></decision></definitions>`)
+	res, err := importer.DMN([]byte(b.String()), importer.Options{})
+	if err != nil {
+		t.Fatalf("DMN: %v", err)
+	}
+	p := res.Policies[0]
+	if p.Document == nil {
+		t.Fatalf("the decision is refused: %+v", p.Refusals)
+	}
+	last := p.Warnings[len(p.Warnings)-1]
+	if last.Code != "EQUIVALENCE_NOT_CHECKED" {
+		t.Errorf("the last warning is %s; want EQUIVALENCE_NOT_CHECKED", last.Code)
+	}
+	omitted := -1
+	for _, w := range p.Warnings {
+		if w.Code == "FINDINGS_OMITTED" {
+			fmt.Sscanf(w.Message, "%d more", &omitted)
+		}
+	}
+	// The decision produced 1 INVALID_INPUT_INDETERMINATE and rules ROW_ID_GENERATED warnings.
+	if want := 1 + rules - 100; omitted != want {
+		t.Errorf("FINDINGS_OMITTED says %d left out; want %d", omitted, want)
+	}
+}

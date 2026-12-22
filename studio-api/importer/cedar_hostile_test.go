@@ -136,3 +136,26 @@ func assertTooLong(t *testing.T, res importer.Result) {
 	}
 	t.Fatalf("want EXPRESSION_TOO_LONG, got %+v", p.Refusals)
 }
+
+// A policy set with more findings than the list keeps still carries the
+// standing warnings, EQUIVALENCE_NOT_CHECKED among them.
+func TestCedarStandingWarningSurvivesTheCap(t *testing.T) {
+	src := []byte(strings.Repeat("permit (principal, action, resource);\n", 150))
+	res, err := importer.Cedar(src, importer.CedarMapping{PolicyID: "x"}, importer.Options{})
+	if err != nil {
+		t.Fatalf("Cedar: %v", err)
+	}
+	p := res.Policies[0]
+	if p.Document == nil {
+		t.Fatalf("refused: %+v", p.Refusals)
+	}
+	found := false
+	for _, w := range p.Warnings {
+		if w.Code == "EQUIVALENCE_NOT_CHECKED" {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("no EQUIVALENCE_NOT_CHECKED among %d warnings", len(p.Warnings))
+	}
+}
