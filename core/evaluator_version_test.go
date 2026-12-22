@@ -9,6 +9,7 @@ import (
 
 	"github.com/bassemZohdy/dastur/core"
 	"github.com/bassemZohdy/dastur/core/evaluator"
+	"github.com/bassemZohdy/dastur/spec"
 )
 
 // versioned is an evaluator with a configured version (its capabilities)
@@ -181,5 +182,27 @@ func TestEvaluatorVersionFollowsTheReload(t *testing.T) {
 	reg.Replace(evaluator.NewRegistry(&versioned{name: "risk-engine", capVersion: "rev-2", answer: firedWith("")}))
 	if got := versionOf(t, p.Evaluate(map[string]any{})); got != "rev-2" {
 		t.Errorf("after the reload: %q", got)
+	}
+}
+
+// The output of a decision whose leaf carries a version is what the output
+// contract says.
+func TestOutputWithEvaluatorVersionMatchesTheContract(t *testing.T) {
+	schema, err := spec.Schema(spec.OutputSchema)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ev := &versioned{name: "risk-engine", capVersion: "rev-7", answer: firedWith("r1")}
+	p, issues := compileLeaf(t, engineLeaf, "enforce", evaluator.NewRegistry(ev))
+	if p == nil {
+		t.Fatal(issues)
+	}
+	b, _ := json.Marshal(p.Evaluate(map[string]any{}))
+	v, _ := spec.Decode("out.json", b)
+	if err := schema.Validate(v); err != nil {
+		t.Errorf("output violates the contract: %v\n%s", err, b)
+	}
+	if !strings.Contains(string(b), `"evaluatorVersion":"r1"`) {
+		t.Errorf("the version is not in the output: %s", b)
 	}
 }

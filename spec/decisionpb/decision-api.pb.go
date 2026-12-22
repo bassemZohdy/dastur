@@ -321,9 +321,12 @@ type TraceNode struct {
 	// Set on an indeterminate node that onChildIndeterminate: { outcome }
 	// counted as fired: the outcome that was used, as JSON text (an outcome
 	// is never null, so empty means none).
-	UsedOutcome   string `protobuf:"bytes,13,opt,name=used_outcome,json=usedOutcome,proto3" json:"used_outcome,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	UsedOutcome string `protobuf:"bytes,13,opt,name=used_outcome,json=usedOutcome,proto3" json:"used_outcome,omitempty"`
+	// Set on an evaluator leaf that was answered: the version of the evaluator
+	// that answered (the trace's evaluatorVersion). Absent when none is known.
+	EvaluatorVersion *string `protobuf:"bytes,14,opt,name=evaluator_version,json=evaluatorVersion,proto3,oneof" json:"evaluator_version,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *TraceNode) Reset() {
@@ -443,6 +446,13 @@ func (x *TraceNode) GetScores() map[string]float64 {
 func (x *TraceNode) GetUsedOutcome() string {
 	if x != nil {
 		return x.UsedOutcome
+	}
+	return ""
+}
+
+func (x *TraceNode) GetEvaluatorVersion() string {
+	if x != nil && x.EvaluatorVersion != nil {
+		return *x.EvaluatorVersion
 	}
 	return ""
 }
@@ -761,7 +771,7 @@ const file_decision_api_proto_rawDesc = "" +
 	"\x0fdefault_applied\x18\x05 \x01(\bR\x0edefaultApplied\x128\n" +
 	"\x18on_indeterminate_applied\x18\x06 \x01(\bR\x16onIndeterminateApplied\x12;\n" +
 	"\tevaluated\x18\a \x03(\v2\x1d.dastur.decision.v1.TraceNodeR\tevaluated\x12G\n" +
-	"\rindeterminate\x18\b \x01(\v2!.dastur.decision.v1.IndeterminateR\rindeterminate\"\xfa\x04\n" +
+	"\rindeterminate\x18\b \x01(\v2!.dastur.decision.v1.IndeterminateR\rindeterminate\"\xc2\x05\n" +
 	"\tTraceNode\x12\x12\n" +
 	"\x04rule\x18\x01 \x01(\tR\x04rule\x12\x16\n" +
 	"\x06status\x18\x02 \x01(\tR\x06status\x12\x18\n" +
@@ -776,7 +786,8 @@ const file_decision_api_proto_rawDesc = "" +
 	" \x01(\tH\x03R\tevaluator\x88\x01\x01\x12*\n" +
 	"\x0eevaluator_type\x18\v \x01(\tH\x04R\revaluatorType\x88\x01\x01\x12A\n" +
 	"\x06scores\x18\f \x03(\v2).dastur.decision.v1.TraceNode.ScoresEntryR\x06scores\x12!\n" +
-	"\fused_outcome\x18\r \x01(\tR\vusedOutcome\x1a9\n" +
+	"\fused_outcome\x18\r \x01(\tR\vusedOutcome\x120\n" +
+	"\x11evaluator_version\x18\x0e \x01(\tH\x05R\x10evaluatorVersion\x88\x01\x01\x1a9\n" +
 	"\vScoresEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\x01R\x05value:\x028\x01B\b\n" +
@@ -786,7 +797,8 @@ const file_decision_api_proto_rawDesc = "" +
 	"\b_versionB\f\n" +
 	"\n" +
 	"_evaluatorB\x11\n" +
-	"\x0f_evaluator_type\"r\n" +
+	"\x0f_evaluator_typeB\x14\n" +
+	"\x12_evaluator_version\"r\n" +
 	"\rIndeterminate\x12\x14\n" +
 	"\x05cause\x18\x01 \x01(\tR\x05cause\x12\x17\n" +
 	"\x04rule\x18\x02 \x01(\tH\x00R\x04rule\x88\x01\x01\x12\x1d\n" +
