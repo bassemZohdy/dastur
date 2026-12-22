@@ -39,6 +39,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). There is no re
 - (test): `TestMirrorRegionsLongOutage` no longer fails now and then with "never moved to a newer bundle after the outage". The test read its background watcher's count right after a direct call had found the new bundle; the watcher samples on its own clock and on a busy machine had not sampled yet. The test now waits for the watcher. Reproduced by slowing the watcher (fails for every Verdict), then run five times with the same slowdown (passes).
 - **FEAT-024** (test): `TestOperatorAtScale` no longer fails now and then with "8 lists, the ceiling is 3". The operator was right and the test miscounted: the stand-in API server counted every page of a list as a list, and when the operator's first list came after the 2,000 objects were created (it starts in the background; on a busy machine it did) that one list was eight requests of 250 objects. A list is now counted once whatever its pages, and the pages are logged beside it. Reproduced by delaying the first list (8 lists, fails), then run with the same delay (1 list in 8 pages, passes); `go test -count=5 ./operator/` passed with three other packages running beside it. `operator.TestStandInCountsAListOncePerList`.
 - **FEAT-025** (fix): Runtime reports are kept per environment and instance. A fleet record is known by its environment and its instance id, and the bound of 2,000 records is per environment, so the holder of one environment's bundle key can no longer overwrite the report of an instance of another environment that has the same id, nor evict another environment's records by inventing instances; an unhealthy model of `prod` can therefore not be hidden from the publish-time `block` check from `dev`. PostgreSQL: a new migration changes the key of `dastur_runtimes` to (environment, instance_id); it was run on PostgreSQL 16 from the previous schema with a row in place. The migration pin test now covers all 18 migrations. `studio.TestRuntimeReportsArePerEnvironment` on both stores.
+- **FEAT-014.3** (docs): ADR-035 has the criteria for 1.0 of the embedded library: two releases in a row without a breaking change of its API, one real program that uses it, and every conformance vector passing. 0.1.0 ships it as experimental, and its API is not frozen yet.
 - **FEAT-014.1** (docs): Package, image and domain names re-checked on 2026-12-15 (ADR-014). The npm name `policy-manager` of the TypeScript SDK is taken and needs a new name before the first publish.
 
 ### Verified
@@ -63,9 +64,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). There is no re
 - **FEAT-017** (feat): Includes FEAT-017.3. Verdict logs which adapter settings come from platform configuration and warns when an override widens an answer, a decision record says which setting decided a shadow-only, INDETERMINATE or ESCALATE answer, and the fleet view shows each instance's adapter behavior.
 - **FEAT-011** (feat): Includes FEAT-011.5. The admission webhook is tried in a real kind cluster (1.36.1): a pod with the `owner` label is admitted, one without is refused with the policy's reason, dry-run and `failurePolicy` behave as documented, and mTLS and a bearer token both authenticate the API server's call. `docs/kubernetes.md` has the guide and a manifest. JWT, Kubernetes 1.37, several replicas and certificate rotation are not tried.
 
-### Proposed
+### Decided
 
-- **FEAT-011.1** (docs): ADR-042 (Kubernetes admission adapter), ADR-043 (OPA-compatible endpoint) and ADR-044 (policy importers) are written and wait for the owner's decisions. Includes: FEAT-012.1, FEAT-013.3.
+- **FEAT-011.1** (docs): ADR-042 (Kubernetes admission adapter), ADR-043 (OPA-compatible endpoint) and ADR-044 (policy importers) are written; the owner accepted them on 2026-12-22, with ADR-046 to ADR-048 and amendment 1 of ADR-019. Includes: FEAT-012.1, FEAT-013.3.
 
 ### Changed
 

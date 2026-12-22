@@ -11,7 +11,7 @@ not written in Go, when several programs should share one runtime, or
 when you want its operations (sync, health, metrics, decision log) without
 writing them.
 
-The package is experimental until a 1.0 release: its name and API may still change (ADR-035).
+The package is experimental until a 1.0 release: its name and API may still change. [ADR-035](adr/035-in-process-library.md) has the criteria for 1.0.
 
 ## The same decisions
 
