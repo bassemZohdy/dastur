@@ -4,11 +4,7 @@ Current state for the next session, nothing else. The tasks are in `TODO.md`, wh
 
 ## Next session: start here (2026-12-22)
 
-The branch `feature/FEAT-026-gap-closure` holds an audit of the requirements, decisions, docs and security against the code, and what it led to: FEAT-026 (Rego importer), FEAT-027 (`send`), FEAT-028 (requirement gaps) and FEAT-029 (hostile import files, session renewal). `CHANGELOG.md` describes each. It was tested on the owner's machine; if it is not on `main` yet, that is the first step, because `main` still has the memory fault in the Cedar importer (finding 16 of `docs/security-review.md`). These run on GitHub for the first time with it:
-
-- the two Rego tests in `external-engines` (OPA 1.23.2);
-- the images under UID 12345 in `component-images` and `quickstart`;
-- `import-rego.e2e.mjs` in `ui`.
+An audit of the requirements, decisions, docs and security against the code led to FEAT-026 (Rego importer), FEAT-027 (`send`), FEAT-028 (requirement gaps), FEAT-029 (hostile import files, session renewal) and FEAT-030 (YAML in the raw editor, TLS on the operations interface, protected environments, the evaluator version). `CHANGELOG.md` describes each. The owner said on 2026-12-22: **no release yet**.
 
 What is left in `TODO.md` needs the owner or a machine:
 
@@ -32,7 +28,6 @@ Settled on 2026-12-19, do not reopen:
 
 ## Open for the owner
 
-- **Decided on 2026-12-22, not started:** build YAML in the raw editor (FR-2.2), TLS on the operations interface (FR-8.5), the evaluator version in the decision record (ADR-004) and a separate permission for production (ADR-020). The owner said to wait with all four until the remaining decisions are made.
 - **Importer.** The DMN hit policy `PRIORITY` is translated from the DMN specification and no engine at hand confirms it: keep it with its warning, or refuse it until an engine does? `defaultOutputEntry` is refused because Operaton ignores it: refuse, or follow the file?
 - **Names.** `DASTUR_STUDIO_TOKEN` (what the command line sends) sits next to Studio's option `DASTUR_STUDIO_AUTH_TOKEN` (what Studio expects). `DASTUR_CLI_STUDIO_URL` and `DASTUR_CLI_STUDIO_TOKEN` would follow the component scheme, if the pair reads as confusing.
 - OPA endpoint: a shadow-only policy answers deny today (the admission webhook allows). Allow everywhere, or per adapter?
@@ -40,8 +35,8 @@ Settled on 2026-12-19, do not reopen:
 - Editing an approved external model drops its approval, so a change means declaring a new model. Confirmed in practice? (asked, not answered)
 - **Requirements that the code does not meet, or not as written** (audit of 2026-12-22). For each: build it, or change the text?
   - FR-6.13, ADR-015: the input validator is not a replaceable port.
-  - FR-8.5: the operations interface has no timeout options (its TLS is decided, above).
-  - ADR-042: the admission adapter needs the TLS of the listener; it starts on plain HTTP without a warning.
+  - FR-8.5: the operations interface has no timeout options (it has TLS since FEAT-030.2). The operator's own port for health has no TLS option.
+  - ADR-042: the admission adapter needs the TLS of the listener; it starts on plain HTTP without a warning. It also says that certificates are reloaded when the file changes; no listener does that, so a renewed certificate needs a restart.
   - ADR-043: the endpoint was to be tested with OPA's own SDKs; only the `opa` binary was used.
 - Release prerequisites (FEAT-014): the `release` environment with reviewers (it did not exist on 2026-12-22), `NPM_TOKEN`, a PyPI trusted publisher (all three with the owner), Go tags. Open: whether Maven Central is part of 0.1.0.
 

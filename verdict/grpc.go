@@ -242,6 +242,7 @@ func nodesToProto(nodes []core.TraceNode) []*pb.TraceNode {
 		}
 		if n.Evaluator != "" { // an evaluator leaf
 			node.Evaluator, node.EvaluatorType = &n.Evaluator, &n.EvaluatorType
+			node.EvaluatorVersion = optional(n.EvaluatorVersion)
 			node.Scores = n.Scores
 		}
 		out = append(out, node)
@@ -267,6 +268,9 @@ func nodesFromProto(nodes []*pb.TraceNode) []any {
 		}
 		if n.Evaluator != nil {
 			node["evaluator"], node["evaluatorType"] = n.GetEvaluator(), n.GetEvaluatorType()
+			if n.EvaluatorVersion != nil {
+				node["evaluatorVersion"] = n.GetEvaluatorVersion()
+			}
 			if len(n.GetScores()) > 0 {
 				scores := map[string]any{}
 				for label, score := range n.GetScores() {

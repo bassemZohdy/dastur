@@ -469,6 +469,38 @@ func TestOperatorGoesThroughReview(t *testing.T) {
 	}
 }
 
+// FEAT-030.3: the operator's identity lacks release, and its policy is active
+// in a protected environment. Deleting the object would retire the policy
+// there, so Studio refuses it with FORBIDDEN. The object keeps its finalizer
+// and its status says why; the policy stays where it is.
+func TestOperatorKeepsAForbiddenDeletion(t *testing.T) {
+	const audience = "policy-studio"
+	iss := authntest.New(audience)
+	defer iss.Close()
+	bot := iss.Token("policy-operator", map[string]any{"roles": []any{"author", "publisher", "viewer"}})
+	releaser := iss.Token("rae", map[string]any{"roles": []any{"releaser"}})
+	w := start(t, []string{"DASTUR_STUDIO_AUTH_MODE=oidc", "DASTUR_STUDIO_AUTH_OIDC_ISSUER=" + iss.URL, "DASTUR_STUDIO_AUTH_OIDC_AUDIENCE=" + audience,
+		"DASTUR_STUDIO_ENVIRONMENTS=dev,prod", "DASTUR_STUDIO_PROTECTED_ENVIRONMENTS=prod"}, bot,
+		"DASTUR_OPERATOR_KUBERNETES_NAMESPACE=policies")
+
+	w.apply("policies", "window", window("maintenance-window", 20))
+	w.eventually("the first version in dev", "policies", "window", published(1))
+	if s, m := w.call("POST", "/v1/policies/maintenance-window/promote", releaser, map[string]any{"version": 1, "environment": "prod"}); s != 200 {
+		t.Fatalf("the releaser promotes to prod: %d %v", s, m)
+	}
+
+	w.api.delete("policies", "window")
+	w.eventually("the deletion to say why it waits", "policies", "window", func(st operator.Status) bool {
+		return st.Phase == operator.PhaseError && strings.Contains(st.Message, "FORBIDDEN") && strings.Contains(st.Message, "'release'")
+	})
+	if !w.api.exists("policies", "window") {
+		t.Fatal("a refused retirement must keep the object and its finalizer")
+	}
+	if w.get("/v1/policies/maintenance-window")["retired"] == true {
+		t.Error("a refused retirement must not retire the policy")
+	}
+}
+
 // The manifests are what a cluster is given. No API server runs here, so
 // they are checked against the rules an API server applies to them.
 func TestManifests(t *testing.T) {

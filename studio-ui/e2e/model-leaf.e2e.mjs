@@ -83,7 +83,7 @@ try {
   await page.getByLabel('Name of field 1').blur();
 
   const rawLeaves = async () => {
-    await page.getByRole('tab', { name: 'Raw JSON' }).click();
+    await page.getByRole('tab', { name: 'Raw' }).click();
     const doc = JSON.parse(await page.getByLabel('Document (JSON)').inputValue());
     await page.getByRole('tab', { name: 'Edit' }).click();
     return doc.body.rules.filter(r => r.kind === 'evaluator');

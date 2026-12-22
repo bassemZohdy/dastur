@@ -28,3 +28,7 @@ Replay, audit and a stable guarantee that the same input gives the same result a
 - **Allow time and similar functions inside conditions.** More convenient, but it breaks replay.
 - **Let an agent be the root evaluator.** It removes the guarantees this record exists to protect.
 - **Apply learned changes to rules automatically.** Changes always go through review. Nothing is applied automatically (FR-5.6).
+
+## Built on 2026-12-22 (FEAT-030.4)
+
+The trace node of an evaluator leaf has `evaluatorVersion`: the version of the evaluator that answered. It is the one the evaluator reports with its answer, or else the `version` of its entry in the evaluators file. It is absent when nothing answered, when no version is known and when `onUnavailable` gave the answer. It never changes a decision. A replay shows the version that was recorded; it does not promise that the same version answers again. See [The version of an evaluator](../../spec/evaluator-protocol.md#the-version-of-an-evaluator).

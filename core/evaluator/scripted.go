@@ -35,7 +35,9 @@ type Scripted struct {
 }
 
 func (s Scripted) Capabilities() Capabilities {
-	return Capabilities{InterfaceVersion: InterfaceVersion, Name: s.Name, Type: s.Type, Deterministic: true, Version: "scripted"}
+	// A scripted evaluator has no version of its own: the trace records none
+	// for it, so the conformance vectors that use it do not change.
+	return Capabilities{InterfaceVersion: InterfaceVersion, Name: s.Name, Type: s.Type, Deterministic: true}
 }
 
 func (s Scripted) Evaluate(ctx context.Context, req Request) (Result, error) {

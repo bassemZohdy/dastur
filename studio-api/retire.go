@@ -36,6 +36,14 @@ func (s *Service) RequestRetire(ctx context.Context, id, comment string) (*Revie
 		if err != nil {
 			return err
 		}
+		reach, err := s.activeProtected(tx, id)
+		if err != nil {
+			return err
+		}
+		released, e := s.checkRelease(ctx, ns, reach...)
+		if e != nil {
+			return e
+		}
 		gated := false
 		for _, env := range s.environments() {
 			active, err := tx.Active(env)
@@ -60,7 +68,7 @@ func (s *Service) RequestRetire(ctx context.Context, id, comment string) (*Revie
 			out.Review = waiting
 			return nil
 		}
-		r := Review{Kind: ReviewRetire, PolicyID: id, Namespace: ns, Status: ReviewPending, RequestedBy: actorOf(ctx), RequestedAt: s.now(), Comment: comment}
+		r := Review{Kind: ReviewRetire, PolicyID: id, Namespace: ns, Status: ReviewPending, RequestedBy: actorOf(ctx), RequestedAt: s.now(), Comment: comment, Released: released}
 		if r.ID, err = tx.AddReview(r); err != nil {
 			return err
 		}

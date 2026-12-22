@@ -446,6 +446,8 @@ paths:
         never blocks. An environment rollback (`POST /v1/environments/{environment}/rollback`,
         which restores the previous bundle) is never refused for model health;
         publishing an older version again is a publish and is checked.
+
+        **Protected environments.** When the first environment is listed in `studio.protectedEnvironments`, a publish also needs the permission `release` for the namespace of the policy, the same one the draft keeps (ADR-020, FEAT-030.3). A request for review is checked the same way when it is asked.
       requestBody:
         required: false
         content:
@@ -485,7 +487,7 @@ paths:
                     bundle: sha256:4b1f0e1a2c3d4e5f60718293a4b5c6d7e8f9a0b1c2d3e4f5061728394a5b6c7d
         '400': { $ref: '#/components/responses/MalformedRequest' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
-        '403': { $ref: '#/components/responses/Forbidden' }
+        '403': { $ref: '#/components/responses/ForbiddenRelease' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '413': { $ref: '#/components/responses/RequestTooLarge' }
@@ -921,6 +923,8 @@ paths:
         namespace), nothing is retired: the request is stored as a review of
         kind `retire`, and `202` answers it. Approving the review retires the
         policy; `comment` is kept with the review (at most 2000 characters).
+
+        **Protected environments.** **Protected environments.** Retiring a policy that is active now in an environment listed in `studio.protectedEnvironments` also needs the permission `release` for the namespace of the policy (ADR-020, FEAT-030.3). A request for review is checked the same way when it is asked. Unretiring puts the policy in no environment and needs nothing more.
       requestBody:
         content:
           application/json:
@@ -942,7 +946,7 @@ paths:
               schema: { $ref: '#/components/schemas/Review' }
         '400': { $ref: '#/components/responses/MalformedRequest' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
-        '403': { $ref: '#/components/responses/Forbidden' }
+        '403': { $ref: '#/components/responses/ForbiddenRelease' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '413': { $ref: '#/components/responses/RequestTooLarge' }
@@ -958,6 +962,7 @@ paths:
         Clears `retired`. The policy is in no environment until a version is
         published or promoted again. Does nothing to a policy that is not
         retired. The audit log gets one `policy.unretire` entry.
+
       responses:
         '200':
           description: The policy.
@@ -965,7 +970,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/PolicySummary' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
-        '403': { $ref: '#/components/responses/Forbidden' }
+        '403': { $ref: '#/components/responses/ForbiddenRelease' }
         '404': { $ref: '#/components/responses/NotFound' }
   /v1/policies/{id}/versions:
     parameters:
@@ -2070,7 +2075,7 @@ paths:
       description: |
         The environments of `studio.environments` (FR-2.11, ADR-020). A
         publish makes the new version active in the first one. `bundle` is
-        absent while nothing was deployed to an environment.
+        absent while nothing was deployed to an environment. `protected` says whether the environment is listed in `studio.protectedEnvironments`, where a change needs the permission `release` besides the usual one (FEAT-030.3).
       responses:
         '200':
           description: The environments.
@@ -2121,6 +2126,8 @@ paths:
         The operation is about a whole environment: it needs the
         permission without a namespace limit. It does not wait for a
         review; what it spreads was published or promoted before.
+
+        **Protected environments.** For an environment listed in `studio.protectedEnvironments`, the raise also needs the permission `release` without a namespace limit: it changes the whole environment (FEAT-030.3).
       requestBody:
         required: true
         content:
@@ -2145,7 +2152,7 @@ paths:
                   value: { name: prod, policies: 3, bundle: 'sha256:4b1f0e1a2c3d4e5f60718293a4b5c6d7e8f9a0b1c2d3e4f5061728394a5b6c7d', updatedAt: '2026-12-11T10:32:00Z', initialShare: 10, rollout: { share: 50, bundle: 'sha256:4b1f0e1a2c3d4e5f60718293a4b5c6d7e8f9a0b1c2d3e4f5061728394a5b6c7d', stableBundle: 'sha256:9a0b1c2d3e4f5061728394a5b6c7d4b1f0e1a2c3d4e5f60718293a4b5c6d7e8f', startedAt: '2026-12-11T10:32:00Z', startedBy: sam, runtimesInShare: 4, runtimesOutside: 5 } }
         '400': { $ref: '#/components/responses/MalformedRequest' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
-        '403': { $ref: '#/components/responses/Forbidden' }
+        '403': { $ref: '#/components/responses/ForbiddenRelease' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '413': { $ref: '#/components/responses/RequestTooLarge' }
@@ -2175,6 +2182,8 @@ paths:
         log has one `environment.rollback` entry. The operation needs the
         permission without a namespace limit and does not wait for a
         review: what it restores was live before.
+
+        **Protected environments.** For an environment listed in `studio.protectedEnvironments`, the rollback also needs the permission `release` without a namespace limit: it changes the whole environment (FEAT-030.3).
       responses:
         '200':
           description: The environment as it is now.
@@ -2185,7 +2194,7 @@ paths:
                 back:
                   value: { name: prod, policies: 3, bundle: 'sha256:9a0b1c2d3e4f5061728394a5b6c7d4b1f0e1a2c3d4e5f60718293a4b5c6d7e8f', updatedAt: '2026-12-11T10:40:00Z', initialShare: 10 }
         '401': { $ref: '#/components/responses/Unauthenticated' }
-        '403': { $ref: '#/components/responses/Forbidden' }
+        '403': { $ref: '#/components/responses/ForbiddenRelease' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
   /v1/namespaces:
@@ -2253,6 +2262,8 @@ paths:
         never blocks. An environment rollback (`POST /v1/environments/{environment}/rollback`,
         which restores the previous bundle) is never refused for model health;
         publishing an older version again is a publish and is checked.
+
+        **Protected environments.** **Protected environments.** A promotion into an environment listed in `studio.protectedEnvironments` also needs the permission `release` for the namespace of the policy (ADR-020, FEAT-030.3). Asked for review, the request is checked the same way when it is asked; approving it needs `review` alone when the request was asked with `release`, and `release` from the approver otherwise (ADR-025).
       requestBody:
         required: true
         content:
@@ -2284,7 +2295,7 @@ paths:
                 promoted: { value: { id: maintenance-window, version: 3, environment: prod, bundle: 'sha256:4b1f0e1a2c3d4e5f60718293a4b5c6d7e8f9a0b1c2d3e4f5061728394a5b6c7d' } }
         '400': { $ref: '#/components/responses/MalformedRequest' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
-        '403': { $ref: '#/components/responses/Forbidden' }
+        '403': { $ref: '#/components/responses/ForbiddenRelease' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
           description: The version was never active in the environment before this one (`CONFLICT`), or the environment blocks on model health and a model the policy uses is not healthy there (`MODEL_UNHEALTHY`).
@@ -2759,6 +2770,13 @@ components:
           schema: { $ref: 'error.schema.json' }
           examples:
             badToken: { value: { error: { code: UNAUTHENTICATED, message: missing or invalid credentials } } }
+    ForbiddenRelease:
+      description: 'The credentials are valid, and the operation is allowed by its own permission, but it changes a protected environment (`studio.protectedEnvironments`, FEAT-030.3, ADR-020) and none of the caller''s roles holds the permission `release` for it (`FORBIDDEN`). The message names the permission and the environment. A refused call changes nothing.'
+      content:
+        application/json:
+          schema: { $ref: 'error.schema.json' }
+          examples:
+            release: { value: { error: { code: FORBIDDEN, message: "this changes the protected environment 'prod' and needs the permission 'release' in namespace 'pricing', besides the one the operation needs; none of your roles has it" } } }
     Forbidden:
       description: The credentials are valid, but none of the caller's roles holds the permission the operation needs (`FORBIDDEN`).
       content:
@@ -3042,6 +3060,7 @@ components:
         bundle: { type: string, pattern: '^sha256:[0-9a-f]{64}$' }
         updatedAt: { type: string, format: date-time }
         modelCheck: { enum: [warn, block], description: 'What a publish or promotion into this environment does when a model its policy uses is not healthy here (`studio.modelCheck`): warn (default) or block with `MODEL_UNHEALTHY`. An environment rollback (restoring the previous bundle) is never refused; publishing an older version is a publish and is checked.' }
+        protected: { type: boolean, description: 'Whether a change to this environment needs the permission `release` besides the one its operation needs (`studio.protectedEnvironments`, FEAT-030.3, ADR-020). Always present.' }
         initialShare: { type: integer, minimum: 1, maximum: 99, description: 'A change to this environment first reaches this percent of its runtimes (`studio.distribution.rollout.initialShare`). Absent when it reaches all at once.' }
         rollout:
           type: object
@@ -3334,6 +3353,7 @@ components:
           description: 'publish: who created, saved or restored the draft since the last version. None of them may approve.'
           items: { type: string }
         agentEnforcement: { type: boolean, description: 'publish: approving lets an agent leaf enforce (FR-6.4). Such a publish is reviewed also where review is not required, and the version records who approved.' }
+        released: { type: boolean, description: 'The one who asked held release for the change, because it reached a protected environment when it was asked (FEAT-030.3). Approving such a review needs review alone; any other needs release from the approver.' }
         decidedBy: { type: string }
         decidedAt: { type: string, format: date-time }
         reason: { type: string, description: 'What the decider wrote, or why the review became outdated.' }

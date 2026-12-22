@@ -92,7 +92,7 @@ try {
   await page.getByLabel('If the input is invalid or a rule fails').selectOption('escalate');
   await page.getByRole('status').filter({ hasText: /^Valid/ }).waitFor();
 
-  await page.getByRole('tab', { name: 'Raw JSON' }).click();
+  await page.getByRole('tab', { name: 'Raw' }).click();
   const raw = JSON.parse(await page.getByLabel('Document (JSON)').inputValue());
   assert.equal(raw.outcomeType.ref, 'decision');
   assert.deepEqual(raw.body.rules.at(-1), { kind: 'policy', id: 'rule-2', policy: 'shell-block', use: 'rules' });
@@ -140,7 +140,7 @@ try {
   await page.locator('.rule .issues li.error').first().waitFor();
   await page.getByLabel('Wait at most').fill('300ms');
   await page.getByRole('status').filter({ hasText: /^Valid/ }).waitFor();
-  await page.getByRole('tab', { name: 'Raw JSON' }).click();
+  await page.getByRole('tab', { name: 'Raw' }).click();
   const leaf = JSON.parse(await page.getByLabel('Document (JSON)').inputValue()).body.rules.at(-1);
   assert.deepEqual(leaf, { kind: 'evaluator', id: 'rule-2', evaluator: 'risk-engine', type: 'engine', timeout: '300ms' });
   await page.getByRole('tab', { name: 'Test' }).click();
@@ -165,7 +165,7 @@ try {
   await page.getByLabel('Score of label 2 is at least').fill('0.5');
   await page.getByRole('status').filter({ hasText: /^Valid/ }).waitFor();
   await shot('19b-classifier-leaf');
-  await page.getByRole('tab', { name: 'Raw JSON' }).click();
+  await page.getByRole('tab', { name: 'Raw' }).click();
   const classifier = JSON.parse(await page.getByLabel('Document (JSON)').inputValue()).body.rules.at(-1);
   assert.deepEqual(classifier.classify, { text: 'tool', labels: [
     { label: 'toxicity', atLeast: 0.9, then: { outcome: 'DENY', reason: 'Abusive' } },

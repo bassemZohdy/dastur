@@ -1,0 +1,232 @@
+[
+  {
+    "name": "core booleans are text",
+    "yaml": "a: no\nb: on\nc: yes\nd: off\n",
+    "value": {
+      "a": "no",
+      "b": "on",
+      "c": "yes",
+      "d": "off"
+    }
+  },
+  {
+    "name": "true and false in any case",
+    "yaml": "a: True\nb: FALSE\n",
+    "value": {
+      "a": true,
+      "b": false
+    }
+  },
+  {
+    "name": "numbers with a point are numbers",
+    "yaml": "a: 1.0\nb: 0.5\nc: .5\nd: 1e3\n",
+    "value": {
+      "a": 1,
+      "b": 0.5,
+      "c": 0.5,
+      "d": 1000
+    }
+  },
+  {
+    "name": "octal and hexadecimal integers",
+    "yaml": "a: 0o17\nb: 0x1F\n",
+    "value": {
+      "a": 15,
+      "b": 31
+    }
+  },
+  {
+    "name": "quoted numbers stay text",
+    "yaml": "a: \"1.0\"\nb: '1'\n",
+    "value": {
+      "a": "1.0",
+      "b": "1"
+    }
+  },
+  {
+    "name": "null forms",
+    "yaml": "a: ~\nb: null\nc:\n",
+    "value": {
+      "a": null,
+      "b": null,
+      "c": null
+    }
+  },
+  {
+    "name": "empty and spaced text",
+    "yaml": "a: \"\"\nb: \"  lead and trail  \"\n",
+    "value": {
+      "a": "",
+      "b": "  lead and trail  "
+    }
+  },
+  {
+    "name": "literal multi-line text",
+    "yaml": "a: |\n  one\n  two\n",
+    "value": {
+      "a": "one\ntwo\n"
+    }
+  },
+  {
+    "name": "folded and quoted text",
+    "yaml": "a: \"one\\ntwo\"\n",
+    "value": {
+      "a": "one\ntwo"
+    }
+  },
+  {
+    "name": "unicode",
+    "yaml": "a: héllo ✓ 日本\n",
+    "value": {
+      "a": "héllo ✓ 日本"
+    }
+  },
+  {
+    "name": "a CEL expression with colon, hash and quotes",
+    "yaml": "when: 'request.amount > 100 && user.name == \"x\" # note'\n",
+    "value": {
+      "when": "request.amount > 100 && user.name == \"x\" # note"
+    }
+  },
+  {
+    "name": "a comment is not a value",
+    "yaml": "a: 1 # one\n# only a comment\n",
+    "value": {
+      "a": 1
+    }
+  },
+  {
+    "name": "an alias is expanded",
+    "yaml": "base: &b {k: 1}\ncopy: *b\n",
+    "value": {
+      "base": {
+        "k": 1
+      },
+      "copy": {
+        "k": 1
+      }
+    }
+  },
+  {
+    "name": "the largest exact integer",
+    "yaml": "a: 9007199254740992\nb: -9007199254740992\n",
+    "value": {
+      "a": 9007199254740992,
+      "b": -9007199254740992
+    }
+  },
+  {
+    "name": "a sequence of mixed values",
+    "yaml": "a:\n  - 1\n  - two\n  - w: false\n",
+    "value": {
+      "a": [
+        1,
+        "two",
+        {
+          "w": false
+        }
+      ]
+    }
+  },
+  {
+    "name": "an empty document is no value",
+    "yaml": "",
+    "value": null
+  },
+  {
+    "name": "plain numbers that both readers agree on",
+    "yaml": "a: +1\nb: .5\nc: 1.\nd: 1e3\ne: 1E+3\nf: -0\n",
+    "value": {
+      "a": 1,
+      "b": 0.5,
+      "c": 1,
+      "d": 1000,
+      "e": 1000,
+      "f": 0
+    }
+  },
+  {
+    "name": "leading zeros that agree: 08 and 007",
+    "yaml": "a: 08\nb: 007\n",
+    "value": {
+      "a": 8,
+      "b": 7
+    }
+  },
+  {
+    "name": "octal, hexadecimal, binary",
+    "yaml": "a: 0o17\nb: 0x1F\n",
+    "value": {
+      "a": 15,
+      "b": 31
+    }
+  },
+  {
+    "name": "dotted and slashed words stay text",
+    "yaml": "a: 10.0.0.0/8\nb: 1.0.0\n",
+    "value": {
+      "a": "10.0.0.0/8",
+      "b": "1.0.0"
+    }
+  },
+  {
+    "name": "times of the day stay text",
+    "yaml": "a: 12:30\nb: 12:30:45\nc: 1:30\n",
+    "value": {
+      "a": "12:30",
+      "b": "12:30:45",
+      "c": "1:30"
+    }
+  },
+  {
+    "name": "words that look like flags stay text",
+    "yaml": "a: --\nb: _1\nc: 0b\nd: y\ne: yes\nf: =\n",
+    "value": {
+      "a": "--",
+      "b": "_1",
+      "c": "0b",
+      "d": "y",
+      "e": "yes",
+      "f": "="
+    }
+  },
+  {
+    "name": "a time without a zone stays text",
+    "yaml": "a: 2026-12-22T10:00:00\n",
+    "value": {
+      "a": "2026-12-22T10:00:00"
+    }
+  },
+  {
+    "name": "text beside a date stays text",
+    "yaml": "a: 1 2026-12-22\nb: 2026-12-22x\n",
+    "value": {
+      "a": "1 2026-12-22",
+      "b": "2026-12-22x"
+    }
+  },
+  {
+    "name": "invalid calendar dates stay text",
+    "yaml": "a: 2026-13-45\nb: 2026-02-30\n",
+    "value": {
+      "a": "2026-13-45",
+      "b": "2026-02-30"
+    }
+  },
+  {
+    "name": "quoted numbers and dates are text",
+    "yaml": "a: \"0777\"\nb: '1_000'\nc: \"2026-12-22\"\n",
+    "value": {
+      "a": "0777",
+      "b": "1_000",
+      "c": "2026-12-22"
+    }
+  },
+  {
+    "name": "a plain merge-looking value is text",
+    "yaml": "a: <<\n",
+    "value": {
+      "a": "<<"
+    }
+  }
+]

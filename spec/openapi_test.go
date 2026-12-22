@@ -323,8 +323,16 @@ func TestStudioOperationsNameAPermission(t *testing.T) {
 	}
 	roles := doc.(map[string]any)
 	permissions := map[string]bool{}
+	// An additional permission is needed on top of the one an operation
+	// names, never instead of it (FEAT-030.3): no operation names it, and
+	// the operations that need it say so in their text.
+	additional := map[string]bool{}
 	for _, p := range roles["permissions"].([]any) {
-		permissions[p.(map[string]any)["id"].(string)] = false
+		m := p.(map[string]any)
+		permissions[m["id"].(string)] = false
+		if add, _ := m["additional"].(bool); add {
+			additional[m["id"].(string)] = true
+		}
 	}
 	for _, r := range roles["roles"].([]any) {
 		m := r.(map[string]any)
@@ -359,6 +367,9 @@ func TestStudioOperationsNameAPermission(t *testing.T) {
 				if _, ok := permissions[perm]; !ok {
 					t.Errorf("%s names the unknown permission %q", id, perm)
 				}
+				if additional[perm] {
+					t.Errorf("%s names %q, which is needed only in addition to another permission", id, perm)
+				}
 				permissions[perm] = true
 				if _, ok := pointerGet(op, "/responses/403"); !ok {
 					t.Errorf("%s needs a permission and must document 403", id)
@@ -367,7 +378,7 @@ func TestStudioOperationsNameAPermission(t *testing.T) {
 		}
 	}
 	for p, used := range permissions {
-		if !used {
+		if !used && !additional[p] {
 			t.Errorf("no operation needs the permission %q", p)
 		}
 	}

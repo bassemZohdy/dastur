@@ -103,5 +103,5 @@ func (k *kserve) Evaluate(ctx context.Context, req evaluator.Request) (evaluator
 		}
 		scores[l] = p
 	}
-	return evaluator.Result{Scores: scores, Model: out.ModelName}, nil
+	return evaluator.Result{Scores: scores, Model: out.ModelName, Version: out.ModelName}, nil
 }

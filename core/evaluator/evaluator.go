@@ -12,6 +12,7 @@ package evaluator
 
 import (
 	"context"
+	"regexp"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -82,6 +83,41 @@ type Result struct {
 	// Model is the id of the model that answered, when the evaluator
 	// reports it. It is recorded in the trace.
 	Model string
+
+	// Version is the version of the evaluator that answered, when its
+	// protocol has a place for it. The trace records it as the leaf's
+	// evaluatorVersion when it is a valid version (see CleanVersion);
+	// otherwise the configured version of the evaluator is recorded. It
+	// never changes the status or the outcome.
+	Version string
+}
+
+// MaxVersionLength is the longest version a trace records, in characters. It
+// is the maxLength of a version in both schemas, and it is long enough for a
+// sha256 revision ("sha256:" and 64 hex digits).
+const MaxVersionLength = 128
+
+// VersionPattern is what a version may be, in the syntax of Go and of JSON
+// Schema alike: a token of letters, digits and . _ + : -, starting with a
+// letter or a digit, in which single slashes separate further tokens, so a
+// served model id such as meta-llama/Llama-3.1-8B-Instruct fits. It has no
+// space, no @, no "?" or "#", and no control character; a slash never comes
+// first or last, and "//" never appears, so a scheme with its "//" does not
+// fit, and no userinfo does. A single slash after a scheme is still a slash:
+// the pattern does not know what a host is.
+const VersionPattern = `^[A-Za-z0-9][A-Za-z0-9._:+-]*(/[A-Za-z0-9][A-Za-z0-9._:+-]*)*$`
+
+// versionPattern is VersionPattern, compiled.
+var versionPattern = regexp.MustCompile(VersionPattern)
+
+// CleanVersion returns v when it is a valid version, and "" otherwise. A
+// version that is reported by an evaluator is untrusted text: a value that
+// does not fit is refused, not repaired, and the decision does not fail.
+func CleanVersion(v string) string {
+	if len(v) > MaxVersionLength || !versionPattern.MatchString(v) {
+		return ""
+	}
+	return v
 }
 
 // Evaluator answers leaves. Evaluate must be safe for concurrent use and

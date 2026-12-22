@@ -24,6 +24,9 @@ const (
 	PermRead    = "read"
 	PermWrite   = "write"
 	PermPublish = "publish"
+	// PermRelease is for a change that reaches a protected environment, on
+	// top of the permission the operation needs (FEAT-030.3, ADR-020).
+	PermRelease = "release"
 	PermAudit   = "audit"
 	// PermConfigure is for what shapes how others work: custom profiles.
 	PermConfigure = "configure"

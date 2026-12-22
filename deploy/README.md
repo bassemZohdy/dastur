@@ -137,6 +137,25 @@ change `DASTUR_DEV_BIND_ADDRESS` or run this anywhere other people can reach, se
 your own password, token and keys, and note that this file serves plain HTTP
 and that Verdict's health and metrics port has no authentication.
 
+## Health and metrics over TLS
+
+The operations port serves plain HTTP unless you turn TLS on for it with
+`DASTUR_VERDICT_INTERFACES_MANAGEMENT_TLS_ENABLED=true`, a certificate in
+`DASTUR_VERDICT_INTERFACES_MANAGEMENT_TLS_CERT_FILE` and a key in
+`DASTUR_VERDICT_INTERFACES_MANAGEMENT_TLS_KEY_FILE` (the same options as the
+decision listeners; see [`docs/configuration.md`](../docs/configuration.md)).
+TLS encrypts the port; it does not authenticate it, so the acknowledgment
+for a non-loopback address still applies. Every caller must then use HTTPS:
+
+- Kubernetes probes: set `scheme: HTTPS` on each `httpGet` probe. The kubelet
+  does not verify the certificate of a probe.
+- Prometheus: `scheme: https` with a `tls_config` that trusts the certificate.
+- Curl and scripts: `https://` and `--cacert` with the certificate's authority.
+
+The manifests in this directory and the Compose file use plain HTTP, which
+stays the default. Changing one of them to HTTPS requires turning TLS on for
+the same port.
+
 ## Changing the log level without a restart
 
 Verdict and Studio read their configuration again when they get `SIGHUP`,
@@ -308,7 +327,7 @@ audit log cannot tell people apart. For real use
 At the provider: register a public client with the authorization code flow and
 PKCE, the redirect URI `<Studio URL>/`, and put the roles into the ID token.
 Give each person one or more of `viewer`, `author`, `reviewer`, `publisher`,
-`admin`; [`spec/roles.yaml`](../spec/roles.yaml) says what each may do. A
+`releaser`, `admin`; [`spec/roles.yaml`](../spec/roles.yaml) says what each may do. A
 person with none of them can sign in and do nothing. Browsers only sign in
 over HTTPS or on `localhost`.
 

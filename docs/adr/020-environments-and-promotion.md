@@ -69,3 +69,16 @@ A promotion needs the `publish` permission (ADR-019) and is written to the audit
 The record was accepted on 2026-12-13. Its open points were settled as follows.
 
 - Accepted as written: promotion per policy version, the environment list as configuration, and saved tests not run again at promotion.
+
+## Amendment 1 (2026-12-22): protected environments
+
+- Status: Accepted (decided by the owner on 2026-12-22)
+- Related: ADR-019 amendment 2, ADR-024, ADR-025, FEAT-030.3
+
+Until now whoever could publish could also promote to the last environment. `studio.protectedEnvironments` lists the environments, for example `prod`, that need the permission `release` as well. It is empty by default, so nothing is protected until an operator lists it.
+
+- It covers every change to what a protected environment runs: a promotion into it, a publish when it is the first environment, raising or rolling back a rollout in it, and retiring a policy that is active in it. The check is in the service, not in the routes.
+- The change needs `release` for the namespace of the policy, which is fixed when the policy is created. A change to the whole environment needs `release` without a namespace limit.
+- Lifting a retirement needs only `publish`: it puts the policy in no environment.
+- The list is configuration, like the list of environments, so that nobody can shorten it through the API.
+- The first start on a store from before environments existed still fills the first environment without an identity (`Initialize`).

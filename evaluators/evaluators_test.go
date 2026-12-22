@@ -353,14 +353,6 @@ evaluators:
 // A real Open Policy Agent, when there is one: `opa` on the PATH or the
 // binary DASTUR_TEST_OPA names. Skipped otherwise.
 func TestAgainstOPA(t *testing.T) {
-	bin := os.Getenv("DASTUR_TEST_OPA")
-	if bin == "" {
-		found, err := exec.LookPath("opa")
-		if err != nil {
-			t.Skip("no opa binary: set DASTUR_TEST_OPA or put opa on the PATH")
-		}
-		bin = found
-	}
 	dir := t.TempDir()
 	os.WriteFile(filepath.Join(dir, "risk.rego"), []byte(`package tools.risk
 
@@ -378,29 +370,7 @@ allow if input.tool == "search"
 
 fee := input.amount * 0.5
 `), 0o600)
-	l, _ := net.Listen("tcp", "127.0.0.1:0")
-	address := l.Addr().String()
-	l.Close()
-	cmd := exec.Command(bin, "run", "--server", "--addr", address, "--log-level", "error", dir)
-	cmd.Stderr = os.Stderr
-	if err := cmd.Start(); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { cmd.Process.Kill(); cmd.Wait() })
-	for i := 0; ; i++ {
-		resp, err := http.Get("http://" + address + "/health")
-		if err == nil {
-			resp.Body.Close()
-			if resp.StatusCode == 200 {
-				break
-			}
-		}
-		if i > 100 {
-			t.Fatal("opa did not start")
-		}
-		time.Sleep(100 * time.Millisecond)
-	}
-
+	address := startOPA(t, dir, false)
 	ev := one(t, "opa", "http://"+address)
 	res, err := ask(t, ev, map[string]any{"tool": "shell"}, map[string]any{"path": "tools/risk/decision"})
 	if err != nil || res.Outcome != "DENY" || res.Reason != "Shell access is not allowed" || len(res.Obligations) != 1 || res.Obligations[0]["team"] != "security" {

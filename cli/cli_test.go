@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -342,5 +343,22 @@ mode: enforce
 	write(t, dir, "company.yaml", fmt.Sprintf(other, "company", ref("team")))
 	if code, out, _ := run(t, nil, "validate", team); code != cli.ExitFailed || !strings.Contains(out, "REFERENCE_CYCLE") {
 		t.Errorf("a cycle: %d %s", code, out)
+	}
+}
+
+// FEAT-030.3: a promotion that Studio refuses with FORBIDDEN, because the
+// caller lacks the permission release, prints the message and fails as
+// a refused promotion does.
+func TestPromoteRefusedForbiddenPrintsTheMessage(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusForbidden)
+		fmt.Fprint(w, `{"error":{"code":"FORBIDDEN","message":"this changes the protected environment 'prod' and needs the permission 'release' without a namespace limit, besides the one the operation needs; none of your roles has it"}}`)
+	}))
+	defer srv.Close()
+	env := map[string]string{cli.EnvStudioURL: srv.URL, cli.EnvStudioToken: token}
+	code, out, errOut := run(t, env, "promote", "--policy", "maintenance-window", "--version", "1", "--to", "prod")
+	if code != cli.ExitFailed || !strings.Contains(out, "not promoted") || !strings.Contains(out, "'release'") {
+		t.Errorf("a FORBIDDEN promotion must print why: %d %q %q", code, out, errOut)
 	}
 }

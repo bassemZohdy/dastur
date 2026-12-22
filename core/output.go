@@ -127,6 +127,13 @@ type TraceNode struct {
 	// its type. Present whether or not it answered.
 	Evaluator     string `json:"evaluator,omitempty"`
 	EvaluatorType string `json:"evaluatorType,omitempty"`
+	// EvaluatorVersion is the version of the evaluator that answered: the
+	// one it reported with the answer, else the one configured for it. It
+	// is the fallback's after a fallback, and absent when nothing answered,
+	// when it is not known, and when onUnavailable's value is the answer.
+	// A stand-in has none. It is data for the reader of the trace and not
+	// read by any rule.
+	EvaluatorVersion string `json:"evaluatorVersion,omitempty"`
 	// On a classifier leaf with a classify part: the score the classifier
 	// gave each label the policy asks about (FR-6.3).
 	Scores map[string]float64 `json:"scores,omitempty"`

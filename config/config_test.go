@@ -168,42 +168,44 @@ func TestOnlyTheCLINamesAreKnown(t *testing.T) {
 
 func TestInvalidExamples(t *testing.T) {
 	want := map[string]struct{ component, message string }{
-		"unknown-flag":                      {Verdict, "unknown option verdict.interfaces.websocket.enabled"},
-		"no-decision-interface":             {Verdict, "no decision interface is enabled"},
-		"missing-sync-url":                  {Verdict, "verdict.sync.url is required"},
-		"save-bundle-without-file":          {Verdict, "verdict.sync.saveBundle needs both"},
-		"wrong-type":                        {Verdict, "verdict.interfaces.http.maxRequestBytes: expected an integer"},
-		"bad-duration":                      {Verdict, "verdict.sync.interval"},
-		"guardrail-without-policy":          {Verdict, "adapters.guardrail needs a policy"},
-		"authzen-without-policy":            {Verdict, "verdict.interfaces.http.adapters.authzen needs a policy to answer with"},
-		"opa-without-policies":              {Verdict, "verdict.interfaces.http.adapters.opa needs a path table"},
-		"push-without-stream-url":           {Verdict, "verdict.sync.push.url is required"},
-		"studio-push-without-bundles":       {Studio, "studio.distribution.push.sse.enabled needs studio.interfaces.bundles.enabled"},
-		"jwt-without-issuer":                {Verdict, "verdict.interfaces.http.auth.jwt.issuer is required when the authentication mode is jwt"},
-		"mtls-without-tls":                  {Verdict, "mtls needs TLS on this listener"},
-		"studio-oidc-without-audience":      {Studio, "studio.auth.oidc.audience is required when the authentication mode is oidc"},
-		"unauthenticated-non-loopback":      {Verdict, "needs an explicit acknowledgment"},
-		"management-non-loopback":           {Verdict, "verdict.interfaces.management.allowUnauthenticatedNonLoopback: true"},
-		"api-key-missing":                   {Verdict, "needs a key of at least 16 characters"},
-		"tls-without-certificate":           {Verdict, "required when TLS is enabled"},
-		"studio-postgres-without-url":       {Studio, "studio.registry.databaseUrl is required when studio.registry.store is postgres"},
-		"studio-token-missing":              {Studio, "needs a token of at least 16 characters"},
-		"studio-review-without-people":      {Studio, "studio.review.required needs studio.auth.mode oidc"},
-		"studio-review-unknown-environment": {Studio, "'prd' is not an environment of this Studio"},
-		"studio-nothing-served":             {Studio, "all disabled"},
-		"ship-without-store-url":            {Verdict, "verdict.decisionLog.ship.url is required"},
-		"studio-decisions-without-bundles":  {Studio, "studio.decisions.enabled needs studio.interfaces.bundles.enabled"},
-		"unknown-top-level-key":             {Verdict, `unknown top-level key "gateway"`},
-		"unknown-empty-section":             {Verdict, "unknown option verdict.interfaces.grcp"},
-		"unknown-key-other-component":       {Verdict, "unknown option studio.nonsense"},
-		"decide-endpoint-off":               {Verdict, "no decision interface is enabled"},
-		"port-out-of-range":                 {Verdict, "port between 0 and 65535"},
-		"same-listen-address":               {Verdict, "both listen on 127.0.0.1:8080"},
-		"studio-open-bundle-endpoint":       {Studio, "the bundle endpoint is open"},
-		"open-socket":                       {Verdict, "a Unix socket that every local user can open"},
-		"studio-short-bundle-key":           {Studio, "studio.interfaces.bundles.apiKey needs at least 16 characters"},
-		"mirror-without-upstream":           {Mirror, "mirror.upstream.url is required"},
-		"operator-without-studio":           {Operator, "operator.studio.url is required"},
+		"unknown-flag":                         {Verdict, "unknown option verdict.interfaces.websocket.enabled"},
+		"no-decision-interface":                {Verdict, "no decision interface is enabled"},
+		"missing-sync-url":                     {Verdict, "verdict.sync.url is required"},
+		"save-bundle-without-file":             {Verdict, "verdict.sync.saveBundle needs both"},
+		"wrong-type":                           {Verdict, "verdict.interfaces.http.maxRequestBytes: expected an integer"},
+		"bad-duration":                         {Verdict, "verdict.sync.interval"},
+		"guardrail-without-policy":             {Verdict, "adapters.guardrail needs a policy"},
+		"authzen-without-policy":               {Verdict, "verdict.interfaces.http.adapters.authzen needs a policy to answer with"},
+		"opa-without-policies":                 {Verdict, "verdict.interfaces.http.adapters.opa needs a path table"},
+		"push-without-stream-url":              {Verdict, "verdict.sync.push.url is required"},
+		"studio-push-without-bundles":          {Studio, "studio.distribution.push.sse.enabled needs studio.interfaces.bundles.enabled"},
+		"jwt-without-issuer":                   {Verdict, "verdict.interfaces.http.auth.jwt.issuer is required when the authentication mode is jwt"},
+		"mtls-without-tls":                     {Verdict, "mtls needs TLS on this listener"},
+		"studio-oidc-without-audience":         {Studio, "studio.auth.oidc.audience is required when the authentication mode is oidc"},
+		"unauthenticated-non-loopback":         {Verdict, "needs an explicit acknowledgment"},
+		"management-non-loopback":              {Verdict, "verdict.interfaces.management.allowUnauthenticatedNonLoopback: true"},
+		"api-key-missing":                      {Verdict, "needs a key of at least 16 characters"},
+		"tls-without-certificate":              {Verdict, "required when TLS is enabled"},
+		"mgmt-tls-without-certificate":         {Verdict, "verdict.interfaces.management.tls.certFile is required when TLS is enabled"},
+		"studio-postgres-without-url":          {Studio, "studio.registry.databaseUrl is required when studio.registry.store is postgres"},
+		"studio-token-missing":                 {Studio, "needs a token of at least 16 characters"},
+		"studio-review-without-people":         {Studio, "studio.review.required needs studio.auth.mode oidc"},
+		"studio-review-unknown-environment":    {Studio, "'prd' is not an environment of this Studio"},
+		"studio-protected-unknown-environment": {Studio, "studio.protectedEnvironments: 'prd' is not an environment of this Studio"},
+		"studio-nothing-served":                {Studio, "all disabled"},
+		"ship-without-store-url":               {Verdict, "verdict.decisionLog.ship.url is required"},
+		"studio-decisions-without-bundles":     {Studio, "studio.decisions.enabled needs studio.interfaces.bundles.enabled"},
+		"unknown-top-level-key":                {Verdict, `unknown top-level key "gateway"`},
+		"unknown-empty-section":                {Verdict, "unknown option verdict.interfaces.grcp"},
+		"unknown-key-other-component":          {Verdict, "unknown option studio.nonsense"},
+		"decide-endpoint-off":                  {Verdict, "no decision interface is enabled"},
+		"port-out-of-range":                    {Verdict, "port between 0 and 65535"},
+		"same-listen-address":                  {Verdict, "both listen on 127.0.0.1:8080"},
+		"studio-open-bundle-endpoint":          {Studio, "the bundle endpoint is open"},
+		"open-socket":                          {Verdict, "a Unix socket that every local user can open"},
+		"studio-short-bundle-key":              {Studio, "studio.interfaces.bundles.apiKey needs at least 16 characters"},
+		"mirror-without-upstream":              {Mirror, "mirror.upstream.url is required"},
+		"operator-without-studio":              {Operator, "operator.studio.url is required"},
 	}
 	files, _ := filepath.Glob("examples/invalid/*.yaml")
 	if len(files) != len(want) {
@@ -440,6 +442,37 @@ func TestDefaultPollingMeetsThePropagationTarget(t *testing.T) {
 	}
 	if worst := cfg.Duration("sync.interval") + cfg.Duration("sync.timeout"); worst <= 0 || worst > 30*time.Second {
 		t.Errorf("default sync.interval + sync.timeout = %s, NFR-4 allows 30s", worst)
+	}
+}
+
+// The operations interface takes the same TLS options as the decision
+// listeners (FR-8.5): off by default, and a certificate and key when on.
+func TestManagementTLSOptions(t *testing.T) {
+	base := []string{"DASTUR_VERDICT_SYNC_URL=http://s/b", "DASTUR_VERDICT_INTERFACES_MANAGEMENT_ALLOW_UNAUTHENTICATED_NON_LOOPBACK=true"}
+	cfg, err := Load(Verdict, Source{Env: base})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Bool("interfaces.management.tls.enabled") {
+		t.Error("TLS on the operations interface must be off by default")
+	}
+	for _, tc := range []struct {
+		name string
+		env  []string
+		want string
+	}{
+		{"enabled without certificate and key", []string{"DASTUR_VERDICT_INTERFACES_MANAGEMENT_TLS_ENABLED=true"}, "verdict.interfaces.management.tls.certFile is required"},
+		{"enabled without key", []string{"DASTUR_VERDICT_INTERFACES_MANAGEMENT_TLS_ENABLED=true", "DASTUR_VERDICT_INTERFACES_MANAGEMENT_TLS_CERT_FILE=/run/c.pem"}, "verdict.interfaces.management.tls.keyFile is required"},
+	} {
+		_, err := Load(Verdict, Source{Env: append(append([]string{}, base...), tc.env...)})
+		if err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("%s: want %q, got %v", tc.name, tc.want, err)
+		}
+	}
+	on := append(append([]string{}, base...), "DASTUR_VERDICT_INTERFACES_MANAGEMENT_TLS_ENABLED=true",
+		"DASTUR_VERDICT_INTERFACES_MANAGEMENT_TLS_CERT_FILE=/run/c.pem", "DASTUR_VERDICT_INTERFACES_MANAGEMENT_TLS_KEY_FILE=/run/k.pem")
+	if _, err := Load(Verdict, Source{Env: on}); err != nil {
+		t.Errorf("TLS with a certificate and a key must load: %v", err)
 	}
 }
 

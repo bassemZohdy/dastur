@@ -13,7 +13,7 @@ export interface Profile { id: string; name: string; description: string; builtI
 export interface TraceNode {
   rule: string; status: string; skipped?: boolean; error?: string;
   policy?: string; version?: number; defaultApplied?: boolean; onIndeterminateApplied?: boolean; evaluated?: TraceNode[];
-  evaluator?: string; evaluatorType?: string; scores?: Record<string, number>;
+  evaluator?: string; evaluatorType?: string; evaluatorVersion?: string; scores?: Record<string, number>;
 }
 export interface OutcomeTypeUse { id: string; namespace?: string; draft?: boolean; versions: number[] }
 export interface SharedOutcomeType { name: string; description?: string; kind: 'enum' | 'value'; values?: string[]; closed?: string; open?: string; schema?: Doc }
@@ -39,7 +39,7 @@ export interface SignIn { authorizationEndpoint: string; clientId: string; scope
 export interface AuthInfo { mode: 'token' | 'oidc' | 'none'; signIn?: SignIn }
 export interface Session { token?: string; expiresAt?: string; refreshToken?: string; actor: string; roles: string[]; permissions: string[]; namespacePermissions?: Record<string, string[]> }
 export interface Namespace { id: string; description?: string; constraints?: { defaultOutcome?: unknown[]; indeterminateOutcome?: unknown[]; modes?: string[] }; adapters?: Record<string, Record<string, string>> }
-export type Permission = 'read' | 'write' | 'publish' | 'audit' | 'review' | 'configure';
+export type Permission = 'read' | 'write' | 'publish' | 'release' | 'audit' | 'review' | 'configure';
 export interface Review {
   id: number; kind: 'publish' | 'promote' | 'retire'; policy: string; namespace?: string; revision?: number; version?: number; environment?: string;
   status: 'pending' | 'approved' | 'rejected' | 'withdrawn' | 'outdated'; requestedBy: string; requestedAt: string; comment?: string;
@@ -96,7 +96,7 @@ export type OnExisting = 'fail' | 'skip' | 'replace';
 export interface Rollout {
   share: number; bundle: string; stableBundle: string; startedAt: string; startedBy: string; runtimesInShare: number; runtimesOutside: number;
 }
-export interface Environment { name: string; policies: number; bundle?: string; updatedAt?: string; initialShare?: number; rollout?: Rollout }
+export interface Environment { name: string; policies: number; bundle?: string; updatedAt?: string; initialShare?: number; rollout?: Rollout; protected?: boolean }
 
 export interface ModelQuestion { id: string; type: 'yes-no' | 'choice' | 'scale'; instructions?: string; options?: string[]; levels?: string[] }
 export interface ModelDeclaration {

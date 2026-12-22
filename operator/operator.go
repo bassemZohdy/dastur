@@ -457,7 +457,7 @@ func (r *Runtime) reconcile(ctx context.Context, p *Policy) {
 		}
 		note := fmt.Sprintf("Kubernetes Policy %s, generation %d", key, p.Metadata.Generation)
 		res, err := r.studio.Apply(doc, tests, note)
-		if se, refused := studioclient.Refused(err); refused {
+		if se, refused := refusedByStudio(err); refused {
 			st.Phase, st.Message = PhaseRefused, se.Code+": "+se.Message
 			break
 		}
@@ -529,6 +529,18 @@ func (r *Runtime) reconcile(ctx context.Context, p *Policy) {
 	if st.Phase == PhaseRefused {
 		r.log.Warn("a Policy object was refused", "object", key, "policy", st.PolicyID, "reason", st.Message)
 	}
+}
+
+// refusedByStudio is studioclient.Refused, and also FORBIDDEN: the operator's
+// identity lacks a permission, for instance release for a protected first
+// environment (FEAT-030.3). The object shows the refusal in its status and is
+// tried again at the resync, not at the retry speed of a failure to ask.
+func refusedByStudio(err error) (*studioclient.Error, bool) {
+	var se *studioclient.Error
+	if errors.As(err, &se) && se.Code == "FORBIDDEN" {
+		return se, true
+	}
+	return studioclient.Refused(err)
 }
 
 // finalize runs when an object is being deleted: it retires the policy
