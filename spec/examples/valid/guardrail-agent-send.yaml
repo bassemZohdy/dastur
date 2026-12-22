@@ -1,0 +1,45 @@
+# An agent leaf (FEAT-027): the agent is sent only the fields it names in send,
+# and not the whole input. A declared llm model must have send; this one is an
+# undeclared evaluator, so send is optional and the whole input is sent without it.
+id: refund-guardrail-send
+scope:
+  kind: agent-action
+inputSchema:
+  type: object
+  properties:
+    amount:
+      type: number
+    reason:
+      type: string
+    customer:
+      type: object
+      properties:
+        email:
+          type: string
+  required: [amount, reason]
+language: cel@1
+outcomeType:
+  kind: enum
+  values: [ALLOW, REVIEW, DENY]
+  closed: DENY
+  open: ALLOW
+body:
+  kind: ruleSet
+  combinator: first-match
+  rules:
+    - id: small-refund
+      when: input.amount <= 50.0
+      then:
+        outcome: ALLOW
+        reason: Small refunds are allowed
+    - kind: evaluator
+      id: judge-reason
+      evaluator: refund-reviewer
+      type: agent
+      timeout: 10s
+      send: [amount, reason]
+default:
+  outcome: REVIEW
+onIndeterminate:
+  outcome: REVIEW
+mode: advisory

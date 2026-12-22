@@ -5,6 +5,7 @@ import { api } from './api';
 import type { Doc, Issue, ModelDeclaration, SharedOutcomeType } from './api';
 import { Field, IssueList, JsonField, OutcomeField, SelectField, TextField, issuesUnder } from './fields';
 import { ConditionBuilder, TableEditor, firstOutcome, newTable } from './builder';
+import { parseSend, sendText } from './send';
 
 type Update = (change: (doc: Doc) => void) => void;
 
@@ -277,6 +278,23 @@ function StateField(props: { value: unknown; onChange: (names: string[]) => void
   );
 }
 
+// SendField is the input fields an evaluator leaf is sent (FEAT-027). A leaf
+// that uses a declared llm must have them; a leaf without them gets the whole
+// input when its evaluator is not declared.
+function SendField(props: { value: unknown; llm: boolean; onChange: (names: string[]) => void }) {
+  const shown = sendText(props.value);
+  const [text, setText] = useState(shown);
+  const last = useRef(shown);
+  useEffect(() => { if (shown !== last.current) { last.current = shown; setText(shown); } }, [shown]);
+  return (
+    <TextField label="Input fields sent" code value={text} placeholder="message.text, risk.score"
+      hint={props.llm
+        ? 'Required for a declared llm: names of the input fields the model is sent, separated by commas, for example message.text. Nothing else of the input is sent to it.'
+        : 'Names of the input fields the evaluator is sent, separated by commas, for example message.text. Empty: the whole input is sent.'}
+      onChange={v => { setText(v); const names = parseSend(v); last.current = names.join(', '); props.onChange(names); }} />
+  );
+}
+
 // A place in the rules where an evaluator outside the policy is asked: an
 // external engine, a classifier or an agent.
 function Evaluator(props: { node: Doc; index: number; count: number; outcomeType: Doc | undefined; issues: Issue[]; prioritized?: boolean; change: (fn: (r: Doc) => void) => void; move: (by: number) => void; remove: () => void }) {
@@ -386,6 +404,9 @@ function Evaluator(props: { node: Doc; index: number; count: number; outcomeType
         )}
         {hasState && (
           <StateField value={params?.state} onChange={names => props.change(r => { r.params = { ...(isObject(r.params) ? r.params : {}), state: names }; })} />
+        )}
+        {!classify && (
+          <SendField value={node.send} llm={decl?.kind === 'llm'} onChange={names => props.change(r => { if (names.length) r.send = names; else delete r.send; })} />
         )}
       </div>
       <datalist id={`${listId}-fallback`}>
