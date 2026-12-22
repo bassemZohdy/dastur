@@ -344,8 +344,9 @@ func (o *OIDC) redeem(ctx context.Context, code, verifier, redirectURI, nonce st
 	}
 	claims, err := o.Verifier.Verify(ctx, body.IDToken)
 	if err != nil {
+		// The detail goes to the log: the keys' address and the dial error are not for the caller.
 		o.warn("sign-in failed: the identity provider's token is not acceptable", err)
-		return Session{}, errf(CodeUnauth, "the identity provider's token was not accepted: %s", err.Error())
+		return Session{}, errf(CodeUnauth, "the identity provider's token was not accepted; start again")
 	}
 	if got, _ := claims["nonce"].(string); got != nonce {
 		return Session{}, errf(CodeUnauth, "the sign-in answer does not belong to this sign-in; start again")
