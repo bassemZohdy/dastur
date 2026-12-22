@@ -356,7 +356,7 @@ Other providers usually issue a refresh token only when the client asks for
 its expiry, as before.
 
 Scripts and the `dastur` command line send a token of the same provider as
-`DASTUR_STUDIO_TOKEN`.
+`DASTUR_CLI_STUDIO_TOKEN`.
 
 **Verdict with tokens.** Per interface (`HTTP` or `GRPC`): set
 `DASTUR_VERDICT_INTERFACES_HTTP_AUTH_MODE=jwt`, `..._AUTH_JWT_ISSUER` and
