@@ -113,6 +113,8 @@ func (a *app) importCmd(args []string) error {
 		if !*asJSON {
 			fmt.Fprintln(a.out, "Dry run: nothing was imported.")
 		}
+	case !*asJSON && !rep.Applied:
+		fmt.Fprintln(a.out, "Nothing was imported: every policy was skipped, so there is no draft to review.")
 	case !*asJSON:
 		fmt.Fprintf(a.out, "Imported %d draft(s). Nothing is published; review and publish them in Studio or with dastur publish.\n", countDrafts(rep))
 	}

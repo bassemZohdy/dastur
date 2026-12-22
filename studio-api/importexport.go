@@ -440,6 +440,25 @@ func (s *Service) parseEntry(i int, raw json.RawMessage) importEntry {
 
 var errImportRollback = errors.New("the import is not applied")
 
+// storedSomething reports whether the import stored a draft, an outcome type,
+// a model or a profile: what applied tells (ImportReport). An import that only
+// refuses, skips or leaves unchanged its units stores nothing.
+func storedSomething(rep *ImportReport) bool {
+	for _, p := range rep.Policies {
+		if p.Action == ImportCreated || p.Action == ImportReplaced {
+			return true
+		}
+	}
+	for _, list := range [][]ImportTypeResult{rep.OutcomeTypes, rep.Models, rep.Profiles} {
+		for _, t := range list {
+			if t.Action == TypeCreated || t.Action == ProfileReplaced {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // Import creates or replaces drafts from an import file. It checks every
 // policy with the validation a draft is saved with and a publish demands,
 // and stores nothing unless all of them pass (or are skipped); with
@@ -534,7 +553,7 @@ func (s *Service) runImport(ctx context.Context, entries []importEntry, types []
 	if err != nil && !errors.Is(err, errImportRollback) {
 		return nil, internal(err)
 	}
-	rep.Applied = err == nil
+	rep.Applied = err == nil && storedSomething(rep)
 	if rep.Policies == nil {
 		rep.Policies = []ImportResult{}
 	}

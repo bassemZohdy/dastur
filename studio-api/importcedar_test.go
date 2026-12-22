@@ -82,7 +82,7 @@ func TestImportCedarDryRunStoresNothing(t *testing.T) {
 func TestImportCedarRefusedSetStoresNothing(t *testing.T) {
 	_, c := newStudio(t, NewMemoryStore())
 	s, m, _, raw := c.do("POST", "/v1/import?from=cedar", cedarBody(cedarFixture(t, "importer/testdata/cedar/refused-scope.cedar"), docsAccess))
-	if s != 200 || m["applied"] != true || resultsOf(m) != "docs-access:refused" {
+	if s != 200 || m["applied"] != false || resultsOf(m) != "docs-access:refused" {
 		t.Fatalf("refused set: %d %s", s, raw)
 	}
 	conforms(t, "import report", api+"ImportReport", raw)

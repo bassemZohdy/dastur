@@ -3486,7 +3486,7 @@ components:
           type: array
           description: Not errors. Namespaces and environments of the file that differ from this Studio's configuration, one string for each difference, and profiles left alone.
           items: { type: string }
-        applied: { type: boolean, description: 'True when the drafts and outcome types were stored. False for a dry run and when any policy conflicts or is invalid; then nothing was stored.' }
+        applied: { type: boolean, description: 'True when a draft, an outcome type, a model or a profile was stored. False for a dry run, when any policy conflicts or is invalid (then nothing was stored), and when every unit was refused, skipped or unchanged (then nothing was stored either).' }
         policies:
           type: array
           items:
