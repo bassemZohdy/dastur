@@ -41,7 +41,7 @@ tags:
   - name: guardrail
     description: Guardrail webhook for agent gateways, off by default
   - name: operations
-    description: Operations interface, on its own listener
+    description: Operations interface, on its own listener. Plain HTTP by default; with verdict.interfaces.management.tls.enabled it is HTTPS, which encrypts but does not authenticate.
 paths:
   /v1/decide:
     post:
