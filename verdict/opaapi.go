@@ -95,8 +95,29 @@ func writeOPA(w http.ResponseWriter, req *http.Request, status int, v any) {
 }
 
 // opaRefused are the query parameters of OPA that Verdict does not honor
-// and so refuses rather than answers without.
+// and so refuses rather than answers without. explain is refused too, except
+// for the values in explainValues.
 var opaRefused = []string{"explain", "provenance", "metrics", "instrument", "strict-builtin-errors"}
+
+// explainValues are the values of explain that Verdict answers (ADR-043).
+// notes gets an empty explanation on a defined answer, which is what OPA 1.23.2
+// gives for a policy with no trace() notes; off is the same as no explain.
+const explainValues = "notes and off"
+
+// refused tells whether a refused query parameter has a value Verdict cannot
+// answer without. Only false is the same as absent, and for explain notes and off.
+func refused(name string, values []string) bool {
+	if len(values) != 1 {
+		return true
+	}
+	switch v := values[0]; {
+	case v == "false":
+		return false
+	case name == "explain" && (v == "notes" || v == "off"):
+		return false
+	}
+	return true
+}
 
 // handle serves one request on /v1/data/{path}. Errors, also those of
 // authentication, are in OPA's envelope.
@@ -128,10 +149,16 @@ func (o *opa) handle(r *Runtime, w http.ResponseWriter, req *http.Request, auth 
 	}
 	query := req.URL.Query()
 	for _, q := range opaRefused {
-		if v, has := query[q]; has && (len(v) == 0 || v[0] != "false") {
-			fail(service.MalformedRequest, "the query parameter '"+q+"' is not supported")
-			return
+		v, has := query[q]
+		if !has || !refused(q, v) {
+			continue
 		}
+		msg := "the query parameter '" + q + "' is not supported"
+		if q == "explain" {
+			msg += "; the values accepted are " + explainValues
+		}
+		fail(service.MalformedRequest, msg)
+		return
 	}
 	body, err := io.ReadAll(http.MaxBytesReader(w, req.Body, maxBytes))
 	if err != nil {
@@ -196,6 +223,12 @@ func (o *opa) handle(r *Runtime, w http.ResponseWriter, req *http.Request, auth 
 		shape = s
 	}
 	status, answer, warning := o.answer(shape, got.d)
+	if query.Get("explain") == "notes" && status == http.StatusOK {
+		// OPA adds an explanation to a defined answer and none to undefined.
+		if _, defined := answer["result"]; defined {
+			answer["explanation"] = []any{}
+		}
+	}
 	if warning != "" {
 		r.told(InterfaceOPA, got.d, yesNo{warning: warning})
 	}

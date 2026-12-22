@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Pins the Java client of OPA for the e2e test TestOPAClients (FEAT-031.3).
+  The test runs `mvn dependency:copy-dependencies` and then javac and java;
+  nothing is built as a jar. The client is io.github.open-policy-agent:opa
+  published on Maven Central by the Open Policy Agent project (source:
+  github.com/open-policy-agent/opa-java).
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <groupId>dev.dastur</groupId>
+  <artifactId>opa-client-check</artifactId>
+  <version>0.0.0</version>
+  <packaging>jar</packaging>
+  <description>Calls Verdict's OPA-compatible endpoint with the Java client of OPA (e2e TestOPAClients)</description>
+
+  <dependencies>
+    <dependency>
+      <groupId>io.github.open-policy-agent</groupId>
+      <artifactId>opa</artifactId>
+      <version>2.2.0</version>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-dependency-plugin</artifactId>
+        <version>3.8.1</version>
+      </plugin>
+    </plugins>
+  </build>
+</project>

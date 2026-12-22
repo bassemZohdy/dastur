@@ -1,0 +1,11 @@
+{
+  "name": "dastur-opa-client-check",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Calls Verdict's OPA-compatible endpoint with the TypeScript client of OPA (e2e TestOPAClients)",
+  "type": "module",
+  "license": "MIT",
+  "dependencies": {
+    "@open-policy-agent/opa": "2.0.0"
+  }
+}

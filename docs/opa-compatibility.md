@@ -11,7 +11,7 @@ It is not OPA:
 - **Rego is not run.** The path is mapped to a Dastur policy. A Rego module is not in the bundle, and Dastur does not evaluate Rego. A client that depends on Rego semantics (partial evaluation, OPA's built-in functions, rules with several values) cannot be served here. Such a path stays on an OPA server, which Dastur reaches as an evaluator (ADR-031).
 - **The Data API's writes are not served.** No `PUT`, `PATCH` or `DELETE` on `/v1/data`. Policies are published from Studio.
 - **`/v1/policies`, `/v1/query` and `/v1/compile` are not served.**
-- **Explain, provenance and metrics are not served.** The query parameters `explain`, `provenance`, `metrics`, `instrument` and `strict-builtin-errors` are refused with 400.
+- **Explain, provenance and metrics are not served.** Only `explain=notes` and `explain=off` are accepted, and `explain=notes` gets an empty explanation (see Known differences). `explain=fails`, `full`, `debug` and other values are refused with 400, and so are `provenance`, `metrics`, `instrument` and `strict-builtin-errors` unless the value is `false`.
 - **Reasons and obligations are not in the answer.** They stay in the decision record.
 
 The full list is in ADR-043, "What it loses".
@@ -228,12 +228,58 @@ The listener's authentication applies (ADR-019). An OPA client sends its token a
 ## Known differences from OPA
 
 - **No GET.** `GET /v1/data/{path}` answers 405 `METHOD_NOT_ALLOWED`. A client that sends the input in the query string must change to POST.
-- **Query parameters.** Only `pretty` changes the output. `explain`, `provenance`, `metrics`, `instrument` and `strict-builtin-errors` are refused with 400, and other parameters are ignored, as OPA ignores them (ADR-043).
+- **Query parameters.** `pretty` changes the output. `explain=notes` (and `off`) is served: a defined answer carries `"explanation": []`, which is what OPA 1.23.2 gives for a policy with no `trace()` notes, and an undefined answer is `{}`, as in OPA. The explanation is never Dastur's trace, which stays in the decision record. With `pretty=true` OPA writes `"explanation": [""]`; Dastur writes `[]`. `explain=fails` is answered by OPA with an empty explanation too, and is refused here. `full` and `debug` are refused with 400, and so are `provenance`, `metrics`, `instrument` and `strict-builtin-errors` unless `false`. Other parameters are ignored, as OPA ignores them (ADR-043).
 - **Undefined versus error.** OPA returns undefined in some cases where Dastur returns an error. A missing or wrong input is an error (500 `internal_error`), not `{}`. INDETERMINATE and ESCALATE are errors by default, and a client that reads undefined as deny will see an error. ADR-043 asks clients to treat any non-200 as deny.
 - **Non-boolean outcomes** are strings or numbers unless `resultShape` is `boolean`.
-- **`advice`** is an extra top-level member for advisory policies. Whether OPA's SDKs ignore it is not tested (see below).
+- **`advice`** is an extra top-level member for advisory policies. The TypeScript and Java client libraries ignore it: the answer is read as `result` alone (see [Client libraries](#client-libraries)).
+
+## Client libraries
+
+`e2e/opa_clients_test.go` (`TestOPAClients`) runs the client libraries that the Open Policy Agent project publishes for the REST API against a Dastur started in the test, with the OPA adapter on and the policies of the table. It is opt-in: `DASTUR_TEST_OPA_CLIENTS=1` runs it, and then a missing toolchain fails it. Run on 2026-12-22.
+
+| Library | Version | Where it is published |
+| --- | --- | --- |
+| TypeScript, `@open-policy-agent/opa` | 2.0.0 (npm, pinned in `e2e/opa-clients/typescript/package-lock.json`) | repository `open-policy-agent/opa-typescript`; npm maintainers are Styra staff |
+| Java, `io.github.open-policy-agent:opa` | 2.2.0 (Maven Central, pinned in `e2e/opa-clients/java/pom.xml`) | repository `open-policy-agent/opa-java`; the Styra-supported Java SDK |
+
+The Java client is named `com.styra:opa` on the OPA ecosystem page. That artifact is not on Maven Central; the one above is, and its repository is the OPA one.
+
+The OPA Go `sdk` package (`github.com/open-policy-agent/opa/v1/sdk`) is not a client of the Data API: it is an embedded engine that loads bundles and evaluates locally. It does not apply here, and no test uses it.
+
+The Java library has two APIs, and both were run: the high-level `OPAClient` and the low-level `OpaApiClient`. Each row is what the library gave for the call; "error" means the library raised an error.
+
+| Call | TypeScript `OPAClient` | Java `OPAClient` (high-level) | Java `OpaApiClient` (low-level) |
+| --- | --- | --- | --- |
+| Boolean true, false | `true`, `false` | `true`, `false` | `true`, `false` |
+| String, object | `"PERMIT"`, object | `"PERMIT"`, object | `"PERMIT"`, object |
+| No rule applies (`{}`) | undefined | error: "OPA did not reply with a result" (200) | undefined |
+| Advisory policy with `advice` | `true`, `advice` ignored | `true`, `advice` ignored | `true`, `advice` ignored |
+| Shadow-only policy | `false` | `false` | `false` |
+| INDETERMINATE | error, 500 `internal_error` | error, 500 | error, 500 |
+| ESCALATE | error, 503 | error, 503 | error, 503 |
+| Unknown path | error, 404 | error, 404 | error, 404 |
+| Bearer token refused, none sent | error, 401 | error, 401 | error, 401 |
+| Default path (`POST /`, no path) | error, 404 `NOT_FOUND` | error, 404 `NOT_FOUND` | error, 404 `NOT_FOUND` |
+| Batch (`POST /v1/batch/data/{path}`) | error, 404 `NOT_FOUND` | value `{"one": true}`: one call per input to `/v1/data/{path}` | error, 404 `NOT_FOUND` |
+| `GET /v1/data/{path}` | error, 405 `METHOD_NOT_ALLOWED` | error, 405 (low-level call) | error, 405 |
+
+Every call that reaches Dastur is one of these, with no other request. The TypeScript client sends no `explain`. The high-level Java client sends `explain=notes`, and `provenance`, `metrics`, `instrument` and `strict-builtin-errors` set to `false`, on every call; Dastur accepts all of them (see [Known differences](#known-differences-from-opa)).
+
+What the table shows that is the library's own behavior, not Dastur's:
+
+- **`{}` in the high-level Java client.** It raises "OPA did not reply with a result". OPA's own `{}` gets the same error from this client, so a service reads no value as a failure, which is the fail-closed reading.
+- **Batch in the high-level Java client.** When the batch path answers 404 it falls back to one call per input, and each call is answered. The TypeScript client does not fall back by default.
+- **The default path.** Both libraries post to `/`, not `/v1/data`. Dastur answers 404 with its own envelope, `{"error":{"code":"NOT_FOUND"}}`, which the libraries do not parse as OPA's error (they raise a validation or deserialisation error). It is still an error, so the call denies.
+
+What a caller has to do:
+
+1. Pin the library version, the base URL and the token. The path table must hold every path the client calls.
+2. Use the path form, `/v1/data/{path}`. Treat any error as deny; do not use the default path or batch.
+3. With the high-level Java client, read `{}` as no value, which this client reports as an error.
+
+How to run it: `DASTUR_TEST_OPA_CLIENTS=1 go test -count=1 ./e2e/ -run TestOPAClients` needs Node 22 with npm, a JDK 17 with `javac` and Maven 3.8. In the Linux build container it took about 8 seconds with the dependencies cached. Nothing in `.github/workflows` runs it.
 
 ## Not verified
 
-- **The real `opa` client.** `verdict/opaapi_conformance_test.go` runs the `opa` binary as a client (it calls the endpoint with `http.send` from `opa eval`, since OPA has no client for a remote Data API); the CI job `external-engines` runs it with OPA 1.23.2 (`TestAgainstOPAClient`) and it passes. An OPA SDK working unchanged is not confirmed.
-- **Advisory `advice` and OPA SDKs.** ADR-043 assumes OPA's SDKs ignore the top-level `advice` member. This is not tested.
+- **The real `opa` client.** `verdict/opaapi_conformance_test.go` runs the `opa` binary as a client (it calls the endpoint with `http.send` from `opa eval`, since OPA has no client for a remote Data API); the CI job `external-engines` runs it with OPA 1.23.2 (`TestAgainstOPAClient`) and it passes.
+- **C#.** The OPA C# SDK (`open-policy-agent/opa-csharp`) was not run: no .NET toolchain was available in the build container.
