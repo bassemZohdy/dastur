@@ -56,21 +56,15 @@ type AdapterBehavior struct {
 	OnEscalate      string `json:"onEscalate,omitempty"`
 	ResultShape     string `json:"resultShape,omitempty"`
 	// ResultShapes are the shapes that paths of the OPA-style endpoint set
-	// for themselves, by path; the instance sends at most maxPathShapes.
+	// for themselves, by path. The instance sends as many as fit its header.
 	ResultShapes map[string]string `json:"resultShapes,omitempty"`
 }
 
-// maxPathShapes bounds the path shapes kept from a report.
-const maxPathShapes = 8
-
-// wellFormedShapes keeps the path shapes with a value of the closed set, in
-// path order, at most maxPathShapes; nil when none is left.
+// wellFormedShapes keeps the path shapes with a value of the closed set; nil
+// when none is left. The header that carries them is bounded (2048 bytes).
 func wellFormedShapes(in map[string]string) map[string]string {
 	var out map[string]string
 	for _, path := range slices.Sorted(maps.Keys(in)) {
-		if len(out) == maxPathShapes {
-			break
-		}
 		if behaviorValues[in[path]] {
 			if out == nil {
 				out = map[string]string{}

@@ -1,6 +1,7 @@
 package studio
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -32,7 +33,8 @@ func TestFleetAdapterBehavior(t *testing.T) {
 }
 
 // The path shapes of the OPA-style endpoint travel in the report too: only
-// the well-formed ones, and at most eight of them, in path order.
+// the well-formed ones are kept. The header that carries them is bounded
+// where it is read, so a report of any size that is not kept is dropped whole.
 func TestFleetAdapterPathShapes(t *testing.T) {
 	got := parseAdapters(`{"opa":{"resultShape":"value","resultShapes":{"b/x":"boolean","a/y":"bogus","c/z":"value"}}}`)
 	if shapes := got["opa"].ResultShapes; len(shapes) != 2 || shapes["b/x"] != "boolean" || shapes["c/z"] != "value" {
@@ -43,7 +45,10 @@ func TestFleetAdapterPathShapes(t *testing.T) {
 		many[fmt.Sprintf("p%02d", i)] = "boolean"
 	}
 	raw, _ := json.Marshal(map[string]any{"opa": map[string]any{"resultShapes": many}})
-	if shapes := parseAdapters(string(raw))["opa"].ResultShapes; len(shapes) != 8 || shapes["p07"] != "boolean" || shapes["p08"] != "" {
-		t.Errorf("the report keeps eight path shapes in path order: %v", shapes)
+	if shapes := parseAdapters(string(raw))["opa"].ResultShapes; len(shapes) != 20 {
+		t.Errorf("a report within the header keeps every path shape: %d", len(shapes))
+	}
+	if parseAdapters(string(bytes.Repeat([]byte(" "), 2049))) != nil {
+		t.Error("a header above 2048 bytes is dropped whole")
 	}
 }
