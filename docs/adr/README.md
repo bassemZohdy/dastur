@@ -66,7 +66,7 @@ Accepting a record means changing its status and date in the same commit that ca
 | [041](041-choices-made-without-a-record.md) | Choices made without a record | Accepted (decided 2026-12-13, built by TASK-027 to TASK-029) | D37 | |
 | [042](042-kubernetes-admission-adapter.md) | A Kubernetes admission webhook as an adapter: one policy per resource with a default, advice as warnings, and failure left to the webhook's failurePolicy | Proposed | D38 | FEAT-011 |
 | [043](043-opa-compatible-endpoint.md) | An OPA-compatible data endpoint on Verdict, as an adapter for the read path of the Data API | Proposed | D39 | FEAT-012 |
-| [044](044-policy-importers.md) | Policy importers from Rego, Cedar, XACML and DMN decision tables | Proposed; built for DMN and Cedar (2026-12-20) | D40 | FEAT-013, FEAT-018 |
+| [044](044-policy-importers.md) | Policy importers from Rego, Cedar, XACML and DMN decision tables | Proposed; built for DMN and Cedar (2026-12-20) and simple Rego rules (2026-12-22) | D40 | FEAT-013, FEAT-018, FEAT-026 |
 | [045](045-project-name.md) | The project name: keep Policy Manager or rename, candidates and availability | Accepted | D41 | FEAT-019 |
 | [046](046-models-as-declared-evaluators.md) | Models are declared evaluators: the declaration travels in the signed bundle, the binding stays on the node | Proposed | D42 | FEAT-021 |
 | [047](047-model-unavailability-and-external-models.md) | A model that cannot answer is handled by a stated `onUnavailable` on the leaf, fail closed by default; an external model needs a recorded approval | Proposed | D43 | FEAT-021 |

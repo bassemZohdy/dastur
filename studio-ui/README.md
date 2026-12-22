@@ -49,4 +49,4 @@ After changing anything under `src/`, run `npm run build` and commit the changed
 | `e2e/keycloak.e2e.mjs` | Browser test of sign-in and session renewal against a real Keycloak |
 | `e2e/model.e2e.mjs` | Browser test of a shared outcome type, a reference to another policy and escalate |
 | `e2e/models.e2e.mjs`, `e2e/model-leaf.e2e.mjs` | Browser tests of the Models page and of a leaf that uses a declared model |
-| `e2e/transfer.e2e.mjs`, `e2e/import-dmn.e2e.mjs`, `e2e/import-cedar.e2e.mjs` | Browser tests of export and import |
+| `e2e/transfer.e2e.mjs`, `e2e/import-dmn.e2e.mjs`, `e2e/import-cedar.e2e.mjs`, `e2e/import-rego.e2e.mjs` | Browser tests of export and import |

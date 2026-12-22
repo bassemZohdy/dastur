@@ -165,7 +165,7 @@ Authorization: Bearer <token for Dastur>
 
 The path has to be in the table, so the Dastur side needs `DASTUR_VERDICT_INTERFACES_HTTP_OPA_POLICIES=authz/allow=records-access` and `DASTUR_VERDICT_INTERFACES_HTTP_OPA_RESULT_SHAPES=authz/allow=boolean`.
 
-A Rego rule becomes a Dastur policy. Illustration only (this is not in the repo): a Rego module such as
+A Rego rule becomes a Dastur policy. For simple boolean rules, `dastur import --from rego` writes the draft ([import-export.md](import-export.md#importing-from-rego)); anything else is rewritten by hand, as here. Illustration only (this is not in the repo): a Rego module such as
 
 ```rego
 package authz
