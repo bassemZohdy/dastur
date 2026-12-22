@@ -45,6 +45,11 @@ the editor.
   policies includes the custom profiles; an export of named policies only
   when asked (`profiles=true`, `dastur export --profiles`). The member is left
   out when there is none.
+- **Model declarations** (`models`) are stored data too (see
+  [models.md](models.md)). An export of all policies has the latest version
+  of every declaration; an export of named policies has those that the
+  policies name. The member is left out when there is none, and a reader that
+  does not know it ignores it.
 - **Namespaces and environments** are configuration, not stored data: they
   come from files and settings (`studio.namespaces.file`,
   `studio.environments`), not from the Registry, and **an import never
@@ -56,8 +61,8 @@ the editor.
 
 **Compatibility.** The format stays `dastur.export/v1`. A reader
 ignores members of the file's top level that it does not know (the first
-release of this reader rejected them; that was relaxed together with the
-three members above, so that later members do not need a new format). A file
+release of this reader rejected them; that was relaxed together with
+`profiles`, `namespaces` and `environments`, so that later members do not need a new format). A file
 without `profiles`, `namespaces` and `environments`, as older Studios wrote
 it, imports as before. A reader older than these members rejects a file that
 has them.

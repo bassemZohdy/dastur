@@ -15,6 +15,8 @@ The OPA-compatible endpoint (`verdict.interfaces.http.opa.behavior.*`) takes `er
 
 `error` answers with the adapter's error (HTTP 500 `INTERNAL`, or gRPC `UNAVAILABLE` with a denied response for ext_authz), never with a yes. `allow-with-warning` answers yes and adds a `warning` to the answer (`context.warning` for AuthZEN, `warning` for the guardrail webhook, `warning` in the dynamic metadata for ext_authz). An advisory policy never blocks, so these settings do not apply to it.
 
+The OPA-compatible endpoint has one exception ([ADR-043](adr/043-opa-compatible-endpoint.md)). An advisory policy answers `{"result": true, "advice": ...}` there too, also for ESCALATE, where `advice` holds the answer of `onEscalate`. But an advisory INDETERMINATE is answered by `onIndeterminate`, an error by default, because a check that could not be evaluated is never a yes on that endpoint. The decision record of that answer has no `adapterBehavior`.
+
 ## Three layers
 
 Each setting is resolved on its own, and the first layer that sets it wins:
