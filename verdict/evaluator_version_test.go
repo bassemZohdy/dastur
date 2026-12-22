@@ -5,9 +5,9 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"time"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/bassemZohdy/dastur/config"
 )
@@ -149,3 +149,38 @@ func TestConfiguredVersionFollowsTheReload(t *testing.T) {
 	}
 }
 
+// A version in shadow mode is logged with the version of the evaluator its
+// leaf asked, and the caller's answer is not that version's verdict.
+func TestShadowRecordCarriesTheEvaluatorVersion(t *testing.T) {
+	reporting := versionedAnswer(t, "risk-v4")
+	file := filepath.Join(t.TempDir(), "evaluators.yaml")
+	writeEvaluators(t, file, "evaluators:\n  - {name: risk-engine, type: engine, protocol: http, url: \""+reporting.URL+"\"}\n")
+	rt, src, sink := startRecording(t, file)
+	shadow := leafPolicy(t, "shadow-leaf", `{kind: evaluator, id: risk, evaluator: risk-engine, type: engine, timeout: 2s}`)
+	shadow["mode"] = "shadow"
+	src.Set(buildBundle(t, shadow))
+	if r, err := rt.SyncOnce(context.Background()); r != "updated" || err != nil {
+		t.Fatalf("sync: %s %v", r, err)
+	}
+	if s, out, _ := httpDo(t, "POST", "http://"+rt.Addr(InterfaceHTTP)+"/v1/decide", "", map[string]any{"policy": "shadow-leaf", "input": map[string]any{"tool": "search"}}); s == 0 {
+		t.Fatalf("no answer: %v", out)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	rt.Shutdown(ctx)
+	shadows := 0
+	for _, r := range sink.Records() {
+		if !r.Shadow {
+			continue
+		}
+		shadows++
+		for _, n := range r.Output.Trace.Evaluated {
+			if n.Evaluator != "" && n.EvaluatorVersion != "risk-v4" {
+				t.Errorf("shadow record: evaluatorVersion %q", n.EvaluatorVersion)
+			}
+		}
+	}
+	if shadows != 1 {
+		t.Errorf("shadow records: %d", shadows)
+	}
+}
