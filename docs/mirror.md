@@ -31,6 +31,10 @@ with the keys from the environment or from files:
 `DASTUR_MIRROR_INTERFACES_API_KEY` is the key the runtimes of the region use.
 They should differ: a runtime then holds no key of Studio.
 
+`interfaces.requestTimeout` (default `30s`) bounds the reading of one request
+from a runtime. It puts no limit on the response, so a bundle or an event
+stream may take as long as it needs.
+
 A Verdict of the region:
 
 ```yaml

@@ -105,3 +105,9 @@ Answers to the open points that blocked the build. The owner accepted the record
 - **Shadow-only policy (point 2):** the default is to allow and log the answer it would have given. It is configurable in Studio (per policy or namespace) and in platform configuration, platform winning (ADR-007, amended 2026-12-15).
 - **INDETERMINATE and ESCALATE (point 1):** the default is an HTTP error, so the webhook's `failurePolicy` decides; configurable the same way, with a deny or an allow with a warning as the other values.
 - **Not asked, so the draft stands and the owner may change it:** subresources use the resource's policy unless a `resource/subresource` key is configured (point 4); certificates are reloaded on file change as the listener's TLS already allows, or at restart (point 5); dry-run requests are evaluated and logged with `dryRun: true` (point 6); a mutating webhook is out of scope (point 7).
+
+## Note, 2026-12-22: certificate reload (point 5, FEAT-031.1)
+
+Point 5 is answered by the listeners, not by this record: the HTTP, gRPC and operations listeners of Verdict, Studio's API, the mirror and the operator's health port reload their certificate and key from the files, at most once a second and without a restart. A pair that does not load (half written, mismatched, unreadable) keeps the certificate in use, is logged once per problem, and is tried again when the files change. A renewal is logged with its new expiry, never with key material. The client CA of mutual TLS is read at start, so changing it is a restart.
+
+The admission endpoint needs TLS on the HTTP listener, which the API server requires. Verdict warns at start when the adapter is on and the listener has no TLS, since the warning is the only check: a plain listener behind a TLS-terminating proxy is a valid setup.

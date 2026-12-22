@@ -243,11 +243,11 @@ func (r *Runtime) tlsConfig(prefix string) (*tls.Config, error) {
 	if !r.cfg.Bool(prefix + ".tls.enabled") {
 		return nil, nil
 	}
-	cert, err := tls.LoadX509KeyPair(r.cfg.String(prefix+".tls.certFile"), r.cfg.String(prefix+".tls.keyFile"))
+	tc, err := config.ReloadingTLS(r.cfg.String(prefix+".tls.certFile"), r.cfg.String(prefix+".tls.keyFile"), r.log)
 	if err != nil {
 		return nil, fmt.Errorf("%s.tls: %w", prefix, err)
 	}
-	return &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12}, nil
+	return tc, nil
 }
 
 // Start binds every enabled interface and starts synchronization. A
@@ -361,7 +361,8 @@ func (r *Runtime) Start(ctx context.Context) (err error) {
 		if tc != nil {
 			l = tls.NewListener(l, tc)
 		}
-		srv := &http.Server{Handler: r.managementHandler(), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: idleTimeout}
+		budget := r.cfg.Duration("interfaces.management.requestTimeout")
+		srv := &http.Server{Handler: r.managementHandler(), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: budget, WriteTimeout: config.ResponseWriteLimit(budget), IdleTimeout: idleTimeout}
 		r.httpSrvs = append(r.httpSrvs, srv)
 		start = append(start, pending{InterfaceManagement, func() error { return srv.Serve(l) }})
 	}
