@@ -36,11 +36,19 @@ type fakeUpstream struct {
 	asked     []http.Header
 	decisions [][]byte
 	srv       *httptest.Server
+	// gate holds the notification stream open until it is closed, then it
+	// sends one bundle event for gateHash. Nil: no stream (the mirror polls).
+	gate     chan struct{}
+	gateHash string
 }
 
 func newUpstream(t *testing.T) *fakeUpstream {
 	u := &fakeUpstream{forSome: map[string][]byte{}, signature: func([]byte) string { return "" }}
 	u.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == pathEvents {
+			u.serveGatedEvents(w, r)
+			return
+		}
 		u.mu.Lock()
 		defer u.mu.Unlock()
 		if u.down {
@@ -89,6 +97,29 @@ func newUpstream(t *testing.T) *fakeUpstream {
 }
 
 func (u *fakeUpstream) set(f func()) { u.mu.Lock(); f(); u.mu.Unlock() }
+
+// serveGatedEvents is the upstream's notification stream: quiet until its gate
+// is closed, then one bundle event, then open until the mirror goes away.
+func (u *fakeUpstream) serveGatedEvents(w http.ResponseWriter, r *http.Request) {
+	u.mu.Lock()
+	gate, hash := u.gate, u.gateHash
+	u.mu.Unlock()
+	if gate == nil || r.Header.Get("Authorization") != "Bearer "+upstreamKey {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", "text/event-stream")
+	w.WriteHeader(http.StatusOK)
+	w.(http.Flusher).Flush()
+	select {
+	case <-gate:
+	case <-r.Context().Done():
+		return
+	}
+	fmt.Fprintf(w, "event: bundle\ndata: {\"hash\":%q}\n\n", hash)
+	w.(http.Flusher).Flush()
+	<-r.Context().Done()
+}
 
 func testBundle(t *testing.T, n int) []byte {
 	t.Helper()
@@ -282,7 +313,10 @@ func mustWrite(t *testing.T, name string, data []byte) {
 func TestEventsAndDecisions(t *testing.T) {
 	up := newUpstream(t)
 	first, second := testBundle(t, 1), testBundle(t, 2)
-	up.set(func() { up.stable = first })
+	// The upstream's event for the first bundle comes only once the client
+	// is subscribed: the mirror then announces the bundle it already has.
+	gate := make(chan struct{})
+	up.set(func() { up.stable = first; up.gate, up.gateHash = gate, bundle.Hash(first) })
 	_, base := start(t, up.srv.URL, "DASTUR_MIRROR_INTERFACES_EVENTS_MAX_STREAMS=1")
 	eventually(t, "the first bundle", ready(t, base))
 
@@ -326,8 +360,27 @@ func TestEventsAndDecisions(t *testing.T) {
 	if resp, body := get(t, base+pathEvents+"?environment=prod", regionKey); resp.StatusCode != 503 || !strings.Contains(string(body), "OVERLOADED") || resp.Header.Get("Retry-After") == "" {
 		t.Errorf("one stream more than the limit: %d %s", resp.StatusCode, body)
 	}
+	close(gate)
+	eventually(t, "the repeated first bundle", func() bool { return len(hashes) > 0 })
 	up.set(func() { up.stable = second })
-	expect(second)
+	// A repeat of the first hash is allowed: an event is a hint, and the
+	// mirror announces a bundle it already has to a client that subscribed
+	// as the first pull was announced. Any other hash fails, in 3 s.
+	deadline := time.After(3 * time.Second)
+	for seen := false; !seen; {
+		select {
+		case got := <-hashes:
+			switch got {
+			case "prod " + bundle.Hash(first):
+			case "prod " + bundle.Hash(second):
+				seen = true
+			default:
+				t.Fatalf("event: %s", got)
+			}
+		case <-deadline:
+			t.Fatal("no event")
+		}
+	}
 	eventually(t, "a keep-alive", func() bool { return keepAlives.Load() > 0 })
 
 	// Decision records are passed on with the mirror's key, and an
