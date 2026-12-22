@@ -322,6 +322,14 @@ func (a *apiServer) goneOnce() {
 	a.mu.Unlock()
 }
 
+// setPageSize sets the objects to a page of a list. The server reads it
+// while it serves requests, so a test changes it under the lock.
+func (a *apiServer) setPageSize(n int) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.pageSize = n
+}
+
 func (a *apiServer) counts() (patches, lists int) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
