@@ -1512,7 +1512,7 @@ func importOptionsOf(r *http.Request) (ImportOptions, *Error) {
 	return opt, nil
 }
 
-// readRawBody reads a request body that is not JSON, such as a DMN file,
+// readRawBody reads a request body that is not JSON, such as a DMN or a Rego file,
 // up to max bytes. The request is authenticated by its bearer token, as
 // every API request is, so the content type is not checked.
 func readRawBody(w http.ResponseWriter, r *http.Request, max int64) ([]byte, *Error) {

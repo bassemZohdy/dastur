@@ -137,7 +137,7 @@ type (
 		Message string       `json:"message,omitempty"`
 		Issues  []core.Issue `json:"issues,omitempty"`
 		Tests   int          `json:"tests"`
-		// Warnings and Refusals come from a translation (from=dmn): what the
+		// Warnings and Refusals come from a translation (from=dmn, cedar or rego): what the
 		// draft keeps and states, and what put the decision out of the subset.
 		Warnings []ImportFinding `json:"warnings,omitempty"`
 		Refusals []ImportFinding `json:"refusals,omitempty"`
