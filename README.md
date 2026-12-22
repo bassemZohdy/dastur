@@ -322,10 +322,10 @@ Each requirement has the phase in which it is planned. Phases are described in s
 | FR-2.8 | Version diff and rollback. A rollback is a new version with the content of an earlier one, published through the same checks. | 2 |
 | FR-2.9 | Visual rule builder and decision table editor. Conditions that compare a field with a value are built from controls; anything else stays an expression. | 2 |
 | FR-2.10 | Static analysis warnings: gaps, overlaps, unreachable rules, conflicts (codes and limits in [spec/policy.md](spec/policy.md)). | 2 |
-| FR-2.11 | Environments (for example dev, staging, prod) and promotion between them ([ADR-020](docs/adr/020-environments-and-promotion.md)). | 2 |
+| FR-2.11 | Environments (for example dev, staging, prod) and promotion between them. An environment can be protected, and a change to it then needs a permission of its own ([ADR-020](docs/adr/020-environments-and-promotion.md)). | 2 |
 | FR-2.12 | Fleet view: runtime instances, active bundle, last sync, health ([ADR-021](docs/adr/021-fleet-view-and-bundle-notification.md)). | 2 |
 | FR-2.13 | Audit log of every change: who, what, when. Entries are written with the change and cannot be edited or removed. | 2 |
-| FR-2.14 | OIDC authentication and RBAC (author, reviewer, publisher, viewer, admin). What each role may do is the table in `spec/roles.yaml` ([ADR-019](docs/adr/019-authentication-and-roles.md)). | 2 |
+| FR-2.14 | OIDC authentication and RBAC (author, reviewer, publisher, releaser, viewer, admin). What each role may do is the table in `spec/roles.yaml` ([ADR-019](docs/adr/019-authentication-and-roles.md)). | 2 |
 | FR-2.15 | Review and approval workflow before publish or promotion. | 3 |
 | FR-2.16 | Decision log explorer with filters and a per-decision trace view. | 3 |
 | FR-2.17 | Namespaces to separate teams or organisational units. | 3 |

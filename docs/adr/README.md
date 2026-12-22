@@ -41,8 +41,8 @@ Accepting a record means changing its status and date in the same commit that ca
 | [016](016-decision-interfaces-and-feature-flags.md) | Interfaces and interface feature flags | Accepted | D12 | TASK-001.10 |
 | [017](017-runtime-flavors-and-performance-budget.md) | Runtime flavors and performance budget | Accepted (2026-12-13) | D13 | TASK-009 |
 | [018](018-bundle-signing.md) | Bundle signing | Accepted (decided 2026-12-13) | D14 | FEAT-005.6, TASK-018 |
-| [019](019-authentication-and-roles.md) | Authentication modes and Studio roles | Accepted (2026-12-13); amendment 1 (session renewal) accepted 2026-12-22 | D15 | FEAT-005.7, FEAT-009.11 |
-| [020](020-environments-and-promotion.md) | Environments and promotion | Accepted (2026-12-13) | D16 | FEAT-005.8 |
+| [019](019-authentication-and-roles.md) | Authentication modes and Studio roles | Accepted (2026-12-13); amendments 1 (session renewal) and 2 (the permission release) accepted 2026-12-22 | D15 | FEAT-005.7, FEAT-009.11 |
+| [020](020-environments-and-promotion.md) | Environments and promotion | Accepted (2026-12-13); amendment 1 (protected environments) accepted 2026-12-22 | D16 | FEAT-005.8 |
 | [021](021-fleet-view-and-bundle-notification.md) | Fleet view from bundle requests, and how bundle notification works | Accepted (2026-12-13) | D17 | FEAT-005.9 |
 | [022](022-bundle-sequence-and-rollback-protection.md) | A sequence in every bundle, and refusing bundles that are not newer | Accepted (2026-12-13) | D18 | TASK-010 |
 | [023](023-shadow-and-advisory-modes.md) | Shadow and advisory modes | Accepted (2026-12-13) | D19 | FEAT-006.1 |

@@ -54,3 +54,7 @@ Forces:
 The record was accepted on 2026-12-13. Its open points were settled as follows.
 
 - Every open point is left for later: none is planned now.
+
+## Note of 2026-12-22 (FEAT-030.4)
+
+Two of the points left for later are built: the evaluators file is reloaded (ADR-046), and the trace records what the engine had deployed. The answer of the `http` protocol may have a `version`, OPA is asked for its provenance and gives the revision of its bundle, and any evaluator can have a `version` in the evaluators file. A server that refuses the provenance parameter is asked again without it.

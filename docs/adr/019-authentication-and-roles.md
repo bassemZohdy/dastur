@@ -130,3 +130,10 @@ The ID token of the sign-in expires after a few minutes, and the UI then shows t
 ### Settled by the owner
 
 Should an operator be able to keep refresh tokens out of the browser? For example a setting that makes Studio refuse to return a refresh token, so that a session ends at the ID token's expiry, or one that keeps renewal to a server-side store. Either adds state to Studio, which this amendment avoids. The owner accepted the amendment as written on 2026-12-22: the browser keeps the refresh token the provider issued, and there is no such setting.
+
+## Amendment 2 (2026-12-22): the permission `release` and the role `releaser`
+
+- Status: Accepted (decided by the owner on 2026-12-22)
+- Related: ADR-020, ADR-025, FEAT-030.3
+
+There is a sixth role. `release` lets its holder make a change that reaches a protected environment (`studio.protectedEnvironments`). It is needed besides the permission that the operation needs, never instead of it. `releaser` holds `read`, `publish` and `release`; `admin` holds it too; `publisher` does not. `releaser@namespace` gives it for the policies of that namespace. `spec/roles.yaml` is the table that Studio enforces, as before.
