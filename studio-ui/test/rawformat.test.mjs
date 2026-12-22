@@ -17,7 +17,7 @@ rmSync(dir, { recursive: true, force: true });
 
 const yaml = text => parseRaw('yaml', text);
 // Characters Go refuses in YAML text: they must be written as escapes.
-const RAW_REFUSED = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u2028\u2029\ufeff]/;
+const RAW_REFUSED = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u2028\u2029\ufeff\ufffe\uffff]/;
 const value = text => { const r = yaml(text); assert.equal(r.ok, true, `expected ${JSON.stringify(text)} to parse: ${JSON.stringify(r)}`); return r.value; };
 const refused = text => { const r = yaml(text); assert.equal(r.ok, false, `expected ${JSON.stringify(text)} to be refused`); return r; };
 const at = (text, line, column) => { const r = refused(text); assert.deepEqual([r.at?.line, r.at?.column], [line, column], `position of ${JSON.stringify(r)}`); return r; };
@@ -120,11 +120,12 @@ for (const [text, expected] of [
 // A raw character Go refuses cannot appear in the text; it is written as an escape.
 { const r = at('a: "x\u0085y"\n', 1, 1 + 'a: "x'.length); assert.match(r.message, /escape/); }
 { const r = at('a: \u2028\n', 1, 4); assert.match(r.message, /escape/); }
+{ const r = at('a: \uffff\n', 1, 4); assert.match(r.message, /escape/); }
 assert.equal(value('a: "\\u0085"').a, '\u0085', 'an escaped character is text');
 
 // Printing: a string Go or the UI would not read back as text from its plain
 // form is written in double quotes, as a value and as a key.
-for (const s of ['0777', '1_000', '0b101', '2026-12-22', '2026-12-22 10:00:00', '2026-12-22T10:00:00Z', '0o17', '0x1F', '+1', '1.', '1e3', '~', 'null', 'true', '.inf', '<<', '', '\u0085', '\u2028', '\ufeff', '\u007f', '\u0000', '\u001b', 'a\tb', 'a\rb']) {
+for (const s of ['0777', '1_000', '0b101', '2026-12-22', '2026-12-22 10:00:00', '2026-12-22T10:00:00Z', '0o17', '0x1F', '+1', '1.', '1e3', '~', 'null', 'true', '.inf', '<<', '', '\u0085', '\u2028', '\ufeff', '\u007f', '\u0000', '\u001b', 'a\tb', 'a\rb', '\ufffe', '\uffff']) {
   for (const doc of [{ [s]: 'v' }, { k: s }]) {
     const printed = printRaw('yaml', doc);
     assert.deepEqual(value(printed), doc, JSON.stringify(s) + ' in ' + printed);

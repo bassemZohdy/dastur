@@ -64,8 +64,7 @@ try {
   page.on('pageerror', e => problems.push(`page error: ${e.message}`));
   page.on('console', m => { if (m.type() === 'error' && !m.text().includes('401') && !m.text().includes('422')) problems.push(`console: ${m.text()}`); });
   // Dialogs are accepted; the leave-page prompt is recorded by its type.
-  const dialogs = [];
-  page.on('dialog', d => { dialogs.push(d.type()); d.accept(); });
+  page.on('dialog', d => d.accept());
   const formatButton = name => page.getByRole('group', { name: 'Text format' }).getByRole('button', { name, exact: true });
   const save = page.getByRole('button', { name: 'Save draft' });
   const draftMode = async () => (await must('GET', '/v1/policies/raw-yaml/draft')).document.mode;
@@ -147,8 +146,11 @@ try {
   // A text that does not parse on an unchanged document still asks before leaving.
   await page.getByLabel('Document (YAML)').fill('mode: [shadow');
   await page.locator('.field-error', { hasText: 'Not valid YAML yet' }).waitFor();
-  await page.goto(`${base}/policies/raw-yaml`).catch(() => { /* the prompt accepted above ends the navigation */ });
-  assert.ok(dialogs.includes('beforeunload'), 'leaving with a text that does not parse asks first');
+  // The leave-page listener is attached in an effect after the error is painted, so the page settles first.
+  await page.waitForTimeout(300);
+  const leavePrompt = page.waitForEvent('dialog', { timeout: 10000 }).then(d => d.type()).catch(() => '');
+  await page.goto(`${base}/policies/raw-yaml`).catch(() => { /* the prompt is accepted, which ends the navigation */ });
+  assert.equal(await leavePrompt, 'beforeunload', 'leaving with a text that does not parse asks first');
 
   assert.deepEqual(problems, [], 'the page logged errors');
   console.log('Raw YAML e2e passed: a YAML edit showed a schema error live, the draft was saved and the change showed in the form, JSON and YAML after a reload; a text that does not parse showed its line and column, kept its text across a format change, left the document unchanged and kept saving off; a plain scalar that Go reads differently was refused with its reason; Undo went back to the stored document; and leaving with a text that does not parse asked first');

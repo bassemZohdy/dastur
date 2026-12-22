@@ -20,11 +20,11 @@ const MAX_ALIAS_COUNT = 100;
 const MAX_EXPANDED_VALUES = 1_000_000;
 
 // Characters that Go's YAML reader refuses in text (tab, line feed and carriage return are allowed).
-const RAW_REFUSED = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u2028\u2029\ufeff]/;
+const RAW_REFUSED = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u2028\u2029\ufeff\ufffe\uffff]/;
 // Characters written as escapes when printed (tab and line feed stay as they are).
-const ESCAPED = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u2028\u2029\ufeff]/g;
+const ESCAPED = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u2028\u2029\ufeff\ufffe\uffff]/g;
 // Text with a character from either list, or a tab, is printed in double quotes.
-const FORCE_DOUBLE = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u2028\u2029\ufeff]/;
+const FORCE_DOUBLE = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u2028\u2029\ufeff\ufffe\uffff]/;
 
 const YAML_OPTIONS = { version: '1.2', schema: 'core', uniqueKeys: true, intAsBigInt: true, maxAliasCount: MAX_ALIAS_COUNT, prettyErrors: false } as const;
 
