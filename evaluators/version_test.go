@@ -126,7 +126,12 @@ func TestEvaluatorsFileVersionIsAToken(t *testing.T) {
 	if _, err := Parse("e.yaml", []byte(file("risk-v4.2_rc+1"))); err != nil {
 		t.Fatalf("a token is refused: %v", err)
 	}
-	for _, bad := range []string{`"risk v4"`, `"x/y"`, `"a@b"`, `"-leading"`, `"a\nb"`, `"` + strings.Repeat("v", 65) + `"`} {
+	for _, good := range []string{"meta-llama/Llama-3.1-8B-Instruct", "sha256:" + strings.Repeat("ab", 32)} {
+		if _, err := Parse("e.yaml", []byte(file(good))); err != nil {
+			t.Errorf("version %s is refused: %v", good, err)
+		}
+	}
+	for _, bad := range []string{`"risk v4"`, `"a//b"`, `"/a"`, `"a/"`, `"https://x"`, `"a@b"`, `"-leading"`, `"a\nb"`, `"` + strings.Repeat("v", 129) + `"`} {
 		if _, err := Parse("e.yaml", []byte(file(bad))); err == nil {
 			t.Errorf("version %s is accepted", bad)
 		}
