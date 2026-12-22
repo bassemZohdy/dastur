@@ -173,8 +173,15 @@ allow if input.tool == "search"
 
 The request asks OPA for its `provenance` (`?provenance=true`), so the trace
 can record the revision of the bundle that answered as the leaf's
-`evaluatorVersion`, when exactly one bundle answered. A server that does not
-know the parameter ignores it.
+`evaluatorVersion`, when exactly one bundle answered. A server that answers
+the parameter's request with `400` is asked once more without it, inside the
+same deadline: Verdict's own OPA endpoint refuses the parameter this way
+(ADR-043). When that second request answers, the refusal is remembered for
+the evaluator and the parameter is not sent again until the evaluators file is
+reloaded. When the second request fails too, the error is the leaf's and
+nothing is remembered. A server that ignores the parameter answers as before.
+A circuit breaker and the metrics count the call once, however many requests
+it took.
 
 What is lost: OPA's decision id and metrics are not asked for and not
 recorded; the trace says that the engine answered and what, not which Rego

@@ -133,4 +133,3 @@ func TestOPARefusalIsForgottenByAReload(t *testing.T) {
 		t.Errorf("after a reload the first call made %d requests, want 2", n)
 	}
 }
-

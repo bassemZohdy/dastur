@@ -148,7 +148,7 @@ func Build(defs []Definition, getenv func(string) string) (*evaluator.Registry, 
 		case "http":
 			reg.Register(&plain{c})
 		case "opa":
-			reg.Register(&opa{c})
+			reg.Register(&opa{client: c})
 		case "dmn":
 			reg.Register(&dmn{c})
 		case "systemone":
@@ -264,7 +264,7 @@ func (c *client) post(ctx context.Context, address string, body, out any) error 
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
 		io.Copy(io.Discard, io.LimitReader(resp.Body, MaxResponseBytes))
-		return fmt.Errorf("the evaluator answered with HTTP status %d", resp.StatusCode)
+		return &statusError{Status: resp.StatusCode}
 	}
 	answer, err := io.ReadAll(io.LimitReader(resp.Body, MaxResponseBytes+1))
 	if err != nil {
@@ -372,4 +372,12 @@ func (p *plain) Evaluate(ctx context.Context, req evaluator.Request) (evaluator.
 		return evaluator.Result{Status: evaluator.NotApplicable, Version: reportedVersion(out.Version)}, nil
 	}
 	return evaluator.Result{}, fmt.Errorf("the evaluator answered with a status that is not FIRED or NOT_APPLICABLE")
+}
+
+// statusError is an answer of an evaluator with a status other than 200. Its
+// text names the status and nothing else, as the trace of a decision is.
+type statusError struct{ Status int }
+
+func (e *statusError) Error() string {
+	return fmt.Sprintf("the evaluator answered with HTTP status %d", e.Status)
 }

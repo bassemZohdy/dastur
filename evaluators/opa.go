@@ -4,6 +4,9 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
+	"net/http"
+	"sync/atomic"
 	"fmt"
 
 	"github.com/bassemZohdy/dastur/core/evaluator"
@@ -20,7 +23,47 @@ import (
 //   - R is an object with an "outcome" member: that outcome, with its
 //     "reason" and "obligations" when present;
 //   - anything else: R is the outcome.
-type opa struct{ *client }
+type opa struct {
+	*client
+	// refused is set once a server answered 400 to a request with the
+	// provenance parameter and answered the same request without it. The
+	// client does not send the parameter after that. A reload makes a new
+	// client, so the refusal is forgotten there.
+	refused atomic.Bool
+}
+
+// opaAnswer is the answer of the Data API: the result, and the provenance
+// when the server gives it.
+type opaAnswer struct {
+	Result     json.RawMessage `json:"result"`
+	Provenance json.RawMessage `json:"provenance"`
+}
+
+// askData posts a Data API request for path. It asks for provenance, which
+// is what a server such as OPA answers with the revisions of its bundles.
+// Verdict's own OPA endpoint refuses that parameter with 400 (ADR-043): a
+// 400 is asked once more without it, inside the same context and deadline,
+// and when that answers the refusal is remembered. A 400 that the request
+// without provenance gets too is not the parameter's, and it is returned
+// with nothing remembered. One call is one request to the caller's breaker
+// and metrics, however many requests it takes here.
+func (o *opa) askData(ctx context.Context, path string, body map[string]any, out *opaAnswer) error {
+	plain := o.base + "/v1/data/" + path
+	if o.refused.Load() {
+		return o.post(ctx, plain, body, out)
+	}
+	err := o.post(ctx, plain+"?provenance=true", body, out)
+	var se *statusError
+	if !errors.As(err, &se) || se.Status != http.StatusBadRequest {
+		return err
+	}
+	*out = opaAnswer{}
+	if err := o.post(ctx, plain, body, out); err != nil {
+		return err
+	}
+	o.refused.Store(true)
+	return nil
+}
 
 func (o *opa) CheckParams(params map[string]any) error {
 	if err := known(params, "path", "outcomes"); err != nil {
@@ -42,13 +85,8 @@ func (o *opa) Evaluate(ctx context.Context, req evaluator.Request) (evaluator.Re
 		return evaluator.Result{}, err
 	}
 	path, _ := pathParam(req.Params, "path")
-	// provenance asks OPA for the bundle revisions it answered with. A server
-	// that does not know the parameter ignores it.
-	var out struct {
-		Result     json.RawMessage `json:"result"`
-		Provenance json.RawMessage `json:"provenance"`
-	}
-	if err := o.post(ctx, o.base+"/v1/data/"+path+"?provenance=true", map[string]any{"input": req.Input}, &out); err != nil {
+	var out opaAnswer
+	if err := o.askData(ctx, path, map[string]any{"input": req.Input}, &out); err != nil {
 		return evaluator.Result{}, err
 	}
 	res, err := answer(req.Params, out.Result)
