@@ -38,13 +38,21 @@ the form. Choose JSON or YAML with the two buttons above the text.
   document only; text keys only; no tags; no NaN or infinities; no integer that
   JSON cannot hold exactly; and aliases expand at most 100 times and to at most
   a million values.
+- A plain (unquoted) scalar that Go reads as another value or type is refused:
+  `0777`, `1_000`, `0b101`, `2026-12-22`, `2026-12-22 10:00:00`. Quote it to keep it
+  text. Values both readers agree on (`08`, `+1`, `1e3`, `1.0.0`, `12:30`) are fine.
 - Text that does not parse shows its line and column. The document keeps its last
   valid value and the text stays as typed. *Save draft* and *Publish* are off until
-  the text parses, so the last valid document is never saved unseen.
+  the text parses, so the last valid document is never saved unseen. Changes made on
+  other tabs are replaced by the Raw text once it parses, and the other tabs say so.
+  *Undo changes* goes back to the stored document in that state, and leaving the
+  page asks first.
+- Printing quotes every string that would read back as something else, and writes
+  characters Go refuses (such as U+0085 or U+2028) as escapes.
 - YAML comments and layout are not stored, because the policy is saved as JSON.
 
 The YAML is read and printed with the `yaml` package (pinned). The rules are in
-`src/rawformat.ts`, tested by `test/rawformat.test.mjs`; the tab is in
+`src/rawformat.ts`, tested by `test/rawformat.test.mjs` and, against Go, by `studio-api/yaml_meanings_test.go` with the fixtures in `test/testdata/`; the tab is in
 `src/rawdoc.tsx`, and `e2e/raw-yaml.e2e.mjs` drives it in Chromium.
 
 ## Layout

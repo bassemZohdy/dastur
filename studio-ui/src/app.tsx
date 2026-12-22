@@ -757,6 +757,8 @@ function Editor(props: { id: string; go: (to: string) => void; changed: () => vo
   const [validation, setValidation] = useState<Validation | null>(null);
   const [tab, setTab] = useState<Tab>('form');
   const [raw, setRaw] = useState<RawState>(freshRaw);
+  // While the Raw text does not parse, saving is off: the document saved would be the last valid one.
+  const rawBroken = raw.problem !== null;
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -787,13 +789,13 @@ function Editor(props: { id: string; go: (to: string) => void; changed: () => vo
     return () => clearTimeout(t);
   }, [doc, dirty]);
 
-  // Leaving with unsaved changes asks first.
+  // Leaving with unsaved changes, or with Raw text that does not parse, asks first.
   useEffect(() => {
-    if (!dirty) return;
+    if (!dirty && !rawBroken) return;
     const on = (e: BeforeUnloadEvent) => { e.preventDefault(); };
     addEventListener('beforeunload', on);
     return () => removeEventListener('beforeunload', on);
-  }, [dirty]);
+  }, [dirty, rawBroken]);
 
   // A document that comes from outside (imported rules) replaces the one being edited.
   const replaceDoc = useCallback((next: Doc, note: string) => { setDoc(next); setDirty(true); setNotice(note); }, []);
@@ -808,8 +810,8 @@ function Editor(props: { id: string; go: (to: string) => void; changed: () => vo
   const issues = validation?.issues ?? [];
   const errors = issues.filter(i => i.severity === 'error').length;
   const warnings = issues.filter(i => i.severity === 'warning');
-  // While the Raw text does not parse, saving is off: the document saved would be the last valid one.
-  const rawBroken = raw.problem !== null;
+  // Undo goes back to the stored document when the Raw text does not parse; Discard draft is for a clean draft.
+  const discardsDraft = stored && can('write') && !rawBroken;
   const act = async (label: string, fn: () => Promise<void>) => {
     setBusy(label); setError(''); setNotice(''); setModelWarnings([]);
     try { await fn(); } catch (e) {
@@ -856,7 +858,7 @@ function Editor(props: { id: string; go: (to: string) => void; changed: () => vo
       <header class="editor-head">
         <div>
           <h1>{id}</h1>
-          <p class="state">{state}{dirty ? ' · unsaved changes' : ''}{draft.updatedAt ? ` · saved ${when(draft.updatedAt)}` : ''}</p>
+          <p class="state">{state}{dirty ? ' · unsaved changes' : ''}{rawBroken ? ' · the Raw text does not parse' : ''}{draft.updatedAt ? ` · saved ${when(draft.updatedAt)}` : ''}</p>
         </div>
         <div class="row">
           <ExportButton id={id} disabled={!!busy} />
@@ -864,13 +866,14 @@ function Editor(props: { id: string; go: (to: string) => void; changed: () => vo
             title={rawBroken ? 'Fix the Raw text first: it does not parse yet' : ''}>{busy === 'save' ? 'Saving…' : 'Save draft'}</button>}
           {can('publish') && <button type="button" class="primary" onClick={publish} disabled={!!busy || errors > 0 || rawBroken || (!stored && !dirty) || (dirty && !can('write'))}
             title={rawBroken ? 'Fix the Raw text first: it does not parse yet' : errors > 0 ? 'Fix the errors first' : (!stored && !dirty ? 'There are no changes to publish' : (dirty && !can('write') ? 'Your role publishes what is saved. Undo your changes first.' : ''))}>{busy === 'publish' ? 'Publishing…' : (dirty && can('write') ? 'Save and publish' : 'Publish')}</button>}
-          {((stored && can('write')) || dirty) && <button type="button" class="quiet danger" onClick={stored && can('write') ? discard : () => load()} disabled={!!busy}>{stored && can('write') ? 'Discard draft' : 'Undo changes'}</button>}
+          {((stored && can('write')) || dirty || rawBroken) && <button type="button" class="quiet danger" onClick={discardsDraft ? discard : () => load()} disabled={!!busy}
+            title={rawBroken ? 'Goes back to the stored document and drops the Raw text' : ''}>{discardsDraft ? 'Discard draft' : 'Undo changes'}</button>}
         </div>
       </header>
       {!can('write') && <p class="section-note" role="note">{can('publish') ? 'Your role publishes drafts and cannot change them. Changes you make here cannot be saved.' : 'You can read this policy. Your role does not let you change it; changes you make here cannot be saved.'}</p>}
       <div aria-live="polite">
         {notice && <p class="notice">{notice}</p>}
-        {rawBroken && tab !== 'raw' && <p class="notice">The Raw tab has text that does not parse yet. Saving is off until it parses; the form shows the last valid document.</p>}
+        {rawBroken && tab !== 'raw' && <p class="notice">The Raw tab has text that does not parse yet. Saving is off until it parses. Changes made here are replaced by the Raw text once it parses.</p>}
         <ModelWarnings list={modelWarnings} />
         {error && <p class="field-error" role="alert">{error}</p>}
       </div>
