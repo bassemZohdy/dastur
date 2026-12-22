@@ -111,7 +111,7 @@ func TestManagementTLSUnreadableFilesStopStart(t *testing.T) {
 	bad := filepath.Join(t.TempDir(), "bad.pem")
 	os.WriteFile(bad, []byte("not a certificate"), 0o600)
 	for name, env := range map[string][]string{
-		"missing certificate": {"DASTUR_VERDICT_INTERFACES_MANAGEMENT_TLS_CERT_FILE=" + filepath.Join(t.TempDir(), "missing.pem"), "DASTUR_VERDICT_INTERFACES_MANAGEMENT_TLS_KEY_FILE=" + key},
+		"missing certificate":       {"DASTUR_VERDICT_INTERFACES_MANAGEMENT_TLS_CERT_FILE=" + filepath.Join(t.TempDir(), "missing.pem"), "DASTUR_VERDICT_INTERFACES_MANAGEMENT_TLS_KEY_FILE=" + key},
 		"certificate is not a pair": {"DASTUR_VERDICT_INTERFACES_MANAGEMENT_TLS_CERT_FILE=" + cert, "DASTUR_VERDICT_INTERFACES_MANAGEMENT_TLS_KEY_FILE=" + bad},
 	} {
 		env = append(env, "DASTUR_VERDICT_INTERFACES_MANAGEMENT_TLS_ENABLED=true")

@@ -186,7 +186,7 @@ func TestInvalidExamples(t *testing.T) {
 		"management-non-loopback":           {Verdict, "verdict.interfaces.management.allowUnauthenticatedNonLoopback: true"},
 		"api-key-missing":                   {Verdict, "needs a key of at least 16 characters"},
 		"tls-without-certificate":           {Verdict, "required when TLS is enabled"},
-		"management-tls-without-certificate": {Verdict, "verdict.interfaces.management.tls.certFile is required when TLS is enabled"},
+		"mgmt-tls-without-certificate":      {Verdict, "verdict.interfaces.management.tls.certFile is required when TLS is enabled"},
 		"studio-postgres-without-url":       {Studio, "studio.registry.databaseUrl is required when studio.registry.store is postgres"},
 		"studio-token-missing":              {Studio, "needs a token of at least 16 characters"},
 		"studio-review-without-people":      {Studio, "studio.review.required needs studio.auth.mode oidc"},
