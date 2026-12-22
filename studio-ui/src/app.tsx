@@ -3,9 +3,10 @@ import type { ComponentChildren } from 'preact';
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { ApiError, api, can, canAnywhere, isReview, canEverywhere, canIn, clearToken, hasToken, scheduleRenewal, setCurrentNamespace, setPermissions, setToken, setUnauthenticatedHandler, storeSession } from './api';
 import { finishSignIn, returning, startSignIn } from './auth';
-import type { AuthInfo, Session, TraceNode, DecisionFilter, DecisionSummary, Analytics, Override, ReplayAnswer, ReplayReport, StoredDecision, Environment, Namespace, Review, Runtime, AuditEntry, Change, Doc, Draft, Issue, Output, PolicySummary, StandIns, Profile, TestCase, TestReport, Coverage, Validation, Version, VersionSummary, ModelWarning } from './api';
+import type { AuthInfo, Session, TraceNode, DecisionFilter, DecisionSummary, Analytics, Override, ReplayAnswer, ReplayReport, StoredDecision, Environment, Namespace, Review, Runtime, AuditEntry, Change, Doc, Draft, Issue, Output, PolicySummary, Referrer, StandIns, Profile, TestCase, TestReport, Coverage, Validation, Version, VersionSummary, ModelWarning } from './api';
 import { IssueList, JsonField, SelectField, TextField, when } from './fields';
 import { PolicyForm } from './form';
+import { referrersIn, referrerSentence } from './referrers';
 import { Models, ModelWarnings } from './models';
 import { OutcomeTypes } from './outcometypes';
 import { Overview } from './overview';
@@ -599,10 +600,11 @@ function Reviews(props: { policy?: string; refresh?: number; changed?: () => voi
 
 // ---- history ---------------------------------------------------------
 
-function History({ id, refresh, draftRevision, restored, reviewed, environments, namespace }: { id: string; refresh: number; draftRevision?: number; restored: (version: number) => void; reviewed: () => void; namespace: string; environments: Environment[] }) {
+function History({ id, refresh, draftRevision, restored, reviewed, environments, namespace, go }: { id: string; refresh: number; draftRevision?: number; restored: (version: number) => void; reviewed: () => void; namespace: string; environments: Environment[]; go: (to: string) => void }) {
   const [versions, setVersions] = useState<VersionSummary[] | null>(null);
   const [deployed, setDeployed] = useState<Record<string, number>>({});
   const [answering, setAnswering] = useState<Record<string, number>>({});
+  const [referrers, setReferrers] = useState<Referrer[]>([]);
   const [promoted, setPromoted] = useState(0);
   const [retired, setRetired] = useState(false);
   const [notice, setNotice] = useState('');
@@ -619,6 +621,7 @@ function History({ id, refresh, draftRevision, restored, reviewed, environments,
       setDeployed(Object.fromEntries((p.deployed ?? []).map(d => [d.environment, d.version])));
       setAnswering(Object.fromEntries((p.deployed ?? []).filter(d => d.answering).map(d => [d.environment, d.answering as number])));
     }).catch(e => setError(message(e)));
+    api.referrers(id).then(r => setReferrers(r.referrers)).catch(e => setError(message(e)));
     if (can('audit')) api.listAudit(id).then(setAudit).catch(e => setError(message(e)));
   }, [id, refresh, draftRevision, promoted]);
   const names = environments.map(e => e.name);
@@ -635,7 +638,10 @@ function History({ id, refresh, draftRevision, restored, reviewed, environments,
     const now = deployed[to];
     const shadow = versions?.find(x => x.version === v)?.mode === 'shadow';
     const effect = shadow ? ' It is in shadow mode: it will be evaluated and logged there, and the version that answers callers stays.' : (now ? ` It replaces version ${now} there.` : '');
-    if (!confirm(`Make version ${v} of ${id} active in ${to}?${effect} Runtimes of ${to} pick it up at their next poll.`)) return;
+    // In shadow mode the version before it keeps answering, so the referrers' decisions do not change.
+    const refs = referrersIn(referrers, to);
+    const impact = shadow || refs.length === 0 ? '' : ` ${referrerSentence(refs)}`;
+    if (!confirm(`Make version ${v} of ${id} active in ${to}?${impact}${effect} Runtimes of ${to} pick it up at their next poll.`)) return;
     setError(''); setNotice(''); setModelWarnings([]);
     api.promote(id, v, to).then(async r => {
       setPromoted(n => n + 1);
@@ -730,6 +736,19 @@ function History({ id, refresh, draftRevision, restored, reviewed, environments,
           </tbody>
         </table>
       )}
+      {referrers.length > 0 && (
+        <>
+          <h4>Policies that refer to this one</h4>
+          <p class="section-note">Their decisions depend on this policy, so a change to it can change them too. A policy marked through another policy depends on this one only through that policy.</p>
+          <ul>
+            {names.filter(n => referrersIn(referrers, n).length > 0).map(n => (
+              <li key={n}>{n}: {referrersIn(referrers, n).map((r, i) => (
+                <Fragment key={r.policy}>{i > 0 && ', '}<a href={`/policies/${r.policy}`} onClick={e => { e.preventDefault(); go(`/policies/${r.policy}`); }}>{r.policy}</a> v{r.version}{r.direct ? '' : ' (through another policy)'}</Fragment>
+              ))}</li>
+            ))}
+          </ul>
+        </>
+      )}
       {changes && (
         <>
           <h4>{changes.title}</h4>
@@ -781,6 +800,7 @@ function Editor(props: { id: string; go: (to: string) => void; changed: () => vo
   const [notice, setNotice] = useState('');
   const [modelWarnings, setModelWarnings] = useState<ModelWarning[]>([]);
   const [history, setHistory] = useState(0);
+  const [referrers, setReferrers] = useState<Referrer[]>([]);
   const seq = useRef(0);
 
   const load = useCallback(async () => {
@@ -789,6 +809,8 @@ function Editor(props: { id: string; go: (to: string) => void; changed: () => vo
       const d = await api.getDraft(id);
       setCurrentNamespace(typeof d.document.namespace === 'string' ? d.document.namespace : '');
       setDraft(d); setDoc(d.document); setValidation(d.validation); setDirty(false); setRaw(r => ({ ...r, text: null, problem: null }));
+      // Only for a policy that exists: its referrers are the ones the publish asks about.
+      api.referrers(id).then(r => setReferrers(r.referrers)).catch(e => setError(message(e)));
     } catch (e) {
       setDraft(null);
       setError(e instanceof ApiError && e.code === 'NOT_FOUND' ? `There is no policy named ${id}.` : message(e));
@@ -842,8 +864,15 @@ function Editor(props: { id: string; go: (to: string) => void; changed: () => vo
     return d;
   };
   const publish = () => act('publish', async () => {
-    // What the analysis found is put in front of the publisher once more.
-    if (warnings.length > 0 && !confirm(`Publish with ${warnings.length === 1 ? 'this warning' : `these ${warnings.length} warnings`}?\n\n${warnings.slice(0, 5).map(w => `• ${w.message}`).join('\n')}${warnings.length > 5 ? `\n… and ${warnings.length - 5} more` : ''}`)) return;
+    // What the analysis found is put in front of the publisher once more. A
+    // version that is not in shadow mode becomes active in the first
+    // environment, where the policies that refer to this one may decide
+    // differently; both questions go in one dialog.
+    const first = props.environments[0]?.name ?? '';
+    const refs = doc.mode === 'shadow' ? [] : referrersIn(referrers, first);
+    const impact = refs.length > 0 ? `Publishing makes this version active in ${first}. ${referrerSentence(refs)}` : '';
+    const found = warnings.length > 0 ? `Publish with ${warnings.length === 1 ? 'this warning' : `these ${warnings.length} warnings`}?\n\n${warnings.slice(0, 5).map(w => `• ${w.message}`).join('\n')}${warnings.length > 5 ? `\n… and ${warnings.length - 5} more` : ''}` : '';
+    if ((impact || found) && !confirm([impact, found || 'Continue with the publish?'].filter(Boolean).join('\n\n'))) return;
     const d = dirty || !stored ? await save() : draft;
     const v = await api.publish(id, d.revision);
     if (isReview(v)) {
@@ -932,7 +961,7 @@ function Editor(props: { id: string; go: (to: string) => void; changed: () => vo
         {tab === 'test' && <TestConsole id={id} doc={doc} draftStarted={revision => setDraft(d => (d && d.revision === 0 ? { ...d, revision } : d))} />}
         {tab === 'test' && can('audit') && <WhatIf id={id} doc={doc} />}
         {tab === 'analytics' && can('audit') && <AnalyticsView id={id} go={props.go} />}
-        {tab === 'history' && <History id={id} refresh={history} environments={props.environments} namespace={typeof doc.namespace === 'string' ? doc.namespace : ''} draftRevision={stored ? draft.revision : undefined}
+        {tab === 'history' && <History id={id} refresh={history} environments={props.environments} go={props.go} namespace={typeof doc.namespace === 'string' ? doc.namespace : ''} draftRevision={stored ? draft.revision : undefined}
           reviewed={() => { load(); props.changed(); }}
           restored={v => { load().then(() => { props.changed(); setTab('form'); setNotice(`Version ${v} is now the draft. Publish it to go back to it; the saved test cases run first.`); }); }} />}
       </div>

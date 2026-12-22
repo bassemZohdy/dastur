@@ -78,3 +78,9 @@ The record was accepted on 2026-12-13. Its open points were settled as follows.
 - References across namespaces: not now.
 - Changing a shared outcome type lists the policies that use it (TASK-024); it does not need review of its own.
 - `ESCALATE` carries no target; the caller routes on the policy id and the reason.
+
+## Note, 2026-12-22: Studio shows the referrers
+
+The consequence above, that Studio did not yet show who refers to a policy before a promotion, no longer holds. Studio lists the policies that refer to a policy, per environment, in the History tab of the policy. A publish into the first environment, or a promotion, asks for confirmation first when the policies that refer to the policy are active in the environment it reaches. The answer comes from `GET /v1/policies/{id}/referrers`. It reads only what is active, and changes nothing.
+
+A policy in shadow mode does not change what its referrers decide, because the version before it keeps answering. For that reason no question is asked when the version is in shadow mode.
