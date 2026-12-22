@@ -205,7 +205,7 @@ export function ImportPolicies(props: { go: (to: string) => void; imported: () =
           <section class="card" aria-label="Import report">
             <h2>{report.applied ? 'Imported' : report.dryRun ? (failed ? 'The import would not go through' : 'This is what the import would do') : 'Nothing was imported'}</h2>
             {report.source && (
-              <p class="notice" role="status">{drafts} {drafts === 1 ? 'draft' : 'drafts'} {report.applied ? 'made' : 'to be made'}, {refused} {refused === 1 ? unit : `${unit === 'decision' ? 'decisions' : 'policy sets'}`} refused. {languageName[report.source.language as Language] ?? report.source.language} {report.source.language === 'cedar' ? 'policies' : 'decision tables'}, subset {report.source.subset}. The drafts are in shadow mode: each is evaluated beside its source and enforces nothing. Nothing is published.</p>
+              <p class="notice" role="status">{drafts} {drafts === 1 ? 'draft' : 'drafts'} {report.applied || !report.dryRun ? 'made' : 'to be made'}, {refused} {refused === 1 ? unit : `${unit === 'decision' ? 'decisions' : 'policy sets'}`} refused. {languageName[report.source.language as Language] ?? report.source.language} {report.source.language === 'cedar' ? 'policies' : 'decision tables'}, subset {report.source.subset}. The drafts are in shadow mode: each is evaluated beside its source and enforces nothing. Nothing is published.</p>
             )}
             {report.applied && <p class="notice">Drafts were created for the policies below. Review each, then publish it from its page.</p>}
             {!report.applied && !report.dryRun && <p class="field-error" role="alert">Nothing was stored. Fix what is reported, or choose another way to treat existing policies.</p>}
