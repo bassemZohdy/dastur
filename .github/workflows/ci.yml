@@ -77,6 +77,16 @@ jobs:
       - uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
         with:
           node-version: 22
+      # Maven waits up to 30 minutes for a stalled download, so each try has a
+      # time limit. The test then finds the libraries in ~/.m2.
+      - name: Fetch OPA's Java client library
+        run: |
+          for try in 1 2 3; do
+            timeout 120 mvn -q -B -f pom.xml dependency:copy-dependencies -DoutputDirectory=target/lib && exit 0
+            echo "::warning::try $try to fetch OPA's Java client library failed"
+          done
+          exit 1
+        working-directory: e2e/opa-clients/java
       - name: Verdict's OPA endpoint answered to OPA's client libraries
         run: DASTUR_TEST_OPA_CLIENTS=1 go test -count=1 -v -run TestOPAClients ./e2e/
       # FEAT-026.1: the Rego importer's drafts against OPA on a grid of inputs,
