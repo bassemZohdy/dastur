@@ -36,11 +36,11 @@ func (s *Service) RequestRetire(ctx context.Context, id, comment string) (*Revie
 		if err != nil {
 			return err
 		}
-		reach, err := s.protectedReach(tx, id)
+		needs, err := s.retireNeeds(tx, id)
 		if err != nil {
 			return err
 		}
-		released, e := s.checkRelease(ctx, ns, reach...)
+		grants, e := s.checkRelease(ctx, needs)
 		if e != nil {
 			return e
 		}
@@ -68,7 +68,7 @@ func (s *Service) RequestRetire(ctx context.Context, id, comment string) (*Revie
 			out.Review = waiting
 			return nil
 		}
-		r := Review{Kind: ReviewRetire, PolicyID: id, Namespace: ns, Status: ReviewPending, RequestedBy: actorOf(ctx), RequestedAt: s.now(), Comment: comment, Released: released}
+		r := Review{Kind: ReviewRetire, PolicyID: id, Namespace: ns, Status: ReviewPending, RequestedBy: actorOf(ctx), RequestedAt: s.now(), Comment: comment, Released: grants}
 		if r.ID, err = tx.AddReview(r); err != nil {
 			return err
 		}
@@ -151,17 +151,6 @@ func (s *Service) Unretire(ctx context.Context, id string) (*PolicySummary, *Err
 		}
 		if was, err := tx.Retired(id); err != nil || !was {
 			return err
-		}
-		ns, _, err := policyNamespace(tx, id)
-		if err != nil {
-			return err
-		}
-		reach, err := s.protectedReach(tx, id)
-		if err != nil {
-			return err
-		}
-		if _, e := s.checkRelease(ctx, ns, reach...); e != nil {
-			return e
 		}
 		if err := tx.SetRetired(id, false); err != nil {
 			return err

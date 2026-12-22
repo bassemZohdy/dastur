@@ -847,12 +847,6 @@ func (t *pgTx) Deployed(environment, id string, version int) (bool, error) {
 	return found, err
 }
 
-func (t *pgTx) Reached(environment, id string) (bool, error) {
-	var reached bool
-	err := t.tx.QueryRowContext(t.ctx, `SELECT EXISTS (SELECT 1 FROM dastur_deployments WHERE environment = $1 AND policy_id = $2 AND NOT removed)`, environment, id).Scan(&reached)
-	return reached, err
-}
-
 func (t *pgTx) History(environment, id string) ([]int, error) {
 	rows, err := t.tx.QueryContext(t.ctx, `SELECT version, removed FROM dastur_deployments
 		WHERE environment = $1 AND policy_id = $2 ORDER BY seq DESC`, environment, id)

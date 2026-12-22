@@ -307,11 +307,11 @@ func (s *Service) Promote(ctx context.Context, id string, version int, environme
 		return nil, e
 	}
 	err := s.Store.Update(ctx, func(tx Tx) (err error) {
-		ns, _, err := policyNamespace(tx, id)
+		needs, err := s.promotionNeeds(tx, id, version, environment)
 		if err != nil {
 			return err
 		}
-		if _, e := s.checkRelease(ctx, ns, environment); e != nil {
+		if _, e := s.checkRelease(ctx, needs); e != nil {
 			return e
 		}
 		out, err = s.promoteTx(ctx, tx, id, version, environment, false, nil)

@@ -447,7 +447,7 @@ paths:
         which restores the previous bundle) is never refused for model health;
         publishing an older version again is a publish and is checked.
 
-        **Protected environments.** When the first environment is listed in `studio.protectedEnvironments`, a publish also needs the permission `release` (for the namespace of the policy, or without a limit for a policy of no namespace). A request for review is checked the same way when it is asked; the refusal is `FORBIDDEN`, names the permission and the environment, and changes nothing.
+        **Protected environments.** When the first environment is listed in `studio.protectedEnvironments`, a publish also needs the permission `release` for each namespace it touches there: the policy's, the draft's and the one of the version active in that environment now. A request for review is checked the same way when it is asked; the refusal is `FORBIDDEN`, names the permission and the environment, and changes nothing.
       requestBody:
         required: false
         content:
@@ -924,7 +924,7 @@ paths:
         kind `retire`, and `202` answers it. Approving the review retires the
         policy; `comment` is kept with the review (at most 2000 characters).
 
-        **Protected environments.** Retiring a policy that is or was active in an environment listed in `studio.protectedEnvironments` also needs the permission `release` (ADR-020, FEAT-030.3). A request for review is checked when it is asked.
+        **Protected environments.** Retiring a policy that is active now in an environment listed in `studio.protectedEnvironments` also needs the permission `release` for each namespace it touches there: the policy's, and the one of the version active there (ADR-020, FEAT-030.3). A request for review is checked the same way when it is asked. Unretiring puts the policy in no environment and needs nothing more.
       requestBody:
         content:
           application/json:
@@ -963,7 +963,6 @@ paths:
         published or promoted again. Does nothing to a policy that is not
         retired. The audit log gets one `policy.unretire` entry.
 
-        **Protected environments.** Unretiring a policy that is or was active in an environment listed in `studio.protectedEnvironments` also needs the permission `release`, since it brings the policy back within reach of that environment (FEAT-030.3).
       responses:
         '200':
           description: The policy.
@@ -2264,7 +2263,7 @@ paths:
         which restores the previous bundle) is never refused for model health;
         publishing an older version again is a publish and is checked.
 
-        **Protected environments.** A promotion into an environment listed in `studio.protectedEnvironments` also needs the permission `release`, for the namespace of the policy (or without a limit for a policy of no namespace). Asked for review, the request is checked the same way when it is asked; approving it needs `review` alone when it was asked while the environment was protected (ADR-025, FEAT-030.3).
+        **Protected environments.** A promotion into an environment listed in `studio.protectedEnvironments` also needs the permission `release` for each namespace it touches there: the policy's, the version's, and the one of the version active there now. Asked for review, the request is checked the same way when it is asked; approving it needs `review` alone for the namespaces its asker held release for, and release from the approver for any other (ADR-025, FEAT-030.3).
       requestBody:
         required: true
         content:
@@ -3331,6 +3330,13 @@ components:
               onIndeterminate: { enum: [error, deny, allow-with-warning, undefined, 'false'] }
               onEscalate: { enum: [error, deny, allow-with-warning, undefined, 'false'] }
               resultShape: { enum: [value, boolean] }
+    ReleaseGrant:
+      type: object
+      additionalProperties: false
+      required: [environment, namespace]
+      properties:
+        environment: { type: string }
+        namespace: { type: string, description: 'The namespace; empty for policies that belong to none.' }
     Review:
       type: object
       additionalProperties: false
@@ -3354,7 +3360,7 @@ components:
           description: 'publish: who created, saved or restored the draft since the last version. None of them may approve.'
           items: { type: string }
         agentEnforcement: { type: boolean, description: 'publish: approving lets an agent leaf enforce (FR-6.4). Such a publish is reviewed also where review is not required, and the version records who approved.' }
-        released: { type: boolean, description: 'The one who asked held the permission release, because the change reached a protected environment when it was asked (FEAT-030.3). Approving such a review needs review alone; a review asked before the environment was protected needs release from the approver too.' }
+        released: { type: array, items: { $ref: '#/components/schemas/ReleaseGrant' }, description: 'The release the one who asked held, for each namespace of each protected environment the change touched when it was asked (FEAT-030.3). Approving needs review alone for those; anything else needs the permission release from the approver.' }
         decidedBy: { type: string }
         decidedAt: { type: string, format: date-time }
         reason: { type: string, description: 'What the decider wrote, or why the review became outdated.' }
