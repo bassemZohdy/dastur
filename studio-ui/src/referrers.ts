@@ -8,15 +8,15 @@ export function referrersIn(list: Referrer[], environment: string): Referrer[] {
 }
 
 /**
- * One sentence that names the referrers and says that their decisions can
- * change too. A referrer that depends on the policy only through another
- * policy is marked so. Empty when there are no referrers.
+ * One sentence that names the referrers, the policy they refer to, and says
+ * that their decisions can change too. A referrer that depends on the policy
+ * only through another policy is marked so. Empty when there are no referrers.
  */
-export function referrerSentence(refs: Referrer[]): string {
+export function referrerSentence(refs: Referrer[], target: string): string {
   if (refs.length === 0) return '';
   const names = refs.map(r => (r.direct ? r.policy : `${r.policy} (through another policy)`));
   const one = refs.length === 1;
-  return `${andList(names)} ${one ? 'refers' : 'refer'} to it, so ${one ? 'its decision' : 'their decisions'} can change too.`;
+  return `${andList(names)} ${one ? 'refers' : 'refer'} to ${target}, so ${one ? 'its decision' : 'their decisions'} can change too.`;
 }
 
 // andList joins names as "a", "a and b", or "a, b and c".

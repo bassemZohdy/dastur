@@ -235,7 +235,7 @@ try {
   await page.getByLabel('Description').fill('Block email to outside domains, reviewed');
   await page.getByRole('button', { name: 'Save and publish' }).click();
   await page.getByText('Published version 2. It is active in dev; promote it from the History tab to reach prod.').waitFor();
-  assert.ok(asked.some(m => m.includes('Publishing makes this version active in dev. email-referrer refers to it, so its decision can change too.')), `the publish asks about the referrer: ${asked.join(' | ')}`);
+  assert.ok(asked.some(m => m.includes('Publishing makes this version active in dev. email-referrer refers to email-guardrail, so its decision can change too.')), `the publish asks about the referrer: ${asked.join(' | ')}`);
 
   // Promoting version 2 to prod asks in the same words.
   await page.getByRole('tab', { name: 'History' }).click();
@@ -243,7 +243,7 @@ try {
   asked.length = 0;
   await page.getByRole('button', { name: 'Promote version 2 to prod' }).click();
   await page.getByText('Version 2 is active in prod.').waitFor();
-  assert.ok(asked.some(m => m.includes('Make version 2 of email-guardrail active in prod? email-referrer refers to it, so its decision can change too.')), `the promotion asks about the referrer: ${asked.join(' | ')}`);
+  assert.ok(asked.some(m => m.includes('Make version 2 of email-guardrail active in prod? It replaces version 1 there. email-referrer refers to email-guardrail, so its decision can change too.')), `the promotion asks about the referrer: ${asked.join(' | ')}`);
   await shot('9-referrer-promotion');
 
   // A user without a Studio role is told so.

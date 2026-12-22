@@ -15,20 +15,20 @@ rmSync(dir, { recursive: true, force: true });
 
 const ref = (policy, environment, direct = true) => ({ policy, environment, version: 1, direct });
 
-assert.equal(referrerSentence([]), '', 'no referrers, no sentence');
-assert.equal(referrerSentence([ref('company-a', 'prod')]), 'company-a refers to it, so its decision can change too.');
+assert.equal(referrerSentence([], 'base'), '', 'no referrers, no sentence');
+assert.equal(referrerSentence([ref('company-a', 'prod')], 'base'), 'company-a refers to base, so its decision can change too.');
 assert.equal(
-  referrerSentence([ref('company-a', 'prod'), ref('company-b', 'prod')]),
-  'company-a and company-b refer to it, so their decisions can change too.',
+  referrerSentence([ref('company-a', 'prod'), ref('company-b', 'prod')], 'base'),
+  'company-a and company-b refer to base, so their decisions can change too.',
 );
 assert.equal(
-  referrerSentence([ref('company-a', 'prod'), ref('company-b', 'prod', false), ref('company-c', 'prod')]),
-  'company-a, company-b (through another policy) and company-c refer to it, so their decisions can change too.',
+  referrerSentence([ref('company-a', 'prod'), ref('company-b', 'prod', false), ref('company-c', 'prod')], 'base'),
+  'company-a, company-b (through another policy) and company-c refer to base, so their decisions can change too.',
   'a policy that refers only through another one is marked',
 );
 assert.equal(
-  referrerSentence([ref('company-b', 'prod', false)]),
-  'company-b (through another policy) refers to it, so its decision can change too.',
+  referrerSentence([ref('company-b', 'prod', false)], 'base'),
+  'company-b (through another policy) refers to base, so its decision can change too.',
 );
 
 const all = [ref('a', 'dev'), ref('a', 'prod'), ref('b', 'prod'), ref('c', 'dev', false)];

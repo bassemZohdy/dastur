@@ -156,7 +156,9 @@ func (s *Service) answeringOf(tx Tx, environment, id string, active int) (answer
 		return answerView{}, err
 	}
 	if behind == 0 {
-		// Nothing answers behind it, so the shadow version answers itself.
+		// Nothing answers behind it. A shadow version gives no verdict, and
+		// core/link.go refuses a reference to a policy that has only one
+		// (REFERENCE_NOT_FOUND); the stored document is used as it is.
 		return a, nil
 	}
 	prior, err := storedDocument(tx, id, behind)
@@ -203,8 +205,7 @@ func reachesTarget(edges map[string][]string, from, target string) bool {
 }
 
 // policyReferences lists the policies a document names as a child (kind
-// policy), anywhere in its body. It finds the same children as
-// documentRefers does.
+// policy), anywhere in its body.
 func policyReferences(v any) []string {
 	var out []string
 	switch n := v.(type) {

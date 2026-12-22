@@ -640,8 +640,8 @@ function History({ id, refresh, draftRevision, restored, reviewed, environments,
     const effect = shadow ? ' It is in shadow mode: it will be evaluated and logged there, and the version that answers callers stays.' : (now ? ` It replaces version ${now} there.` : '');
     // In shadow mode the version before it keeps answering, so the referrers' decisions do not change.
     const refs = referrersIn(referrers, to);
-    const impact = shadow || refs.length === 0 ? '' : ` ${referrerSentence(refs)}`;
-    if (!confirm(`Make version ${v} of ${id} active in ${to}?${impact}${effect} Runtimes of ${to} pick it up at their next poll.`)) return;
+    const impact = shadow || refs.length === 0 ? '' : ` ${referrerSentence(refs, id)}`;
+    if (!confirm(`Make version ${v} of ${id} active in ${to}?${effect}${impact} Runtimes of ${to} pick it up at their next poll.`)) return;
     setError(''); setNotice(''); setModelWarnings([]);
     api.promote(id, v, to).then(async r => {
       setPromoted(n => n + 1);
@@ -870,7 +870,7 @@ function Editor(props: { id: string; go: (to: string) => void; changed: () => vo
     // differently; both questions go in one dialog.
     const first = props.environments[0]?.name ?? '';
     const refs = doc.mode === 'shadow' ? [] : referrersIn(referrers, first);
-    const impact = refs.length > 0 ? `Publishing makes this version active in ${first}. ${referrerSentence(refs)}` : '';
+    const impact = refs.length > 0 ? `Publishing makes this version active in ${first}. ${referrerSentence(refs, id)}` : '';
     const found = warnings.length > 0 ? `Publish with ${warnings.length === 1 ? 'this warning' : `these ${warnings.length} warnings`}?\n\n${warnings.slice(0, 5).map(w => `• ${w.message}`).join('\n')}${warnings.length > 5 ? `\n… and ${warnings.length - 5} more` : ''}` : '';
     if ((impact || found) && !confirm([impact, found || 'Continue with the publish?'].filter(Boolean).join('\n\n'))) return;
     const d = dirty || !stored ? await save() : draft;
