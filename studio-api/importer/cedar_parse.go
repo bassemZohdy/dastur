@@ -430,6 +430,11 @@ var binaryLevels = [][]string{
 	{"*"},
 }
 
+// relationLevel is the level of binaryLevels that holds the relations. Cedar's
+// grammar allows one relation per operand pair: a has b has c, a < b < c and
+// a == b == c are syntax errors there, so the parser stops after one.
+const relationLevel = 2
+
 // binary reads the operators of level and the tighter levels below it.
 func (p *cparser) binary(level int) (*cNode, error) {
 	if level == len(binaryLevels) {
@@ -444,37 +449,44 @@ func (p *cparser) binary(level int) (*cNode, error) {
 		if !ok {
 			return left, nil
 		}
-		t := p.next()
-		if op == "has" {
-			name, err := p.attrName()
-			if err != nil {
-				return nil, err
-			}
-			left = &cNode{kind: "has", x: left, name: name, line: t.line, col: t.col}
-			continue
-		}
-		if op == "like" {
-			pat := p.next()
-			if pat.kind != tokString {
-				return nil, p.errorAt(pat, "like needs a string pattern")
-			}
-			left = &cNode{kind: "like", x: left, strVal: pat.val, line: t.line, col: t.col}
-			continue
-		}
-		if op == "is" {
-			name, err := p.typeName()
-			if err != nil {
-				return nil, err
-			}
-			left = &cNode{kind: "is", x: left, name: name, line: t.line, col: t.col}
-			continue
-		}
-		right, err := p.binary(level + 1)
+		left, err = p.binaryOperand(level, op, left)
 		if err != nil {
 			return nil, err
 		}
-		left = &cNode{kind: binaryKind(op), op: op, x: left, y: right, line: t.line, col: t.col}
+		if level == relationLevel {
+			return left, nil
+		}
 	}
+}
+
+// binaryOperand reads the operand after op and returns the node that joins it to left.
+func (p *cparser) binaryOperand(level int, op string, left *cNode) (*cNode, error) {
+	t := p.next()
+	switch op {
+	case "has":
+		name, err := p.attrName()
+		if err != nil {
+			return nil, err
+		}
+		return &cNode{kind: "has", x: left, name: name, line: t.line, col: t.col}, nil
+	case "like":
+		pat := p.next()
+		if pat.kind != tokString {
+			return nil, p.errorAt(pat, "like needs a string pattern")
+		}
+		return &cNode{kind: "like", x: left, strVal: pat.val, line: t.line, col: t.col}, nil
+	case "is":
+		name, err := p.typeName()
+		if err != nil {
+			return nil, err
+		}
+		return &cNode{kind: "is", x: left, name: name, line: t.line, col: t.col}, nil
+	}
+	right, err := p.binary(level + 1)
+	if err != nil {
+		return nil, err
+	}
+	return &cNode{kind: binaryKind(op), op: op, x: left, y: right, line: t.line, col: t.col}, nil
 }
 
 func binaryKind(op string) string {

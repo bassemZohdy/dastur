@@ -100,6 +100,18 @@ func (c *ct) value(n *cNode) (string, bool) {
 // and do not absorb an error, so they become ternaries: the left operand is the
 // condition, and an error in it is an error of the whole.
 func (c *ct) expr(n *cNode) (string, bool) {
+	s, ok := c.exprNode(n)
+	// Every construct contains the text of its operands, so an operand over the
+	// limit makes the whole over it: refusing here bounds the output while it is
+	// built, not only after the policy is complete.
+	if ok && len(s) > maxCELChars {
+		return c.refuse("EXPRESSION_TOO_LONG", n, "an expression of the policy is over %d characters", maxCELChars)
+	}
+	return s, ok
+}
+
+// exprNode translates one node; expr bounds its output.
+func (c *ct) exprNode(n *cNode) (string, bool) {
 	switch n.kind {
 	case "lit":
 		return celLiteralOf(n), true
@@ -348,9 +360,19 @@ func (c *ct) policyCondition(p cPolicy) (string, bool) {
 	if len(parts) == 0 {
 		return "true", true
 	}
+	return c.joinParts(parts)
+}
+
+// joinParts joins the parts of a policy, in order, into one condition. The join
+// is checked after each part, so a policy with many clauses stops at the limit
+// instead of re-copying a growing string.
+func (c *ct) joinParts(parts []string) (string, bool) {
 	cond := parts[0]
 	for _, p := range parts[1:] {
 		cond = "((" + cond + ") ? (" + p + ") : false)"
+		if len(cond) > maxCELChars {
+			return c.refuse("EXPRESSION_TOO_LONG", nil, "the conditions of the policy are over %d characters", maxCELChars)
+		}
 	}
 	return cond, true
 }
