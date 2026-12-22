@@ -52,8 +52,8 @@ Where a version comes from:
 | `openai`, `systemone`, `kserve` | the model id that answered (the same value as `modelId` of a declared model) | yes |
 
 A reported version is untrusted text. It is used when it is a token of
-letters, digits and `. _ + : -`, that starts with a letter or a digit, and is
-at most 64 characters long. Any other value is refused: the configured version
+letters, digits and `. _ + : -`, that starts with a letter or a digit; single slashes
+separate tokens (a served model id such as `meta-llama/Llama-3.1-8B-Instruct`), and is at most 128 characters long (a `sha256:` revision fits). No `//`, no space, no `@`, no `?` or `#`, and no control character. Any other value is refused: the configured version
 is used instead, or none. A refused value never fails the decision. The
 configured `version` of the evaluators file follows the same pattern, and a
 reload of the file changes the version of the next decision.

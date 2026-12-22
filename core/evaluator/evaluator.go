@@ -92,18 +92,23 @@ type Result struct {
 	Version string
 }
 
-// MaxVersionLength is the longest version a trace records, in characters.
-const MaxVersionLength = 64
+// MaxVersionLength is the longest version a trace records, in characters. It
+// is the maxLength of a version in both schemas, and it is long enough for a
+// sha256 revision ("sha256:" and 64 hex digits).
+const MaxVersionLength = 128
 
-// versionPattern is what a version may be: a token of letters, digits and
-// . _ + : - that starts with a letter or digit. It has no space, no slash
-// and no @, so an address, a path or a credential with those does not fit,
-// and no control character fits.
-var versionPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:+-]{0,63}$`)
+// VersionPattern is what a version may be, in the syntax of Go and of JSON
+// Schema alike: a token of letters, digits and . _ + : -, starting with a
+// letter or a digit, in which single slashes separate further tokens, so a
+// served model id such as meta-llama/Llama-3.1-8B-Instruct fits. It has no
+// space, no @, no "?" or "#", and no control character; a slash never comes
+// first or last, and "//" never appears, so a scheme with its "//" does not
+// fit, and no userinfo does. A single slash after a scheme is still a slash:
+// the pattern does not know what a host is.
+const VersionPattern = `^[A-Za-z0-9][A-Za-z0-9._:+-]*(/[A-Za-z0-9][A-Za-z0-9._:+-]*)*$`
 
-// VersionPattern is the pattern of a version in the output contract and the
-// evaluators file (spec/output.schema.json, spec/evaluators.schema.json).
-const VersionPattern = `^[A-Za-z0-9][A-Za-z0-9._:+-]{0,63}$`
+// versionPattern is VersionPattern, compiled.
+var versionPattern = regexp.MustCompile(VersionPattern)
 
 // CleanVersion returns v when it is a valid version, and "" otherwise. A
 // version that is reported by an evaluator is untrusted text: a value that

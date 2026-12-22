@@ -324,6 +324,7 @@ type TraceNode struct {
 	UsedOutcome string `protobuf:"bytes,13,opt,name=used_outcome,json=usedOutcome,proto3" json:"used_outcome,omitempty"`
 	// Set on an evaluator leaf that was answered: the version of the evaluator
 	// that answered (the trace's evaluatorVersion). Absent when none is known.
+	// A token of up to 128 characters, with single slashes between tokens.
 	EvaluatorVersion *string `protobuf:"bytes,14,opt,name=evaluator_version,json=evaluatorVersion,proto3,oneof" json:"evaluator_version,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
