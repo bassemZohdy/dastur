@@ -12,6 +12,7 @@ const CedarSubsetVersion = "cedar/1"
 var CedarWarningCodes = []string{
 	"ROW_ID_NORMALIZED", "ROW_ID_GENERATED", "ANNOTATION_DROPPED",
 	"CEDAR_ERROR_SKIPPED", "ENTITY_DATA_NOT_IMPORTED", "EQUIVALENCE_NOT_CHECKED",
+	"FINDINGS_OMITTED",
 }
 
 // CedarRefusalCodes are the codes that refuse a policy set. Each is named in spec/import-cedar.md.
@@ -22,6 +23,7 @@ var CedarRefusalCodes = []string{
 	"EXTENSION_NOT_SUPPORTED", "ENTITY_AS_VALUE", "ENTITY_REFERENCE_NOT_SUPPORTED", "ENTITY_COMPARISON",
 	"ATTRIBUTE_ON_ACTION", "COMPARE_LITERALS", "ORDER_NOT_LONG", "UNKNOWN_NAME",
 	"ROW_ID_NOT_NORMALIZABLE", "ROW_ID_DUPLICATE", "NO_POLICIES", "EXPRESSION_TOO_LONG",
+	"FINDINGS_OMITTED",
 }
 
 // CedarMapping says where the decision input holds the principal, the action,
@@ -130,6 +132,7 @@ func Cedar(file []byte, mapping CedarMapping, opts Options) (Result, error) {
 	if len(policies) == 0 {
 		rep.refuse("NO_POLICIES", "file", "the policy set has no policy; a rule set needs a rule")
 	}
+	rep.finish()
 	p := Policy{ID: id, Source: id, Warnings: rep.warnings, Refusals: rep.refusals}
 	if len(rep.refusals) == 0 {
 		p.Warnings = append(p.Warnings,

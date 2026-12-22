@@ -26,6 +26,9 @@ go build -o dastur ./cli/cmd/dastur
 | `dastur rules import [--replace] [--studio URL] POLICY FILE` | Adds the rules of the file to the end of the policy's draft, or replaces its rules; a clashing rule id gets a numeric suffix. Starts a draft from the latest version when there is none; lists errors of the saved draft; never publishes. | yes |
 | `dastur table export [-o FILE] [--studio URL] POLICY` | Writes the rows of the policy's decision table as CSV, from its draft or latest version. See [docs/import-export.md](../docs/import-export.md). | yes |
 | `dastur table import [--studio URL] POLICY FILE` | Replaces the rows (and columns) of the policy's decision table with those of the CSV file, in its draft. Starts a draft from the latest version when there is none; lists errors of the saved draft; never publishes. | yes |
+| `dastur models list [--json] [--studio URL]` | Lists the model declarations Studio holds. | yes |
+| `dastur models get [--studio URL] NAME` | Prints the latest declaration of the model NAME. | yes |
+| `dastur models put [--studio URL] FILE` | Stores the declaration of a model from a YAML or JSON file as its next version; a declaration that says what Studio already says changes nothing. An external model still needs approval by a second person in Studio. See [docs/gitops.md](../docs/gitops.md). | yes |
 | `dastur keygen --out FILE` | Makes an Ed25519 key pair for signing bundles (ADR-018). The private key is written to FILE, readable only by its owner; the public key is printed. | no |
 | `dastur version` | Prints the version of the command line. | no |
 

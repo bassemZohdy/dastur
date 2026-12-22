@@ -119,6 +119,13 @@ const EXPIRY_KEY = 'dastur.studio.expiresAt';
 const REFRESH_KEY = 'dastur.studio.refresh';
 let onUnauthenticated: () => void = () => {};
 let renewTimer: ReturnType<typeof setTimeout> | undefined;
+// The least time between two stored sessions (ADR-019, amendment 1): a browser
+// clock ahead of the server makes every new session look expired, and without
+// a floor the renewals would follow each other at once.
+const MIN_RENEWAL_SPACING_MS = 30_000;
+// setTimeout fires at once for a delay above 2^31 - 1 ms; a longer wait is armed again.
+const MAX_TIMER_MS = 2_147_483_647;
+let renewalFloor: { at: number; spacing: number } | undefined;
 
 export function setUnauthenticatedHandler(fn: () => void) { onUnauthenticated = fn; }
 export function setToken(token: string) { sessionStorage.setItem(TOKEN_KEY, token); }
@@ -145,7 +152,18 @@ export function storeSession(s: Session): void {
   setToken(s.token ?? '');
   if (s.expiresAt) sessionStorage.setItem(EXPIRY_KEY, s.expiresAt); else sessionStorage.removeItem(EXPIRY_KEY);
   if (s.refreshToken) sessionStorage.setItem(REFRESH_KEY, s.refreshToken); else sessionStorage.removeItem(REFRESH_KEY);
+  const expiresAt = Date.parse(s.expiresAt ?? '');
+  const now = Date.now();
+  renewalFloor = Number.isNaN(expiresAt) ? undefined : { at: now, spacing: renewalSpacing(expiresAt, now) };
   scheduleRenewal();
+}
+
+// renewalSpacing is the least time after a stored session before the next
+// renewal: 30 s, or half the life of a token shorter than that. A session that
+// has expired by the browser's clock keeps the 30 s.
+function renewalSpacing(expiresAt: number, now: number): number {
+  const remaining = expiresAt - now;
+  return remaining > 0 ? Math.min(MIN_RENEWAL_SPACING_MS, remaining / 2) : MIN_RENEWAL_SPACING_MS;
 }
 
 // scheduleRenewal arms one renewal for the stored session, if it has a
@@ -155,7 +173,16 @@ export function scheduleRenewal(): void {
   cancelRenewal();
   const expiry = Date.parse(sessionStorage.getItem(EXPIRY_KEY) ?? '');
   if (!sessionStorage.getItem(REFRESH_KEY) || Number.isNaN(expiry)) return;
-  renewTimer = setTimeout(() => { renewTimer = undefined; void renewSession(); }, renewalDelay(expiry, Date.now()));
+  const now = Date.now();
+  let wait = renewalDelay(expiry, now);
+  if (renewalFloor) wait = Math.max(wait, renewalFloor.at + renewalFloor.spacing - now);
+  const due = now + wait;
+  renewTimer = setTimeout(() => {
+    renewTimer = undefined;
+    // A timer fires at most after MAX_TIMER_MS: before the due time, it only arms the rest.
+    if (Date.now() < due) { scheduleRenewal(); return; }
+    void renewSession();
+  }, Math.min(wait, MAX_TIMER_MS));
 }
 
 function cancelRenewal() {

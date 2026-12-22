@@ -14,7 +14,7 @@ func regoErr(src string) error {
 }
 
 // hasRefusal reports whether a draft of the result is refused with the code.
-func hasRefusal(res importer.Result, code string) bool {
+func hasRegoRefusal(res importer.Result, code string) bool {
 	for _, p := range res.Policies {
 		for _, f := range p.Refusals {
 			if f.Code == code {
@@ -35,7 +35,7 @@ func TestRegoBracketOnNewLineIsAStatement(t *testing.T) {
 	} {
 		res := regoRun(t, src)
 		p := regoPolicy(t, res, "p.x")
-		if p.Document != nil || !hasRefusal(res, "EXPRESSION_NOT_SUPPORTED") {
+		if p.Document != nil || !hasRegoRefusal(res, "EXPRESSION_NOT_SUPPORTED") {
 			t.Errorf("%s: want a refusal of the bracket statement, got document %v refusals %+v", name, p.Document != nil, p.Refusals)
 		}
 	}
@@ -92,7 +92,7 @@ func TestRegoImportShadowingInput(t *testing.T) {
 		"package p\n\nimport data.foo.input\n\nx if input.a\n",
 	} {
 		res := regoRun(t, src)
-		if p := regoPolicy(t, res, "p.x"); p.Document != nil || !hasRefusal(res, "IMPORT_NOT_SUPPORTED") {
+		if p := regoPolicy(t, res, "p.x"); p.Document != nil || !hasRegoRefusal(res, "IMPORT_NOT_SUPPORTED") {
 			t.Errorf("%q: want IMPORT_NOT_SUPPORTED with no draft, got %+v", src, p.Refusals)
 		}
 	}

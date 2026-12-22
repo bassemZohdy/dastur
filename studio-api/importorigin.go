@@ -29,25 +29,6 @@ const originPage = 500
 func (s *Service) ImportOriginOf(ctx context.Context, id string) (*ImportOrigin, *Error) {
 	var out *ImportOrigin
 	err := s.Store.View(ctx, func(tx Tx) error {
-		var before int64
-		for out == nil {
-			entries, err := tx.Audit(id, before, originPage)
-			if err != nil {
-				return err
-			}
-			for _, e := range entries {
-				if out = importOriginOf(e); out != nil {
-					break
-				}
-			}
-			if len(entries) < originPage {
-				break
-			}
-			before = entries[len(entries)-1].Seq
-		}
-		if out != nil {
-			return nil
-		}
 		_, found, err := policyNamespace(tx, id)
 		if err != nil {
 			return err
@@ -55,12 +36,43 @@ func (s *Service) ImportOriginOf(ctx context.Context, id string) (*ImportOrigin,
 		if !found {
 			return errf(CodeNotFound, "policy '%s' does not exist", id)
 		}
-		return nil
+		out, err = latestImportOrigin(tx, id)
+		return err
 	})
 	if err != nil {
 		return nil, internal(err)
 	}
 	return out, nil
+}
+
+// latestImportOrigin walks the audit log of a policy from its newest entry. It
+// stops at the discard of a policy that was never published: the imports before
+// it belong to a policy that no longer exists (FEAT-029.4).
+func latestImportOrigin(tx Tx, id string) (*ImportOrigin, error) {
+	var before int64
+	for {
+		entries, err := tx.Audit(id, before, originPage)
+		if err != nil {
+			return nil, err
+		}
+		for _, e := range entries {
+			if policyRemoved(e) {
+				return nil, nil
+			}
+			if out := importOriginOf(e); out != nil {
+				return out, nil
+			}
+		}
+		if len(entries) < originPage {
+			return nil, nil
+		}
+		before = entries[len(entries)-1].Seq
+	}
+}
+
+// policyRemoved reads a discard that removed a policy that was never published.
+func policyRemoved(e AuditEntry) bool {
+	return e.Action == ActionDiscard && e.Details["removed"] == true
 }
 
 // importOriginOf reads one audit entry as an origin; nil when it is not a

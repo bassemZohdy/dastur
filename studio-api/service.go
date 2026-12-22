@@ -564,13 +564,19 @@ func (s *Service) DeleteDraft(ctx context.Context, id string) *Error {
 		if cur == nil {
 			return errf(CodeNotFound, "policy '%s' has no draft", id)
 		}
+		// A policy that was never published ceases to exist with its draft;
+		// the audit entry says so, and ends the origin of its imports (ImportOriginOf).
+		latest, err := latestOf(tx, id)
+		if err != nil {
+			return err
+		}
 		if err := tx.DeleteDraft(id); err != nil {
 			return err
 		}
 		if err := s.outdateReviews(ctx, tx, id, 0, "the draft was discarded after the request"); err != nil {
 			return err
 		}
-		return s.audit(ctx, tx, ActionDiscard, id, map[string]any{"revision": cur.Revision})
+		return s.audit(ctx, tx, ActionDiscard, id, map[string]any{"revision": cur.Revision, "removed": latest == nil})
 	})
 	if err != nil {
 		return internal(err)

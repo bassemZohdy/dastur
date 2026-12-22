@@ -112,7 +112,8 @@ try {
   await page.getByText('1 policy set refused.').waitFor();
   await page.getByLabel('Refusals of refused-set').getByText('SCOPE_IN').waitFor();
   await form.getByRole('button', { name: 'Import', exact: true }).click();
-  await page.getByRole('heading', { name: 'Imported', exact: true }).waitFor();
+  // Nothing is stored, so nothing is applied: the report says so.
+  await page.getByRole('heading', { name: 'Nothing was imported', exact: true }).waitFor();
   await page.getByText('0 drafts made, 1 policy set refused.').waitFor();
   assert.equal((await call('GET', '/v1/policies/refused-set/draft')).status, 404, 'a refused policy set is not stored');
 
