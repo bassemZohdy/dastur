@@ -2,6 +2,18 @@
 
 ## 🌳 Task Tree
 
+- [ ] **FEAT-031** · P1 · mid · Close the open items of HANDOFF.md that need no account, machine or decision of the owner
+  - Done when: `bash .todo/check.sh` passes and HANDOFF.md lists none of the items below as open
+  - Links: Ref: HANDOFF.md · Lane: hardening
+  - [ ] **FEAT-031.1** · mid · Listener options: a renewed certificate is used without a restart (Studio, Verdict, mirror, operator), TLS on the operator's health port, a request timeout on the operations interface, the mirror and the operator, a warning when the admission adapter runs without TLS
+    - Done when: `go test ./config/... ./verdict/... ./operator/... ./mirror/... ./studio-api/...` passes with a test for each option
+    - Links: Ref: tier=mid; files=config/config.schema.json,config/config.go,verdict/runtime.go,operator/operator.go,mirror/mirror.go,studio-api/runtime.go; docs=docs/adr/042-kubernetes-admission-adapter.md
+  - [ ] **FEAT-031.2** · mid · The input validator is a port with a test double (FR-6.13, ADR-015), and the two operator tests that failed on a busy machine no longer depend on its speed
+    - Done when: `go test ./core/... ./operator/...` passes with a policy decided through a validator double
+    - Links: Ref: tier=mid; files=core/policy.go,core/eval.go,operator/outage_test.go; docs=docs/adr/015-pluggable-engines-and-ports.md
+  - [ ] **FEAT-031.3** · mid · The OPA-compatible endpoint is tested with OPA's own client libraries, including the `advice` member (ADR-043)
+    - Done when: `DASTUR_TEST_OPA_CLIENTS=1 go test ./e2e/ -run OPAClients` runs the published client libraries against a real Verdict, and docs/opa-compatibility.md names their versions
+    - Links: Ref: tier=mid; files=docs/opa-compatibility.md; docs=docs/adr/043-opa-compatible-endpoint.md
 - [ ] **FEAT-009** · P1 · high · Verify what is built against the real thing
   - Done when: `bash .todo/check.sh` passes and every item of "What remains unverified" in docs/ecosystem.md is verified or a stated known limit
   - Links: Ref: docs/ecosystem.md · Lane: verification
