@@ -100,6 +100,10 @@ message TraceNode {
   // counted as fired: the outcome that was used, as JSON text (an outcome
   // is never null, so empty means none).
   string used_outcome = 13;
+  // Set on an evaluator leaf that was answered: the version of the evaluator
+  // that answered (the trace's evaluatorVersion). Absent when none is known.
+  // A token of up to 128 characters, with single slashes between tokens.
+  optional string evaluator_version = 14;
 }
 
 message Indeterminate {

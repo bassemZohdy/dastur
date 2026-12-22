@@ -157,6 +157,7 @@
         },
         "evaluator": { "description": "On an evaluator leaf (FR-1.11): the name of the evaluator that was asked, whether or not it answered.", "type": "string" },
         "evaluatorType": { "description": "On an evaluator leaf: its type.", "enum": ["engine", "classifier", "agent"] },
+        "evaluatorVersion": { "description": "On an evaluator leaf that was answered: the version of the evaluator that answered, the one it reported with its answer or else the one configured for it. Absent when nothing answered, when it is not known, for a stand-in, and when the answer is onUnavailable's fixed or skip value. After a fallback it is the fallback's. Data for the reader of the trace; no rule reads it.", "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[A-Za-z0-9][A-Za-z0-9._:+-]*(/[A-Za-z0-9][A-Za-z0-9._:+-]*)*$" },
         "unavailable": { "description": "On an evaluator leaf: true when the answer of the node came from the leaf's onUnavailable, because the evaluator did not answer.", "type": "boolean" },
         "unavailableCause": { "description": "On an evaluator leaf with unavailable: the cause of the failure the leaf's onUnavailable answered (for example EVALUATOR_TIMEOUT).", "type": "string" },
         "fallbackTried": { "description": "On an evaluator leaf with onUnavailable fallback: true when the fallback evaluator was asked and did not answer either.", "type": "boolean" },
@@ -169,7 +170,7 @@
           "additionalProperties": { "type": "number", "minimum": 0, "maximum": 1 }
         }
       },
-      "dependentRequired": { "version": ["policy"], "defaultApplied": ["policy"], "onIndeterminateApplied": ["policy"], "evaluated": ["policy"], "evaluator": ["evaluatorType"], "evaluatorType": ["evaluator"], "scores": ["evaluator"], "unavailable": ["evaluator"], "unavailableCause": ["unavailable"], "fallbackTried": ["evaluator"], "modelName": ["evaluator"], "modelVersion": ["modelName"], "modelId": ["modelName"] }
+      "dependentRequired": { "version": ["policy"], "defaultApplied": ["policy"], "onIndeterminateApplied": ["policy"], "evaluated": ["policy"], "evaluator": ["evaluatorType"], "evaluatorType": ["evaluator"], "evaluatorVersion": ["evaluator"], "scores": ["evaluator"], "unavailable": ["evaluator"], "unavailableCause": ["unavailable"], "fallbackTried": ["evaluator"], "modelName": ["evaluator"], "modelVersion": ["modelName"], "modelId": ["modelName"] }
     }
   }
 }

@@ -79,9 +79,10 @@
           "items": { "type": "string", "minLength": 1, "maxLength": 128 }
         },
         "version": {
-          "description": "A label for what is deployed there, for people who read the runtime's status.",
+          "description": "A label for what is deployed there. It is shown in the runtime's status and recorded as evaluatorVersion in the trace of each decision the evaluator answers, when the evaluator does not report a version of its own with its answer (the reported one wins). A token of letters, digits and . _ + : -, in which single slashes separate tokens (a served model id such as meta-llama/Llama-3.1-8B-Instruct), up to 128 characters.",
           "type": "string",
-          "maxLength": 64
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:+-]*(/[A-Za-z0-9][A-Za-z0-9._:+-]*)*$"
         }
       },
       "not": { "required": ["bearerTokenEnv", "bearerTokenFile"] },

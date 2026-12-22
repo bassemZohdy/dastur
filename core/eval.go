@@ -27,6 +27,9 @@ type result struct {
 	obligations []map[string]any
 	scores      map[string]float64 // of a classifier leaf
 	modelID     string             // the model that answered, when the evaluator says
+	// evaluatorVersion is the version of the evaluator that answered (see
+	// answeredVersion); empty when nothing answered.
+	evaluatorVersion string
 	// by: for FIRED, the ids of the rules the outcome comes from.
 	by []string
 	// for INDETERMINATE
@@ -226,6 +229,7 @@ func (p *Policy) evalLeaf(n *node, in evalInput, trace *[]TraceNode) result {
 		tn.ModelName, tn.ModelVersion, tn.ModelID = l.decl.Name, l.decl.Version, res.modelID
 	}
 	tn.Status, tn.Error, tn.Scores = res.status, res.message, res.scores
+	tn.EvaluatorVersion = res.evaluatorVersion
 	*trace = append(*trace, tn)
 	if res.status == Fired {
 		res.by = []string{n.id}
@@ -338,31 +342,61 @@ func (p *Policy) askLeaf(n *node, in evalInput) result {
 		l.record(true, time.Now())
 		l.observe(evaluator.Outcome{OK: true, Latency: time.Since(began), Model: a.res.Model})
 	}
+	out := p.judged(n, l, a.res)
+	out.evaluatorVersion = answeredVersion(a.res.Version, ev.Capabilities().Version, standIn)
+	return out
+}
+
+// answeredVersion is the version of the evaluator that answered: the one it
+// reported with the answer when that is valid, else the one configured for
+// it. A stand-in has none: it is not the evaluator a policy names.
+func answeredVersion(reported, configured string, standIn bool) string {
+	if standIn {
+		return ""
+	}
+	if v := evaluator.CleanVersion(reported); v != "" {
+		return v
+	}
+	return evaluator.CleanVersion(configured)
+}
+
+// judged is the result of a node for an answer that came back from the
+// evaluator of leaf l: a classifier's scores, or an outcome that is checked
+// against the policy's outcome type.
+func (p *Policy) judged(n *node, l *leafEval, ans evaluator.Result) result {
+	ind := func(cause, format string, a ...any) result {
+		return indeterminate(n, cause, format, a...)
+	}
 	if c := l.classify; c != nil {
 		// Only the labels the policy asks about are kept: what else a
 		// classifier returns is not part of the decision.
 		scores := make(map[string]float64, len(c.labels))
 		for _, label := range c.labels {
-			scores[label] = a.res.Scores[label]
+			scores[label] = ans.Scores[label]
 		}
 		for _, r := range c.rules {
 			if scores[r.label] >= r.atLeast {
-				return result{status: Fired, outcome: r.outcome, reason: r.reason, obligations: r.obligations, scores: scores, modelID: a.res.Model}
+				return result{status: Fired, outcome: r.outcome, reason: r.reason, obligations: r.obligations, scores: scores, modelID: ans.Model}
 			}
 		}
-		return result{status: NotApplicable, scores: scores, modelID: a.res.Model}
+		return result{status: NotApplicable, scores: scores, modelID: ans.Model}
 	}
-	switch a.res.Status {
+	switch ans.Status {
 	case evaluator.NotApplicable:
 		return result{status: NotApplicable}
 	case evaluator.Fired:
-		outcome := toPlain(a.res.Outcome)
+		outcome := toPlain(ans.Outcome)
 		if msg := p.outcome.check(outcome); msg != "" {
 			return ind(CauseInvalidOutcome, "evaluator %s: %s", l.name, msg)
 		}
-		return result{status: Fired, outcome: outcome, reason: a.res.Reason, obligations: a.res.Obligations}
+		return result{status: Fired, outcome: outcome, reason: ans.Reason, obligations: ans.Obligations}
 	}
-	return ind(CauseEvaluatorError, "evaluator %s answered with the status %q, which is not FIRED or NOT_APPLICABLE", l.name, a.res.Status)
+	return ind(CauseEvaluatorError, "evaluator %s answered with the status %q, which is not FIRED or NOT_APPLICABLE", l.name, ans.Status)
+}
+
+// indeterminate is an INDETERMINATE result of node n.
+func indeterminate(n *node, cause, format string, a ...any) result {
+	return result{status: Indeterminate, cause: cause, rule: n.id, message: fmt.Sprintf(format, a...)}
 }
 
 // stateFields is the input a classifier leaf is sent. Only a System One

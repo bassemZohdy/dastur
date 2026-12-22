@@ -156,7 +156,7 @@ func (s *systemOne) Evaluate(ctx context.Context, req evaluator.Request) (evalua
 		}
 		scores[l] = p
 	}
-	return evaluator.Result{Scores: scores, Model: out.Model}, nil
+	return evaluator.Result{Scores: scores, Model: out.Model, Version: out.Model}, nil
 }
 
 func isAlias(m string) bool { return m == "jev-latest" || m == "jev-preview" }
