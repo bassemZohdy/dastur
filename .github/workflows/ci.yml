@@ -72,6 +72,10 @@ jobs:
         run: DASTUR_TEST_OPA="$RUNNER_TEMP/bin/opa" go test -count=1 -v -run TestAgainstOPA ./evaluators/
       - name: Verdict's OPA endpoint answered to the opa binary as a client
         run: DASTUR_TEST_OPA="$RUNNER_TEMP/bin/opa" go test -count=1 -v -run TestAgainstOPAClient ./verdict/
+      # FEAT-026.1: the Rego importer's drafts against OPA on a grid of inputs,
+      # and no draft from a file OPA rejects (spec/import-rego.md). Same binary.
+      - name: The Rego importer's drafts decide as OPA does
+        run: DASTUR_TEST_OPA="$RUNNER_TEMP/bin/opa" go test -count=1 -v -run "TestRegoAgainstOPA|TestRegoAcceptsNoFileOPARejects" ./studio-api/importer/
       # FEAT-018.4: the Cedar importer's drafts against cedar-go, the Cedar
       # engine in Go. It is a module of its own, so that the main module does
       # not depend on cedar-go (spec/import-cedar.md).
