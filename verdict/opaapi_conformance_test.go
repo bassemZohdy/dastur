@@ -107,9 +107,21 @@ func TestOPAConformanceVectors(t *testing.T) {
 		{"unknown path", nil, "no/such", opaAllow, 404, errBody, "not_found"},
 		{"a prefix of a path", nil, "doc", opaAllow, 404, errBody, "not_found"},
 	}
-	for _, flag := range []string{"explain=full", "provenance=true", "metrics=true", "instrument=true", "strict-builtin-errors=true"} {
+	// explain=notes is answered with an empty explanation, as OPA 1.23.2 does
+	// for a policy with no trace() notes (ADR-043). Other values are refused.
+	for _, flag := range []string{"explain=full", "explain=debug", "explain=fails", "explain=", "explain=true", "provenance=true", "metrics=true", "instrument=true", "strict-builtin-errors=true"} {
 		vectors = append(vectors, vector{"refused " + flag, nil, "doc/allow?" + flag, opaAllow, 400, errBody, "invalid_argument"})
 	}
+	vectors = append(vectors,
+		vector{"explain notes, boolean", nil, "doc/allow?explain=notes", opaAllow, 200, map[string]any{"result": true, "explanation": []any{}}, ""},
+		vector{"explain notes, value", nil, "acct/decision?explain=notes", opaStepUp, 200, map[string]any{"result": "STEP_UP", "explanation": []any{}}, ""},
+		vector{"explain notes, undefined has no explanation as in OPA", nil, "doc/allow?explain=notes", opaNone, 200, map[string]any{}, ""},
+		vector{"explain notes, advisory", nil, "adv/check?explain=notes", opaX(2), 200, map[string]any{"result": true, "advice": map[string]any{"result": "DENY"}, "explanation": []any{}}, ""},
+		vector{"explain notes, shadow only", nil, "shd/check?explain=notes", opaX(1), 200, map[string]any{"result": false, "explanation": []any{}}, ""},
+		vector{"explain notes, error envelope unchanged", nil, "doc/allow?explain=notes", opaBroken, 500, errBody, "internal_error"},
+		vector{"explain notes, not found unchanged", nil, "no/such?explain=notes", opaAllow, 404, errBody, "not_found"},
+		vector{"explain off", nil, "doc/allow?explain=off", opaAllow, 200, map[string]any{"result": true}, ""},
+	)
 	// pretty and the flags set to false are served.
 	vectors = append(vectors,
 		vector{"pretty", nil, "doc/allow?pretty=true", opaAllow, 200, map[string]any{"result": true}, ""},
@@ -118,6 +130,12 @@ func TestOPAConformanceVectors(t *testing.T) {
 	for _, v := range vectors {
 		t.Run(v.name, func(t *testing.T) {
 			base := opaConformanceStart(t, v.env...)
+			if strings.HasPrefix(v.name, "refused explain") {
+				_, m, _ := httpDo(t, "POST", base+v.path, opaKey, v.body())
+				if msg, _ := m["message"].(string); !strings.Contains(msg, "notes") || !strings.Contains(msg, "off") {
+					t.Errorf("the message does not name the accepted values: %q", msg)
+				}
+			}
 			s, m, h := httpDo(t, "POST", base+v.path, opaKey, v.body())
 			if s != v.status {
 				t.Fatalf("status %d, want %d: %v", s, v.status, m)

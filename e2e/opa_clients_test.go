@@ -85,16 +85,23 @@ var opaClientLibs = []opaClientLib{
 	},
 }
 
-// javaHighLevelExpect is what the high-level Java client gives today. It
-// sends explain, provenance, metrics, instrument and strict-builtin-errors
-// with every request, and Verdict refuses those query parameters with 400,
-// so every call with a valid token fails before the policy runs. A token that
-// is refused, the default path and GET do not reach that check.
+// javaHighLevelExpect: the two results of the high-level Java client that
+// differ from the others (FEAT-031.3). Its batch call falls back to one call
+// per input when the batch path answers 404, and those calls are answered
+// now that explain=notes is served. An undefined answer, {}, is an error in
+// this client ("OPA did not reply with a result"): OPA's own {} gives that too.
 func javaHighLevelExpect(c opaCase, want opaExpect) opaExpect {
-	if c.Auth != "good" || c.Op == "evaluateDefault" || c.Op == "get" {
+	if c.Auth != "good" {
 		return want
 	}
-	return opaExpect{outcome: "error", status: 400, code: "invalid_argument"}
+	switch c.Op {
+	case "evaluateBatch":
+		return opaExpect{outcome: "value", value: map[string]any{"one": true}, status: 200}
+	}
+	if want.outcome == "undefined" {
+		return opaExpect{outcome: "error", status: 200}
+	}
+	return want
 }
 
 // javaHighLevelCalls: a batch the server does not serve falls back to one
