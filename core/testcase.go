@@ -63,7 +63,7 @@ func ParseTestCases(name string, raw []byte) ([]TestCase, error) {
 			return nil, fmt.Errorf("%s: two test cases are named %q", name, c.Name)
 		}
 		seen[c.Name] = true
-		if si, ok := m["standIns"].(map[string]any); ok {
+		if si, ok := m["standIns"].(map[string]any); ok && len(si) > 0 {
 			c.StandIns = evaluator.StandIns{}
 			for node, a := range si {
 				c.StandIns[node] = a.(map[string]any)

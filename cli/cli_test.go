@@ -241,6 +241,61 @@ func TestPublish(t *testing.T) {
 	}
 }
 
+// The stand-in answers of a saved case reach Studio: publish sends them, and
+// a later sync of the same files finds nothing to change.
+func TestPublishKeepsStandIns(t *testing.T) {
+	cfg, err := config.Load(config.Studio, config.Source{Env: []string{"DASTUR_STUDIO_REGISTRY_STORE=memory", "DASTUR_STUDIO_AUTH_TOKEN=" + token, "DASTUR_STUDIO_INTERFACES_LISTEN=127.0.0.1:0"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rt, err := studio.New(context.Background(), cfg, studio.Options{Log: io.Discard})
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(rt.Handler())
+	defer srv.Close()
+	env := map[string]string{cli.EnvStudioURL: srv.URL, cli.EnvStudioToken: token}
+
+	dir := t.TempDir()
+	doc := example(t, "valid/guardrail-with-evaluator.yaml")
+	parsed, err := spec.Decode("guard.yaml", []byte(doc))
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := parsed.(map[string]any)["id"].(string)
+	policy := write(t, dir, "guard.yaml", doc)
+	write(t, dir, "guard.tests.yaml", `tests:
+- name: engine denies
+  input: { tool: browser }
+  standIns: { risk-check: { status: FIRED, outcome: DENY, reason: no } }
+  expect: { outcome: DENY }
+`)
+	if code, out, errOut := run(t, env, "publish", policy); code != cli.ExitOK {
+		t.Fatalf("publish: %d %s %s", code, out, errOut)
+	}
+	// The same files again: sync finds the policy and its cases unchanged.
+	if code, out, errOut := run(t, env, "sync", dir); code != cli.ExitOK || !strings.Contains(out, id+" is unchanged at version 1") || strings.Contains(out, "differ") {
+		t.Errorf("sync of the same files: %d %s %s", code, out, errOut)
+	}
+	req, _ := http.NewRequest("GET", srv.URL+"/v1/policies/"+id+"/tests", nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	var saved struct {
+		Tests []map[string]any `json:"tests"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&saved); err != nil || len(saved.Tests) != 1 {
+		t.Fatalf("saved cases: %v %+v", err, saved)
+	}
+	got, _ := json.Marshal(saved.Tests[0]["standIns"])
+	if string(got) != `{"risk-check":{"outcome":"DENY","reason":"no","status":"FIRED"}}` {
+		t.Errorf("Studio has the stand-ins: %s", got)
+	}
+}
+
 func TestKeygen(t *testing.T) {
 	dir := t.TempDir()
 	file := filepath.Join(dir, "signing.pem")
