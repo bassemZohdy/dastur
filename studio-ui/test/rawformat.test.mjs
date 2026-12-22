@@ -16,6 +16,8 @@ const { parseRaw, printRaw } = await import(pathToFileURL(out).href);
 rmSync(dir, { recursive: true, force: true });
 
 const yaml = text => parseRaw('yaml', text);
+// Characters Go refuses in YAML text: they must be written as escapes.
+const RAW_REFUSED = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u2028\u2029\ufeff]/;
 const value = text => { const r = yaml(text); assert.equal(r.ok, true, `expected ${JSON.stringify(text)} to parse: ${JSON.stringify(r)}`); return r.value; };
 const refused = text => { const r = yaml(text); assert.equal(r.ok, false, `expected ${JSON.stringify(text)} to be refused`); return r; };
 const at = (text, line, column) => { const r = refused(text); assert.deepEqual([r.at?.line, r.at?.column], [line, column], `position of ${JSON.stringify(r)}`); return r; };
@@ -54,8 +56,10 @@ assert.equal(value('a: 0o17').a, 15);
 assert.equal(value('a: 0x1F').a, 31);
 assert.equal(value('a: .5').a, 0.5);
 assert.equal(value('a: 1e3').a, 1000);
-assert.equal(value('a: 2026-12-22').a, '2026-12-22', 'dates stay text');
-assert.equal(value('a: 2026-12-22T10:00:00Z').a, '2026-12-22T10:00:00Z', 'times stay text');
+assert.throws(() => value('a: 2026-12-22'), /read differently/, 'an unquoted date is refused');
+assert.equal(value('a: "2026-12-22"').a, '2026-12-22', 'a quoted date is text');
+assert.equal(value('a: "2026-12-22T10:00:00Z"').a, '2026-12-22T10:00:00Z', 'a quoted time is text');
+assert.equal(value('a: 2026-12-22T10:00:00').a, '2026-12-22T10:00:00', 'a time without a zone is text in both readers');
 assert.equal(value('a: ~').a, null);
 assert.equal(value('a: null').a, null);
 assert.equal(value('a:').a, null);
@@ -89,6 +93,53 @@ assert.deepEqual(value('"<<": 1\n'), { '<<': 1 }, 'a quoted << is only text');
 { const r = refused('a: [1, 2'); assert.equal(r.at.line, 1); assert.ok(r.at.column >= 1); assert.ok(r.message.length > 0); }
 { const r = refused('a: 1\n\tb: 2\n'); assert.ok(r.at.line >= 1); }
 
+// A plain scalar that yaml.v3 (the Go reader) reads as another value or type is
+// refused, with its position: the same text would mean something else in a file.
+for (const [text, line, col] of [
+  ['a: 0777', 1, 4], ['a: 1_000', 1, 4], ['a: 0b101', 1, 4], ['a: 0x_1', 1, 4], ['a: -0b1', 1, 4],
+  ['a: +0o7', 1, 4], ['a: 1_', 1, 4], ['a: 1_0.5', 1, 4], ['a: 2026-12-22', 1, 4],
+  ['a: 2026-12-22 10:00:00', 1, 4], ['a: 2026-12-22T10:00:00Z', 1, 4], ['a: 2026-12-22T10:00:00+02:00', 1, 4],
+  ['a: 2026-12-22t10:00:00.5Z', 1, 4], ['x: 1\n1_000: y\n', 2, 1],
+]) {
+  const r = at(text, line, col);
+  assert.match(r.message, /read differently by other YAML tools; put it in quotes/, text);
+}
+// Where Go and the UI agree on the value, the text is accepted, and it keeps that value.
+for (const [text, expected] of [
+  ['a: 08', 8], ['a: 007', 7], ['a: +1', 1], ['a: .5', 0.5], ['a: 1.', 1], ['a: 1e3', 1000], ['a: 1E+3', 1000],
+  ['a: 0o17', 15], ['a: 0x1F', 31], ['a: 1.0', 1], ['a: -0', 0],
+  ['a: 10.0.0.0/8', '10.0.0.0/8'], ['a: 1.0.0', '1.0.0'], ['a: 12:30', '12:30'], ['a: 12:30:45', '12:30:45'], ['a: 1:30', '1:30'],
+  ['a: --', '--'], ['a: _1', '_1'], ['a: 0b', '0b'], ['a: y', 'y'], ['a: yes', 'yes'], ['a: =', '='],
+  ['a: 1 2026-12-22', '1 2026-12-22'], ['a: 2026-13-45', '2026-13-45'], ['a: 2026-02-30', '2026-02-30'], ['a: 2026-12-22x', '2026-12-22x'],
+  ['a: "0777"', '0777'], ["a: '1_000'", '1_000'], ['a: "2026-12-22"', '2026-12-22'], ['a: <<', '<<'],
+]) {
+  const r = yaml(text);
+  assert.equal(r.ok, true, `${text}: ${JSON.stringify(r)}`);
+  assert.equal(r.value.a, expected, text);
+}
+// A raw character Go refuses cannot appear in the text; it is written as an escape.
+{ const r = at('a: "x\u0085y"\n', 1, 1 + 'a: "x'.length); assert.match(r.message, /escape/); }
+{ const r = at('a: \u2028\n', 1, 4); assert.match(r.message, /escape/); }
+assert.equal(value('a: "\\u0085"').a, '\u0085', 'an escaped character is text');
+
+// Printing: a string Go or the UI would not read back as text from its plain
+// form is written in double quotes, as a value and as a key.
+for (const s of ['0777', '1_000', '0b101', '2026-12-22', '2026-12-22 10:00:00', '2026-12-22T10:00:00Z', '0o17', '0x1F', '+1', '1.', '1e3', '~', 'null', 'true', '.inf', '<<', '', '\u0085', '\u2028', '\ufeff', '\u007f', '\u0000', '\u001b', 'a\tb', 'a\rb']) {
+  for (const doc of [{ [s]: 'v' }, { k: s }]) {
+    const printed = printRaw('yaml', doc);
+    assert.deepEqual(value(printed), doc, JSON.stringify(s) + ' in ' + printed);
+    assert.doesNotMatch(printed, RAW_REFUSED, 'no raw refused character');
+  }
+}
+assert.match(printRaw('yaml', { a: '0777' }), /"0777"/);
+assert.match(printRaw('yaml', { a: '1_000' }), /"1_000"/);
+assert.match(printRaw('yaml', { a: '2026-12-22' }), /"2026-12-22"/);
+assert.match(printRaw('yaml', { '<<': 'x' }), /^"<<": /m, 'the merge key is quoted');
+assert.match(printRaw('yaml', { a: '\u0085' }), /\\u0085/, 'U+0085 is an escape');
+assert.match(printRaw('yaml', { a: '\u2028x' }), /\\u2028x/, 'U+2028 is an escape');
+assert.match(printRaw('yaml', { a: '\ufeffx' }), /\\ufeffx/, 'U+FEFF is an escape');
+assert.equal(printRaw('yaml', { a: 'plain words' }).trim(), 'a: plain words', 'ordinary text stays plain');
+
 // Alias bombs and self references are refused quickly.
 {
   const laughs = ['a: &a [x,x,x,x,x,x,x,x,x,x]'];
@@ -116,5 +167,10 @@ for (const c of JSON.parse(readFileSync(join(root, 'test', 'testdata', 'yaml-mea
   const r = yaml(c.yaml);
   assert.equal(r.ok, true, `${c.name}: ${JSON.stringify(r)}`);
   assert.deepEqual(r.value, c.value, c.name);
+}
+// The printed text the Go side reads back (studio-api/yaml_meanings_test.go) is what printRaw prints.
+for (const c of JSON.parse(readFileSync(join(root, 'test', 'testdata', 'yaml-printed.json'), 'utf8'))) {
+  assert.equal(printRaw('yaml', c.doc), c.printed, `printed text of ${c.name}`);
+  assert.deepEqual(value(c.printed), c.doc, `read back of ${c.name}`);
 }
 console.log('ok rawformat');

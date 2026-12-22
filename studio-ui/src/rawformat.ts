@@ -3,7 +3,7 @@
 // means (spec.Decode): YAML 1.2 core schema, one document, string keys, no
 // tags, and only values JSON can hold. Comments and layout are not kept: the
 // document is stored as JSON.
-import { isScalar, parseDocument, stringify, visit } from 'yaml';
+import { Document, isScalar, parseDocument, visit } from 'yaml';
 import type { Node } from 'yaml';
 
 export type Format = 'json' | 'yaml';
@@ -18,6 +18,13 @@ export type ParseResult = { ok: true; value: unknown } | { ok: false; message: s
 // at most this many values. Both stop a small text from freezing the page.
 const MAX_ALIAS_COUNT = 100;
 const MAX_EXPANDED_VALUES = 1_000_000;
+
+// Characters that Go's YAML reader refuses in text (tab, line feed and carriage return are allowed).
+const RAW_REFUSED = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u2028\u2029\ufeff]/;
+// Characters written as escapes when printed (tab and line feed stay as they are).
+const ESCAPED = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u2028\u2029\ufeff]/g;
+// Text with a character from either list, or a tab, is printed in double quotes.
+const FORCE_DOUBLE = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u2028\u2029\ufeff]/;
 
 const YAML_OPTIONS = { version: '1.2', schema: 'core', uniqueKeys: true, intAsBigInt: true, maxAliasCount: MAX_ALIAS_COUNT, prettyErrors: false } as const;
 
@@ -55,6 +62,11 @@ function parseJson(text: string): ParseResult {
 }
 
 function parseYaml(text: string): ParseResult {
+  const refusedChar = RAW_REFUSED.exec(text);
+  if (refusedChar) {
+    const hex = refusedChar[0].charCodeAt(0).toString(16).padStart(4, '0').toUpperCase();
+    return { ok: false, message: `The character U+${hex} cannot appear in YAML text; write it as an escape such as \\u${hex.toLowerCase()} inside double quotes`, at: positionOf(text, refusedChar.index) };
+  }
   const doc = parseDocument(text, YAML_OPTIONS);
   const syntax = doc.errors[0];
   if (syntax) return { ok: false, message: yamlMessage(syntax.code, syntax.message), at: positionOf(text, syntax.pos[0]) };
@@ -85,6 +97,10 @@ function parseYaml(text: string): ParseResult {
       tagged(node);
       const v = node.value;
       if (typeof v === 'bigint' && !exactNumber(v)) refuse(node.range?.[0], `The integer ${text.slice(node.range?.[0], node.range?.[1])} cannot be stored exactly; use text, or a number JSON holds exactly`);
+      else if (node.type === 'PLAIN' && node.range && readsDifferently(v, goInput(text, node.range))) {
+        const source = text.slice(node.range[0], node.range[1]).trim();
+        refuse(node.range[0], `${source} is read differently by other YAML tools; put it in quotes to keep it as text`);
+      }
       if (typeof v === 'number' && !Number.isFinite(v)) refuse(node.range?.[0], 'NaN and infinities (.nan, .inf, -.inf) are not supported');
     },
     Alias(_, node) {
@@ -152,5 +168,117 @@ function plain(value: unknown, state: { left: number; active: Set<object> }): un
 function printYaml(value: unknown): string {
   // A JSON round trip turns -0 into 0 and drops undefined, as storing the document does.
   const json = value === undefined ? null : JSON.parse(JSON.stringify(value));
-  return stringify(json, { lineWidth: 0, aliasDuplicateObjects: false });
+  const doc = new Document(json, { aliasDuplicateObjects: false });
+  visit(doc, {
+    Scalar(_, node) {
+      if (typeof node.value === 'string' && needsDoubleQuotes(node.value)) node.type = 'QUOTE_DOUBLE';
+    },
+  });
+  return doc.toString({ lineWidth: 0 }).replace(ESCAPED, c => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
 }
+
+// needsDoubleQuotes tells whether a string printed plain would read back as
+// something else: another type or value in Go's reader, the merge key, or a
+// character that has to be an escape.
+function needsDoubleQuotes(s: string): boolean {
+  return s === '<<' || FORCE_DOUBLE.test(s) || goResolve(s).kind !== 'str';
+}
+
+// The text Go's reader resolves for a plain scalar: its own text, with the
+// line breaks of a multi-line scalar folded into spaces.
+function goInput(text: string, range: [number, number, number]): string {
+  return text.slice(range[0], range[1]).trim().replace(/\s*\n\s*/g, ' ');
+}
+
+// readsDifferently tells whether a plain scalar that the UI reads as uiValue is
+// read another way by yaml.v3, the reader of Go's YAML policy files.
+function readsDifferently(uiValue: unknown, source: string): boolean {
+  const input = typeof uiValue === 'string' ? uiValue : source;
+  return !sameValue(uiValue, goResolve(input));
+}
+
+function sameValue(uiValue: unknown, go: GoValue): boolean {
+  switch (go.kind) {
+    case 'str': return typeof uiValue === 'string';
+    case 'null': return uiValue === null;
+    case 'bool': return uiValue === go.value;
+    case 'num': {
+      const n = typeof uiValue === 'bigint' ? Number(uiValue) : uiValue;
+      return typeof n === 'number' && n === go.value;
+    }
+    case 'timestamp': return false;
+  }
+}
+
+// GoValue is what yaml.v3 makes of an untagged plain scalar (its resolve function).
+type GoValue = { kind: 'str' } | { kind: 'null' } | { kind: 'bool'; value: boolean } | { kind: 'num'; value: number } | { kind: 'timestamp' };
+
+const STR: GoValue = { kind: 'str' };
+const NULL: GoValue = { kind: 'null' };
+const GO_WORDS = new Map<string, GoValue>([
+  ['', NULL], ['~', NULL], ['null', NULL], ['Null', NULL], ['NULL', NULL],
+  ['true', { kind: 'bool', value: true }], ['True', { kind: 'bool', value: true }], ['TRUE', { kind: 'bool', value: true }],
+  ['false', { kind: 'bool', value: false }], ['False', { kind: 'bool', value: false }], ['FALSE', { kind: 'bool', value: false }],
+  ['.nan', { kind: 'num', value: NaN }], ['.NaN', { kind: 'num', value: NaN }], ['.NAN', { kind: 'num', value: NaN }],
+  ['.inf', { kind: 'num', value: Infinity }], ['.Inf', { kind: 'num', value: Infinity }], ['.INF', { kind: 'num', value: Infinity }],
+  ['+.inf', { kind: 'num', value: Infinity }], ['+.Inf', { kind: 'num', value: Infinity }], ['+.INF', { kind: 'num', value: Infinity }],
+  ['-.inf', { kind: 'num', value: -Infinity }], ['-.Inf', { kind: 'num', value: -Infinity }], ['-.INF', { kind: 'num', value: -Infinity }],
+  ['<<', STR],
+]);
+
+const TS_DATE = '(\\d{4})-(\\d{1,2})-(\\d{1,2})';
+const TS_TIME = '(\\d{1,2}):(\\d{1,2}):(\\d{1,2})(?:\\.\\d+)?';
+// The layouts yaml.v3 accepts as timestamps: with T and a zone, with a space and no zone, or the date alone.
+const TIMESTAMPS = [
+  new RegExp(`^${TS_DATE}[Tt]${TS_TIME}(?:Z|([+-])(\\d{2}):(\\d{2}))$`),
+  new RegExp(`^${TS_DATE} ${TS_TIME}$`),
+  new RegExp(`^${TS_DATE}$`),
+];
+
+function isGoTimestamp(s: string): boolean {
+  for (const re of TIMESTAMPS) {
+    const m = re.exec(s);
+    if (!m) continue;
+    const [year, month, day] = [Number(m[1]), Number(m[2]), Number(m[3])];
+    const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+    if (month < 1 || month > 12 || day < 1 || day > daysInMonth) return false;
+    if (m.length > 4 && m[4] !== undefined) {
+      const [hour, minute, second] = [Number(m[4]), Number(m[5]), Number(m[6])];
+      if (hour > 23 || minute > 59 || second > 59) return false;
+    }
+    if (m[7] !== undefined && (Number(m[8]) > 23 || Number(m[9]) > 59)) return false;
+    return true;
+  }
+  return false;
+}
+
+// goInt reads an integer as yaml.v3 does: underscores ignored, and the 0x, 0o,
+// 0b and leading-zero octal forms. Undefined when it is not an integer it reads.
+function goInt(plain: string): number | undefined {
+  const m = /^([-+]?)(?:0[xX]([0-9a-fA-F]+)|0[oO]([0-7]+)|0[bB]([01]+)|0([0-7]+)|(0|[1-9][0-9]*))$/.exec(plain);
+  if (!m) return undefined;
+  const [sign, hex, oct, bin, legacy, dec] = [m[1], m[2], m[3], m[4], m[5], m[6]];
+  const digits = hex !== undefined ? `0x${hex}` : oct !== undefined ? `0o${oct}` : bin !== undefined ? `0b${bin}` : legacy !== undefined ? `0o${legacy}` : dec;
+  const value = BigInt(digits) * (sign === '-' ? BigInt(-1) : BigInt(1));
+  if (value < -(BigInt(2) ** BigInt(63)) || value >= BigInt(2) ** BigInt(64)) return undefined;
+  return Number(value);
+}
+
+function finiteOrText(n: number): GoValue {
+  return Number.isFinite(n) ? { kind: 'num', value: n } : STR;
+}
+
+/** goResolve is how yaml.v3 reads an untagged plain scalar with the text s. */
+function goResolve(s: string): GoValue {
+  const word = GO_WORDS.get(s);
+  if (word) return word;
+  if (/^\.[0-9]+([eE][-+]?[0-9]+)?$/.test(s)) return finiteOrText(Number(s));
+  if (!/^[-+0-9]/.test(s)) return STR;
+  if (isGoTimestamp(s)) return { kind: 'timestamp' };
+  const plain = s.replace(/_/g, '');
+  const int = goInt(plain);
+  if (int !== undefined) return { kind: 'num', value: int };
+  if (/^[-+]?(\.[0-9]+|[0-9]+(\.[0-9]*)?)([eE][-+]?[0-9]+)?$/.test(plain)) return finiteOrText(Number(plain));
+  return STR;
+}
+

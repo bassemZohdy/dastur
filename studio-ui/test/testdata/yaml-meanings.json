@@ -132,5 +132,101 @@
     "name": "an empty document is no value",
     "yaml": "",
     "value": null
+  },
+  {
+    "name": "plain numbers that both readers agree on",
+    "yaml": "a: +1\nb: .5\nc: 1.\nd: 1e3\ne: 1E+3\nf: -0\n",
+    "value": {
+      "a": 1,
+      "b": 0.5,
+      "c": 1,
+      "d": 1000,
+      "e": 1000,
+      "f": 0
+    }
+  },
+  {
+    "name": "leading zeros that agree: 08 and 007",
+    "yaml": "a: 08\nb: 007\n",
+    "value": {
+      "a": 8,
+      "b": 7
+    }
+  },
+  {
+    "name": "octal, hexadecimal, binary",
+    "yaml": "a: 0o17\nb: 0x1F\n",
+    "value": {
+      "a": 15,
+      "b": 31
+    }
+  },
+  {
+    "name": "dotted and slashed words stay text",
+    "yaml": "a: 10.0.0.0/8\nb: 1.0.0\n",
+    "value": {
+      "a": "10.0.0.0/8",
+      "b": "1.0.0"
+    }
+  },
+  {
+    "name": "times of the day stay text",
+    "yaml": "a: 12:30\nb: 12:30:45\nc: 1:30\n",
+    "value": {
+      "a": "12:30",
+      "b": "12:30:45",
+      "c": "1:30"
+    }
+  },
+  {
+    "name": "words that look like flags stay text",
+    "yaml": "a: --\nb: _1\nc: 0b\nd: y\ne: yes\nf: =\n",
+    "value": {
+      "a": "--",
+      "b": "_1",
+      "c": "0b",
+      "d": "y",
+      "e": "yes",
+      "f": "="
+    }
+  },
+  {
+    "name": "a time without a zone stays text",
+    "yaml": "a: 2026-12-22T10:00:00\n",
+    "value": {
+      "a": "2026-12-22T10:00:00"
+    }
+  },
+  {
+    "name": "text beside a date stays text",
+    "yaml": "a: 1 2026-12-22\nb: 2026-12-22x\n",
+    "value": {
+      "a": "1 2026-12-22",
+      "b": "2026-12-22x"
+    }
+  },
+  {
+    "name": "invalid calendar dates stay text",
+    "yaml": "a: 2026-13-45\nb: 2026-02-30\n",
+    "value": {
+      "a": "2026-13-45",
+      "b": "2026-02-30"
+    }
+  },
+  {
+    "name": "quoted numbers and dates are text",
+    "yaml": "a: \"0777\"\nb: '1_000'\nc: \"2026-12-22\"\n",
+    "value": {
+      "a": "0777",
+      "b": "1_000",
+      "c": "2026-12-22"
+    }
+  },
+  {
+    "name": "a plain merge-looking value is text",
+    "yaml": "a: <<\n",
+    "value": {
+      "a": "<<"
+    }
   }
 ]
