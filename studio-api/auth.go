@@ -192,6 +192,15 @@ func (o *OIDC) client() *http.Client {
 	return &http.Client{Timeout: 10 * time.Second}
 }
 
+// tokenClient is the client of the token endpoint. It does not follow a
+// redirect: the client would send the code, the refresh token and the client
+// secret to the place the redirect names (OAuth 2.0 Security BCP).
+func (o *OIDC) tokenClient() *http.Client {
+	c := *o.client()
+	c.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	return &c
+}
+
 func (o *OIDC) warn(msg string, err error) {
 	if o.Log != nil {
 		o.Log.Warn(msg, "error", err.Error())
@@ -326,7 +335,7 @@ func (o *OIDC) redeem(ctx context.Context, code, verifier, redirectURI, nonce st
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("Accept", "application/json")
-	resp, err := o.client().Do(req)
+	resp, err := o.tokenClient().Do(req)
 	if err != nil {
 		o.warn("sign-in failed: the identity provider's token endpoint cannot be reached", err)
 		return Session{}, errf(CodeUnauth, "the identity provider cannot be reached; try again shortly")
@@ -426,7 +435,7 @@ func (o *OIDC) renewAtProvider(ctx context.Context, refreshToken string) (idToke
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("Accept", "application/json")
-	resp, err := o.client().Do(req)
+	resp, err := o.tokenClient().Do(req)
 	if err != nil {
 		return "", "", fmt.Errorf("the token endpoint cannot be reached: %w", err)
 	}
