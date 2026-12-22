@@ -588,7 +588,7 @@ function Reviews(props: { policy?: string; refresh?: number; changed?: () => voi
 
 // ---- history ---------------------------------------------------------
 
-function History({ id, refresh, draftRevision, restored, reviewed, environments }: { id: string; refresh: number; draftRevision?: number; restored: (version: number) => void; reviewed: () => void; environments: Environment[] }) {
+function History({ id, refresh, draftRevision, restored, reviewed, environments, namespace }: { id: string; refresh: number; draftRevision?: number; restored: (version: number) => void; reviewed: () => void; namespace: string; environments: Environment[] }) {
   const [versions, setVersions] = useState<VersionSummary[] | null>(null);
   const [deployed, setDeployed] = useState<Record<string, number>>({});
   const [answering, setAnswering] = useState<Record<string, number>>({});
@@ -611,10 +611,15 @@ function History({ id, refresh, draftRevision, restored, reviewed, environments 
     if (can('audit')) api.listAudit(id).then(setAudit).catch(e => setError(message(e)));
   }, [id, refresh, draftRevision, promoted]);
   const names = environments.map(e => e.name);
+  // A protected environment needs release for the policy's namespace (FEAT-030.3); the API checks it too.
+  const mayReach = (to: string) => !environments.find(e => e.name === to)?.protected || canIn('release', namespace);
   // Where a version is active, and where it can go next: the environment
   // after one it is active in, unless it is active there already.
   const activeIn = (v: number) => names.filter(n => deployed[n] === v);
   const nextFor = (v: number) => names.filter((n, i) => i > 0 && deployed[names[i - 1]] === v && deployed[n] !== v);
+  // Retiring or unretiring reaches the protected environments the policy is in, or was in (a retired policy may have been): the API decides exactly.
+  const reachesProtected = retired || environments.some(e => e.protected && deployed[e.name] !== undefined);
+  const retireMay = can('publish') && (!reachesProtected || canIn('release', namespace));
   const promote = (v: number, to: string) => {
     const now = deployed[to];
     const shadow = versions?.find(x => x.version === v)?.mode === 'shadow';
@@ -686,9 +691,10 @@ function History({ id, refresh, draftRevision, restored, reviewed, environments 
       {notice && <p class="notice" role="status">{notice}</p>}
       <ModelWarnings list={modelWarnings} />
       {retired && <p class="notice" role="note">This policy is retired: it is in no environment. Publishing a new version brings it back.</p>}
-      {can('publish') && versions && versions.length > 0 && (retired
+      {retireMay && versions && versions.length > 0 && (retired
         ? <p><button type="button" class="quiet" onClick={unretire}>Lift the retirement</button></p>
         : <p><button type="button" class="quiet" onClick={retire}>Retire this policy</button></p>)}
+      {!retireMay && can('publish') && versions && versions.length > 0 && <p class="sub">Retiring or lifting the retirement of this policy, which is or was in a protected environment, needs the permission release.</p>}
       {versions && versions.length === 0 && <p class="empty">Not published yet.</p>}
       {versions && versions.length > 0 && (
         <table class="trace">
@@ -706,7 +712,8 @@ function History({ id, refresh, draftRevision, restored, reviewed, environments 
                   onClick={() => (open?.version === v.version ? setOpen(null) : api.getVersion(id, v.version).then(setOpen).catch(e => setError(message(e))))}>
                   {open?.version === v.version ? 'Hide' : 'View'}</button>
                   {(draftRevision !== undefined || v.version !== latest) && <button type="button" class="quiet" onClick={() => compare(v.version)} aria-label={`Compare version ${v.version} with the current policy`}>Compare</button>}
-                  {can('publish') && !retired && nextFor(v.version).map(to => <button key={to} type="button" class="quiet" onClick={() => promote(v.version, to)} aria-label={`Promote version ${v.version} to ${to}`}>Promote to {to}</button>)}
+                  {can('publish') && !retired && nextFor(v.version).filter(mayReach).map(to => <button key={to} type="button" class="quiet" onClick={() => promote(v.version, to)} aria-label={`Promote version ${v.version} to ${to}`}>Promote to {to}</button>)}
+                  {can('publish') && !retired && nextFor(v.version).some(to => !mayReach(to)) && <span class="sub">Promoting to a protected environment needs the permission release.</span>}
                   {v.version !== latest && can('write') && <button type="button" class="quiet" onClick={() => restore(v.version)} aria-label={`Restore version ${v.version} as the draft`}>Restore as draft</button>}</td>
               </tr>
             ))}
@@ -754,6 +761,8 @@ function Editor(props: { id: string; go: (to: string) => void; changed: () => vo
   const [dirty, setDirty] = useState(false);
   const [validation, setValidation] = useState<Validation | null>(null);
   const [tab, setTab] = useState<Tab>('form');
+  // Publishing makes the version active in the first environment; a protected one needs release (FEAT-030.3).
+  const mayPublish = !props.environments[0]?.protected || canIn('release', typeof doc.namespace === 'string' ? doc.namespace : '');
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -856,11 +865,12 @@ function Editor(props: { id: string; go: (to: string) => void; changed: () => vo
         <div class="row">
           <ExportButton id={id} disabled={!!busy} />
           {can('write') && <button type="button" onClick={() => act('save', async () => { await save(); setNotice('Draft saved.'); })} disabled={!dirty || !!busy}>{busy === 'save' ? 'Saving…' : 'Save draft'}</button>}
-          {can('publish') && <button type="button" class="primary" onClick={publish} disabled={!!busy || errors > 0 || (!stored && !dirty) || (dirty && !can('write'))}
+          {can('publish') && <button type="button" class="primary" onClick={publish} disabled={!!busy || errors > 0 || (!stored && !dirty) || (dirty && !can('write')) || !mayPublish}
             title={errors > 0 ? 'Fix the errors first' : (!stored && !dirty ? 'There are no changes to publish' : (dirty && !can('write') ? 'Your role publishes what is saved. Undo your changes first.' : ''))}>{busy === 'publish' ? 'Publishing…' : (dirty && can('write') ? 'Save and publish' : 'Publish')}</button>}
           {((stored && can('write')) || dirty) && <button type="button" class="quiet danger" onClick={stored && can('write') ? discard : () => load()} disabled={!!busy}>{stored && can('write') ? 'Discard draft' : 'Undo changes'}</button>}
         </div>
       </header>
+      {can('publish') && !mayPublish && <p class="section-note" role="note">Publishing makes the version active in {props.environments[0]?.name}, a protected environment: your roles do not hold the permission release for this policy.</p>}
       {!can('write') && <p class="section-note" role="note">{can('publish') ? 'Your role publishes drafts and cannot change them. Changes you make here cannot be saved.' : 'You can read this policy. Your role does not let you change it; changes you make here cannot be saved.'}</p>}
       <div aria-live="polite">
         {notice && <p class="notice">{notice}</p>}
@@ -905,7 +915,7 @@ function Editor(props: { id: string; go: (to: string) => void; changed: () => vo
         {tab === 'test' && <TestConsole id={id} doc={doc} draftStarted={revision => setDraft(d => (d && d.revision === 0 ? { ...d, revision } : d))} />}
         {tab === 'test' && can('audit') && <WhatIf id={id} doc={doc} />}
         {tab === 'analytics' && can('audit') && <AnalyticsView id={id} go={props.go} />}
-        {tab === 'history' && <History id={id} refresh={history} environments={props.environments} draftRevision={stored ? draft.revision : undefined}
+        {tab === 'history' && <History id={id} refresh={history} environments={props.environments} namespace={typeof doc.namespace === 'string' ? doc.namespace : ''} draftRevision={stored ? draft.revision : undefined}
           reviewed={() => { load(); props.changed(); }}
           restored={v => { load().then(() => { props.changed(); setTab('form'); setNotice(`Version ${v} is now the draft. Publish it to go back to it; the saved test cases run first.`); }); }} />}
       </div>
@@ -1333,6 +1343,8 @@ function Rollouts(props: { environments: Environment[]; changed: () => void }) {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const may = canEverywhere('publish');
+  // A protected environment needs release without a namespace limit for its rollout (FEAT-030.3).
+  const mayIn = (e: Environment) => may && (!e.protected || canEverywhere('release'));
   const act = (key: string, question: string, run: () => Promise<Environment>, done: (e: Environment) => string) => {
     if (!confirm(question)) return;
     setBusy(key); setError(''); setNotice('');
@@ -1359,6 +1371,7 @@ function Rollouts(props: { environments: Environment[]; changed: () => void }) {
         return (
           <div class="rollout" key={e.name}>
             <h3>{e.name}</h3>
+            {may && e.protected && !canEverywhere('release') && <p class="sub">Changes to {e.name}, a protected environment, need the permission release.</p>}
             {r ? (
               <>
                 <p>
@@ -1366,7 +1379,7 @@ function Rollouts(props: { environments: Environment[]; changed: () => void }) {
                   <span class="sub">Started {when(r.startedAt)} by {r.startedBy}. Of the runtimes seen lately, {r.runtimesInShare} {r.runtimesInShare === 1 ? 'is' : 'are'} in the share and {r.runtimesOutside} {r.runtimesOutside === 1 ? 'is' : 'are'} not.</span>
                 </p>
                 <div class="share-bar" role="img" aria-label={`${r.share} percent of the runtimes get the new bundle`}><span style={{ width: `${r.share}%` }} /></div>
-                {may && (
+                {mayIn(e) && (
                   <div class="actions">
                     {step && <button type="button" disabled={busy !== ''} onClick={() => act(`raise:${e.name}`, `Give the new bundle to ${step} percent of the runtimes of ${e.name}? The share cannot be lowered again, only rolled back.`, () => api.raiseRollout(e.name, step), () => `${step} percent of the runtimes of ${e.name} now get the new bundle.`)}>Raise to {step} percent</button>}
                     <button type="button" class="primary" disabled={busy !== ''} onClick={() => act(`all:${e.name}`, `Give the new bundle to every runtime of ${e.name}? This ends the rollout.`, () => api.raiseRollout(e.name, 100), () => `The rollout in ${e.name} is complete: every runtime gets the bundle.`)}>Give to all</button>
@@ -1377,13 +1390,13 @@ function Rollouts(props: { environments: Environment[]; changed: () => void }) {
             ) : (
               <>
                 <p>No rollout in progress. The next change to {e.name} first reaches {e.initialShare} percent of its runtimes.</p>
-                {may && <div class="actions"><button type="button" class="danger" disabled={busy !== ''} onClick={() => rollBack(e)}>Undo the last change</button></div>}
+                {mayIn(e) && <div class="actions"><button type="button" class="danger" disabled={busy !== ''} onClick={() => rollBack(e)}>Undo the last change</button></div>}
               </>
             )}
           </div>
         );
       })}
-      {may && others.map(e => (
+      {others.filter(mayIn).map(e => (
         <div class="rollout" key={e.name}>
           <h3>{e.name}</h3>
           <p>Every change to {e.name} reaches all its runtimes at once.</p>
@@ -1535,7 +1548,7 @@ function App() {
       {!canAnywhere('read') ? (
         <main class="content welcome">
           <h1>No access yet</h1>
-          <p>You are signed in as {session.actor}, but your account has no Studio role. Ask whoever manages access for one of these: viewer, author, reviewer, publisher, admin. Then sign out and in again.</p>
+          <p>You are signed in as {session.actor}, but your account has no Studio role. Ask whoever manages access for one of these: viewer, author, reviewer, publisher, releaser, admin. Then sign out and in again.</p>
         </main>
       ) : path === '/outcome-types' ? <OutcomeTypes go={go} /> : path === '/fleet' ? <Fleet /> : path === '/models' || path.startsWith('/models/') ? <Models path={path} go={go} /> : path === '/reviews' ? <Reviews go={go} /> : path === '/decisions' && canAnywhere('audit') ? <Decisions go={go} /> : (
         <div class="layout">

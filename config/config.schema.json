@@ -916,7 +916,7 @@
                   "default": ""
                 },
                 "rolesClaim": {
-                  "description": "Claim that lists the user's Studio roles: viewer, author, reviewer, publisher, admin. A JSON array of strings or one string separated by spaces or commas; a dotted path reaches into nested claims (realm_access.roles). Other values in the claim are ignored, and a user with none of the five roles may do nothing.",
+                  "description": "Claim that lists the user's Studio roles: viewer, author, reviewer, publisher, releaser, admin. A JSON array of strings or one string separated by spaces or commas; a dotted path reaches into nested claims (realm_access.roles). Other values in the claim are ignored, and a user with none of the five roles may do nothing.",
                   "type": "string",
                   "default": "roles",
                   "minLength": 1

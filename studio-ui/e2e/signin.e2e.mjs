@@ -26,7 +26,7 @@ const clientId = 'policy-studio';
 const shots = process.env.SCREENSHOT_DIR;
 
 // ---- the identity provider -------------------------------------------
-const users = { dana: ['author'], sam: ['publisher'], rae: ['reviewer'], nobody: [], sec: ['author@security', 'publisher@security'], pia: ['author@pricing', 'publisher@pricing'], rex: ['reviewer@pricing'] };
+const users = { dana: ['author'], sam: ['publisher'], ray: ['releaser'], rae: ['reviewer'], nobody: [], sec: ['author@security', 'publisher@security'], pia: ['author@pricing', 'publisher@pricing'], rex: ['reviewer@pricing'] };
 let nextUser = 'dana'; // who "types their password" at the next sign-in
 const { publicKey, privateKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
 const b64 = v => Buffer.from(v).toString('base64url');
@@ -85,7 +85,7 @@ writeFileSync(namespacesFile, 'namespaces:\n  - id: security\n    description: G
 execFileSync('go', ['build', '-o', bin, './studio-api/cmd/studio'], { cwd: repo, stdio: 'inherit' });
 const studio = spawn(bin, [], {
   env: {
-    PATH: process.env.PATH, DASTUR_STUDIO_REGISTRY_STORE: 'memory', DASTUR_STUDIO_INTERFACES_LISTEN: `127.0.0.1:${port}`, DASTUR_STUDIO_LOG_LEVEL: 'error', DASTUR_STUDIO_ENVIRONMENTS: 'dev,prod', DASTUR_STUDIO_NAMESPACES_FILE: namespacesFile,
+    PATH: process.env.PATH, DASTUR_STUDIO_REGISTRY_STORE: 'memory', DASTUR_STUDIO_INTERFACES_LISTEN: `127.0.0.1:${port}`, DASTUR_STUDIO_LOG_LEVEL: 'error', DASTUR_STUDIO_ENVIRONMENTS: 'dev,prod', DASTUR_STUDIO_PROTECTED_ENVIRONMENTS: 'prod', DASTUR_STUDIO_NAMESPACES_FILE: namespacesFile,
     DASTUR_STUDIO_AUTH_MODE: 'oidc', DASTUR_STUDIO_AUTH_OIDC_ISSUER: issuer, DASTUR_STUDIO_AUTH_OIDC_AUDIENCE: clientId, DASTUR_STUDIO_AUTH_OIDC_CLIENT_ID: clientId,
   },
   stdio: ['ignore', 'inherit', 'inherit'],
@@ -164,9 +164,29 @@ try {
   await page.getByRole('button', { name: 'Publish', exact: true }).click();
   await page.getByText('Published version 1. It is active in dev; promote it from the History tab to reach prod.').waitFor();
 
-  // The publish reached dev only. The publisher promotes it to prod.
+  // The publish reached dev only. prod is protected (studio.protectedEnvironments),
+  // so a publisher is not offered the promotion, and the API refuses it too.
   assert.equal((await fetch(`${base}/v1/bundles/latest?environment=dev`)).status, 200, 'dev has a bundle after the publish');
   assert.equal((await fetch(`${base}/v1/bundles/latest?environment=prod`)).status, 404, 'prod has no bundle before a promotion');
+  await page.getByRole('tab', { name: 'History' }).click();
+  await page.getByRole('row').filter({ hasText: 'v1' }).getByRole('cell', { name: 'dev', exact: true }).waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Promote version 1 to prod' }).count(), 0, 'a publisher is not offered a protected environment');
+  await page.getByText('Promoting to a protected environment needs the permission release.').waitFor();
+  const refused = await page.evaluate(async () => {
+    const r = await fetch('/v1/policies/email-guardrail/promote', { method: 'POST', headers: { Authorization: `Bearer ${sessionStorage.getItem('dastur.studio.token')}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ version: 1, environment: 'prod' }) });
+    return { status: r.status, body: await r.text() };
+  });
+  assert.equal(refused.status, 403, 'the API refuses a publisher the protected environment');
+  assert.match(refused.body, /'release'/, 'the refusal names the permission');
+  assert.match(refused.body, /'prod'/, 'the refusal names the environment');
+  assert.equal((await fetch(`${base}/v1/bundles/latest?environment=prod`)).status, 404, 'a refused promotion changes nothing');
+  await shot('9-publisher');
+
+  // A releaser promotes the version to prod.
+  await signOut();
+  await signInAs('ray');
+  await page.getByText('ray · releaser').waitFor();
+  await page.getByRole('navigation', { name: 'Policies' }).getByRole('link', { name: /email-guardrail/ }).click();
   await page.getByRole('tab', { name: 'History' }).click();
   await page.getByRole('row').filter({ hasText: 'v1' }).getByRole('cell', { name: 'dev', exact: true }).waitFor();
   await page.getByRole('button', { name: 'Promote version 1 to prod' }).click();
@@ -174,7 +194,7 @@ try {
   await page.getByRole('row').filter({ hasText: 'v1' }).getByRole('cell', { name: 'dev, prod', exact: true }).waitFor();
   assert.equal(await page.getByRole('button', { name: /Promote version/ }).count(), 0, 'nothing is left to promote');
   assert.equal((await fetch(`${base}/v1/bundles/latest?environment=prod`)).status, 200, 'prod has a bundle after the promotion');
-  await shot('9-publisher');
+  await shot('9-releaser');
 
   // A user without a Studio role is told so.
   await signOut();
@@ -193,7 +213,7 @@ try {
   const row = what => page.getByRole('row').filter({ hasText: what });
   await row('Created the policy').getByRole('cell', { name: 'dana', exact: true }).waitFor();
   await row('Published version 1').getByRole('cell', { name: 'sam', exact: true }).waitFor();
-  await row('Made version 1 active in prod').getByRole('cell', { name: 'sam', exact: true }).waitFor();
+  await row('Made version 1 active in prod').getByRole('cell', { name: 'ray', exact: true }).waitFor();
   assert.equal(await page.getByRole('button', { name: /Promote version/ }).count(), 0, 'a reviewer cannot promote');
   await shot('11-reviewer');
 

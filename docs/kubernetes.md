@@ -64,7 +64,7 @@ Then limit what the operator's identity can patch (see [Security](#security)):
 kubectl apply -f deploy/kubernetes/operator-patch-policy.yaml
 ```
 
-The token belongs to an identity in Studio that may write and publish (the roles `author` and `publisher`).
+The token belongs to an identity in Studio that may write and publish (the roles `author` and `publisher`). When the first environment is listed in `studio.protectedEnvironments`, publishing also needs the role `releaser`; the operator then shows the refusal (`FORBIDDEN`, with the permission and the environment) in the status of the object, and tries again at the resync.
 
 Every setting is an option of the `operator` section of the configuration ([configuration.md](configuration.md#operator)), given to the pod as `DASTUR_OPERATOR_*` variables.
 
