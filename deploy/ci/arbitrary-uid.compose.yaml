@@ -1,0 +1,9 @@
+# Runs Studio and Verdict under an arbitrary UID in the root group, as
+# OpenShift and other platforms run a container (NFR-10). Layer it over
+# compose.yaml with --no-build, so the images are the ones already built:
+#   docker compose -f compose.yaml -f ci/arbitrary-uid.compose.yaml up -d --no-build --force-recreate studio verdict
+services:
+  studio:
+    user: "12345:0"
+  verdict:
+    user: "12345:0"
