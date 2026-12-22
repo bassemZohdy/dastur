@@ -222,12 +222,12 @@ func (r *Runtime) Start(ctx context.Context) error {
 		return fmt.Errorf("interfaces.listen: %w", err)
 	}
 	if r.cfg.Bool("interfaces.tls.enabled") {
-		cert, err := tls.LoadX509KeyPair(r.cfg.String("interfaces.tls.certFile"), r.cfg.String("interfaces.tls.keyFile"))
+		tc, err := config.ReloadingTLS(r.cfg.String("interfaces.tls.certFile"), r.cfg.String("interfaces.tls.keyFile"), r.log)
 		if err != nil {
 			l.Close()
 			return fmt.Errorf("interfaces.tls: %w", err)
 		}
-		l = tls.NewListener(l, &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12})
+		l = tls.NewListener(l, tc)
 	}
 	r.listener = l
 	for _, w := range r.cfg.Warnings() {
@@ -250,7 +250,9 @@ func (r *Runtime) Start(ctx context.Context) error {
 		writeJSON(w, http.StatusOK, map[string]any{"status": "ok"})
 	})
 	mux.HandleFunc("GET /readyz", r.serveReady)
-	r.server = &http.Server{Handler: mux, ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second, IdleTimeout: 2 * time.Minute, ErrorLog: slog.NewLogLogger(r.log.Handler(), slog.LevelWarn)}
+	// No write limit: bundles and event streams are long responses, and the
+	// request timeout bounds only the reading of a request.
+	r.server = &http.Server{Handler: mux, ReadHeaderTimeout: 10 * time.Second, ReadTimeout: r.cfg.Duration("interfaces.requestTimeout"), IdleTimeout: 2 * time.Minute, ErrorLog: slog.NewLogLogger(r.log.Handler(), slog.LevelWarn)}
 	go func() {
 		if err := r.server.Serve(l); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			r.serveErr <- err

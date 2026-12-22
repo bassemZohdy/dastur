@@ -343,8 +343,10 @@ the test asserts both sides:
   (`DMN-02007`). The corpus deploys `priority.dmn` and asserts that refusal.
   The mapping in this document is therefore not checked against an engine.
   If an engine that supports the hit policy is used, the test fails at that
-  point, and this section must be updated with the answer.
-- `defaultOutputEntry`. Refused, as above.
+  point, and this section must be updated with the answer. The owner keeps the
+  mapping with its warning (2026-12-22).
+- `defaultOutputEntry`. Refused, as above; the owner confirmed it (2026-12-22),
+  because following the file would answer differently from the engine.
 - Namespace `1.1` (`dmn.xsd`) is not in the corpus.
 - A dotted path with a flat variable of the same name.
 - Nested `not(not(...))`, and `not` of an interval with a missing input. Only

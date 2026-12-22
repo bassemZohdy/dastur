@@ -47,8 +47,8 @@ func (p *Policy) ConvertInput(input map[string]any) error {
 	if input == nil {
 		input = map[string]any{}
 	}
-	if err := p.inputSchema.Validate(input); err != nil {
-		return err
+	if vs := p.inputSchema.Violations(input); len(vs) > 0 {
+		return errors.New(violationText(vs[0]))
 	}
 	_, err := p.eng.Prepare(normalizeInput(input, p.inputTypes).(map[string]any))
 	return err
@@ -113,8 +113,8 @@ func (p *Policy) evaluateRules(ctx context.Context, input map[string]any, trace 
 	if input == nil {
 		input = map[string]any{}
 	}
-	if err := p.inputSchema.Validate(input); err != nil {
-		return result{status: Indeterminate, cause: CauseInvalidInput, message: firstLine(lastLeaf(err))}
+	if vs := p.inputSchema.Violations(input); len(vs) > 0 {
+		return result{status: Indeterminate, cause: CauseInvalidInput, message: violationText(vs[0])}
 	}
 	plain := normalizeInput(input, p.inputTypes).(map[string]any)
 	prepared, err := p.eng.Prepare(plain)

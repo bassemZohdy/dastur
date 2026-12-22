@@ -17,6 +17,12 @@ go run ./bench/cmd/dasturbench -h          # the benchmark (bench/README.md)
 
 **The demo without Docker.** Build `studio`, `verdict` and `dasturdemo`, start Studio with `DASTUR_STUDIO_REGISTRY_STORE=memory` and a token, start Verdict against it with the settings of `deploy/compose.yaml`, then run `dasturdemo seed` and `dasturdemo try`.
 
+**On Windows.** The scripts and the Go build need LF line endings and bash. A checkout with `core.autocrlf=true` has CRLF, so run them in a Linux container or WSL from a copy of the tree with LF endings.
+
+**Scripts with containers.** `deploy/*/ci/*.sh` start containers with `--network host`: they need a Linux host, or a container that shares the Docker host's network.
+
+**Tests against a live service.** `DASTUR_TEST_LIVE_JEV=1 go test ./evaluators -run TestSystemOneLive -v` calls the real Jev API with the key in `TYPESAFE_API_KEY`. Never print the key.
+
 **Backlog.** Add a task to `TODO.md` before working on it; the lint in `.todo/todo-lint.sh` keeps the tree valid, and a finished task becomes a line of `CHANGELOG.md`.
 
 **Running tasks with subagents.** Each leaf task is one unit for one runner:
@@ -24,6 +30,7 @@ go run ./bench/cmd/dasturbench -h          # the benchmark (bench/README.md)
 - A runner takes a task whose `Depends:` are all done, works on its own branch, changes only the files it was given plus the tests and docs the task names, and stops when every command in `Done when` passes. It never edits `TODO.md` except to mark its own task.
 - Tasks in different lanes (`security`, `verification`, `adapters`, `portability`, `release`) share no files, so one runner per lane can work at the same time. Inside a lane the order is the `Depends:` order.
 - A task marked `State: next: decompose` is split into leaf tasks first; a runner does not start it.
+- After merging tasks that ran in parallel, run `go test ./...` and `go test -race` on `verdict`, `core`, `evaluators` and `studio-api`.
 - Nothing is published, pushed to a registry or merged without the owner's approval (FEAT-014.2 builds the workflow and stops there).
 
 ## Known limits
@@ -32,8 +39,6 @@ go run ./bench/cmd/dasturbench -h          # the benchmark (bench/README.md)
 - The benchmark ran on a shared 4-core cloud VM with the load generator in the same process. It is a baseline to compare against, not a sizing figure.
 - The operator's role can patch `Policy` objects; a ValidatingAdmissionPolicy limits the patch to the finalizers on Kubernetes 1.30 or later. This and the other points recorded without a change are in [security-review.md](security-review.md).
 - `spec/validate.sh` fails on macOS system Ruby 2.6 for `single-rule-no-default.yaml`; CI passes it.
-- `operator.TestOperatorGoesThroughReview` failed once under load with an expired token. If it returns, look at the lifetime of the test issuer's tokens.
-- `operator.TestOperatorSurvivesAnAPIServerOutage` failed once (2026-12-20) with "the pauses between reconnects do not grow: 2.04s, then 2.00s", while two other test runs shared the machine. It compares the times of log lines with pauses of 1 s, 2 s and 4 s, so a busy machine can stretch the first one. Alone it passed three times in a row; the operator had not changed.
 - Importing a policy that refers to another needs the other one published in the target Studio first ([import-export.md](import-export.md)).
 
 ## Not scheduled
@@ -45,4 +50,5 @@ go run ./bench/cmd/dasturbench -h          # the benchmark (bench/README.md)
 - Rate limiting and quotas on the decide API.
 - Asynchronous decide over a message bus for batch and audit work, never on the interactive decision path (ADR-016).
 - An MCP interface for authoring policies from agents, not for decisions, because a tool the agent chooses to call is not enforcement (ADR-003, ADR-016).
-- Runtime reload of interface flags (only `log.level` reloads today).
+- Runtime reload of interface flags (only `log.level` reloads today; certificates and the evaluators file are read again when they change).
+- A Kafka or NATS adapter, an OpenFeature provider, a Rust runtime or SDK, and a .NET SDK (formerly FEAT-015, dropped on 2026-12-22). Each needs an accepted decision record first ([ADR-017](adr/017-runtime-flavors-and-performance-budget.md) for a second runtime).

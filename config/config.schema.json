@@ -700,6 +700,11 @@
                   "$ref": "#/$defs/listen",
                   "default": "127.0.0.1:9090"
                 },
+                "requestTimeout": {
+                  "description": "Time limit for reading one request, its headers and body. The response has up to 20 s more to be written, so the write limit is this value plus 20 s. Each request to /healthz, /readyz or /metrics is bounded this way.",
+                  "$ref": "#/$defs/duration",
+                  "default": "10s"
+                },
                 "allowUnauthenticatedNonLoopback": {
                   "description": "Acknowledges serving the operations interface, which has no authentication, on a non-loopback address or on a Unix socket every local user can open (ADR-041). Without it Verdict refuses to start in that case. The effective-configuration log warns about it.",
                   "type": "boolean",
@@ -1328,6 +1333,11 @@
             "tls": {
               "$ref": "#/$defs/tls"
             },
+            "requestTimeout": {
+              "description": "Time limit for reading one request, its headers and body. Responses have no time limit: a bundle or an event stream may take as long as it needs, and a slow reader is not cut off.",
+              "$ref": "#/$defs/duration",
+              "default": "30s"
+            },
             "apiKey": {
               "description": "API key runtimes send as a bearer token (verdict.sync.apiKey). At least 16 characters. Empty: no key is asked for, which is refused on a non-loopback address unless acknowledged.",
               "type": "string",
@@ -1498,6 +1508,14 @@
               "description": "Address of /healthz and /readyz. They carry no data and need no key.",
               "$ref": "#/$defs/listen",
               "default": "127.0.0.1:8084"
+            },
+            "requestTimeout": {
+              "description": "Time limit for reading one request to the health listener, its headers and body. The response has up to 20 s more to be written, so the write limit is this value plus 20 s.",
+              "$ref": "#/$defs/duration",
+              "default": "10s"
+            },
+            "tls": {
+              "$ref": "#/$defs/tls"
             }
           }
         },
@@ -1550,7 +1568,7 @@
       "additionalProperties": false,
       "properties": {
         "enabled": {
-          "description": "Serve TLS on this listener.",
+          "description": "Serve TLS on this listener. The certificate and key files are read again when they change, so a renewed pair is used without a restart; a pair that does not load keeps the one in use. The client certificate authorities of mutual TLS are read at start only.",
           "type": "boolean",
           "default": false
         },

@@ -91,14 +91,20 @@ func TestOperatorSurvivesAnAPIServerOutage(t *testing.T) {
 				t.Errorf("the policy of the deleted object was not retired: %v", sum)
 			}
 
-			// The reconnects were made with growing pauses.
+			// The reconnects were made with growing pauses. The operator logs
+			// each failed watch, then waits 1s, 2s, 4s ... before the next
+			// attempt. A timer never fires early, so the time between two
+			// log lines is at least the pause that followed the first. A
+			// loaded machine can only add time to that gap, so this is a
+			// lower bound the test can rely on at any speed.
 			ended := w.logTimes("the watch ended")
 			if len(ended) < 3 || len(ended) > 5 {
 				t.Errorf("the watch ended %d times in an outage of 5s; with pauses of 1s, 2s, 4s it should be 3 or 4", len(ended))
 			}
-			for i := 2; i < len(ended); i++ {
-				if prev, gap := ended[i-1].Sub(ended[i-2]), ended[i].Sub(ended[i-1]); gap <= prev {
-					t.Errorf("the pauses between reconnects do not grow: %s, then %s", prev, gap)
+			for i := 1; i < len(ended); i++ {
+				want := min(time.Second<<(i-1), 30*time.Second)
+				if gap := ended[i].Sub(ended[i-1]); gap < want {
+					t.Errorf("the pause before reconnect %d was %s, want at least %s", i, gap, want)
 				}
 			}
 			if tc.gone && len(w.logTimes("the Policy objects could not be listed")) != 0 {
