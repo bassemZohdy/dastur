@@ -2,54 +2,58 @@
 
 Current state for the next session, nothing else. The tasks are in `TODO.md`, what shipped is in `CHANGELOG.md`, how things work is in `docs/`. Delete this file when the open items below are closed.
 
-## Next session: start here (2026-12-20)
+## Next session: start here (2026-12-22)
 
-The work of 2026-12-20 is on the branch `claude/project-analysis-missing-tasks-4faf1f`, with a pull request against `main`. Read its CI first. Four things run on GitHub for the first time there; each ran locally on 2026-12-20, on a machine that reaches the registries:
+The branch `feature/FEAT-026-gap-closure` holds an audit of the requirements, decisions, docs and security against the code, and what it led to: FEAT-026 (Rego importer), FEAT-027 (`send`), FEAT-028 (requirement gaps) and FEAT-029 (hostile import files, session renewal). `CHANGELOG.md` describes each. It was tested on the owner's machine; if it is not on `main` yet, that is the first step, because `main` still has the memory fault in the Cedar importer (finding 16 of `docs/security-review.md`). These run on GitHub for the first time with it:
 
-- the job `agentgateway` (agentgateway 1.8.1 from `cr.agentgateway.dev`);
-- the Keycloak browser test in the job `ui` (Keycloak 26.8.3 from `quay.io`, required there by `DASTUR_E2E_REQUIRE_KEYCLOAK`);
-- the DMN importer's step in `external-engines-dmn` (Operaton 2.2.2);
-- the Cedar importer's step in `external-engines` (its own module, `studio-api/importer/cedarcheck`, which downloads cedar-go 1.9.4).
+- the two Rego tests in `external-engines` (OPA 1.23.2);
+- the images under UID 12345 in `component-images` and `quickstart`;
+- `import-rego.e2e.mjs` in `ui`.
 
-A failure there is most likely the environment: a port published by a container, the pull of an image, or the time Keycloak takes to start. The scripts and tests themselves passed.
+What is left in `TODO.md` needs the owner or a machine:
 
-What is left in `TODO.md`:
-
-1. **FEAT-009.2, a cloud identity provider.** Blocked: it needs the owner's account at a provider (a client with a redirect URI, PKCE and a roles claim). Keycloak and the session renewal are done (FEAT-009.11). Other providers usually need the `offline_access` scope for a refresh token; that is untested.
-2. **FEAT-009.8, the benchmark on a dedicated Linux runner** with PostgreSQL on its own host. Needs that runner.
-3. **FEAT-014.3 and FEAT-014.4, the release.** 014.3 is the owner's decision (see below); 014.4 follows it and FEAT-009.
+1. **FEAT-009.2, a cloud identity provider.** Blocked: it needs the owner's account at a provider (a client with a redirect URI, PKCE and a roles claim). Other providers usually need the `offline_access` scope for a refresh token; that is untested.
+2. **FEAT-009.8, the benchmark on a dedicated Linux runner** with PostgreSQL on its own host.
+3. **FEAT-014, the release.** 014.6 (trademark searches) and 014.3 are the owner's; 014.4 follows them and FEAT-009.
 4. **FEAT-015** only if wanted.
 
 Settled on 2026-12-19, do not reopen:
 
 - AuthZEN batch entries keep `context`, with no setting to leave it out. The 3 runner cases are counted separately (`spec/authzen.md`).
 - The agent gateway is agentgateway (standalone), as a second mapping in the guardrail adapter. Its routes are under `/guardrail/agentgateway/`, a reject's body is the generic "Blocked by policy", and there is no masking. Reconsider LiteLLM's Generic Guardrail API only if tool-call checks become a requirement.
-- Keycloak is tested locally first, not through pushes to main. Done that way.
 
-## Where things stand (2026-12-20)
+## Where things stand (2026-12-22)
 
-- **Verified against the real thing since 2026-12-19:** agentgateway (FEAT-009.3), Keycloak with the session renewal (FEAT-009.11). agentgateway 1.8.1 does not call the answer webhook for a streamed answer; the example configuration overrides `stream` to false, and `spec/guardrail-webhook.md` says what that costs.
-- **The importer is built (FEAT-018):** DMN decision tables (`dmn/1`) and Cedar permit and forbid policies (`cedar/1`), through Studio, `dastur import --from dmn|cedar` and the Import page. Drafts only, in shadow mode. The subsets are `spec/import-dmn.md` and `spec/import-cedar.md`; the guide is `docs/import-export.md`. ADR-044 is still Proposed and ends with a note of what the build changed.
-- **The command line reads `DASTUR_STUDIO_URL` and `DASTUR_STUDIO_TOKEN`** (were `POLICY_STUDIO_*`, no fallback). The components know these two names and ignore them.
-- Four tests that the docs called "not yet run" pass in CI; the docs say so now.
-- The website's "Project status" section is hand-written in `website/src/landing.html`: update it when a lane closes. It was updated on 2026-12-20.
-- Earlier state that still holds: model management through stages 0 to 4 (ADR-046 to 048 Proposed), the `openai` and `kserve` adapters tested against stand-in servers only, FEAT-025 (fleet records per environment and instance).
+- **Importers:** DMN (`dmn/1`), Cedar (`cedar/1`) and simple Rego rules (`rego/1`), through Studio, `dastur import --from` and the Import page. Drafts only, in shadow mode. The subsets are `spec/import-*.md`; the guide is `docs/import-export.md`. ADR-044 is still Proposed and ends with notes of what the build changed.
+- **A leaf that uses a declared model must have `send`** (or `classify`). This changes behavior: a policy without it no longer compiles. Nothing is released, so nobody is affected.
+- agentgateway 1.8.1 does not call the answer webhook for a streamed answer; the example configuration overrides `stream` to false, and `spec/guardrail-webhook.md` says what that costs.
+- The website's "Project status" section is hand-written in `website/src/landing.html`: update it when a lane closes.
+- Model management is built through stages 0 to 4 (ADR-046 to 048 Proposed); the `openai` and `kserve` adapters are tested against stand-in servers only.
 
 ## Open for the owner
 
-- Accept or change the Proposed records: ADR-042, 043, 044 (with its note of 2026-12-20), 046 to 048, and ADR-019 amendment 1 (the session renewal).
+- Accept or change the Proposed records: ADR-042, 043, 044 (with its notes of 2026-12-20 and 2026-12-22), 046 to 048, and ADR-019 amendment 1 (the session renewal).
 - **Refresh tokens in the browser** (ADR-019 amendment 1): the tab's sessionStorage holds the refresh token. Should an operator be able to keep it out of the browser?
-- **Importer.** Rego for simple boolean rules was in the owner's first slice and is not built: wanted now? The DMN hit policy `PRIORITY` is translated from the DMN specification and no engine at hand confirms it: keep it with its warning, or refuse it until an engine does? `defaultOutputEntry` is refused because Operaton ignores it: refuse, or follow the file?
+- **Importer.** The DMN hit policy `PRIORITY` is translated from the DMN specification and no engine at hand confirms it: keep it with its warning, or refuse it until an engine does? `defaultOutputEntry` is refused because Operaton ignores it: refuse, or follow the file?
 - **FEAT-014.3 as written blocks the 0.1.0 release on a 1.0 decision** ("docs/embedding.md no longer says experimental"), while ADR-035 says the library is experimental until 1.0. Either write the 1.0 criteria into ADR-035 and keep the word, or freeze the API now.
 - **Names.** `DASTUR_STUDIO_TOKEN` (what the command line sends) sits next to Studio's option `DASTUR_STUDIO_AUTH_TOKEN` (what Studio expects). `DASTUR_CLI_STUDIO_URL` and `DASTUR_CLI_STUDIO_TOKEN` would follow the component scheme, if the pair reads as confusing.
 - OPA endpoint: a shadow-only policy answers deny today (the admission webhook allows). Allow everywhere, or per adapter?
 - Existing adapters (AuthZEN, guardrail, ext_authz) still default to deny, deny, deny; move them to allow, error, error?
 - Editing an approved external model drops its approval, so a change means declaring a new model. Confirmed in practice? (asked, not answered)
+- **Requirements that the code does not meet, or not as written** (audit of 2026-12-22). For each: build it, or change the text?
+  - FR-2.2: the raw editor takes JSON only; the text says YAML too.
+  - FR-6.13, ADR-015: the input validator is not a replaceable port.
+  - FR-8.5: the operations interface has no TLS and no timeout options.
+  - ADR-004: a decision record does not have the version of the evaluator that answered.
+  - ADR-020: `publish` covers every environment; there is no separate permission for production.
+  - ADR-043: a path mapped to a policy that is not in the bundle is to be refused as a configuration error; it is accepted, and a request gets 404. No run with OPA's own SDKs.
+  - ADR-044: the DMN Technology Compatibility Kit was to verify the importer; it is not run (Operaton is the check).
+  - ADR-048: model health travels in a poll header, not to an endpoint of its own, and there are no recorded sample answers for models that take data only.
 - Release prerequisites (FEAT-014): the `release` environment with reviewers, `NPM_TOKEN`, a PyPI trusted publisher, Go tags.
 
 ## Not proven, so do not claim it
 
-- **Importers:** `PRIORITY`; the DMN 1.1 namespace; Cedar against the Rust reference engine (the comparison is with cedar-go); entity-valued attributes and the action hierarchy (outside the subset). The corpus values are chosen by hand.
+- **Importers:** Rego beyond the corpus of `testdata/rego` and OPA 1.23.2; `PRIORITY`; the DMN 1.1 namespace; Cedar against the Rust reference engine (the comparison is with cedar-go); entity-valued attributes and the action hierarchy (outside the subset). The corpus values are chosen by hand.
 - **Sign-in:** a cloud identity provider. `POST /v1/auth/refresh` is public and not rate-limited, like the code exchange; it has not been through a security review.
 - **agentgateway:** mTLS to Verdict, an advisory policy through the gateway, the gateway on Kubernetes, other versions.
 - **PostgreSQL:** the migrations run in CI's Postgres job and, for FEAT-025, once on a local PostgreSQL 16. Migrations are append-only; a test pins the shipped list.

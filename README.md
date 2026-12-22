@@ -17,7 +17,7 @@ Tests: `bash .todo/check.sh` (backlog lint, Go tests, spec validation)
 
 ## Features
 
-Plan ~92% · 2026-12-21
+Plan ~92% · 2026-12-22
 
 - Policy model: rules, rule sets with combinators, decision tables, policy references, shared outcome types (L · built · 2026-12-21)
 - Studio web UI: author, test, publish, compare and roll back policies, with a visual condition builder (L · built · 2026-12-21)
