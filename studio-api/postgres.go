@@ -458,19 +458,22 @@ func (s *PostgresStore) PurgeDecisions(ctx context.Context, before time.Time) (i
 	return int(n), err
 }
 
-func (s *PostgresStore) PutOverride(ctx context.Context, o Override) error {
+// PutOverride writes the override of its decision, in the transaction.
+func (t *pgTx) PutOverride(o Override) error {
 	doc, err := json.Marshal(o)
 	if err != nil {
 		return err
 	}
-	_, err = s.db.ExecContext(ctx, `INSERT INTO dastur_overrides (decision_id, decision_time, policy_id, environment, document) VALUES ($1, $2, $3, $4, $5)
+	_, err = t.tx.ExecContext(t.ctx, `INSERT INTO dastur_overrides (decision_id, decision_time, policy_id, environment, document) VALUES ($1, $2, $3, $4, $5)
 		ON CONFLICT (decision_id) DO UPDATE SET decision_time = EXCLUDED.decision_time, policy_id = EXCLUDED.policy_id, environment = EXCLUDED.environment, document = EXCLUDED.document`,
 		o.Decision, o.DecisionTime, o.Policy, o.Environment, string(doc))
 	return err
 }
 
-func (s *PostgresStore) DeleteOverride(ctx context.Context, decision string) (bool, error) {
-	res, err := s.db.ExecContext(ctx, `DELETE FROM dastur_overrides WHERE decision_id = $1`, decision)
+// DeleteOverride removes the override of a decision, in the transaction,
+// and reports whether there was one.
+func (t *pgTx) DeleteOverride(decision string) (bool, error) {
+	res, err := t.tx.ExecContext(t.ctx, `DELETE FROM dastur_overrides WHERE decision_id = $1`, decision)
 	if err != nil {
 		return false, err
 	}
@@ -478,9 +481,23 @@ func (s *PostgresStore) DeleteOverride(ctx context.Context, decision string) (bo
 	return n > 0, err
 }
 
+func (t *pgTx) Override(decision string) (*Override, error) {
+	return findOverride(t.ctx, t.tx, decision)
+}
+
 func (s *PostgresStore) Override(ctx context.Context, decision string) (*Override, error) {
+	return findOverride(ctx, s.db, decision)
+}
+
+// rowQuerier is what a database handle and a transaction have in common.
+type rowQuerier interface {
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+}
+
+// findOverride reads the override of a decision: nil when there is none.
+func findOverride(ctx context.Context, q rowQuerier, decision string) (*Override, error) {
 	var doc string
-	err := s.db.QueryRowContext(ctx, `SELECT document FROM dastur_overrides WHERE decision_id = $1`, decision).Scan(&doc)
+	err := q.QueryRowContext(ctx, `SELECT document FROM dastur_overrides WHERE decision_id = $1`, decision).Scan(&doc)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
