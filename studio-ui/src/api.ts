@@ -13,7 +13,7 @@ export interface Profile { id: string; name: string; description: string; builtI
 export interface TraceNode {
   rule: string; status: string; skipped?: boolean; error?: string;
   policy?: string; version?: number; defaultApplied?: boolean; onIndeterminateApplied?: boolean; evaluated?: TraceNode[];
-  evaluator?: string; evaluatorType?: string; scores?: Record<string, number>;
+  evaluator?: string; evaluatorType?: string; evaluatorVersion?: string; scores?: Record<string, number>;
 }
 export interface OutcomeTypeUse { id: string; namespace?: string; draft?: boolean; versions: number[] }
 export interface SharedOutcomeType { name: string; description?: string; kind: 'enum' | 'value'; values?: string[]; closed?: string; open?: string; schema?: Doc }
