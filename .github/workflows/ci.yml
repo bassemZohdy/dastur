@@ -72,6 +72,13 @@ jobs:
         run: DASTUR_TEST_OPA="$RUNNER_TEMP/bin/opa" go test -count=1 -v -run TestAgainstOPA ./evaluators/
       - name: Verdict's OPA endpoint answered to the opa binary as a client
         run: DASTUR_TEST_OPA="$RUNNER_TEMP/bin/opa" go test -count=1 -v -run TestAgainstOPAClient ./verdict/
+      # FEAT-031.3: the TypeScript and Java client libraries of the OPA project
+      # against Verdict's OPA endpoint. The JDK and Maven are the runner's.
+      - uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
+        with:
+          node-version: 22
+      - name: Verdict's OPA endpoint answered to OPA's client libraries
+        run: DASTUR_TEST_OPA_CLIENTS=1 go test -count=1 -v -run TestOPAClients ./e2e/
       # FEAT-026.1: the Rego importer's drafts against OPA on a grid of inputs,
       # and no draft from a file OPA rejects (spec/import-rego.md). Same binary.
       - name: The Rego importer's drafts decide as OPA does

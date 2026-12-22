@@ -277,7 +277,7 @@ What a caller has to do:
 2. Use the path form, `/v1/data/{path}`. Treat any error as deny; do not use the default path or batch.
 3. With the high-level Java client, read `{}` as no value, which this client reports as an error.
 
-How to run it: `DASTUR_TEST_OPA_CLIENTS=1 go test -count=1 ./e2e/ -run TestOPAClients` needs Node 22 with npm, a JDK 17 with `javac` and Maven 3.8. In the Linux build container it took about 8 seconds with the dependencies cached. Nothing in `.github/workflows` runs it.
+How to run it: `DASTUR_TEST_OPA_CLIENTS=1 go test -count=1 ./e2e/ -run TestOPAClients` needs Node 22 with npm, a JDK 17 with `javac` and Maven 3.8. In the Linux build container it took about 8 seconds with the dependencies cached. The CI job `external-engines` runs it.
 
 ## Not verified
 
