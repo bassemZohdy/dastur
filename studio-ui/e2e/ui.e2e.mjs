@@ -47,7 +47,7 @@ try {
   page.on('pageerror', e => problems.push(`page error: ${e.message}`));
   page.on('console', m => { if (m.type() === 'error' && !m.text().includes('401') && !m.text().includes('422')) problems.push(`console: ${m.text()}`); });
   page.on('dialog', d => d.accept());
-  const rawDocument = async () => { await page.getByRole('tab', { name: 'Raw JSON' }).click(); return page.getByLabel('Document (JSON)').inputValue(); };
+  const rawDocument = async () => { await page.getByRole('tab', { name: 'Raw' }).click(); return page.getByLabel('Document (JSON)').inputValue(); };
   const shot = async name => { if (shots) await page.screenshot({ path: join(shots, `${name}.png`), fullPage: true }); };
 
   // Sign in: a wrong token is refused, the right one opens Studio.
@@ -101,7 +101,7 @@ try {
   await page.getByRole('status').filter({ hasText: /^Valid/ }).waitFor();
 
   // The raw view shows the same document.
-  await page.getByRole('tab', { name: 'Raw JSON' }).click();
+  await page.getByRole('tab', { name: 'Raw' }).click();
   const raw = JSON.parse(await page.getByLabel('Document (JSON)').inputValue());
   assert.equal(raw.body.rules[0].id, 'block-external-email');
   assert.deepEqual(raw.inputSchema.required, ['tool']);
