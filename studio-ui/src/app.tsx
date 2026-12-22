@@ -617,8 +617,8 @@ function History({ id, refresh, draftRevision, restored, reviewed, environments,
   // after one it is active in, unless it is active there already.
   const activeIn = (v: number) => names.filter(n => deployed[n] === v);
   const nextFor = (v: number) => names.filter((n, i) => i > 0 && deployed[names[i - 1]] === v && deployed[n] !== v);
-  // Retiring or unretiring reaches the protected environments the policy is in, or was in (a retired policy may have been): the API decides exactly.
-  const reachesProtected = retired || environments.some(e => e.protected && deployed[e.name] !== undefined);
+  // Retiring reaches the protected environments the policy is active in now; the API checks every namespace exactly.
+  const reachesProtected = environments.some(e => e.protected && deployed[e.name] !== undefined);
   const retireMay = can('publish') && (!reachesProtected || canIn('release', namespace));
   const promote = (v: number, to: string) => {
     const now = deployed[to];
@@ -691,10 +691,9 @@ function History({ id, refresh, draftRevision, restored, reviewed, environments,
       {notice && <p class="notice" role="status">{notice}</p>}
       <ModelWarnings list={modelWarnings} />
       {retired && <p class="notice" role="note">This policy is retired: it is in no environment. Publishing a new version brings it back.</p>}
-      {retireMay && versions && versions.length > 0 && (retired
-        ? <p><button type="button" class="quiet" onClick={unretire}>Lift the retirement</button></p>
-        : <p><button type="button" class="quiet" onClick={retire}>Retire this policy</button></p>)}
-      {!retireMay && can('publish') && versions && versions.length > 0 && <p class="sub">Retiring or lifting the retirement of this policy, which is or was in a protected environment, needs the permission release.</p>}
+      {retired && can('publish') && versions && versions.length > 0 && <p><button type="button" class="quiet" onClick={unretire}>Lift the retirement</button></p>}
+      {!retired && retireMay && versions && versions.length > 0 && <p><button type="button" class="quiet" onClick={retire}>Retire this policy</button></p>}
+      {!retired && !retireMay && can('publish') && versions && versions.length > 0 && <p class="sub">Retiring this policy, which is active in a protected environment, needs the permission release.</p>}
       {versions && versions.length === 0 && <p class="empty">Not published yet.</p>}
       {versions && versions.length > 0 && (
         <table class="trace">
