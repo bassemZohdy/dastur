@@ -240,6 +240,7 @@ type leafEval struct {
 	timeout  time.Duration
 	params   map[string]any
 	classify *classify          // nil: the evaluator answers with an outcome
+	send     [][]string         // the input fields the evaluator is sent (send); nil: the whole input
 	res      evaluator.Resolver // nil: there is none where this policy was compiled; asked by name at each call, so a reload is seen
 	failures int                // consecutive failures that open the circuit
 	cooldown time.Duration      // how long it stays open
@@ -646,6 +647,12 @@ func Compile(doc map[string]any, engines engine.Resolver, opts Options) (*Policy
 				if v, ok := b["cooldown"]; ok {
 					l.cooldown = duration("breaker/cooldown", v, 0)
 				}
+			}
+			if raw["send"] != nil {
+				if raw["classify"] != nil {
+					fail("SEND_CLASSIFY", path+"/send", "a leaf with a classify part sends the text and the labels that classify names, and has no send part")
+				}
+				l.send = sendPaths(raw["send"], path+"/send", fail)
 			}
 			if c, ok := raw["classify"].(map[string]any); ok {
 				if l.typ != evaluator.TypeClassifier {

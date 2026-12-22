@@ -280,6 +280,14 @@
         "type": { "description": "What kind of evaluator it is. An agent is not deterministic: a policy with an agent leaf runs in shadow or advisory mode (FR-6.4).", "enum": ["engine", "classifier", "agent"] },
         "timeout": { "description": "How long the decision waits for the evaluator, for example 200ms or 2s, at most 30s. Part of the policy, because a timeout changes the decision (FR-4.10).", "type": "string", "pattern": "^[0-9]+(ms|s)$" },
         "params": { "description": "Passed to the evaluator with every call. What it means is the evaluator's.", "type": "object" },
+        "send": {
+          "description": "The input fields the evaluator is sent (FEAT-027), each a path of names separated by dots, for example prompt or message.content. The evaluator then gets an object with only these fields, nested as in the input; a field that is not in the input is left out. Required for a leaf that uses a declared model of kind llm, which is never sent the whole input. Not allowed with classify, which says what a classifier is sent. Without it an evaluator that is not declared is sent the whole input.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 50,
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)*$" }
+        },
         "classify": {
           "description": "For a leaf of type classifier (FR-6.3): the classifier is sent one text of the input and returns a score from 0 to 1 for each label asked about; the thresholds here decide. The first entry of labels whose score is at least its threshold fires; when none does the leaf does not apply. A text that is absent or empty is not sent and the leaf does not apply. Without this part the evaluator answers with an outcome itself.",
           "type": "object",
@@ -335,7 +343,8 @@
           }
         },
         "priority": { "$ref": "#/$defs/priority" }
-      }
+      },
+      "not": { "required": ["classify", "send"] }
     },
     "rule": {
       "type": "object",

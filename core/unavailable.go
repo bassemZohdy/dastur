@@ -37,7 +37,7 @@ func (l *leafEval) compileUnavailable(raw map[string]any, path string, p *Policy
 		case name == l.name:
 			fail("UNAVAILABLE_FALLBACK_SELF", fpath, "the fallback of a leaf cannot be its own evaluator, %s", name)
 		default:
-			fb := &leafEval{name: name, typ: l.typ, timeout: l.timeout, params: l.params, classify: l.classify, failures: l.failures, cooldown: l.cooldown, res: opts.Evaluators}
+			fb := &leafEval{name: name, typ: l.typ, timeout: l.timeout, params: l.params, classify: l.classify, send: l.send, failures: l.failures, cooldown: l.cooldown, res: opts.Evaluators}
 			if opts.Evaluators != nil {
 				ev, found := opts.Evaluators.Evaluator(name)
 				switch {

@@ -59,3 +59,7 @@ Proposals (from "My calls", not yet confirmed by the owner):
 - Whether the namespace constraints on `locality` and `onUnavailable` are needed before stage 2 or can wait for stage 3.
 - Whether a Jev declaration is `external` in every environment, or only where the account's data-handling terms are not confirmed.
 - The exact names and fields of `externalApproval.review`, which are left to the builder.
+
+## Built on 2026-12-22 (FEAT-027)
+
+The leaf's `send` names the input fields its evaluator is sent, and a leaf that uses a declared `llm` must have it (`MODEL_SEND_REQUIRED`). An undeclared evaluator without `send` is still sent the whole input. See [What an evaluator is sent](../../spec/policy.md#what-an-evaluator-is-sent).
