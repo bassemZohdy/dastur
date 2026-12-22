@@ -612,6 +612,7 @@ paths:
                           status: NOT_APPLICABLE
                           obligations: []
                           trace: { policy: maintenance-window, version: 0, bundle: draft, mode: enforce, defaultApplied: false, onIndeterminateApplied: false, evaluated: [{ rule: night-freeze, status: NOT_APPLICABLE }] }
+                    coverage: { rules: 1, covered: 0, uncovered: [night-freeze] }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -2886,7 +2887,7 @@ components:
     TestReport:
       type: object
       additionalProperties: false
-      required: [passed, total, failed, results]
+      required: [passed, total, failed, results, coverage]
       properties:
         passed: { type: boolean }
         total: { type: integer }
