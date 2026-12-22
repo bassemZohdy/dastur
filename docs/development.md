@@ -17,6 +17,12 @@ go run ./bench/cmd/dasturbench -h          # the benchmark (bench/README.md)
 
 **The demo without Docker.** Build `studio`, `verdict` and `dasturdemo`, start Studio with `DASTUR_STUDIO_REGISTRY_STORE=memory` and a token, start Verdict against it with the settings of `deploy/compose.yaml`, then run `dasturdemo seed` and `dasturdemo try`.
 
+**On Windows.** The scripts and the Go build need LF line endings and bash. A checkout with `core.autocrlf=true` has CRLF, so run them in a Linux container or WSL from a copy of the tree with LF endings.
+
+**Scripts with containers.** `deploy/*/ci/*.sh` start containers with `--network host`: they need a Linux host, or a container that shares the Docker host's network.
+
+**Tests against a live service.** `DASTUR_TEST_LIVE_JEV=1 go test ./evaluators -run TestSystemOneLive -v` calls the real Jev API with the key in `TYPESAFE_API_KEY`. Never print the key.
+
 **Backlog.** Add a task to `TODO.md` before working on it; the lint in `.todo/todo-lint.sh` keeps the tree valid, and a finished task becomes a line of `CHANGELOG.md`.
 
 **Running tasks with subagents.** Each leaf task is one unit for one runner:
@@ -24,6 +30,7 @@ go run ./bench/cmd/dasturbench -h          # the benchmark (bench/README.md)
 - A runner takes a task whose `Depends:` are all done, works on its own branch, changes only the files it was given plus the tests and docs the task names, and stops when every command in `Done when` passes. It never edits `TODO.md` except to mark its own task.
 - Tasks in different lanes (`security`, `verification`, `adapters`, `portability`, `release`) share no files, so one runner per lane can work at the same time. Inside a lane the order is the `Depends:` order.
 - A task marked `State: next: decompose` is split into leaf tasks first; a runner does not start it.
+- After merging tasks that ran in parallel, run `go test ./...` and `go test -race` on `verdict`, `core`, `evaluators` and `studio-api`.
 - Nothing is published, pushed to a registry or merged without the owner's approval (FEAT-014.2 builds the workflow and stops there).
 
 ## Known limits
@@ -43,4 +50,5 @@ go run ./bench/cmd/dasturbench -h          # the benchmark (bench/README.md)
 - Rate limiting and quotas on the decide API.
 - Asynchronous decide over a message bus for batch and audit work, never on the interactive decision path (ADR-016).
 - An MCP interface for authoring policies from agents, not for decisions, because a tool the agent chooses to call is not enforcement (ADR-003, ADR-016).
-- Runtime reload of interface flags (only `log.level` reloads today).
+- Runtime reload of interface flags (only `log.level` reloads today; certificates and the evaluators file are read again when they change).
+- A Kafka or NATS adapter, an OpenFeature provider, a Rust runtime or SDK, and a .NET SDK (formerly FEAT-015, dropped on 2026-12-22). Each needs an accepted decision record first ([ADR-017](adr/017-runtime-flavors-and-performance-budget.md) for a second runtime).
