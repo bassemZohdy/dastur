@@ -1,8 +1,6 @@
 package studio
 
 import (
-	"context"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"os"
@@ -48,51 +46,6 @@ func protectedStudio(t *testing.T, store Store, protected string, extra ...strin
 	t.Helper()
 	_, iss, c := protectedStudioRT(t, store, protected, extra...)
 	return iss, c
-}
-
-// setDraftNamespace writes a draft whose namespace is ns, bypassing the
-// check of SaveDraft that keeps the namespace of a policy fixed. The API
-// never allows it; this is the state the namespace rule guards against.
-func setDraftNamespace(t *testing.T, rt *Runtime, id, ns string) {
-	t.Helper()
-	err := rt.Service().Store.Update(context.Background(), func(tx Tx) error {
-		d, err := tx.Draft(id)
-		if err != nil {
-			return err
-		}
-		if d == nil {
-			// Publishing consumes the draft: start from the latest version.
-			latest, err := latestOf(tx, id)
-			if err != nil || latest == nil {
-				return fmt.Errorf("no version of %s to start a draft from: %v", id, err)
-			}
-			d = &Draft{PolicyID: id, Revision: 1, BasedOnVersion: latest.Version, Document: latest.Document, Valid: true}
-		}
-		doc := map[string]any{}
-		if err := json.Unmarshal(d.Document, &doc); err != nil {
-			return err
-		}
-		doc["namespace"] = ns
-		raw, err := json.Marshal(doc)
-		if err != nil {
-			return err
-		}
-		d.Document = raw
-		return tx.PutDraft(*d)
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-}
-
-// refusedForNamespace is refusedForRelease that also names the namespace
-// missing.
-func refusedForNamespace(t *testing.T, what string, s int, m map[string]any, raw []byte, env, ns string) {
-	t.Helper()
-	refusedForRelease(t, what, s, m, raw, env)
-	if msg := fmt.Sprint(m["error"].(map[string]any)["message"]); !strings.Contains(msg, "'"+ns+"'") {
-		t.Errorf("%s: the refusal must name the namespace %s missing: %q", what, ns, msg)
-	}
 }
 
 var policySeq atomic.Int64
@@ -366,7 +319,7 @@ func TestReviewOfPromotionToProtectedEnvironment(t *testing.T) {
 			t.Errorf("a refused request stored a review: %v", m)
 		}
 		s, m, _, _ = releaser.do("POST", "/v1/policies/"+id+"/promote", map[string]any{"version": 1, "environment": "prod"})
-		if s != 202 || m["status"] != "pending" || releasedCount(m) == 0 {
+		if s != 202 || m["status"] != "pending" || m["released"] != true {
 			t.Fatalf("a releaser asks for prod: %d %v", s, m)
 		}
 		reviewID := fmt.Sprint(m["id"])
@@ -393,7 +346,7 @@ func TestApprovalOfRequestMadeBeforeProtection(t *testing.T) {
 	releaser := c.as(iss, "rae", "releaser", "reviewer") // approves what it asks for only if it is not the asker
 	id := createPublished(t, writer, "")
 	s, m, _ := promoteTo(publisher, id, "prod")
-	if s != 202 || releasedCount(m) != 0 {
+	if s != 202 || m["released"] == true {
 		t.Fatalf("prod is not protected yet, the request waits: %d %v", s, m)
 	}
 	reviewID := fmt.Sprint(m["id"])
@@ -416,154 +369,41 @@ func TestProtectedEnvironmentsConfiguration(t *testing.T) {
 	}
 }
 
-// The namespace of what a protected environment runs needs release too,
-// not only the namespace of the latest version. The namespace of a policy is
-// fixed by the API, so the state below is written to the store directly. P
-// runs version 1 in namespace ops in prod; version 2, in namespace pricing,
-// is in dev.
-func policyMovedBehindProdRun(t *testing.T, rt *Runtime, iss *authntest.Issuer, c client) (id string, writer, releaser client) {
-	t.Helper()
-	writer = c.as(iss, "dana", "author", "publisher")
-	releaser = c.as(iss, "rae", "releaser")
-	id = createPublished(t, writer, "ops")
-	promoteInOrder(t, writer, id, "stage")
-	// Where review is required for prod, the first promotion waits for a reviewer.
-	if s, m, _ := promoteTo(releaser, id, "prod"); s == 202 {
-		reviewer := c.as(iss, "rv", "reviewer")
+// A namespaced releaser releases the policies of its namespace and nothing
+// else: it promotes and retires its own policies, and asks for review with
+// release for them; a policy of no namespace is refused.
+func TestNamespacedReleaserOnItsOwnPolicies(t *testing.T) {
+	eachStore(t, func(t *testing.T, store Store) {
+		iss, c := protectedStudio(t, store, "prod", "DASTUR_STUDIO_REVIEW_ENVIRONMENTS=prod")
+		writer := c.as(iss, "dana", "author", "publisher")
+		ria := c.as(iss, "ria", "releaser@pricing")
+		reviewer := c.as(iss, "rev", "reviewer")
+		own := createPublished(t, writer, "pricing")
+		loose := createPublished(t, writer, "")
+		promoteInOrder(t, writer, own, "stage")
+		promoteInOrder(t, writer, loose, "stage")
+
+		s, m, _, _ := ria.do("POST", "/v1/policies/"+own+"/promote", map[string]any{"version": 1, "environment": "prod"})
+		if s != 202 || m["released"] != true {
+			t.Fatalf("a releaser of pricing asks for its own policy: %d %v", s, m)
+		}
 		if s, m, _, _ := reviewer.do("POST", "/v1/reviews/"+fmt.Sprint(m["id"])+"/approve", map[string]any{"reason": "ok"}); s != 200 {
-			t.Fatalf("approve the first promotion into prod: %d %v", s, m)
+			t.Fatalf("a reviewer approves a request asked with release: %d %v", s, m)
 		}
-	} else if s != 200 {
-		t.Fatalf("promote version 1 to prod: %d %v", s, m)
-	}
-	setDraftNamespace(t, rt, id, "pricing")
-	if s, m, _, _ := writer.do("POST", "/v1/policies/"+id+"/publish", map[string]any{}); s != 201 {
-		t.Fatalf("publish version 2 into dev: %d %v", s, m)
-	}
-	if s, m, _ := promoteVersion(writer, id, 2, "stage"); s != 200 {
-		t.Fatalf("promote version 2 to stage: %d %v", s, m)
-	}
-	return id, writer, releaser
-}
-
-// Promotion into a protected environment: every namespace the change touches
-// there needs release, the one of the policy, of the version promoted and of
-// the version active there now. A namespaced releaser who holds one of them
-// is refused, and the refusal names the one missing.
-func TestPromotionNeedsReleaseForEveryNamespaceItTouches(t *testing.T) {
-	eachStore(t, func(t *testing.T, store Store) {
-		rt, iss, c := protectedStudioRT(t, store, "prod")
-		id, _, _ := policyMovedBehindProdRun(t, rt, iss, c)
-		pricing := c.as(iss, "ria", "releaser@pricing")
-		both := c.as(iss, "rab", "releaser@pricing", "releaser@ops")
-		s, m, raw := promoteVersion(pricing, id, 2, "prod")
-		refusedForNamespace(t, "releaser@pricing promotes into prod over ops", s, m, raw, "prod", "ops")
-		if s, m, _ := promoteVersion(both, id, 2, "prod"); s != 200 {
-			t.Fatalf("a releaser of both namespaces promotes: %d %v", s, m)
+		// The publish permission is needed first; with it, release is what refuses.
+		publishing := c.as(iss, "ria2", "publisher", "releaser@pricing")
+		s, m, _, raw := publishing.do("POST", "/v1/policies/"+loose+"/promote", map[string]any{"version": 1, "environment": "prod"})
+		refusedForRelease(t, "a releaser of pricing promotes a policy of no namespace", s, m, raw, "prod")
+		if msg := fmt.Sprint(m["error"].(map[string]any)["message"]); !strings.Contains(msg, "belong to no namespace") {
+			t.Errorf("the refusal must say which policies it covers: %q", msg)
+		}
+		// Retiring its own policy, which is active in prod, is asked for review.
+		s, m, _, _ = ria.do("POST", "/v1/policies/"+own+"/retire", map[string]any{})
+		if s != 202 || m["released"] != true {
+			t.Fatalf("a releaser of pricing asks to retire its own policy: %d %v", s, m)
+		}
+		if s, m, _, _ := reviewer.do("POST", "/v1/reviews/"+fmt.Sprint(m["id"])+"/approve", map[string]any{"reason": "ok"}); s != 200 {
+			t.Fatalf("a reviewer approves the retirement: %d %v", s, m)
 		}
 	})
-}
-
-// Publishing into a protected first environment needs release for the
-// namespace of the draft as well as the one of the policy and the version
-// active there.
-func TestPublishNeedsReleaseForTheDraftNamespace(t *testing.T) {
-	eachStore(t, func(t *testing.T, store Store) {
-		rt, iss, c := protectedStudioRT(t, store, "dev")
-		writer := c.as(iss, "dana", "author")
-		ops := c.as(iss, "ro", "publisher", "releaser@ops")
-		both := c.as(iss, "rb", "releaser@ops", "releaser@pricing")
-		id := createPublished(t, c.as(iss, "rae", "releaser", "author"), "ops")
-		setDraftNamespace(t, rt, id, "pricing")
-		s, m, _, raw := ops.do("POST", "/v1/policies/"+id+"/publish", map[string]any{})
-		refusedForNamespace(t, "publish of a draft in pricing by a releaser of ops", s, m, raw, "dev", "pricing")
-		if n := environmentPolicies(t, writer, "dev"); n != 1 {
-			t.Errorf("a refused publish changed dev: %d policies", n)
-		}
-		if s, m, _, _ := both.do("POST", "/v1/policies/"+id+"/publish", map[string]any{}); s != 201 {
-			t.Fatalf("a releaser of both namespaces publishes: %d %v", s, m)
-		}
-	})
-}
-
-// Retiring a policy takes it out of the protected environments it runs in,
-// so the namespaces of those versions need release as well as the policy's.
-func TestRetireNeedsReleaseForTheNamespaceOfWhatRuns(t *testing.T) {
-	eachStore(t, func(t *testing.T, store Store) {
-		rt, iss, c := protectedStudioRT(t, store, "prod")
-		id, _, _ := policyMovedBehindProdRun(t, rt, iss, c)
-		pricing := c.as(iss, "ria", "releaser@pricing")
-		s, m, _, raw := pricing.do("POST", "/v1/policies/"+id+"/retire", map[string]any{})
-		refusedForNamespace(t, "releaser@pricing retires a policy that runs in ops", s, m, raw, "prod", "ops")
-		both := c.as(iss, "rab", "releaser@pricing", "releaser@ops")
-		if s, m, _, _ := both.do("POST", "/v1/policies/"+id+"/retire", map[string]any{}); s != 200 {
-			t.Fatalf("a releaser of both namespaces retires: %d %v", s, m)
-		}
-	})
-}
-
-// A review of a promotion records what its asker held. The approver needs
-// review alone for those; a namespace that enters the change after the
-// request needs release from the approver.
-func TestReviewOfPromotionCoversTheNamespacesAskedFor(t *testing.T) {
-	eachStore(t, func(t *testing.T, store Store) {
-		rt, iss, c := protectedStudioRT(t, store, "prod", "DASTUR_STUDIO_REVIEW_ENVIRONMENTS=prod")
-		id, writer, _ := policyMovedBehindProdRun(t, rt, iss, c)
-		pricing := c.as(iss, "ria", "releaser@pricing")
-		both := c.as(iss, "rab", "releaser@pricing", "releaser@ops")
-		reviewer := c.as(iss, "rev", "reviewer")
-		s, m, raw := promoteVersion(pricing, id, 2, "prod")
-		refusedForNamespace(t, "asking with releaser@pricing alone", s, m, raw, "prod", "ops")
-		s, m, _, _ = both.do("POST", "/v1/policies/"+id+"/promote", map[string]any{"version": 2, "environment": "prod"})
-		if s != 202 || releasedCount(m) != 2 {
-			t.Fatalf("asking with both namespaces waits and records both grants: %d %v", s, m)
-		}
-		reviewID := fmt.Sprint(m["id"])
-		if s, m, _, _ := reviewer.do("POST", "/v1/reviews/"+reviewID+"/approve", map[string]any{"reason": "ok"}); s != 200 {
-			t.Fatalf("a reviewer approves what was asked with release for every namespace: %d %v", s, m)
-		}
-		if n := environmentPolicies(t, writer, "prod"); n != 1 {
-			t.Errorf("the approved promotion did not reach prod: %d", n)
-		}
-	})
-}
-
-// The policy moves to a namespace nobody asked for while the review waits:
-// the approver needs release for that namespace too.
-func TestApprovalRecomputesTheNamespacesWhenTheyChanged(t *testing.T) {
-	eachStore(t, func(t *testing.T, store Store) {
-		rt, iss, c := protectedStudioRT(t, store, "prod", "DASTUR_STUDIO_REVIEW_ENVIRONMENTS=prod")
-		id, writer, _ := policyMovedBehindProdRun(t, rt, iss, c)
-		both := c.as(iss, "rab", "releaser@pricing", "releaser@ops")
-		reviewer := c.as(iss, "rev", "reviewer")
-		riskReleaser := c.as(iss, "rk", "releaser@risk", "reviewer")
-		s, m, _, _ := both.do("POST", "/v1/policies/"+id+"/promote", map[string]any{"version": 2, "environment": "prod"})
-		if s != 202 {
-			t.Fatalf("ask: %d %v", s, m)
-		}
-		reviewID := fmt.Sprint(m["id"])
-		// A version in risk becomes the latest one of the policy.
-		setDraftNamespace(t, rt, id, "risk")
-		if s, m, _, _ := writer.do("POST", "/v1/policies/"+id+"/publish", map[string]any{}); s != 201 {
-			t.Fatalf("publish in risk: %d %v", s, m)
-		}
-		if s, m, _, _ := reviewer.do("POST", "/v1/reviews/"+reviewID+"/approve", map[string]any{"reason": "ok"}); s != http.StatusForbidden {
-			t.Fatalf("the approver needs release for risk, which was not asked for: %d %v", s, m)
-		} else {
-			msg := fmt.Sprint(m["error"].(map[string]any)["message"])
-			if !strings.Contains(msg, "'risk'") {
-				t.Errorf("the refusal must name risk: %q", msg)
-			}
-		}
-		if s, m, _, _ := riskReleaser.do("POST", "/v1/reviews/"+reviewID+"/approve", map[string]any{"reason": "ok"}); s != 200 {
-			t.Fatalf("a releaser of risk approves: %d %v", s, m)
-		}
-	})
-}
-
-// releasedCount is how many release grants a review records; the field is
-// absent when there are none.
-func releasedCount(m map[string]any) int {
-	list, _ := m["released"].([]any)
-	return len(list)
 }

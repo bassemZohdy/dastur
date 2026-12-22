@@ -36,11 +36,11 @@ func (s *Service) RequestRetire(ctx context.Context, id, comment string) (*Revie
 		if err != nil {
 			return err
 		}
-		needs, err := s.retireNeeds(tx, id)
+		reach, err := s.activeProtected(tx, id)
 		if err != nil {
 			return err
 		}
-		grants, e := s.checkRelease(ctx, needs)
+		released, e := s.checkRelease(ctx, ns, reach...)
 		if e != nil {
 			return e
 		}
@@ -68,7 +68,7 @@ func (s *Service) RequestRetire(ctx context.Context, id, comment string) (*Revie
 			out.Review = waiting
 			return nil
 		}
-		r := Review{Kind: ReviewRetire, PolicyID: id, Namespace: ns, Status: ReviewPending, RequestedBy: actorOf(ctx), RequestedAt: s.now(), Comment: comment, Released: grants}
+		r := Review{Kind: ReviewRetire, PolicyID: id, Namespace: ns, Status: ReviewPending, RequestedBy: actorOf(ctx), RequestedAt: s.now(), Comment: comment, Released: released}
 		if r.ID, err = tx.AddReview(r); err != nil {
 			return err
 		}

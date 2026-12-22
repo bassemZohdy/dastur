@@ -181,11 +181,7 @@ func (s *Service) RequestPublish(ctx context.Context, id string, revision *int, 
 			return err
 		}
 		// Checked when it is asked, whether or not review follows.
-		needs, err := s.publishNeeds(tx, id)
-		if err != nil {
-			return err
-		}
-		grants, e := s.checkRelease(ctx, needs)
+		released, e := s.checkRelease(ctx, ns, s.firstEnvironment())
 		if e != nil {
 			return e
 		}
@@ -225,7 +221,7 @@ func (s *Service) RequestPublish(ctx context.Context, id string, revision *int, 
 			return err
 		}
 		r := Review{Kind: ReviewPublish, PolicyID: id, Namespace: ns, Revision: draft.Revision, Status: ReviewPending,
-			RequestedBy: actorOf(ctx), RequestedAt: s.now(), Comment: comment, Authors: authors, AgentEnforcement: dry.agentReview, Released: grants}
+			RequestedBy: actorOf(ctx), RequestedAt: s.now(), Comment: comment, Authors: authors, AgentEnforcement: dry.agentReview, Released: released}
 		if r.ID, err = tx.AddReview(r); err != nil {
 			return err
 		}
@@ -262,11 +258,7 @@ func (s *Service) RequestPromote(ctx context.Context, id string, version int, en
 			return err
 		}
 		// Checked when it is asked, whether or not review follows.
-		needs, err := s.promotionNeeds(tx, id, version, environment)
-		if err != nil {
-			return err
-		}
-		grants, e := s.checkRelease(ctx, needs)
+		released, e := s.checkRelease(ctx, ns, environment)
 		if e != nil {
 			return e
 		}
@@ -288,7 +280,7 @@ func (s *Service) RequestPromote(ctx context.Context, id string, version int, en
 			return errf(CodeConflict, "review %d already asks to promote version %d of this policy to %s; it is waiting for a decision", waiting.ID, waiting.Version, environment)
 		}
 		r := Review{Kind: ReviewPromote, PolicyID: id, Namespace: ns, Version: version, Environment: environment, Status: ReviewPending,
-			RequestedBy: actorOf(ctx), RequestedAt: s.now(), Comment: comment, Released: grants}
+			RequestedBy: actorOf(ctx), RequestedAt: s.now(), Comment: comment, Released: released}
 		if r.ID, err = tx.AddReview(r); err != nil {
 			return err
 		}
@@ -363,11 +355,11 @@ func (s *Service) ApproveReview(ctx context.Context, id int64, reason string) (*
 			return errf(CodeForbidden, "you wrote part of this draft; it needs the approval of someone who did not")
 		}
 		extra := map[string]any{"review": r.ID, "requestedBy": r.RequestedBy, "approvedBy": actor}
-		needs, err := s.approvalNeeds(tx, r)
+		envs, err := s.approvalEnvironments(tx, r)
 		if err != nil {
 			return err
 		}
-		if e := s.checkApproval(ctx, r, needs); e != nil {
+		if e := s.checkApproval(ctx, r, envs...); e != nil {
 			return e
 		}
 		switch r.Kind {

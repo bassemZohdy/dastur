@@ -599,11 +599,11 @@ func (s *Service) Publish(ctx context.Context, id string, revision *int) (*Versi
 		return nil, e
 	}
 	err := s.Store.Update(ctx, func(tx Tx) (err error) {
-		needs, err := s.publishNeeds(tx, id)
+		ns, _, err := policyNamespace(tx, id)
 		if err != nil {
 			return err
 		}
-		if _, e := s.checkRelease(ctx, needs); e != nil {
+		if _, e := s.checkRelease(ctx, ns, s.firstEnvironment()); e != nil {
 			return e
 		}
 		out, err = s.publishTx(ctx, tx, id, revision, false, nil)
