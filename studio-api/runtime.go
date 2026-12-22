@@ -278,12 +278,12 @@ func (r *Runtime) Start() error {
 		return fmt.Errorf("interfaces.listen: %w", err)
 	}
 	if r.cfg.Bool("interfaces.tls.enabled") {
-		cert, err := tls.LoadX509KeyPair(r.cfg.String("interfaces.tls.certFile"), r.cfg.String("interfaces.tls.keyFile"))
+		tc, err := config.ReloadingTLS(r.cfg.String("interfaces.tls.certFile"), r.cfg.String("interfaces.tls.keyFile"), r.log)
 		if err != nil {
 			l.Close()
 			return fmt.Errorf("interfaces.tls: %w", err)
 		}
-		l = tls.NewListener(l, &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12})
+		l = tls.NewListener(l, tc)
 	}
 	r.listener = l
 	timeout := r.cfg.Duration("interfaces.requestTimeout")

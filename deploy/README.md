@@ -156,6 +156,13 @@ The manifests in this directory and the Compose file use plain HTTP, which
 stays the default. Changing one of them to HTTPS requires turning TLS on for
 the same port.
 
+The operator's health port takes the same options, `DASTUR_OPERATOR_INTERFACES_TLS_ENABLED`,
+`..._TLS_CERT_FILE` and `..._TLS_KEY_FILE`. A renewed certificate and key are
+used from their files without a restart, within a second of the change, on
+every TLS listener of the stack; a pair that does not load keeps the one in
+use and is logged. Restart only to change a client CA for mutual TLS, which is
+read at start.
+
 ## Changing the log level without a restart
 
 Verdict and Studio read their configuration again when they get `SIGHUP`,
