@@ -76,7 +76,7 @@ The schema is `ExportEnvelope` in
 |---|---|---|
 | `GET /v1/policies/{id}/export` | One policy, sent as the attachment `<id>.policy.json`. | `read` |
 | `GET /v1/export?id=a&id=b` | The policies named; with no `id`, every policy the caller may read. Attachment `policies.export.json`. | `read` |
-| `POST /v1/import` | Import a file as drafts. With `from=dmn`, a DMN file (see [Importing from DMN](#importing-from-dmn)); with `from=cedar`, a Cedar policy set (see [Importing from Cedar](#importing-from-cedar)). | `write` |
+| `POST /v1/import` | Import a file as drafts. With `from=dmn`, a DMN file (see [Importing from DMN](#importing-from-dmn)); with `from=cedar`, a Cedar policy set (see [Importing from Cedar](#importing-from-cedar)); with `from=rego`, a Rego module (see [Importing from Rego](#importing-from-rego)). | `write` |
 | `GET /v1/policies/{id}/import` | The latest import of the policy from another language: the language, the subset, the decision, who and when, the revision and the warnings. `204` with no body when there is none. | `read` |
 
 A caller limited to a namespace (`role@namespace`) exports and imports only
@@ -288,6 +288,57 @@ The audit entry of the draft is `policy.import` with `language: "cedar"`,
 `subset: "cedar/1"` and the `warnings`. It has no `decision`, because the file
 is one policy set. The origin (`GET /v1/policies/{id}/import`) reads the same.
 
+## Importing from Rego
+
+`POST /v1/import?from=rego` and `dastur import --from rego` take one Rego
+module and make a draft of each of its rules. The module is translated by the
+Rego importer with the subset `rego/1` (ADR-044). The translated policies then
+go through the same import as the other files: the same validation, the
+namespace and permission checks, `onExisting`, `dryRun` and the same
+all-or-nothing store. An import from Rego never publishes.
+
+The body is the module as text. Send it as `text/plain`: the body is read as
+text, whatever its content type. The module names its own rules, so there is
+no mapping and no policy id. Each rule is one draft, named `<package>.<rule>`.
+Its id is that name in lower case, with each character outside a to z and 0 to
+9 changed to a dash. So `authz.allow` becomes `authz-allow`.
+
+The options are those of the import, with two that are specific to Rego:
+
+- `namespace=<id>` is the namespace of every draft. A Rego module does not
+  name one, so without it the drafts have none. The caller needs `write` for
+  that namespace, as for any policy of the file.
+- `includeProfiles` does not apply, because a Rego module has no profiles.
+
+**Refused rules.** A rule that uses a construct outside the subset is refused.
+Its entry in the report has `action: "refused"`, the `refusals` and the id the
+draft would have had. Nothing is stored for it. A refusal does not stop the
+other rules. When every rule is refused, nothing is applied.
+
+**Warnings.** A draft can keep a difference from the module and say so. Each
+such difference is a `warnings` entry of its policy. A warning does not stop
+the import. The importer always adds `EQUIVALENCE_NOT_CHECKED`, because it does
+not check that a draft decides as its module does.
+
+The subset, and the codes of its warnings and refusals, are in
+[spec/import-rego.md](../spec/import-rego.md). This page does not repeat them.
+
+**What a draft is.** The draft is in shadow mode, as for DMN and Cedar. The
+importer does not run Open Policy Agent, so the draft must be run beside the
+module before it is enforced. The saved test cases and the review gate its
+publish as they do for any draft.
+
+**Subset version.** Each draft is recorded in the audit log as `policy.import`
+with `language: "rego"`, `subset: "rego/1"`, the rule's name `<package>.<rule>`
+in `decision`, and its `warnings`. The origin (`GET /v1/policies/{id}/import`)
+reads the same.
+
+**Limits.** A module that does not parse is refused with `MALFORMED_REQUEST`
+(400), with the line and the column of the first token that is wrong. A module
+with no rule is refused the same way. A module over `studio.limits.maxPolicyBytes`
+or over the request limit is refused with `REQUEST_TOO_LARGE` (413). Nothing is
+stored in any of these cases.
+
 ## The command line
 
 ```
@@ -295,14 +346,16 @@ dastur export [-o FILE] [--profiles] [ID...]
 dastur import [--on-existing fail|skip|replace] [--profiles] [--dry-run] [--json] FILE
 dastur import --from dmn [--namespace NS] [--on-existing fail|skip|replace] [--dry-run] [--json] FILE
 dastur import --from cedar --policy-id ID [--mapping FILE] [--namespace NS] [--on-existing fail|skip|replace] [--dry-run] [--json] FILE
+dastur import --from rego [--namespace NS] [--on-existing fail|skip|replace] [--dry-run] [--json] FILE
 ```
 
 `--policy-id` is the id of the draft, and it is required for Cedar unless
 `--mapping` gives a `policyId`. When both are given they must be equal; a
 difference is a usage error (exit 2). `--mapping` is a JSON or YAML file with
 the members of the mapping above. `--policy-id` and `--mapping` are for
-`--from cedar` only, and `--namespace` is for `--from dmn` and `--from cedar`.
-The exit codes are those of `--from dmn`, below.
+`--from cedar` only: a Rego module names its own rules, so `--from rego`
+refuses them as a usage error. `--namespace` is for `--from dmn`, `--from cedar`
+and `--from rego`. The exit codes are those of `--from dmn`, below.
 
 `dastur export` writes the file (to standard output without `-o`); with no ID, it
 exports every policy the token may read (and the custom profiles; `--profiles` adds them to an export of named policies). `dastur import` prints the report,
@@ -311,7 +364,7 @@ one line per policy, and `--profiles` imports the custom profiles of the file to
 file with one policy document is accepted too. See
 [cli/README.md](../cli/README.md).
 
-With `--from dmn` or `--from cedar` the exit code has a different meaning for the refused
+With `--from dmn`, `--from cedar` or `--from rego` the exit code has a different meaning for the refused
 decisions. Each refused decision prints a `refused: <id>: ...` line and exits
 **1**, but the other decisions of the file are still stored, so exit 1 does
 not always mean that nothing was imported. The report then says
@@ -332,14 +385,19 @@ means every decision of the file became a draft (or would, with `--dry-run`).
   text that starts with `permit`, `forbid` or an annotation). It says which
   subset it reads, asks for the policy id of the draft (the same rule as a new
   policy), and takes an optional mapping as JSON. The Language field shows the
-  detected language, and can be changed to JSON, DMN or Cedar when the
+  detected language, and can be changed to JSON, DMN, Cedar or Rego when the
   detection is wrong.
 - The same page takes a **DMN decision table file** (a name ending in `.dmn`
   or `.xml`, or XML text). It says which subset it reads, offers a namespace
   for the drafts (when Studio has namespaces), and lists each decision with
   its warnings; a refused decision does not stop the import. The drafts are
   in shadow mode and nothing is published.
-- A policy made from a DMN file or a Cedar policy set shows an **Imported from DMN** (or **Imported from Cedar**) card in its
+- The page takes a **Rego module** (a name ending in `.rego`, or text that
+  starts with a `package` line after its `#` comments). It says which subset
+  it reads, offers a namespace for the drafts (when Studio has namespaces), and
+  lists each rule with its warnings; a refused rule does not stop the import.
+  The drafts are in shadow mode and nothing is published.
+- A policy made from a DMN file, a Cedar policy set or a Rego module shows an **Imported from DMN** (or **Imported from Cedar**, or **Imported from Rego**) card in its
   History, next to the reviews and the diff, with the warnings of the import
   and who imported it when. A reviewer with `read` sees it without `audit`
   (`GET /v1/policies/{id}/import`). The card says when the draft was edited

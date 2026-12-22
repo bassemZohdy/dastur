@@ -230,6 +230,15 @@ export function canAnywhere(p: Permission): boolean {
 // canEverywhere: held without a namespace limit.
 export function canEverywhere(p: Permission): boolean { return permissions.includes(p); }
 
+// importText sends a file of another language, as its raw text, to the import
+// route with from set to the language. The file is not JSON, so its type is given.
+function importText(from: 'dmn' | 'rego', text: string, type: string, opts: { namespace: string; onExisting: OnExisting; dryRun: boolean }): Promise<ImportReport> {
+  const q = new URLSearchParams({ from, onExisting: opts.onExisting });
+  if (opts.namespace) q.set('namespace', opts.namespace);
+  if (opts.dryRun) q.set('dryRun', 'true');
+  return call<ImportReport>('POST', `/v1/import?${q}`, undefined, false, false, { text, type });
+}
+
 // call sends the bearer token, unless signing in. A 401 signs the user out,
 // unless signing in or renewing: a refused renewal must not end the session
 // before its token expires.
@@ -301,12 +310,11 @@ export const api = {
   importPolicies: (body: unknown, onExisting: OnExisting, dryRun: boolean, includeProfiles = false) =>
     call<ImportReport>('POST', `/v1/import?onExisting=${onExisting}${dryRun ? '&dryRun=true' : ''}${includeProfiles ? '&includeProfiles=true' : ''}`, body),
   // text is a DMN decision table file (XML). namespace is the namespace of the drafts; empty means none.
-  importDMN: (text: string, opts: { namespace: string; onExisting: OnExisting; dryRun: boolean }) => {
-    const q = new URLSearchParams({ from: 'dmn', onExisting: opts.onExisting });
-    if (opts.namespace) q.set('namespace', opts.namespace);
-    if (opts.dryRun) q.set('dryRun', 'true');
-    return call<ImportReport>('POST', `/v1/import?${q}`, undefined, false, false, { text, type: 'application/xml' });
-  },
+  importDMN: (text: string, opts: { namespace: string; onExisting: OnExisting; dryRun: boolean }) =>
+    importText('dmn', text, 'application/xml', opts),
+  // text is a Rego module (FEAT-026.2): each rule becomes a draft, or is refused.
+  importRego: (text: string, opts: { namespace: string; onExisting: OnExisting; dryRun: boolean }) =>
+    importText('rego', text, 'text/plain', opts),
   // The Cedar import (FEAT-018.5): source is the policy set as text; mapping holds the policy id and the paths of the request.
   importCedar: (source: string, mapping: Record<string, unknown>, opts: { namespace: string; onExisting: OnExisting; dryRun: boolean }) => {
     const q = new URLSearchParams({ from: 'cedar', onExisting: opts.onExisting });

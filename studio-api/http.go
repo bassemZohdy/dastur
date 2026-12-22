@@ -1090,7 +1090,7 @@ func Handler(s *Service, o HandlerOptions) http.Handler {
 		switch from := r.URL.Query().Get("from"); from {
 		case "":
 			if r.URL.Query().Has("namespace") {
-				return 0, nil, errf(CodeMalformed, "namespace applies to from=dmn and from=cedar only: a JSON import takes the namespace of each document")
+				return 0, nil, errf(CodeMalformed, "namespace applies to from=dmn, from=cedar and from=rego only: a JSON import takes the namespace of each document")
 			}
 			var in json.RawMessage
 			if e := decodeBody(w, r, o.MaxRequestBytes, false, &in); e != nil {
@@ -1113,6 +1113,17 @@ func Handler(s *Service, o HandlerOptions) http.Handler {
 			}
 			rep, e := s.ImportDMN(r.Context(), file, r.URL.Query().Get("namespace"), opt, perm)
 			return 200, rep, e
+		case "rego":
+			opt, e := importOptionsOf(r)
+			if e != nil {
+				return 0, nil, e
+			}
+			file, e := readRawBody(w, r, o.MaxRequestBytes)
+			if e != nil {
+				return 0, nil, e
+			}
+			rep, e := s.ImportRego(r.Context(), file, r.URL.Query().Get("namespace"), opt, perm)
+			return 200, rep, e
 		case "cedar":
 			opt, e := importOptionsOf(r)
 			if e != nil {
@@ -1125,7 +1136,7 @@ func Handler(s *Service, o HandlerOptions) http.Handler {
 			rep, e := s.ImportCedar(r.Context(), in, r.URL.Query().Get("namespace"), opt, perm)
 			return 200, rep, e
 		default:
-			return 0, nil, errf(CodeMalformed, `from is "dmn" or "cedar", or absent for an export file, a policy document or an array of them; got %q`, from)
+			return 0, nil, errf(CodeMalformed, `from is "dmn", "cedar" or "rego", or absent for an export file, a policy document or an array of them; got %q`, from)
 		}
 	})
 	api("GET /v1/namespaces", PermRead, func(_ http.ResponseWriter, r *http.Request) (int, any, *Error) {
@@ -1501,7 +1512,7 @@ func importOptionsOf(r *http.Request) (ImportOptions, *Error) {
 	return opt, nil
 }
 
-// readRawBody reads a request body that is not JSON, such as a DMN file,
+// readRawBody reads a request body that is not JSON, such as a DMN or a Rego file,
 // up to max bytes. The request is authenticated by its bearer token, as
 // every API request is, so the content type is not checked.
 func readRawBody(w http.ResponseWriter, r *http.Request, max int64) ([]byte, *Error) {

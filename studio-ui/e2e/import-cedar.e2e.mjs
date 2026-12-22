@@ -106,7 +106,7 @@ try {
   // A policy set outside the subset is pasted: refused, and nothing is stored.
   await page.goto(base);
   await page.getByRole('button', { name: 'Import', exact: true }).click();
-  await page.getByLabel('Or paste the JSON, the DMN or the Cedar text').fill('permit (principal in Group::"admins", action, resource);');
+  await page.getByLabel('Or paste the JSON, the DMN, the Cedar or the Rego text').fill('permit (principal in Group::"admins", action, resource);');
   await page.getByLabel('Policy id').fill('refused-set');
   await form.getByRole('button', { name: 'Check the import' }).click();
   await page.getByText('1 policy set refused.').waitFor();

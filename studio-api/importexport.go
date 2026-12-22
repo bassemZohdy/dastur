@@ -43,7 +43,7 @@ const (
 	ImportSkipped  = "skipped"
 	ImportConflict = "conflict"
 	ImportInvalid  = "invalid"
-	ImportRefused  = "refused" // a decision outside the subset of its language (from=dmn)
+	ImportRefused  = "refused" // a decision or rule outside the subset of its language (from=dmn, cedar or rego)
 )
 
 // The results of an import, per shared outcome type.
@@ -128,7 +128,7 @@ type (
 		// namespaces and environments and this Studio's, and profiles that
 		// were left alone.
 		Warnings []string `json:"warnings"`
-		// Source is set for an import of another language (from=dmn or cedar).
+		// Source is set for an import of another language (from=dmn, cedar or rego).
 		Source *ImportSource `json:"source,omitempty"`
 	}
 	ImportResult struct {
@@ -137,7 +137,7 @@ type (
 		Message string       `json:"message,omitempty"`
 		Issues  []core.Issue `json:"issues,omitempty"`
 		Tests   int          `json:"tests"`
-		// Warnings and Refusals come from a translation (from=dmn): what the
+		// Warnings and Refusals come from a translation (from=dmn, cedar or rego): what the
 		// draft keeps and states, and what put the decision out of the subset.
 		Warnings []ImportFinding `json:"warnings,omitempty"`
 		Refusals []ImportFinding `json:"refusals,omitempty"`
