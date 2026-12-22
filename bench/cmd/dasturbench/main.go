@@ -30,7 +30,7 @@ func main() {
 	reload := flag.Duration("reload", 500*time.Millisecond, "bundle reload period in the load runs")
 	profiles := flag.String("profiles", "", "directory for CPU profiles of cases that miss a p99 target")
 	hardware := flag.String("hardware", "Hardware not named", "one line naming the machine")
-	scenario := flag.String("scenario", "load", "what to run: load (the tables of README 5.10), analytics (GET /v1/policies/{id}/analytics over a large decision store; DASTUR_BENCH_DATABASE_URL selects PostgreSQL, else the memory store) or examples (the policies of examples/ with and without the rule index, scaled by cloning rules)")
+	scenario := flag.String("scenario", "load", "what to run: load (the tables of README 5.10), interfaces (every adapter beside HTTP and gRPC, one caller, NFR-15), analytics (GET /v1/policies/{id}/analytics over a large decision store; DASTUR_BENCH_DATABASE_URL selects PostgreSQL, else the memory store) or examples (the policies of examples/ with and without the rule index, scaled by cloning rules)")
 	records := flag.Int("records", 1000000, "analytics: decision records to seed (the memory store keeps at most 100,000)")
 	reps := flag.Int("reps", 30, "analytics: requests per window")
 	exDir := flag.String("examples-dir", "examples", "examples: folder of *.policy.json and *.policy.tests.json")
@@ -39,6 +39,14 @@ func main() {
 	flag.Parse()
 	switch *scenario {
 	case "load":
+	case "interfaces":
+		rep, err := bench.RunInterfaces(bench.Options{Sizes: sizesOf(*sizes), Duration: *duration, Warmup: *warmup, Progress: os.Stderr})
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "dasturbench:", err)
+			os.Exit(1)
+		}
+		fmt.Print(rep.Markdown(*hardware))
+		return
 	case "analytics":
 		rep, err := bench.RunAnalytics(bench.AnalyticsOptions{Records: *records, Reps: *reps, DatabaseURL: os.Getenv("DASTUR_BENCH_DATABASE_URL"), Progress: os.Stderr})
 		if err != nil {
@@ -72,18 +80,10 @@ func main() {
 		}
 		return
 	default:
-		fmt.Fprintf(os.Stderr, "dasturbench: -scenario: %q is not load, analytics or examples\n", *scenario)
+		fmt.Fprintf(os.Stderr, "dasturbench: -scenario: %q is not load, interfaces, analytics or examples\n", *scenario)
 		os.Exit(2)
 	}
-	o := bench.Options{Duration: *duration, Warmup: *warmup, Concurrency: *callers, Reload: *reload, ProfileDir: *profiles, Progress: os.Stderr}
-	for _, s := range strings.Split(*sizes, ",") {
-		n, err := strconv.Atoi(strings.TrimSpace(s))
-		if err != nil || n < 1 {
-			fmt.Fprintf(os.Stderr, "dasturbench: -rules: %q is not a positive number\n", s)
-			os.Exit(2)
-		}
-		o.Sizes = append(o.Sizes, n)
-	}
+	o := bench.Options{Sizes: sizesOf(*sizes), Duration: *duration, Warmup: *warmup, Concurrency: *callers, Reload: *reload, ProfileDir: *profiles, Progress: os.Stderr}
 	rep, err := bench.Run(o)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "dasturbench:", err)
@@ -97,4 +97,18 @@ func main() {
 		}
 		os.Exit(1)
 	}
+}
+
+// sizesOf parses the comma separated rule counts of -rules.
+func sizesOf(list string) []int {
+	var out []int
+	for _, s := range strings.Split(list, ",") {
+		n, err := strconv.Atoi(strings.TrimSpace(s))
+		if err != nil || n < 1 {
+			fmt.Fprintf(os.Stderr, "dasturbench: -rules: %q is not a positive number\n", s)
+			os.Exit(2)
+		}
+		out = append(out, n)
+	}
+	return out
 }
