@@ -219,9 +219,7 @@ Content-Type: application/json
 one error model: `MALFORMED_REQUEST` (400, including a non-v1 request),
 `UNAUTHENTICATED` (401), `POLICY_NOT_FOUND` (404), `NO_BUNDLE` (503) and
 `TIMEOUT` (504). Verdict being unreachable is the same to the API server:
-a failed call. **INDETERMINATE and ESCALATE were not in `error.schema.json` (added by FEAT-011.3)
-yet; the schema needs them before the adapter is built (to verify in
-FEAT-011.3).**
+a failed call. `INDETERMINATE` and `ESCALATE` are in `error.schema.json` since FEAT-011.3.
 
 ## Behavior settings
 
@@ -426,8 +424,6 @@ the policy for what must not be kept, or leave inputs out of the records
   by the policy was the object's own (`Pod`, `v1`), as sent; `requestKind`
   was not looked at, because the adapter does not pass it, and it differs
   from `kind` only for a request converted through `matchPolicy: Equivalent`.
-- **Error codes.** `INDETERMINATE` and `ESCALATE` are used here as ADR-042
-  maps them, but `error.schema.json` does not list them yet.
 - **The kubeconfig user name** that matches the webhook host in
   `kubeConfigFile`: `<service>.<namespace>.svc` or the wildcard
   `*.<namespace>.svc`, both checked. A kubeconfig `token` is accepted for

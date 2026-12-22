@@ -208,7 +208,7 @@ Not verified: a `jwt` token in a cluster; `requestKind` (the adapter passes `kin
 - No admission webhook: a `kubectl apply` of an invalid policy succeeds, and the object then becomes `Refused`. Check policies before applying with `dastur validate` and `dastur test`.
 - No Helm chart.
 - Shared outcome types and profiles are not objects; a policy that names a shared outcome type must carry the definition.
-- The API version is `v1alpha1`: the shape of the object may still change. The group name follows the repository's address and is the owner's to settle before a first release.
+- The API version is `v1alpha1`: the shape of the object may still change. The group name, `dastur.dev`, is settled (ADR-045).
 
 ## What was verified, and what was not
 

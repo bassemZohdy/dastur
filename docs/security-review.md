@@ -7,7 +7,7 @@
 
 ## Result
 
-No finding lets a caller without credentials read or change policies in a Studio that has authentication switched on, and none lets a bundle that fails verification become active. The findings are about missing limits, defaults that are open until configured, and one design gap (rollback protection). Of the fifteen, nine were fixed with this review and five after it, and one is accepted with the reason. Seven smaller observations are recorded without a change.
+No finding lets a caller without credentials read or change policies in a Studio that has authentication switched on, and none lets a bundle that fails verification become active. The findings are about missing limits, defaults that are open until configured, and one design gap (rollback protection). Of the fifteen, nine were fixed with this review and five after it, and one is accepted with the reason. Nine smaller observations are recorded without a change.
 
 ## Findings
 
@@ -35,9 +35,9 @@ Recorded without a change:
 
 - **Shared token mode makes every holder an administrator**, and the audit log cannot tell people apart. Studio says so at startup; `auth.mode: oidc` is the answer (ADR-019).
 - **A token of the issuer with the right audience is accepted**, whatever it was issued for (`typ` and `azp` are not checked). The audience is the control; an issuer that puts the same audience on tokens for other uses defeats it.
-- **The session token is kept in the browser's session storage**, and Studio has no server-side sign-out: a token is valid until it expires. The content security policy forbids inline and foreign scripts.
+- **The session token is kept in the browser's session storage**, and Studio has no server-side sign-out: a token is valid until it expires. The content security policy forbids inline and foreign scripts. Since 2026-12-20 the refresh token is kept there too, when the provider issues one (ADR-019 amendment 1, FEAT-009.11).
 - **mTLS accepts every certificate of the configured authority by default.** `auth.mtls.allowedSubjects` narrows it to named certificates (FEAT-020); without it, use an authority that issues only to callers.
-- **A promotion needs only the `publish` permission**, for every environment. Per-environment roles are part of Phase 3 (review workflow).
+- **A promotion needs only the `publish` permission**, for every environment. Roles can be limited to namespaces, not to environments: there is no separate permission for production. What limits a promotion there is a second person's approval (`studio.review.environments`, ADR-025).
 - **Review can be switched off, or narrowed to chosen environments, in configuration (a namespace that requires review keeps it everywhere)** (`studio.review.required`, `studio.review.environments`, ADR-025). There is no emergency bypass. A start that finds these settings changed is in the audit log (finding 15); who changed the file is not, so keep the configuration in version control and watch its history.
 - **The operator's role can patch `Policy` objects**, including their spec, because Kubernetes RBAC cannot limit a patch to metadata and the operator adds and removes its finalizer (TASK-021). Mitigated (FEAT-010.3) by `deploy/kubernetes/operator-patch-policy.yaml`, a ValidatingAdmissionPolicy and binding that deny the operator's service account any update of a `Policy` that changes more than `metadata.finalizers` (the status subresource stays allowed). It needs Kubernetes 1.30 or later and must be installed; without it, or on an older cluster, the role can still patch a spec, so grant it only in the namespaces the operator watches.
 - **`/readyz` shows the last sync error without authentication**, which can name the bundle address. The operations interface listens on loopback by default. On a non-loopback address (or a Unix socket every local user can open) Verdict refuses to start unless `verdict.interfaces.management.allowUnauthenticatedNonLoopback` is true (ADR-041), and it still warns when it is. The Verdict image and `deploy/compose.yaml` set it, because the image listens on `0.0.0.0:9090`: publish that port only to a network that may reach probes and metrics.
@@ -45,7 +45,7 @@ Recorded without a change:
 
 ## What was checked and found sound
 
-- Every route of the management API passes through one function that authenticates and checks a permission from `spec/roles.yaml`; only sign-in and `/healthz` are public. `studio.TestRolesPerEndpoint` checks every operation of the OpenAPI contract against the role table.
+- Every route of the management API passes through one function that authenticates and checks a permission from `spec/roles.yaml`; only sign-in, the session renewal (`POST /v1/auth/refresh`, since 2026-12-20) and `/healthz` are public. `studio.TestRolesPerEndpoint` checks every operation of the OpenAPI contract against the role table.
 - Shared secrets are compared in constant time. A missing or short token stops startup; it never turns into no authentication.
 - JWT verification: asymmetric algorithms only, the key type must fit the algorithm, exact issuer, audience and expiry required, RSA keys of at least 2,048 bits, key downloads rate-limited and size-limited.
 - Sign-in: authorization code flow with PKCE, `state` checked in the browser and `nonce` on the server, and the token endpoint comes from the issuer's own discovery document.

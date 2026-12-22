@@ -32,6 +32,13 @@ cosign verify ghcr.io/<owner>/dastur-verdict@<digest> \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
+## Names, before the first publish
+
+ADR-014 and ADR-045 make these checks a condition of the first publish. After it the Go module, the Maven group and the CRD group cannot be renamed. They are the owner's to do:
+
+- **Trademarks:** search the UAE and the Saudi registers (software classes 9 and 42, and class 45), and look again at Dastra (France, EU) and M.N. Dastur & Company (India, class 42).
+- **Artifact names:** check once more that the names are free on GHCR, PyPI, Maven Central and npm.
+
 ## The npm name
 
 The TypeScript SDK publishes as `dastur` (ADR-045). The name was looked up read-only on 2026-12-16 (`registry.npmjs.org` answered 404, so it is free), but a name is only yours once it is published: check it again with `npm view dastur` just before the first release, and publish with `--access public`, which the workflow already passes. If somebody has taken it by then, the fallback is the scope `@dastur/` (the npm organization `dastur` was free on the same day); change `name` in `sdk/typescript/package.json`, the README and the install lines of the docs.

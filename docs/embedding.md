@@ -111,7 +111,7 @@ in the trace.
 
 ## Limits
 
-- Go only. Other languages use Verdict over HTTP or gRPC; SDKs are Phase 5.
+- Go only. Other languages use Verdict over HTTP or gRPC, or one of the client SDKs ([sdk/README.md](../sdk/README.md)).
 - The library is this module, so the program takes its dependencies (the
   CEL engine among them).
 - The API may still change before a 1.0 of the project.

@@ -96,7 +96,7 @@ Dastur gives one definition of a policy and one way to author, deploy, apply and
 | **Condition** | A predicate over the input that returns true or false. |
 | **Rule** | A condition plus an outcome. It maps an input to an optional outcome: fired with a value, or not applicable. |
 | **Outcome** | The value a rule declares and returns when its condition holds. Either a fixed value or computed from the input. Its type is declared by the policy (an enum such as ALLOW/DENY/MODIFY, or a typed value such as a fee or a route). |
-| **Output** | The result of one evaluation. Always one of `FIRED` (with an outcome), `NOT_APPLICABLE`, or `INDETERMINATE` (input missing or invalid, or evaluation failed). |
+| **Output** | The result of one evaluation. Always one of `FIRED` (with an outcome), `NOT_APPLICABLE`, `INDETERMINATE` (input missing or invalid, or evaluation failed), or `ESCALATE` (the policy hands an `INDETERMINATE` to a person, ADR-028). |
 | **Combinator** | An associative operation that reduces the outputs of several rules into one, with `NOT_APPLICABLE` as its identity. Examples: deny-overrides, permit-overrides, first-match, priority, sum, max. |
 | **Policy** | A versioned, scoped definition that maps a typed input to a typed output. Its body can be a single rule, a rule set with a combinator, a decision table, external code or engine, or an agent. How it computes the output is an implementation detail of the body, not part of the definition. |
 | **Bundle** | An immutable, content-addressed artifact holding the compiled policies for one environment. It is the unit of deployment. |
@@ -117,7 +117,7 @@ Two planes, kept strictly separate: a control plane for authoring and distributi
 
 | Component | Role |
 |---|---|
-| **Studio** | The control plane. A web UI and a management API for authoring, validating, testing, versioning and publishing policies, and later for review, fleet status and decision-log exploration. |
+| **Studio** | The control plane. A web UI and a management API for authoring, validating, testing, versioning, reviewing and publishing policies, and for fleet status and decision-log exploration. |
 | **Verdict** | The data plane. A small, stateless, low-latency service that loads bundles into memory and answers decision requests. It never calls Studio on the decision path. |
 | **Core** | The evaluation library shared by Studio (for validation and the test console) and Verdict. One implementation guarantees that what you test is what runs. |
 | **Registry** | Storage for policies, versions, bundles and the audit log. |
@@ -129,7 +129,7 @@ The short names are used in prose; published artifacts carry the `dastur-` prefi
 - **Bundles are immutable and content-addressed.** Every decision is attributable to exactly one bundle hash.
 - **Hot swap is atomic.** A new bundle is validated first, then swapped in one step. A bad bundle is rejected and the old one stays active.
 - **Evaluation is in-memory.** No network or database call on the decision path for rule and table policies.
-- **Pull first.** Verdict polls with conditional requests. Push notification is added later to shorten propagation delay, with polling kept as the fallback.
+- **Pull first.** Verdict polls with conditional requests. Push notification over SSE shortens the propagation delay, and polling stays the fallback.
 - **One evaluation core, one conformance suite.** Shared test vectors guard behaviour across components and any future SDKs.
 - **Everything is configured from outside.** Components read operational settings from environment variables and config files, and no environment-specific value is built into an image. Anything that can change a decision result (defaults, failure modes, combinators, outcome types) lives in the policy and travels in its bundle, never in deployment configuration, so two instances running the same bundle always decide the same way.
 - **Engines and dependencies are pluggable.** Condition engines, evaluators and every external dependency sit behind a port with a test implementation, and any implementation has to pass the shared conformance vectors before it can be selected. This is how different implementations are tested and validated against each other.
@@ -178,7 +178,7 @@ A policy is a declarative document (YAML or JSON) validated against a published 
 | `inputSchema` | The facts it needs (JSON Schema) |
 | `outcomeType` | `{ kind: enum, values, closed?, open? }` for a decision enum such as ALLOW/DENY/MODIFY, or `{ kind: value, schema }` for a typed value |
 | `language` | The condition language and version, for example `cel@1`. Pre-filled by profiles. Verdict refuses a bundle that needs a language it does not support |
-| `body` | A rule, a rule set with a combinator, a decision table, or an evaluator leaf (Phase 1: flat — one level of combinator over leaves, ADR-013) |
+| `body` | A rule, a rule set with a combinator, or a decision table. A rule set is flat: one level of combinator over its rules, references and evaluator leaves (ADR-013) |
 | `default` | Required and explicit. The outcome when no rule fires, or `none` to return NOT_APPLICABLE. Configurable per policy, for example DENY for security rules |
 | `onIndeterminate` | `{ outcome: <value> }`, `error`, or `escalate`. For decision-enum outcome types, `fail-closed` and `fail-open` are aliases |
 | `mode` | `enforce`, `shadow` (evaluate and log only) or `advisory` (answer, not binding) |
@@ -259,7 +259,7 @@ mode: enforce
 }
 ```
 
-`status` is `FIRED`, `NOT_APPLICABLE` or `INDETERMINATE`. `outcome` is present only when `FIRED`. `trace.defaultApplied` is true when no rule fired and the policy's `default` produced the result, so an audit can tell a rule that denied from a default that denied. `trace.onIndeterminateApplied` says the same for a result produced by `onIndeterminate`, and `trace.indeterminate` then names the cause. Each entry of `trace.evaluated` carries the status of one rule. The schema is [spec/output.schema.json](spec/output.schema.json).
+`status` is `FIRED`, `NOT_APPLICABLE`, `INDETERMINATE` or `ESCALATE`. `outcome` is present only when `FIRED`. `trace.defaultApplied` is true when no rule fired and the policy's `default` produced the result, so an audit can tell a rule that denied from a default that denied. `trace.onIndeterminateApplied` says the same for a result produced by `onIndeterminate`, and `trace.indeterminate` then names the cause. Each entry of `trace.evaluated` carries the status of one rule. The schema is [spec/output.schema.json](spec/output.schema.json).
 
 ### Purposes are profiles, not different systems
 
@@ -268,7 +268,7 @@ mode: enforce
 | Outcome | ALLOW / DENY / MODIFY | PERMIT / DENY | typed value (fee, tier, route) |
 | Combinator | deny-overrides | deny-overrides | first-match, priority or sum |
 | Default | ALLOW | DENY | a defined value |
-| Indeterminate | `{ outcome: DENY }` | `{ outcome: DENY }` | escalate |
+| Indeterminate | `{ outcome: DENY }` | `{ outcome: DENY }` | `error` |
 | Typical body | rules, classifier leaf | rules, external engine | decision table |
 
 Profiles are presets stored as configuration data, not code (FR-7.7). They pre-fill a new policy, including its default, and the policy then carries those values explicitly. A profile is never inherited at runtime, so what a policy does is always visible in the policy itself.
@@ -470,7 +470,7 @@ These figures refine NFR-1, NFR-2, NFR-14 and NFR-15. They are hypotheses to val
 - Report latency percentiles from a histogram, never averages, and run long enough to include garbage collection and bundle reloads.
 - Report the interface cost and the input-conversion cost separately from evaluation (NFR-14, NFR-15).
 
-**Baseline (2026-12-11).** The first run is recorded in [bench/BASELINE.md](bench/BASELINE.md). Policies of 10 and 100 rules meet every target, both interfaces meet the added-latency targets at every size, and no request failed during bundle reloads. A 1,000-rule policy evaluated to its last rule misses the in-process targets (p50 2.51 ms) and the throughput targets. The profile puts the cost in expression evaluation, not in the runtime, so the trigger below is not met. Evaluating every rule of a 1,000-rule policy cannot reach 0.2 ms in any implementation measured, so the targets for large policies need either the rule indexing of Phase 5 or a figure stated per rule evaluated. On 2026-12-13 the owner restated the targets for policies above 100 rules as a figure per rule evaluated (about 2.5 µs at 1,000 rules in the baseline, against 3 µs). Rule indexing (TASK-015) waits until a real policy needs it; the cheaper fixes listed in `bench/BASELINE.md` come first (TASK-026).
+**Baseline (2026-12-11).** The first run is recorded in [bench/BASELINE.md](bench/BASELINE.md). Policies of 10 and 100 rules meet every target, both interfaces meet the added-latency targets at every size, and no request failed during bundle reloads. A 1,000-rule policy evaluated to its last rule misses the in-process targets (p50 2.51 ms) and the throughput targets. The profile puts the cost in expression evaluation, not in the runtime, so the trigger below is not met. Evaluating every rule of a 1,000-rule policy cannot reach 0.2 ms in any implementation measured, so the targets for large policies need either the rule indexing of Phase 5 or a figure stated per rule evaluated. On 2026-12-13 the owner restated the targets for policies above 100 rules as a figure per rule evaluated (about 2.5 µs at 1,000 rules in the baseline, against 3 µs). The cheaper fixes listed in `bench/BASELINE.md` came first (TASK-026), and rule indexing followed (TASK-015).
 
 **Trigger to revisit the Verdict implementation language** (recorded in ADR-017, decision D13). If the chosen language misses the p99 targets above after profiling, the decision in ADR-008 is revisited. Profile first, because the bottleneck may be serialization, policy lookup or logging, which a different language does not fix. A second Verdict runtime, for example in Rust, is considered only if the profile points at the runtime itself, or if a capability required on the decision path cannot be provided inside the existing runtime. It must keep the same policy contract, input and decision shape, and engine interface (ADR-015), so that a second runtime is an added implementation and not a second product.
 
@@ -510,7 +510,7 @@ Build the smallest end-to-end loop first, prove it works, then add capability. D
 
 Phase 1 is valid when all of these hold:
 1. A policy created in the Studio UI can be tested, published, picked up by Verdict within the poll interval, and answer decision requests correctly with a trace.
-2. Stopping Studio does not affect a running Verdict, which keeps answering from its last-known-good bundle. A Verdict started while Studio is down reports not-ready, because offline start from a local bundle file is planned for Phase 2 (FR-3.5).
+2. Stopping Studio does not affect a running Verdict, which keeps answering from its last-known-good bundle. In Phase 1 a Verdict started while Studio is down reports not-ready; offline start from a local bundle file came with Phase 2 (FR-3.5).
 3. Three policies for different purposes run on the same engine with no code change: a guardrail (enum outcome, deny-overrides, default ALLOW), a business rule (computed outcome, first-match) and a security rule whose default is DENY, which denies when no rule matches and says so in the trace.
 4. An invalid input yields INDETERMINATE and the configured failure mode, never a silent allow.
 5. A benchmark exists and has recorded a latency and throughput baseline against NFR-1 and NFR-2.
@@ -523,7 +523,7 @@ Phase 1 is valid when all of these hold:
 
 ## 8. Open decisions
 
-D1 to D7, D9 to D37 and D41 are settled and their records in [docs/adr](docs/adr/README.md) are accepted. D38 to D40 and D42 to D44 are proposed: the code for most of them is built, and their records wait for the owner to accept or change them. D8 only matters later, so it is revisited when its phase starts.
+D1 to D7, D9 to D37 and D41 are settled and their records in [docs/adr](docs/adr/README.md) are accepted. D38 to D40 and D42 to D44 are proposed: the code for most of them is built, and their records wait for the owner to accept or change them. Amendment 1 of ADR-019 (the session renewal, D15) is proposed too. D8 only matters later, so it is revisited when its phase starts.
 
 | # | Decision | Notes |
 |---|---|---|
@@ -560,7 +560,7 @@ D1 to D7, D9 to D37 and D41 are settled and their records in [docs/adr](docs/adr
 | D31 | In-process library | Accepted 2026-12-13: package `embedded` is the decision service with Verdict's bundle checks and nothing in the background; bundle sync, the decision log and metrics belong to the host program ([ADR-035](docs/adr/035-in-process-library.md)). |
 | D32 | Bundle mirror | Accepted 2026-12-13: a relay that asks Studio for every bundle request while it can, so that rollouts and the fleet view work through it, and answers from what it kept while it cannot; it holds no signing key ([ADR-036](docs/adr/036-bundle-mirror.md)). |
 | D33 | Client SDKs | Accepted 2026-12-13: hand-written thin HTTP clients without dependencies, in which a failure is always an error and never a decision, all tested by one harness against a running Verdict ([ADR-037](docs/adr/037-client-sdks.md)). |
-| D34 | GitOps | Accepted 2026-12-13: Git is brought into Studio by a command that the pipeline runs and that uses the same API and gates as a person; Studio does not read Git, and nothing is retired because a file is gone ([ADR-038](docs/adr/038-gitops-sync.md)). |
+| D34 | GitOps | Accepted 2026-12-13: Git is brought into Studio by a command that the pipeline runs and that uses the same API and gates as a person; Studio does not read Git, and nothing is retired because a file is gone unless the pipeline asks for it with `--prune` ([ADR-038](docs/adr/038-gitops-sync.md)). |
 | D35 | Kubernetes operator | Accepted 2026-12-13: a `Policy` custom resource whose operator is a client of Studio's API and of nothing else; it holds no state and is not in the decision path, and it calls the Kubernetes API directly instead of through client-go ([ADR-039](docs/adr/039-kubernetes-operator.md)). |
 | D36 | Feedback analytics | Accepted (decided by the owner 2026-12-13, the decision id built by TASK-019): a report computed from the stored decisions, exact because the evaluator names the rules that decided beside the output and outside the output contract; an override is a note on a stored decision; nothing changes a policy by itself ([ADR-040](docs/adr/040-feedback-analytics.md)). |
 | D37 | Choices made without a record | Accepted 2026-12-13 and built (TASK-027 to TASK-029): the combinator and decision-table semantics, redaction in the policy and the Phase 0 specification choices are kept; saved test cases belong to a version; a non-loopback operations interface needs the acknowledgment; `onChildIndeterminate` gains a stated outcome, amending ADR-011 ([ADR-041](docs/adr/041-choices-made-without-a-record.md)). |
@@ -634,7 +634,7 @@ Per D1 (ADR-008); created by TASK-002.1.
 /studio-api    control-plane backend: management API, Registry, bundle endpoint, import and export; serves the built UI
 /studio-ui     web interface sources (built into studio-api/ui/dist)
 /studioclient  the client of Studio's API that the command line and the operator use
-/cli           the dastur command line: validate, test, diff, publish, sync, export, import, rules
+/cli           the dastur command line: validate, test, diff, publish, promote, sync, export, import, rules, table, models, keygen
 /mirror        bundle mirror for regions (docs/mirror.md)
 /operator      Kubernetes operator for the Policy resource (docs/kubernetes.md)
 /evaluators    HTTP evaluator leaves: http, OPA and DMN protocols

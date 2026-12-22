@@ -51,7 +51,7 @@ Analytics need decision records, so a region behind a mirror must leave the mirr
 
 ## What was verified
 
-`bash .todo/check.sh` runs all of the following. Some need a tool to be present and are skipped without it; CI provides them.
+`bash .todo/check.sh` runs all of the following except the browser tests of the UI (`npm run e2e` in `studio-ui`, CI job `ui`). Some need a tool to be present and are skipped without it; CI provides them.
 
 - Mirror: with a real Studio and real Verdicts in one process, and against a steerable upstream.
 - SDKs: each SDK's own tests, and the conformance vectors through every SDK against a running Verdict (`DASTUR_SDK_REQUIRE=all` makes a missing toolchain a failure).

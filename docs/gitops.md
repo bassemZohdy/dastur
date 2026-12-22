@@ -28,7 +28,7 @@ policies/fees/transfer-fee.yaml: transfer-fee differs from Studio (version 3)
 policies/window.yaml: maintenance-window is unchanged at version 1
 legacy-limits is in Studio and not in policies/: left alone (--prune retires it)
 
-2 policies, 1 to bring into Studio; nothing was changed (--dry-run)
+2 policies, 1 to bring into Studio, 0 to retire; nothing was changed (--dry-run)
 ```
 
 ## The same gates as a person

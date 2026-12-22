@@ -38,7 +38,7 @@ DASTUR_VERDICT_INTERFACES_HTTP_OPA_POLICIES=authz/allow=records-access,acct/deci
 DASTUR_VERDICT_INTERFACES_HTTP_OPA_RESULT_SHAPES=authz/allow=boolean
 ```
 
-The path is written as the client writes it after `/v1/data/`, decoded, with no leading slash. A path that is not in the table is answered with 404 `not_found`. ADR-043 also makes a policy id that is not in the bundle, and the flag on with no table, configuration errors at start; the code does not check either at start (see "Not verified").
+The path is written as the client writes it after `/v1/data/`, decoded, with no leading slash. A path that is not in the table is answered with 404 `not_found`. The flag on with no table stops the start with a message. A policy id that is not in the bundle does not, although ADR-043 calls it a configuration error: bundles change while Verdict runs, so such a path is answered with an error on each request.
 
 ## The request
 

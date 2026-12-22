@@ -18,9 +18,31 @@
   - [ ] **FEAT-014.3** · low · Decide the criteria for 1.0 of the embedded library and freeze its API (ADR-035)
     - Done when: `go test ./embedded/...` passes and docs/embedding.md no longer says experimental
     - Links: Ref: tier=mid; files=embedded,docs/embedding.md,docs/adr/035-in-process-library.md
+  - [!] **FEAT-014.6** · low · Trademark searches and a last check of the artifact names, before the first publish (ADR-014, ADR-045)
+    - Done when: `bash .todo/check.sh` passes and docs/releasing.md has the date and the result of each search
+    - Links: Ref: tier=cheap; files=docs/releasing.md; docs=docs/adr/045-project-name.md
+    - Blocked: the searches are the owner's by ADR-045 → no register was searched → the owner searches the UAE and Saudi registers and looks again at Dastra and M.N. Dastur
   - [ ] **FEAT-014.4** · low · Turn the Unreleased section of CHANGELOG.md into the 0.1.0 release notes
     - Done when: `grep -c "## \[0.1.0\]" CHANGELOG.md` prints 1 and `bash .todo/todo-lint.sh TODO.md CHANGELOG.md` passes
-    - Links: Depends: FEAT-014.2, FEAT-014.3 · Ref: tier=cheap; files=CHANGELOG.md,VERSION
+    - Links: Depends: FEAT-014.2, FEAT-014.3, FEAT-014.6 · Ref: tier=cheap; files=CHANGELOG.md,VERSION
+- [ ] **FEAT-026** · P1 · high · Importer for simple boolean Rego rules (ADR-044, owner's first slice)
+  - Done when: `bash .todo/check.sh` passes and a Rego file is imported as drafts through Studio, the command line and the Import page
+  - Links: Ref: docs/adr/044-policy-importers.md · Lane: reach
+  - [/] **FEAT-026.1** · high · Translator and written subset rego/1, compared with the real OPA
+    - Done when: `go test -run TestRegoAgainstOPA ./studio-api/importer/` passes with an opa binary and spec/import-rego.md names every code
+    - Links: Ref: tier=strong; files=studio-api/importer,spec/import-rego.md,.github/workflows/ci.yml; docs=docs/adr/044-policy-importers.md
+  - [ ] **FEAT-026.2** · mid · Rego through Studio, the command line and the Import page
+    - Done when: `go test ./studio-api/ ./cli/` and `npm run e2e` in studio-ui pass with a Rego import in each
+    - Links: Depends: FEAT-026.1 · Ref: tier=mid; files=studio-api,studioclient,cli,studio-ui,spec/studio-api.openapi.yaml,docs/import-export.md
+- [ ] **FEAT-027** · P0 · high · A leaf names the input fields it sends; a declared llm never gets the whole input (ADR-046, ADR-047)
+  - Done when: `go test ./core/... ./evaluators/... ./studio-api/...` passes and docs/models.md says what each leaf type sends
+  - Links: Ref: docs/adr/046-models-as-declared-evaluators.md · Lane: security
+- [ ] **FEAT-028** · P1 · mid · Gaps between the requirements of README.md and the code, found by the audit of 2026-12-22
+  - Done when: `bash .todo/check.sh` passes with a test for each gap
+  - Links: Ref: README.md · Lane: verification
+- [ ] **FEAT-029** · P0 · high · Hostile import files, the origin of a deleted draft, and the session renewal
+  - Done when: `go test ./studio-api/... ./cli/...` passes with a hostile file for each importer
+  - Links: Ref: docs/security-review.md · Lane: security
 - [ ] **FEAT-015** · P2 · high · Only if wanted: Kafka or NATS adapter, OpenFeature provider, Rust runtime or SDK, .NET SDK
   - Done when: `bash .todo/check.sh` passes and each chosen item has an Accepted ADR
   - Links: Ref: docs/adr/017-runtime-flavors-and-performance-budget.md · Lane: reach

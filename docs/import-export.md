@@ -115,7 +115,7 @@ answer is always `200` with a report:
   "applied": true,
   "policies": [ { "id": "transfer-fee", "action": "created", "tests": 3 } ],
   "outcomeTypes": [ { "name": "decision", "action": "created" } ],
-  "profiles": [ { "id": "routing", "action": "created" } ],
+  "profiles": [ { "name": "routing", "action": "created" } ],
   "warnings": [ "namespace 'pricing' is in the file but not configured here" ]
 }
 ```
@@ -312,7 +312,6 @@ decisions. Each refused decision prints a `refused: <id>: ...` line and exits
 not always mean that nothing was imported. The report then says
 `Imported N draft(s); the refused decisions were not imported.` Exit **0**
 means every decision of the file became a draft (or would, with `--dry-run`).
-`--namespace` is for `--from dmn` only.
 
 ## Studio UI
 
