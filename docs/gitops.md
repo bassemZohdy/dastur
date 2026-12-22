@@ -8,7 +8,7 @@ One command does it:
 dastur sync policies/
 ```
 
-It needs the address of Studio in `DASTUR_STUDIO_URL` (or `--studio`) and a token in `DASTUR_STUDIO_TOKEN`.
+It needs the address of Studio in `DASTUR_CLI_STUDIO_URL` (or `--studio`) and a token in `DASTUR_CLI_STUDIO_TOKEN`.
 
 ## What it does
 
@@ -58,8 +58,8 @@ jobs:
   policies:
     runs-on: ubuntu-latest
     env:
-      DASTUR_STUDIO_URL: ${{ vars.DASTUR_STUDIO_URL }}
-      DASTUR_STUDIO_TOKEN: ${{ secrets.DASTUR_STUDIO_TOKEN }}
+      DASTUR_CLI_STUDIO_URL: ${{ vars.DASTUR_CLI_STUDIO_URL }}
+      DASTUR_CLI_STUDIO_TOKEN: ${{ secrets.DASTUR_CLI_STUDIO_TOKEN }}
     steps:
       - uses: actions/checkout@v4
       # build or download dastur here

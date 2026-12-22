@@ -194,3 +194,7 @@ Answered by the owner on 2026-12-16:
 6. The registrar check is done (the domain is registered). The trademark checks are not and stay required before the first publish.
 
 Still the owner's to do: rename the GitHub repository `policy-manager` to `dastur`, add the DNS record Maven Central asks for when the Java SDK is first published, and run the trademark searches.
+
+## Note of 2026-12-22
+
+The command line's variables became `DASTUR_CLI_STUDIO_URL` and `DASTUR_CLI_STUDIO_TOKEN` (FEAT-031.4). The `DASTUR_STUDIO_URL` and `DASTUR_STUDIO_TOKEN` names of the earlier rename are not read: the token sat next to Studio's own `DASTUR_STUDIO_AUTH_TOKEN`, and nothing is released, so there is no fallback.

@@ -53,8 +53,8 @@ var components = []string{Verdict, Studio, Mirror, Operator}
 // ignores them, so one shell or CI job can export them for the command line and
 // then start Studio or Verdict without a refusal. No other name is exempt.
 const (
-	CLIEnvStudioURL   = "DASTUR_STUDIO_URL"
-	CLIEnvStudioToken = "DASTUR_STUDIO_TOKEN"
+	CLIEnvStudioURL   = "DASTUR_CLI_STUDIO_URL"
+	CLIEnvStudioToken = "DASTUR_CLI_STUDIO_TOKEN"
 )
 
 // isCLIEnv reports whether name is one of the command-line variables.

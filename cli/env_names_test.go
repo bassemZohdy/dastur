@@ -10,10 +10,12 @@ import (
 	"github.com/bassemZohdy/dastur/cli"
 )
 
-// The command line reads DASTUR_STUDIO_URL and DASTUR_STUDIO_TOKEN. The old
-// POLICY_STUDIO_* names were renamed without a fallback (ADR-045).
+// The command line reads DASTUR_CLI_STUDIO_URL and DASTUR_CLI_STUDIO_TOKEN (the
+// token sits next to Studio's DASTUR_STUDIO_AUTH_TOKEN, so the CLI_ infix keeps
+// them apart). The older POLICY_STUDIO_* names and the DASTUR_STUDIO_URL and
+// DASTUR_STUDIO_TOKEN names were renamed without a fallback (ADR-045, ADR-041).
 func TestStudioVariableNames(t *testing.T) {
-	if cli.EnvStudioURL != "DASTUR_STUDIO_URL" || cli.EnvStudioToken != "DASTUR_STUDIO_TOKEN" {
+	if cli.EnvStudioURL != "DASTUR_CLI_STUDIO_URL" || cli.EnvStudioToken != "DASTUR_CLI_STUDIO_TOKEN" {
 		t.Fatalf("names: %s %s", cli.EnvStudioURL, cli.EnvStudioToken)
 	}
 
@@ -30,7 +32,21 @@ func TestStudioVariableNames(t *testing.T) {
 	}
 	code, _, errOut := run(t, oldOnly, "export")
 	if code != cli.ExitError || !strings.Contains(errOut, "no Studio") || hits.Load() != 0 {
-		t.Errorf("old names must not be read: code %d hits %d err %s", code, hits.Load(), errOut)
+		t.Errorf("POLICY_STUDIO_* must not be read: code %d hits %d err %s", code, hits.Load(), errOut)
+	}
+
+	// The unprefixed DASTUR_STUDIO_* names are not read either, and the error
+	// points at the new name.
+	previous := map[string]string{
+		"DASTUR_STUDIO_URL":   srv.URL,
+		"DASTUR_STUDIO_TOKEN": token,
+	}
+	code, _, errOut = run(t, previous, "export")
+	if code != cli.ExitError || !strings.Contains(errOut, "no Studio") || hits.Load() != 0 {
+		t.Errorf("DASTUR_STUDIO_* must not be read: code %d hits %d err %s", code, hits.Load(), errOut)
+	}
+	if !strings.Contains(errOut, cli.EnvStudioURL) {
+		t.Errorf("the error must name %s: %s", cli.EnvStudioURL, errOut)
 	}
 
 	newNames := map[string]string{
