@@ -465,6 +465,9 @@ Reading:
 
 ### What still needs a dedicated Linux runner
 
+The owner closed this as a known limit on 2026-12-22: no such machine is at hand,
+and the figures above stand as a comparison, not as sizing.
+
 - All figures above: p50 and p99 of a decision for these policies against
   README 5.10 need percentiles on quiet, dedicated hardware (the examples
   scenario reports a mean today; percentiles per decision would need a

@@ -108,7 +108,7 @@ The first slice is built for DMN and Cedar, and it differs from the text above i
 
 - **Rego was not built then.** The owner's decisions put simple boolean Rego rules in the first slice; the backlog task covered DMN and Cedar only. It was built on 2026-12-22, see below.
 - **A DMN decision that reads another decision is refused**, not turned into a policy reference. A decision table cannot hold a reference (`spec/policy.md`), so `dmn/1` refuses it with `REQUIRED_DECISION`.
-- **`PRIORITY` is translated but not confirmed.** Operaton, the engine of the differential test, does not support it. The draft carries the warning `PRIORITY_COMPUTED`.
+- **`PRIORITY` is translated but not confirmed.** Operaton, the engine of the differential test, does not support it. The draft carries the warning `PRIORITY_COMPUTED`. The owner decided on 2026-12-22 to keep it so, and to keep refusing `defaultOutputEntry`, which Operaton ignores.
 - **The engine corrected the DMN subset** in four places, listed in `spec/import-dmn.md`: an empty cell, the `= 7` form, `not()` with a missing input, and an untyped null.
 - **The subset version is in the audit entry, not in the draft.** The policy schema has no member for a note, and it was not changed. `GET /v1/policies/{id}/import` reads the entry back for the review.
 - **Cedar is compared with cedar-go**, the Cedar engine in Go, in a module of its own, not with the Rust command line. The main module does not depend on it.
