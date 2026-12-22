@@ -919,7 +919,7 @@
                   "default": ""
                 },
                 "rolesClaim": {
-                  "description": "Claim that lists the user's Studio roles: viewer, author, reviewer, publisher, admin. A JSON array of strings or one string separated by spaces or commas; a dotted path reaches into nested claims (realm_access.roles). Other values in the claim are ignored, and a user with none of the five roles may do nothing.",
+                  "description": "Claim that lists the user's Studio roles: viewer, author, reviewer, publisher, releaser, admin. A JSON array of strings or one string separated by spaces or commas; a dotted path reaches into nested claims (realm_access.roles). Other values in the claim are ignored, and a user with none of the six roles may do nothing.",
                   "type": "string",
                   "default": "roles",
                   "minLength": 1
@@ -1164,6 +1164,12 @@
           "type": "string",
           "pattern": "^[a-z][a-z0-9-]*(,[a-z][a-z0-9-]*)*$",
           "default": "default"
+        },
+        "protectedEnvironments": {
+          "description": "The environments that need the permission release for a change to them, besides the one the operation needs (FEAT-030.3, ADR-020), separated by commas, for example prod. A promotion into one, a publish when it is the first environment, a rollout raise or rollback of it, and a retirement of a policy that is active in one need release: the role releaser, or releaser@namespace for the namespace of the policy. A whole-environment change needs it without a namespace limit. Approving a review asked for with release needs review alone; any other review needs release from the approver. Names must be listed in studio.environments. Empty: nothing changes. Shared token and mode none act as admin and keep working. Refused changes are answered FORBIDDEN and name the permission, the environment and the namespace.",
+          "type": "string",
+          "pattern": "^([a-z][a-z0-9-]*(,[a-z][a-z0-9-]*)*)?$",
+          "default": ""
         },
         "modelCheck": {
           "description": "What a publish or a promotion into an environment does when a model its policy uses is not healthy there, as environment=warn|block entries separated by commas, for example prod=block. A model that is unbound, unreachable, degraded or drifted on any node of the environment is reported as modelWarnings in the answer and the audit entry; with block the change is refused with MODEL_UNHEALTHY, naming the model. A model no node reports on (or only stale reports) is a warning with the state unknown and never a block. A rollback is never refused for model health. An environment that is not listed warns.",

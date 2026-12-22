@@ -92,6 +92,11 @@ type Review struct {
 	// Authors are the people who wrote what is to be published; none of
 	// them may approve it.
 	Authors []string `json:"authors,omitempty"`
+	// Released: the one who asked held release for the change, because it
+	// reached a protected environment when it was asked (FEAT-030.3). Approving
+	// such a review needs review alone; any other needs release from the
+	// approver.
+	Released bool `json:"released,omitempty"`
 	// AgentEnforcement: approving this publish lets an agent leaf enforce
 	// (FR-6.4). The reviewer is told, and the version records who approved.
 	AgentEnforcement bool       `json:"agentEnforcement,omitempty"`

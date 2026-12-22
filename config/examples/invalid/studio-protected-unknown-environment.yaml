@@ -1,0 +1,9 @@
+# Invalid: a protected environment must be one that studio.environments lists (FEAT-030.3, ADR-020).
+studio:
+  registry:
+    store: memory
+  auth:
+    mode: token
+    token: "0123456789abcdef0123"
+  environments: dev,prod
+  protectedEnvironments: prd

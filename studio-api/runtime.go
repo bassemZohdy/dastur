@@ -11,6 +11,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -153,6 +154,17 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Runtime, error
 			return nil, fmt.Errorf("review.environments: %w", err)
 		}
 	}
+	var protectedEnvs []string
+	if v := cfg.String("protectedEnvironments"); v != "" {
+		if protectedEnvs, err = ParseEnvironments(v); err != nil {
+			return nil, fmt.Errorf("protectedEnvironments: %w", err)
+		}
+		for _, name := range protectedEnvs {
+			if !slices.Contains(environments, name) {
+				return nil, fmt.Errorf("protectedEnvironments: '%s' is not one of the environments %v", name, environments)
+			}
+		}
+	}
 	shares, err := ParseRolloutShares(cfg.String("distribution.rollout.initialShare"), environments)
 	if err != nil {
 		return nil, fmt.Errorf("distribution.rollout.initialShare: %w", err)
@@ -163,7 +175,7 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Runtime, error
 	}
 	r.svc = &Service{
 		ModelChecks: checks,
-		Store:       store, Engines: engines, Evaluators: leafEvaluators, Profiles: profiles, Environments: environments, Namespaces: namespaces, ReviewRequired: cfg.Bool("review.required"), ReviewEnvironments: reviewEnvs,
+		Store:       store, Engines: engines, Evaluators: leafEvaluators, Profiles: profiles, Environments: environments, Namespaces: namespaces, ReviewRequired: cfg.Bool("review.required"), ReviewEnvironments: reviewEnvs, ProtectedEnvironments: protectedEnvs,
 		RolloutShares:    shares,
 		DecisionsEnabled: cfg.Bool("decisions.enabled"), DecisionRetention: cfg.Duration("decisions.retention"),
 		MaxPolicyBytes: int(cfg.Int("limits.maxPolicyBytes")), MaxRules: int(cfg.Int("limits.maxRulesPerPolicy")), Now: opts.Now,

@@ -517,7 +517,7 @@ func (a *app) promote(args []string) error {
 	}
 	if _, err := studio.Call(http.MethodPost, "/v1/policies/"+*policy+"/promote", map[string]any{"version": *version, "environment": *to}, &out); err != nil {
 		var se *studioclient.Error
-		if errors.As(err, &se) && se.Code == "CONFLICT" {
+		if errors.As(err, &se) && (se.Code == "CONFLICT" || se.Code == "FORBIDDEN") {
 			fmt.Fprintf(a.out, "%s: not promoted: %s\n", *policy, se.Message)
 			return errFailed
 		}

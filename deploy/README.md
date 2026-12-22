@@ -327,7 +327,7 @@ audit log cannot tell people apart. For real use
 At the provider: register a public client with the authorization code flow and
 PKCE, the redirect URI `<Studio URL>/`, and put the roles into the ID token.
 Give each person one or more of `viewer`, `author`, `reviewer`, `publisher`,
-`admin`; [`spec/roles.yaml`](../spec/roles.yaml) says what each may do. A
+`releaser`, `admin`; [`spec/roles.yaml`](../spec/roles.yaml) says what each may do. A
 person with none of them can sign in and do nothing. Browsers only sign in
 over HTTPS or on `localhost`.
 

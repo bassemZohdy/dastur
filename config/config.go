@@ -917,6 +917,14 @@ func (c *Config) crossChecks() []string {
 		if c.Bool("review.required") && c.String("auth.mode") != "oidc" {
 			problems = append(problems, "studio.review.required needs studio.auth.mode oidc: a review is the approval of a second person, and with a shared token or without authentication Studio cannot tell people apart")
 		}
+		if protEnvs := c.String("protectedEnvironments"); protEnvs != "" {
+			known := strings.Split(c.String("environments"), ",")
+			for _, name := range strings.Split(protEnvs, ",") {
+				if !slices.Contains(known, name) {
+					problems = append(problems, fmt.Sprintf("studio.protectedEnvironments: '%s' is not an environment of this Studio; the environments are: %s (studio.environments)", name, strings.Join(known, ", ")))
+				}
+			}
+		}
 		if revEnvs := c.String("review.environments"); revEnvs != "" {
 			if c.String("auth.mode") != "oidc" {
 				problems = append(problems, "studio.review.environments needs studio.auth.mode oidc: a review is the approval of a second person, and with a shared token or without authentication Studio cannot tell people apart")

@@ -55,6 +55,9 @@ type (
 		ModelCheck string `json:"modelCheck"`
 		// Rollout is the rollout in progress, if any.
 		Rollout *RolloutView `json:"rollout,omitempty"`
+		// Protected: a change to this environment needs the permission
+		// release besides the one the operation needs (FEAT-030.3).
+		Protected bool `json:"protected"`
 	}
 	// PromotionView is the result of a promotion.
 	PromotionView struct {
@@ -304,6 +307,13 @@ func (s *Service) Promote(ctx context.Context, id string, version int, environme
 		return nil, e
 	}
 	err := s.Store.Update(ctx, func(tx Tx) (err error) {
+		ns, _, err := policyNamespace(tx, id)
+		if err != nil {
+			return err
+		}
+		if _, e := s.checkRelease(ctx, ns, environment); e != nil {
+			return e
+		}
 		out, err = s.promoteTx(ctx, tx, id, version, environment, false, nil)
 		return err
 	})
@@ -471,7 +481,7 @@ func (s *Service) ListEnvironments(ctx context.Context) ([]EnvironmentView, *Err
 			if err != nil {
 				return err
 			}
-			e := EnvironmentView{Name: name, Policies: len(active), ModelCheck: s.modelCheck(name)}
+			e := EnvironmentView{Name: name, Policies: len(active), ModelCheck: s.modelCheck(name), Protected: s.isProtected(name)}
 			b, err := tx.CurrentBundle(name)
 			if err != nil {
 				return err

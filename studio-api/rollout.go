@@ -150,6 +150,9 @@ func (s *Service) RaiseRollout(ctx context.Context, environment string, share in
 	if e := s.knownEnvironment(environment); e != nil {
 		return nil, e
 	}
+	if e := s.checkReleaseEverywhere(ctx, environment); e != nil {
+		return nil, e
+	}
 	if share < 1 || share > 100 {
 		return nil, errf(CodeMalformed, "'share' is a percent from 1 to 100")
 	}
@@ -196,6 +199,9 @@ func (s *Service) RaiseRollout(ctx context.Context, environment string, share in
 // with the next sequence, so that runtimes accept it (ADR-022).
 func (s *Service) RollBackEnvironment(ctx context.Context, environment string) (*EnvironmentView, *Error) {
 	if e := s.knownEnvironment(environment); e != nil {
+		return nil, e
+	}
+	if e := s.checkReleaseEverywhere(ctx, environment); e != nil {
 		return nil, e
 	}
 	var hash string

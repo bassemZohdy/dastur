@@ -71,7 +71,7 @@ jobs:
         run: dastur sync policies/
 ```
 
-The dry run needs a token that may read; the real run needs one that may write and publish (the roles `author` and `publisher`). Give pull requests from forks neither.
+The dry run needs a token that may read; the real run needs one that may write and publish (the roles `author` and `publisher`), and `releaser` too, for the namespace of the policy, when a change reaches a protected environment (`studio.protectedEnvironments`): publishing into a protected first environment, and `--prune` retiring a policy that is active in one. Give pull requests from forks neither.
 
 To check files without any Studio, use `dastur validate` and `dastur test`.
 
