@@ -41,11 +41,11 @@ export interface Session { token?: string; expiresAt?: string; refreshToken?: st
 export interface Namespace { id: string; description?: string; constraints?: { defaultOutcome?: unknown[]; indeterminateOutcome?: unknown[]; modes?: string[] }; adapters?: Record<string, Record<string, string>> }
 export type Permission = 'read' | 'write' | 'publish' | 'audit' | 'review' | 'configure';
 export interface Review {
-  id: number; kind: 'publish' | 'promote'; policy: string; namespace?: string; revision?: number; version?: number; environment?: string;
+  id: number; kind: 'publish' | 'promote' | 'retire'; policy: string; namespace?: string; revision?: number; version?: number; environment?: string;
   status: 'pending' | 'approved' | 'rejected' | 'withdrawn' | 'outdated'; requestedBy: string; requestedAt: string; comment?: string;
   authors?: string[]; decidedBy?: string; decidedAt?: string; reason?: string; agentEnforcement?: boolean;
 }
-// A publish or a promotion answers with the change, or with the review it now waits for.
+// A publish, a promotion or a retirement answers with the change, or with the review it now waits for.
 export function isReview(v: unknown): v is Review { return typeof v === 'object' && v !== null && 'requestedBy' in v; }
 export interface Runtime {
   id: string; environment: string; status: 'healthy' | 'behind' | 'failing' | 'silent';
@@ -344,7 +344,7 @@ export const api = {
   listAudit: (id: string) => call<{ entries: AuditEntry[] }>('GET', `/v1/audit?policy=${encodeURIComponent(id)}&limit=50`).then(r => r.entries),
   listEnvironments: () => call<{ environments: Environment[] }>('GET', '/v1/environments').then(r => r.environments),
   raiseRollout: (environment: string, share: number) => call<Environment>('POST', `/v1/environments/${environment}/rollout`, { share }),
-  retire: (id: string) => call<PolicySummary>('POST', `/v1/policies/${id}/retire`),
+  retire: (id: string) => call<PolicySummary | Review>('POST', `/v1/policies/${id}/retire`),
   unretire: (id: string) => call<PolicySummary>('POST', `/v1/policies/${id}/unretire`),
   rollBackEnvironment: (environment: string) => call<Environment>('POST', `/v1/environments/${environment}/rollback`),
   promote: (id: string, version: number, environment: string) => call<{ bundle: string; modelWarnings?: ModelWarning[] } | Review>('POST', `/v1/policies/${id}/promote`, { version, environment }),

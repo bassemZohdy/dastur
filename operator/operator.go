@@ -146,6 +146,7 @@ func (r *Runtime) Errors() <-chan error { return r.serveErr }
 
 // Start opens the health listener and starts watching.
 func (r *Runtime) Start(ctx context.Context) error {
+	r.log.Info("effective configuration", "config", r.cfg.Masked())
 	for _, w := range r.cfg.Warnings() {
 		r.log.Warn(w)
 	}

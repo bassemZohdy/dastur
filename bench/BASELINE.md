@@ -481,3 +481,64 @@ records, 30 requests per window, 500 ms per examples case) and writes
 `analytics.md`, `examples.md` and `machine.txt` to the folder (default
 `bench/round3-out`). Without `DASTUR_BENCH_DATABASE_URL` the analytics part runs on
 the memory store and says so.
+
+## Interfaces beside HTTP and gRPC (2026-12-22)
+
+Not a sizing result. These figures compare the interfaces of Verdict with
+each other on one machine: the cost each adapter adds over the HTTP row of the
+same policy size (NFR-15, ADR-016 decision 5). They say nothing about how many
+decisions a deployment serves, and they do not change the figures above.
+
+- **Machine:** a Linux container (Docker on Windows) on a laptop, 16 vCPU
+  reported, 9.9 GB of memory, shared with the other containers of the machine
+  and with the load of the operating system.
+- **Date:** 2026-12-22. Go 1.26.12. The command:
+  `go run ./bench/cmd/dasturbench -scenario interfaces -rules 10,100,1000 -duration 5s -warmup 1s -hardware "container on a laptop, 16 vCPU"`.
+- **Reading the table:** the rows of one policy size run one after another,
+  each with one caller, in one shared container. At 1,000 rules every adapter
+  reads faster than the HTTP row, which an adapter cannot do, so that row
+  carries run-order and container noise of about a millisecond. At 10 and 100
+  rules no adapter adds more than about 0.07 ms at the median over HTTP. Read the
+  table as the order of magnitude of each interface's cost, not as its exact value.
+- **Policies:** every case answers the same rules and the same decision for
+  the same transfer. The adapters that send the transfer in their own input
+  shape (AuthZEN nests it under `context`, admission under `object`, Envoy gives
+  strings) run the same rules over that shape; the Envoy case compares strings,
+  so its rules cost a little less than the numeric comparisons of the other cases.
+- **Checks:** each reply is checked for the decision (`"outcome":"DENY"`,
+  `"decision":false`, `"action":"block"`, `"result":"DENY"`, `"allowed":false`,
+  and a non-OK status for the Envoy check). Zero errors in every case.
+
+### Interfaces, one caller
+
+Every row answers the same policy for the same transfer. "vs HTTP" is the difference from the HTTP row of the same policy size: what the interface adds.
+
+| Interface | Rules | p50 | p99 | p99.9 | p50 vs HTTP | p99 vs HTTP | p99.9 vs HTTP | Requests | Errors |
+|---|---|---|---|---|---|---|---|---|---|
+| http | 10 | 257 µs | 605 µs | 1.29 ms | reference | reference | reference | 18,400 | 0 |
+| grpc | 10 | 297 µs | 725 µs | 1.64 ms | +40 µs | +121 µs | +357 µs | 15,833 | 0 |
+| http (unix socket) | 10 | 244 µs | 543 µs | 1.19 ms | -13 µs | -62 µs | -100 µs | 19,705 | 0 |
+| grpc (unix socket) | 10 | 221 µs | 603 µs | 1.12 ms | -36 µs | -1.5 µs | -171 µs | 21,193 | 0 |
+| authzen | 10 | 263 µs | 605 µs | 1.12 ms | +5.6 µs | +0.2 µs | -169 µs | 18,095 | 0 |
+| guardrail | 10 | 247 µs | 524 µs | 1.19 ms | -9.6 µs | -80 µs | -93 µs | 19,424 | 0 |
+| opa | 10 | 248 µs | 544 µs | 1.13 ms | -8.6 µs | -61 µs | -158 µs | 19,303 | 0 |
+| admission | 10 | 277 µs | 677 µs | 1.75 ms | +20 µs | +73 µs | +464 µs | 16,923 | 0 |
+| ext_authz | 10 | 311 µs | 834 µs | 2.00 ms | +54 µs | +229 µs | +718 µs | 14,894 | 0 |
+| http | 100 | 373 µs | 1.13 ms | 2.35 ms | reference | reference | reference | 11,733 | 0 |
+| grpc | 100 | 436 µs | 1.28 ms | 2.28 ms | +63 µs | +152 µs | -63 µs | 10,320 | 0 |
+| http (unix socket) | 100 | 359 µs | 1.06 ms | 2.12 ms | -14 µs | -72 µs | -227 µs | 12,349 | 0 |
+| grpc (unix socket) | 100 | 385 µs | 1.40 ms | 4.72 ms | +12 µs | +270 µs | +2.38 ms | 11,013 | 0 |
+| authzen | 100 | 348 µs | 1.32 ms | 3.62 ms | -25 µs | +189 µs | +1.27 ms | 12,023 | 0 |
+| guardrail | 100 | 323 µs | 918 µs | 1.69 ms | -50 µs | -214 µs | -656 µs | 13,895 | 0 |
+| opa | 100 | 323 µs | 943 µs | 1.68 ms | -50 µs | -189 µs | -663 µs | 14,019 | 0 |
+| admission | 100 | 332 µs | 951 µs | 1.83 ms | -41 µs | -181 µs | -520 µs | 13,494 | 0 |
+| ext_authz | 100 | 395 µs | 1.26 ms | 2.68 ms | +22 µs | +128 µs | +334 µs | 10,942 | 0 |
+| http | 1,000 | 2.32 ms | 4.97 ms | 11.43 ms | reference | reference | reference | 2,060 | 0 |
+| grpc | 1,000 | 2.59 ms | 5.43 ms | 12.25 ms | +273 µs | +463 µs | +819 µs | 1,807 | 0 |
+| http (unix socket) | 1,000 | 2.27 ms | 4.64 ms | 9.14 ms | -45 µs | -327 µs | -2.29 ms | 2,132 | 0 |
+| grpc (unix socket) | 1,000 | 2.45 ms | 4.90 ms | 13.63 ms | +126 µs | -69 µs | +2.20 ms | 1,967 | 0 |
+| authzen | 1,000 | 1.71 ms | 3.93 ms | 5.98 ms | -605 µs | -1.04 ms | -5.45 ms | 2,731 | 0 |
+| guardrail | 1,000 | 1.85 ms | 4.12 ms | 6.76 ms | -470 µs | -855 µs | -4.67 ms | 2,631 | 0 |
+| opa | 1,000 | 1.45 ms | 4.30 ms | 9.23 ms | -873 µs | -667 µs | -2.20 ms | 3,108 | 0 |
+| admission | 1,000 | 1.54 ms | 4.37 ms | 7.44 ms | -778 µs | -601 µs | -3.99 ms | 2,823 | 0 |
+| ext_authz | 1,000 | 1.41 ms | 3.84 ms | 5.39 ms | -914 µs | -1.13 ms | -6.04 ms | 3,150 | 0 |

@@ -2347,7 +2347,7 @@ paths:
           schema: { type: string, maxLength: 2048 }
         - name: X-Verdict-Adapters
           in: header
-          description: 'The behavior each enabled adapter of the instance has from platform configuration and defaults, as JSON by adapter name (`authzen`, `guardrail`, `admission`, `extAuthz`, `opa`): `{"admission":{"onShadowOnly":"allow","onIndeterminate":"error","onEscalate":"error"}}`. Studio keeps the known adapters and values and drops the rest.'
+          description: 'The behavior each enabled adapter of the instance has from platform configuration and defaults, as JSON by adapter name (`authzen`, `guardrail`, `admission`, `extAuthz`, `opa`): `{"admission":{"onShadowOnly":"allow","onIndeterminate":"error","onEscalate":"error"}}`. For `opa`, `resultShapes` carries the shape of each path that sets its own, at most eight. Studio keeps the known adapters and values and drops the rest.'
           schema: { type: string, maxLength: 2048 }
       responses:
         '200':
@@ -3019,6 +3019,11 @@ components:
         onIndeterminate: { enum: [error, deny, allow-with-warning] }
         onEscalate: { enum: [error, deny, allow-with-warning] }
         resultShape: { enum: [value, boolean] }
+        resultShapes:
+          description: The result shape that paths of the OPA-style endpoint set for themselves, by path; at most eight, in path order.
+          type: object
+          maxProperties: 8
+          additionalProperties: { enum: [value, boolean] }
     Environment:
       type: object
       additionalProperties: false

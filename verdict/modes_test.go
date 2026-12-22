@@ -2,6 +2,7 @@ package verdict
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -62,6 +63,8 @@ func TestShadowVersionIsLoggedAndGivesNoVerdict(t *testing.T) {
 	recs := exactRecords(t, sink, 10) // five requests, each with its answer and its shadow
 	var answered, shadows, differing int
 	interfaces := map[string]int{}
+	// The metric counts each shadow evaluation by interface, policy and result.
+	counted := map[string]int{}
 	for _, r := range recs {
 		if !r.Shadow {
 			answered++
@@ -72,6 +75,11 @@ func TestShadowVersionIsLoggedAndGivesNoVerdict(t *testing.T) {
 		}
 		shadows++
 		interfaces[r.Interface]++
+		result := "same"
+		if r.Answered != nil && r.Answered.Differs {
+			result = "differs"
+		}
+		counted[fmt.Sprintf(`verdict_shadow_decisions_total{interface=%q,policy=%q,result=%q}`, r.Interface, r.Output.Trace.Policy, result)]++
 		if r.Version != 2 || r.Output.Trace.Mode != core.ModeShadow || r.Answered == nil || r.Answered.Version != 1 || r.Input["tool"] == nil {
 			t.Errorf("the record of a shadow evaluation: %+v", r)
 			continue
@@ -89,12 +97,9 @@ func TestShadowVersionIsLoggedAndGivesNoVerdict(t *testing.T) {
 		t.Errorf("answers %d, shadow records %d (differing %d), by interface %v", answered, shadows, differing, interfaces)
 	}
 	_, metrics := mgmtRaw(t, rt, "/metrics")
-	for _, line := range []string{
-		`verdict_shadow_decisions_total{policy="agent-tool-guardrail",result="differs"} 4`,
-		`verdict_shadow_decisions_total{policy="agent-tool-guardrail",result="same"} 1`,
-	} {
-		if !strings.Contains(metrics, line) {
-			t.Errorf("metrics lack %s", line)
+	for line, n := range counted {
+		if !strings.Contains(metrics, fmt.Sprintf("%s %d\n", line, n)) {
+			t.Errorf("metrics lack %s %d", line, n)
 		}
 	}
 }
@@ -145,8 +150,10 @@ func TestShadowOnlyPolicy(t *testing.T) {
 		}
 	}
 	_, metrics := mgmtRaw(t, rt, "/metrics")
-	if line := `verdict_shadow_decisions_total{policy="scripted-candidate",result="no-verdict"} 2`; !strings.Contains(metrics, line) {
-		t.Errorf("metrics lack %s", line)
+	for _, via := range []string{"grpc", "http"} {
+		if line := fmt.Sprintf(`verdict_shadow_decisions_total{interface=%q,policy="scripted-candidate",result="no-verdict"} 1`, via); !strings.Contains(metrics, line) {
+			t.Errorf("metrics lack %s", line)
+		}
 	}
 }
 

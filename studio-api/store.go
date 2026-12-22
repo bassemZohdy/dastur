@@ -149,10 +149,9 @@ type Store interface {
 	// given time and returns how many.
 	PurgeDecisions(ctx context.Context, before time.Time) (int, error)
 	// Overrides (FR-5.6): the record that a person decided otherwise than
-	// a stored decision says. One per decision; PutOverride replaces.
-	// PurgeDecisions removes the overrides of the decisions it removes.
-	PutOverride(ctx context.Context, o Override) error
-	DeleteOverride(ctx context.Context, decision string) (bool, error)
+	// a stored decision says. One per decision; written in Tx with its
+	// audit entry (Tx.PutOverride). PurgeDecisions removes the overrides
+	// of the decisions it removes.
 	Override(ctx context.Context, decision string) (*Override, error) // nil when there is none
 	// Overrides returns matching overrides, of the newest decisions first.
 	Overrides(ctx context.Context, f OverrideFilter) ([]Override, error)
@@ -203,6 +202,12 @@ type Tx interface {
 	AddVersion(v Version) error
 	PutBundle(b Bundle) error
 	AddAudit(e AuditEntry) error
+	// Overrides (FR-5.6): PutOverride replaces the one of its decision;
+	// DeleteOverride reports whether there was one; Override is nil when
+	// there is none.
+	PutOverride(o Override) error
+	DeleteOverride(decision string) (bool, error)
+	Override(decision string) (*Override, error)
 	// Audit returns entries newest first: of one policy, or of all when
 	// policyID is empty; only those with seq below before when it is
 	// positive; at most limit.
@@ -287,7 +292,6 @@ type MemoryStore struct {
 	decisionMu sync.RWMutex
 	decisions  []StoredDecision // sorted oldest first
 	decisionID map[string]bool
-	overrides  map[string]Override // by decision id
 }
 
 // newer orders decisions for listing: by time, then by id.
@@ -369,6 +373,9 @@ func (m *MemoryStore) Decision(_ context.Context, id string) (*StoredDecision, e
 }
 
 func (m *MemoryStore) PurgeDecisions(_ context.Context, before time.Time) (int, error) {
+	// The overrides of the purged decisions go too: m.mu, then decisionMu.
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	m.decisionMu.Lock()
 	defer m.decisionMu.Unlock()
 	n := 0
@@ -377,46 +384,28 @@ func (m *MemoryStore) PurgeDecisions(_ context.Context, before time.Time) (int, 
 		n++
 	}
 	m.decisions = slices.Clone(m.decisions[n:])
-	for id, o := range m.overrides {
+	for id, o := range m.data.overrides {
 		if o.DecisionTime.Before(before) {
-			delete(m.overrides, id)
+			delete(m.data.overrides, id)
 		}
 	}
 	return n, nil
 }
 
-func (m *MemoryStore) PutOverride(_ context.Context, o Override) error {
-	m.decisionMu.Lock()
-	defer m.decisionMu.Unlock()
-	if m.overrides == nil {
-		m.overrides = map[string]Override{}
-	}
-	m.overrides[o.Decision] = o
-	return nil
-}
-
-func (m *MemoryStore) DeleteOverride(_ context.Context, decision string) (bool, error) {
-	m.decisionMu.Lock()
-	defer m.decisionMu.Unlock()
-	_, had := m.overrides[decision]
-	delete(m.overrides, decision)
-	return had, nil
-}
-
 func (m *MemoryStore) Override(_ context.Context, decision string) (*Override, error) {
-	m.decisionMu.RLock()
-	defer m.decisionMu.RUnlock()
-	if o, ok := m.overrides[decision]; ok {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	if o, ok := m.data.overrides[decision]; ok {
 		return &o, nil
 	}
 	return nil, nil
 }
 
 func (m *MemoryStore) Overrides(_ context.Context, f OverrideFilter) ([]Override, error) {
-	m.decisionMu.RLock()
-	defer m.decisionMu.RUnlock()
+	m.mu.RLock()
+	defer m.mu.RUnlock()
 	out := []Override{}
-	for _, o := range m.overrides {
+	for _, o := range m.data.overrides {
 		if f.matches(&o) {
 			out = append(out, o)
 		}
@@ -488,20 +477,21 @@ func (m *MemoryStore) ForgetRuntimes(_ context.Context, before time.Time) error 
 }
 
 type memData struct {
-	drafts   map[string]Draft
-	versions map[string][]Version // ascending
-	bundles  map[string]*Bundle   // by environment
-	built    map[string]*Bundle   // every bundle, by environment and hash
-	rollouts map[string]Rollout   // by environment
-	deployed []Deployment         // ascending
-	profiles map[string]json.RawMessage
-	types    map[string]json.RawMessage // shared outcome types
-	audit    []AuditEntry               // ascending
-	reviews  []Review                   // ascending; the id is the position plus one
-	retired  map[string]bool
-	settings map[string]string
-	models   map[string][]json.RawMessage // by name, ascending by version
-	modelBy  map[string][]string          // who stored each version, as models
+	drafts    map[string]Draft
+	versions  map[string][]Version // ascending
+	bundles   map[string]*Bundle   // by environment
+	built     map[string]*Bundle   // every bundle, by environment and hash
+	rollouts  map[string]Rollout   // by environment
+	deployed  []Deployment         // ascending
+	profiles  map[string]json.RawMessage
+	types     map[string]json.RawMessage // shared outcome types
+	audit     []AuditEntry               // ascending
+	reviews   []Review                   // ascending; the id is the position plus one
+	retired   map[string]bool
+	settings  map[string]string
+	models    map[string][]json.RawMessage // by name, ascending by version
+	modelBy   map[string][]string          // who stored each version, as models
+	overrides map[string]Override          // by decision id; written with their audit entry
 }
 
 // NewMemoryStore returns an empty in-memory Registry.
@@ -539,6 +529,7 @@ func (d memData) clone() memData {
 	c.deployed = append([]Deployment(nil), d.deployed...)
 	c.reviews = append([]Review(nil), d.reviews...)
 	c.audit = append([]AuditEntry(nil), d.audit...)
+	c.overrides = maps.Clone(d.overrides)
 	for k, v := range d.drafts {
 		c.drafts[k] = v
 	}
@@ -709,6 +700,33 @@ func (t *memTx) AddAudit(e AuditEntry) error {
 	e.Seq = int64(len(t.d.audit)) + 1
 	t.d.audit = append(t.d.audit, e)
 	return nil
+}
+
+func (t *memTx) PutOverride(o Override) error {
+	if t.readOnly {
+		return errReadOnly
+	}
+	if t.d.overrides == nil {
+		t.d.overrides = map[string]Override{}
+	}
+	t.d.overrides[o.Decision] = o
+	return nil
+}
+
+func (t *memTx) DeleteOverride(decision string) (bool, error) {
+	if t.readOnly {
+		return false, errReadOnly
+	}
+	_, had := t.d.overrides[decision]
+	delete(t.d.overrides, decision)
+	return had, nil
+}
+
+func (t *memTx) Override(decision string) (*Override, error) {
+	if o, ok := t.d.overrides[decision]; ok {
+		return &o, nil
+	}
+	return nil, nil
 }
 
 func (t *memTx) Audit(policyID string, before int64, limit int) ([]AuditEntry, error) {

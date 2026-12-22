@@ -3,7 +3,9 @@ package studio
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -53,6 +55,30 @@ type AdapterBehavior struct {
 	OnIndeterminate string `json:"onIndeterminate,omitempty"`
 	OnEscalate      string `json:"onEscalate,omitempty"`
 	ResultShape     string `json:"resultShape,omitempty"`
+	// ResultShapes are the shapes that paths of the OPA-style endpoint set
+	// for themselves, by path; the instance sends at most maxPathShapes.
+	ResultShapes map[string]string `json:"resultShapes,omitempty"`
+}
+
+// maxPathShapes bounds the path shapes kept from a report.
+const maxPathShapes = 8
+
+// wellFormedShapes keeps the path shapes with a value of the closed set, in
+// path order, at most maxPathShapes; nil when none is left.
+func wellFormedShapes(in map[string]string) map[string]string {
+	var out map[string]string
+	for _, path := range slices.Sorted(maps.Keys(in)) {
+		if len(out) == maxPathShapes {
+			break
+		}
+		if behaviorValues[in[path]] {
+			if out == nil {
+				out = map[string]string{}
+			}
+			out[path] = in[path]
+		}
+	}
+	return out
 }
 
 var adapterNames = map[string]bool{"authzen": true, "guardrail": true, "admission": true, "extAuthz": true, "opa": true}
@@ -79,6 +105,7 @@ func parseAdapters(header string) map[string]AdapterBehavior {
 				*v = ""
 			}
 		}
+		b.ResultShapes = wellFormedShapes(b.ResultShapes)
 		out[name] = b
 	}
 	if len(out) == 0 {

@@ -157,10 +157,11 @@ func (s *Service) PutOverride(ctx context.Context, decision string, in OverrideI
 			return nil, errf(CodeMalformed, "'outcome' is not JSON")
 		}
 	}
-	if err := s.Store.PutOverride(ctx, o); err != nil {
-		return nil, internal(err)
-	}
+	// The override and its audit entry are one change: both or neither.
 	if err := s.Store.Update(ctx, func(tx Tx) error {
+		if err := tx.PutOverride(o); err != nil {
+			return err
+		}
 		return s.audit(ctx, tx, ActionOverride, o.Policy, map[string]any{"decision": o.Decision, "version": o.Version, "environment": o.Environment})
 	}); err != nil {
 		return nil, internal(err)
@@ -174,20 +175,22 @@ func (s *Service) DeleteOverride(ctx context.Context, decision string) *Error {
 	if !s.DecisionsEnabled || !decisionID.MatchString(decision) {
 		return notFound
 	}
-	o, err := s.Store.Override(ctx, decision)
-	if err != nil {
+	// The take-back and its audit entry are one change: both or neither.
+	var o *Override
+	if err := s.Store.Update(ctx, func(tx Tx) error {
+		var err error
+		if o, err = tx.Override(decision); err != nil || o == nil {
+			return err
+		}
+		if _, err := tx.DeleteOverride(decision); err != nil {
+			return err
+		}
+		return s.audit(ctx, tx, ActionOverrideRemove, o.Policy, map[string]any{"decision": o.Decision, "version": o.Version, "environment": o.Environment})
+	}); err != nil {
 		return internal(err)
 	}
 	if o == nil {
 		return notFound
-	}
-	if _, err := s.Store.DeleteOverride(ctx, decision); err != nil {
-		return internal(err)
-	}
-	if err := s.Store.Update(ctx, func(tx Tx) error {
-		return s.audit(ctx, tx, ActionOverrideRemove, o.Policy, map[string]any{"decision": o.Decision, "version": o.Version, "environment": o.Environment})
-	}); err != nil {
-		return internal(err)
 	}
 	return nil
 }
