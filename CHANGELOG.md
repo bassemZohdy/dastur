@@ -4,6 +4,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). There is no re
 
 ## [Unreleased]
 
+### Known limits
+
+- **Sign-in is not tested at a cloud identity provider.** It is verified against a real Keycloak only. Entra ID, Google, Okta and Auth0 have not been tried, and the session renewal there usually needs the `offline_access` scope, which is untested as well ([docs/ecosystem.md](docs/ecosystem.md#what-remains-unverified)).
+- **The performance numbers do not come from dedicated hardware.** They were measured on a laptop and, for the first baseline, on a shared cloud VM. Read them as an indication, and measure on your own machines before you plan capacity ([bench/BASELINE.md](bench/BASELINE.md)).
+
 ### Added
 
 - **Phase 1, the MVP.** The evaluation core and immutable, content-addressed bundles; Verdict (HTTP, gRPC, operations interface, hot swap, last-known-good bundle); Studio with its Registry, API and web UI; externalized configuration with built-in profiles; explicit, configurable defaults (default-deny for security rules); a conformance suite with two vector layers and a differential runner; Docker Compose quickstart with three demo policies; a benchmark and its baseline.
