@@ -40,7 +40,7 @@ Forces:
 - An advisory version answers like an enforcing one, and `trace.mode` is `advisory`. The contract with the caller is that an advisory outcome is shown or recorded and not enforced. Verdict cannot check what a caller does; the mode is the declaration.
 - It is logged as the decision it is.
 
-**Decision log.** A record of a shadow evaluation has `shadow: true` and the shadow version's full output. When another version answered the caller, it also has `answered` with that version, its status and outcome, and `differs`, which is true when status or outcome are not equal. The placeholder answer is not logged: the shadow record is the decision. The metric `verdict_shadow_decisions_total{policy,result}` counts shadow evaluations by `same`, `differs` and `no-verdict`.
+**Decision log.** A record of a shadow evaluation has `shadow: true` and the shadow version's full output. When another version answered the caller, it also has `answered` with that version, its status and outcome, and `differs`, which is true when status or outcome are not equal. The placeholder answer is not logged: the shadow record is the decision. The metric `verdict_shadow_decisions_total{interface,policy,result}` counts shadow evaluations by interface (`http`, `grpc`, and the other adapters), policy and `same`, `differs` and `no-verdict`.
 
 **Studio.** The audit entries of a publish and a promotion carry the mode. The API reports the mode of every version, and for an environment whose active version is a shadow, the version that answers. A test run shows what the document decides whatever its mode, because the author is trying the rules.
 

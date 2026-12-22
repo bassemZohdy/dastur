@@ -491,7 +491,7 @@ func (r *Runtime) record(iface, caller string, input map[string]any, out core.Ou
 				result = "differs"
 			}
 		}
-		r.metrics.inc("verdict_shadow_decisions_total", labels("policy", s.Output.Trace.Policy, "result", result))
+		r.metrics.inc("verdict_shadow_decisions_total", labels("interface", iface, "policy", s.Output.Trace.Policy, "result", result))
 		r.dlog.logShadow(iface, caller, input, s.Output, s.Policy.Redaction(), took, now, answered, dryRun)
 	}
 	return id
