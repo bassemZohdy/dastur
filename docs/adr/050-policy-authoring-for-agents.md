@@ -14,7 +14,7 @@ The Model Context Protocol (MCP) is the common way to give an assistant tools. A
 
 An assistant can be wrong, and it can be misled by text it reads, including the text of a policy. What it writes must therefore not take effect without a person.
 
-What was checked on 2026-12-23: the current MCP specification is 2026-07-28. It removed the start-up handshake and the sessions that earlier versions have, so a server that serves old and new assistants has to speak both. The official Go SDK (`github.com/modelcontextprotocol/go-sdk`, 1.9.1, Apache 2.0 and MIT) does, for every version since 2024-11-05.
+What was checked on 2026-12-23: the current MCP specification is 2026-07-28. It removed the start-up handshake and the sessions that earlier versions have, so a server that serves old and new assistants has to speak both. The official Go SDK (`github.com/modelcontextprotocol/go-sdk`, 1.9.1, Apache 2.0 and MIT) does, for every version since 2024-11-05. A trial server with one tool, built into the command line, answered an assistant of 2025-06-18 and one of 2026-07-28.
 
 ## Decision (proposed)
 
@@ -58,4 +58,4 @@ What was checked on 2026-12-23: the current MCP specification is 2026-07-28. It 
 ## Open points for the owner
 
 - Whether this is built now. Until this record it was listed as not planned.
-- Whether the official Go SDK may become a dependency of the module. It brings `google/jsonschema-go`, `segmentio/encoding`, `yosida95/uritemplate` and `golang.org/x/oauth2` with it.
+- Whether the official Go SDK may become a dependency of the module. In the trial the command line grew from 15.2 to 17.1 MB and linked nine more modules: the SDK, `google/jsonschema-go`, `segmentio/encoding` and `segmentio/asm`, `yosida95/uritemplate`, and `oauth2`, `sync`, `sys` and `time` of `golang.org/x`. No package of Verdict, Studio or Core reached the SDK.
