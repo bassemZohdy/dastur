@@ -4,7 +4,7 @@ Decisions that shape Dastur (called Policy Manager until ADR-045), one file per 
 
 ## Format
 
-Every record has a status, a date, the related decision IDs from the README (D1 to D44) and four sections: Context, Decision, Consequences, Alternatives considered. Records that are still open end with a short list of what the owner has to confirm.
+Every record has a status, a date, the related decision IDs from the README (D1 to D46) and four sections: Context, Decision, Consequences, Alternatives considered. Records that are still open end with a short list of what the owner has to confirm.
 
 Files are named `NNN-short-title.md`. Numbers are never reused.
 
@@ -72,6 +72,7 @@ Accepting a record means changing its status and date in the same commit that ca
 | [047](047-model-unavailability-and-external-models.md) | A model that cannot answer is handled by a stated `onUnavailable` on the leaf, fail closed by default; an external model needs a recorded approval | Accepted (2026-12-22) | D43 | FEAT-021 |
 | [048](048-model-health-reporting.md) | Nodes report model health through the existing poll, Studio shows it and warns at publish | Accepted (2026-12-22) | D44 | FEAT-021 |
 | [049](049-decide-rate-limit.md) | Verdict can limit how many decisions one caller asks for, per instance and off by default | Accepted (2026-12-23) | D45 | FEAT-034 |
+| [050](050-policy-authoring-for-agents.md) | AI agents write policy drafts through `dastur mcp`, and only people publish | Proposed (2026-12-23) | D46 | FEAT-035 |
 
 D8 (authoring layer per purpose) has no record yet; it matters later and is revisited when its phase starts. D9 (outcome-type registry) is settled with D24 in ADR-028.
 
