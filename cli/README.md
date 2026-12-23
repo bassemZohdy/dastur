@@ -30,6 +30,7 @@ go build -o dastur ./cli/cmd/dastur
 | `dastur models list [--json] [--studio URL]` | Lists the model declarations Studio holds. | yes |
 | `dastur models get [--studio URL] NAME` | Prints the latest declaration of the model NAME. | yes |
 | `dastur models put [--studio URL] FILE` | Stores the declaration of a model from a YAML or JSON file as its next version; a declaration that says what Studio already says changes nothing. An external model still needs approval by a second person in Studio. See [docs/gitops.md](../docs/gitops.md). | yes |
+| `dastur mcp [--studio URL]` | Serves the Model Context Protocol on standard input and output, so that an AI assistant can read, check and write policy **drafts** (ADR-050); it has no tool that publishes. The assistant starts it. See [docs/agents.md](../docs/agents.md). | yes |
 | `dastur keygen --out FILE` | Makes an Ed25519 key pair for signing bundles (ADR-018). The private key is written to FILE, readable only by its owner; the public key is printed. | no |
 | `dastur version` | Prints the version of the command line. | no |
 
@@ -101,6 +102,8 @@ another is inserted before it; a rule whose position changed is `moved`.
 `dastur publish` needs the address of Studio, from `--studio` or the environment
 variable `DASTUR_CLI_STUDIO_URL`, and reads the token from `DASTUR_CLI_STUDIO_TOKEN`.
 The token has no flag, so it does not show in process lists.
+`DASTUR_CLI_STUDIO_TOKEN_FILE` names a file to read the token from instead;
+setting both is an error. This holds for every command that calls Studio.
 
 1. The file is validated and its test cases run locally. On a failure
    nothing is sent.

@@ -3,6 +3,8 @@ package cli_test
 import (
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -56,5 +58,42 @@ func TestStudioVariableNames(t *testing.T) {
 	code, _, errOut = run(t, newNames, "export")
 	if strings.Contains(errOut, "no Studio") || hits.Load() == 0 {
 		t.Errorf("new names must reach Studio: code %d hits %d err %s", code, hits.Load(), errOut)
+	}
+}
+
+// DASTUR_CLI_STUDIO_TOKEN_FILE names a file with the token. Every command reads
+// it, the file is read again on each request, and setting it together with the
+// token is an error that never shows the token.
+func TestStudioTokenFileForEveryCommand(t *testing.T) {
+	env := newStudio(t)
+	dir := t.TempDir()
+	file := filepath.Join(dir, "token")
+	if err := os.WriteFile(file, []byte(token+"\r\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	fromFile := map[string]string{cli.EnvStudioURL: env[cli.EnvStudioURL], cli.EnvStudioTokenFile: file}
+	if code, _, errOut := run(t, fromFile, "export"); code != cli.ExitOK {
+		t.Fatalf("export with a token file: %d %s", code, errOut)
+	}
+
+	if err := os.WriteFile(file, []byte("wrong-token-0123456789abcdef\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if code, _, errOut := run(t, fromFile, "export"); code != cli.ExitError || !strings.Contains(errOut, "401") {
+		t.Fatalf("a rotated token must be used at once: %d %s", code, errOut)
+	}
+
+	both := map[string]string{cli.EnvStudioURL: env[cli.EnvStudioURL], cli.EnvStudioToken: token, cli.EnvStudioTokenFile: file}
+	code, _, errOut := run(t, both, "export")
+	if code != cli.ExitError || !strings.Contains(errOut, "both set") || strings.Contains(errOut, token) {
+		t.Fatalf("both forms must be refused without the token: %d %s", code, errOut)
+	}
+
+	if err := os.WriteFile(file, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	code, _, errOut = run(t, fromFile, "export")
+	if code != cli.ExitError || !strings.Contains(errOut, cli.EnvStudioTokenFile) || !strings.Contains(errOut, "empty") {
+		t.Fatalf("an empty token file must name the variable: %d %s", code, errOut)
 	}
 }

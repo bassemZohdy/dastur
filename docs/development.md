@@ -48,6 +48,6 @@ go run ./bench/cmd/dasturbench -h          # the benchmark (bench/README.md)
 - Evaluating a visual editor library against the in-house one.
 - Quotas for a day or a month on the decide API, and a different rate limit for named callers (ADR-049).
 - Asynchronous decide over a message bus for batch and audit work, never on the interactive decision path (ADR-016).
-- An MCP interface for authoring policies from agents, not for decisions, because a tool the agent chooses to call is not enforcement (ADR-003, ADR-016).
+- An MCP tool for decisions, because a tool the agent chooses to call is not enforcement (ADR-003, ADR-016). `dastur mcp` is for writing drafts only (ADR-050).
 - Runtime reload of interface flags (only `log.level` and the rate limit of Verdict reload today; certificates and the evaluators file are read again when they change).
 - A Kafka or NATS adapter, an OpenFeature provider, a Rust runtime or SDK, and a .NET SDK (formerly FEAT-015, dropped on 2026-12-22). Each needs an accepted decision record first ([ADR-017](adr/017-runtime-flavors-and-performance-budget.md) for a second runtime).

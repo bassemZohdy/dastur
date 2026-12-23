@@ -48,18 +48,22 @@ const (
 
 var components = []string{Verdict, Studio, Mirror, Operator}
 
-// The environment variables the dastur command line reads (the Studio address
-// and its token). They are not options of any component: every component
+// The environment variables the dastur command line reads (the Studio address,
+// its token and the file that holds the token). They are not options of any component: every component
 // ignores them, so one shell or CI job can export them for the command line and
 // then start Studio or Verdict without a refusal. No other name is exempt.
 const (
 	CLIEnvStudioURL   = "DASTUR_CLI_STUDIO_URL"
 	CLIEnvStudioToken = "DASTUR_CLI_STUDIO_TOKEN"
+	// CLIEnvStudioTokenFile names a file that holds the token. The command line
+	// reads it again for every request, so a token that is rotated while a
+	// long-running command such as dastur mcp is up is picked up without a restart.
+	CLIEnvStudioTokenFile = "DASTUR_CLI_STUDIO_TOKEN_FILE"
 )
 
 // isCLIEnv reports whether name is one of the command-line variables.
 func isCLIEnv(name string) bool {
-	return name == CLIEnvStudioURL || name == CLIEnvStudioToken
+	return name == CLIEnvStudioURL || name == CLIEnvStudioToken || name == CLIEnvStudioTokenFile
 }
 
 func isComponent(key string) bool { return slices.Contains(components, key) }

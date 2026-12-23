@@ -44,6 +44,7 @@ Plan ~92% · 2026-12-22
 - Feedback analytics (M · built · 2026-12-21)
 - OpenTelemetry tracing (S · built · 2026-12-21)
 - Rate limit per caller on the decide API (S · built · 2026-12-23)
+- Policy drafts written by AI assistants, over MCP (M · built · 2026-12-23)
 - Import and export: policies, rules, decision tables as CSV (M · built · 2026-12-21)
 - Importers for DMN decision tables and Cedar policies (L · built · 2026-12-21)
 - Importer for simple Rego rules (M · built · 2026-12-22)
@@ -61,7 +62,6 @@ Plan ~92% · 2026-12-22
 - Authoring layers per purpose (M · not planned · 2026-12-21)
 - Quotas on the decide API (S · not planned · 2026-12-23)
 - Asynchronous decide over a message bus (M · not planned · 2026-12-21)
-- An MCP interface for authoring policies (M · not planned · 2026-12-21)
 - Runtime reload of interface flags (S · not planned · 2026-12-21)
 - Leader election for more than one operator replica (S · not planned · 2026-12-21)
 - An OCI wrapper for bundles (S · not planned · 2026-12-21)
@@ -524,7 +524,7 @@ Phase 1 is valid when all of these hold:
 
 ## 8. Open decisions
 
-D1 to D7 and D9 to D44 are settled and their records in [docs/adr](docs/adr/README.md) are accepted. D8 only matters later, so it is revisited when its phase starts.
+D1 to D7 and D9 to D46 are settled and their records in [docs/adr](docs/adr/README.md) are accepted. D8 only matters later, so it is revisited when its phase starts.
 
 | # | Decision | Notes |
 |---|---|---|
@@ -572,6 +572,8 @@ D1 to D7 and D9 to D44 are settled and their records in [docs/adr](docs/adr/READ
 | D42 | Models as declared evaluators | Accepted 2026-12-22 (written 2026-12-16): a model is a declared evaluator; its declaration travels in the signed bundle and its binding stays on the node. [ADR-046](docs/adr/046-models-as-declared-evaluators.md). |
 | D43 | Model unavailability and external models | Accepted 2026-12-22 (written 2026-12-16): `onUnavailable` on the leaf, fail closed by default and overridable per leaf; an external model needs a recorded approval by two people. [ADR-047](docs/adr/047-model-unavailability-and-external-models.md). |
 | D44 | Model health reporting | Accepted 2026-12-22 (written 2026-12-16): health rides the existing poll, a check from Studio is a flag on the poll answer, publish warns on an unhealthy model and an environment may block. [ADR-048](docs/adr/048-model-health-reporting.md). |
+| D45 | Rate limit per caller | Accepted 2026-12-23: Verdict can limit how many decisions one caller asks for, per instance and off by default. [ADR-049](docs/adr/049-decide-rate-limit.md). |
+| D46 | Policy authoring for AI agents | Accepted 2026-12-23: an assistant writes and tests drafts through `dastur mcp`, a client of Studio; only people publish. [ADR-050](docs/adr/050-policy-authoring-for-agents.md). |
 
 Where each decision is recorded:
 
@@ -618,9 +620,11 @@ Where each decision is recorded:
 | D42 | ADR-046 |
 | D43 | ADR-047 |
 | D44 | ADR-048 |
+| D45 | ADR-049 |
+| D46 | ADR-050 |
 
 ADR-001 to ADR-005 record decisions already taken in this document (process, plane separation, policy contract, determinism, bundles). ADR-006 (configurable default posture, section 2), ADR-007 (externalized configuration, section 5.7), ADR-015 (pluggable engines and ports, section 5.6) and ADR-016 (interfaces and interface feature flags, section 5.8) record requirements stated in sections 2, 5.7, 5.6 and 5.8 and were accepted 2026-12-09 (ADR-006 and ADR-007 under TASK-001.3, ADR-015 under TASK-001.9, ADR-016 under TASK-001.10).
-ADR-017 to ADR-040 were written between 2026-12-09 and 2026-12-11; the owner settled them on 2026-12-13. Each record ends with the owner's decisions on its open points. ADR-018, ADR-037, ADR-039 and ADR-040 were accepted when the code that follows each decision was built. ADR-042 to ADR-044, ADR-046 to ADR-048 and amendment 1 of ADR-019 were accepted on 2026-12-22.
+ADR-017 to ADR-040 were written between 2026-12-09 and 2026-12-11; the owner settled them on 2026-12-13. Each record ends with the owner's decisions on its open points. ADR-018, ADR-037, ADR-039 and ADR-040 were accepted when the code that follows each decision was built. ADR-042 to ADR-044, ADR-046 to ADR-048 and amendment 1 of ADR-019 were accepted on 2026-12-22, ADR-049 and ADR-050 on 2026-12-23.
 
 ---
 

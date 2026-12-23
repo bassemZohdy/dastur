@@ -23,6 +23,7 @@ const DOCS = [
   ['docs/adapter-behavior.md', 'adapter-behavior', 'Adapter behavior', 'Use'],
   ['docs/opa-compatibility.md', 'opa-compatibility', 'OPA compatibility', 'Use'],
   ['cli/README.md', 'cli', 'Command line', 'Use'],
+  ['docs/agents.md', 'agents', 'AI assistants', 'Use'],
   ['sdk/README.md', 'sdk', 'Client SDKs', 'Use'],
   ['docs/embedding.md', 'embedding', 'Embedding in Go', 'Use'],
   ['docs/gitops.md', 'gitops', 'GitOps', 'Operate'],

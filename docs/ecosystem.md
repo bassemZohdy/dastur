@@ -20,6 +20,8 @@ All five decision records are Accepted.
 
 A policy reaches Studio from the editor, from Git, or from a Kubernetes object. All three use Studio's management API, so each change is validated, runs the saved test cases, meets the constraints of its namespace, and waits for review where review is required. The pipeline and the operator are identities with roles like any person, and neither can approve what it asked for.
 
+An AI assistant can write a draft with `dastur mcp` ([agents.md](agents.md)). That is not a fourth way to a version: a person still publishes the draft in Studio.
+
 Choose one source per policy. `dastur sync` and the operator both replace a draft that somebody saved in the editor, and say so. `dastur sync` retires a policy that is gone from the directory only with `--prune`; the operator retires the policy of a deleted object. Both publish to the first environment only; promotion is a separate step with its own review.
 
 Use `dastur sync` when policies live in a repository and a pipeline runs on merge. Use the operator when a team keeps a policy next to the workload it guards and wants the result in `kubectl get policies`. They share one client package (`studioclient`) and behave the same way towards Studio.
