@@ -6,6 +6,7 @@
 | [../deploy/README.md](../deploy/README.md) | Quickstart with Docker Compose, signed bundles, sign-in and roles |
 | [configuration.md](configuration.md) | Every setting (generated from `config/config.schema.json`; do not edit) |
 | [import-export.md](import-export.md) and [../examples/README.md](../examples/README.md) | Moving policies in and out, and ready-made examples |
+| [agents.md](agents.md) | Letting an AI assistant write policy drafts with `dastur mcp` |
 | [gitops.md](gitops.md), [kubernetes.md](kubernetes.md) | Publishing policies from Git with `dastur sync`, or from a `Policy` object |
 | [opa-compatibility.md](opa-compatibility.md) | Calling Dastur's decision endpoint from an existing OPA client: what it covers, how to turn it on, and what changes |
 | [models.md](models.md) | Declaring a model in Studio, binding it on a node, what a leaf does when it is unavailable, reload and drift |
