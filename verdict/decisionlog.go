@@ -64,7 +64,9 @@ type DecisionSink interface {
 }
 
 // decisionLog is a bounded, asynchronous writer: a decision never waits
-// for the log. When the buffer is full the record is dropped and counted.
+// for the log. When the buffer is full, or the log is closed, the record is
+// dropped and counted. An evaluation that outlives its request timeout can
+// log after the runtime has shut down, so closing must not panic a writer.
 type decisionLog struct {
 	sink         DecisionSink
 	ch           chan Record
@@ -73,6 +75,11 @@ type decisionLog struct {
 	dropped      func()
 	ids          *core.IDSource
 	once         sync.Once
+	// mu guards closed and the send on ch: writers take the read lock for
+	// the check and the non-blocking send, close takes the write lock to
+	// close ch. Writers never block, so close waits only for them to leave.
+	mu     sync.RWMutex
+	closed bool
 }
 
 func newDecisionLog(sink DecisionSink, includeInput bool, dropped func()) *decisionLog {
@@ -125,17 +132,31 @@ func (l *decisionLog) write(iface, caller string, input map[string]any, out core
 	if l.includeInput {
 		r.Input = input
 	}
-	select {
-	case l.ch <- r:
-	default:
+	l.mu.RLock()
+	sent := false
+	if !l.closed {
+		select {
+		case l.ch <- r:
+			sent = true
+		default:
+		}
+	}
+	l.mu.RUnlock()
+	if !sent {
 		l.dropped()
 	}
 	return r.ID
 }
 
-// close flushes what is buffered and stops the writer.
+// close flushes what is buffered and stops the writer. A record written
+// after it is dropped. It may be called more than once.
 func (l *decisionLog) close() {
-	l.once.Do(func() { close(l.ch) })
+	l.once.Do(func() {
+		l.mu.Lock()
+		l.closed = true
+		close(l.ch)
+		l.mu.Unlock()
+	})
 	<-l.done
 }
 
