@@ -647,26 +647,7 @@ func (s *Service) PolicyNamespace(ctx context.Context, id string) (namespace str
 // documentRefers reports whether a policy document names the policy as a
 // child (kind policy), anywhere in its body.
 func documentRefers(v any, policy string) bool {
-	switch n := v.(type) {
-	case map[string]any:
-		if k, _ := n["kind"].(string); k == "policy" {
-			if id, _ := n["policy"].(string); id == policy {
-				return true
-			}
-		}
-		for _, c := range n {
-			if documentRefers(c, policy) {
-				return true
-			}
-		}
-	case []any:
-		for _, c := range n {
-			if documentRefers(c, policy) {
-				return true
-			}
-		}
-	}
-	return false
+	return slices.Contains(policyReferences(v), policy)
 }
 
 // withAdapterDefaults gives the document the adapter settings its namespace

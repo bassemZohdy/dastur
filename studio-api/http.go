@@ -597,6 +597,14 @@ func Handler(s *Service, o HandlerOptions) http.Handler {
 		sum, e := s.GetPolicy(r.Context(), id)
 		return 200, sum, e
 	})
+	api("GET /v1/policies/{id}/referrers", PermRead, func(_ http.ResponseWriter, r *http.Request) (int, any, *Error) {
+		id, e := pathID(r)
+		if e != nil {
+			return 0, nil, e
+		}
+		list, e := s.Referrers(r.Context(), id)
+		return 200, list, e
+	})
 	api("GET /v1/policies/{id}/draft", PermRead, func(_ http.ResponseWriter, r *http.Request) (int, any, *Error) {
 		id, e := pathID(r)
 		if e != nil {

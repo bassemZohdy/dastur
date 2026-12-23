@@ -324,6 +324,27 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /v1/policies/{id}/referrers:
+    parameters:
+      - $ref: '#/components/parameters/PolicyId'
+    get:
+      tags: [policies]
+      operationId: listPolicyReferrers
+      x-permission: read
+      summary: The policies that refer to this one, per environment
+      description: Lists, per environment, the policies that are active there and whose decision depends on this policy, directly or through another policy. A referrer counts by its answering version or its shadow version, and a dependency goes through another policy only by the version that answers. Drafts are not listed. The answer changes nothing.
+      responses:
+        '200':
+          description: The referrers. An empty array when no policy refers to this one.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PolicyReferrers' }
+              examples:
+                one:
+                  value: { id: agent-tool-guardrail, referrers: [ { policy: company-a, environment: dev, version: 3, direct: true }, { policy: company-b, environment: prod, version: 2, direct: false } ] }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /v1/policies/{id}/draft:
     parameters:
       - $ref: '#/components/parameters/PolicyId'
@@ -2985,6 +3006,25 @@ components:
         document: { $ref: '#/components/schemas/Document' }
         updatedAt: { type: string, format: date-time }
         validation: { $ref: '#/components/schemas/Validation' }
+    PolicyReferrers:
+      type: object
+      additionalProperties: false
+      required: [id, referrers]
+      properties:
+        id: { type: string, description: The policy the referrers refer to. }
+        referrers:
+          type: array
+          description: Ordered by environment, in promotion order, then by policy id. Empty when no policy refers to this one.
+          items: { $ref: '#/components/schemas/PolicyReferrer' }
+    PolicyReferrer:
+      type: object
+      additionalProperties: false
+      required: [policy, environment, version, direct]
+      properties:
+        policy: { type: string, description: The policy that refers to this one. }
+        environment: { type: string }
+        version: { type: integer, minimum: 1, description: The version that refers. It is the answering version when that one refers too, else the shadow version next to it. }
+        direct: { type: boolean, description: True when that version names this policy itself. False when it does so through another policy. }
     PolicySummary:
       type: object
       additionalProperties: false

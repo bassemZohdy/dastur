@@ -26,7 +26,7 @@ const clientId = 'policy-studio';
 const shots = process.env.SCREENSHOT_DIR;
 
 // ---- the identity provider -------------------------------------------
-const users = { dana: ['author'], sam: ['publisher'], ray: ['releaser'], rae: ['reviewer'], nobody: [], sec: ['author@security', 'publisher@security'], pia: ['author@pricing', 'publisher@pricing'], rex: ['reviewer@pricing'] };
+const users = { ada: ['admin'], dana: ['author'], sam: ['publisher'], ray: ['releaser'], rae: ['reviewer'], nobody: [], sec: ['author@security', 'publisher@security'], pia: ['author@pricing', 'publisher@pricing'], rex: ['reviewer@pricing'] };
 let nextUser = 'dana'; // who "types their password" at the next sign-in
 const { publicKey, privateKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
 const b64 = v => Buffer.from(v).toString('base64url');
@@ -195,6 +195,56 @@ try {
   assert.equal(await page.getByRole('button', { name: /Promote version/ }).count(), 0, 'nothing is left to promote');
   assert.equal((await fetch(`${base}/v1/bundles/latest?environment=prod`)).status, 200, 'prod has a bundle after the promotion');
   await shot('9-releaser');
+
+  // A policy that refers to email-guardrail (ADR-028). The History tab names
+  // it per environment, and a publish or a promotion that can change its
+  // decision asks first, in the same words.
+  await signOut();
+  await signInAs('ada');
+  await page.getByText('ada · admin').waitFor();
+  const asked = [];
+  page.on('dialog', d => asked.push(d.message()));
+  const call = (method, path, body) => page.evaluate(async ({ method, path, body }) => {
+    const r = await fetch(path, { method, headers: { Authorization: `Bearer ${sessionStorage.getItem('dastur.studio.token')}`, 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+    return { status: r.status, body: r.status === 204 ? null : await r.json().catch(() => null) };
+  }, { method, path, body });
+  const guardrail = await call('GET', '/v1/policies/email-guardrail/draft');
+  const referrer = { ...guardrail.body.document, id: 'email-referrer' };
+  delete referrer.version;
+  referrer.body.rules.push({ id: 'uses-guardrail', kind: 'policy', policy: 'email-guardrail', use: 'rules' });
+  assert.equal((await call('POST', '/v1/policies', { document: referrer })).status, 201, 'the referring policy is created');
+  assert.equal((await call('POST', '/v1/policies/email-referrer/publish')).status, 201, 'and published to dev');
+  assert.equal((await call('POST', '/v1/policies/email-referrer/promote', { version: 1, environment: 'prod' })).status, 200, 'and promoted to prod');
+
+  await page.getByRole('navigation', { name: 'Policies' }).getByRole('link', { name: /email-guardrail/ }).click();
+  await page.getByRole('tab', { name: 'History' }).click();
+  await page.getByRole('heading', { name: 'Policies that refer to this one' }).waitFor();
+  await page.getByRole('listitem').filter({ hasText: 'dev: email-referrer v1' }).waitFor();
+  await page.getByRole('listitem').filter({ hasText: 'prod: email-referrer v1' }).waitFor();
+  await shot('9-referrers');
+  await page.getByRole('link', { name: 'email-referrer' }).first().click();
+  await page.getByRole('heading', { name: 'email-referrer', level: 1 }).waitFor();
+  await page.getByRole('tab', { name: 'History' }).click();
+  await page.getByRole('row', { name: /^v1/ }).waitFor();
+  assert.equal(await page.getByRole('heading', { name: 'Policies that refer to this one' }).count(), 0, 'nothing is named when nothing refers to the policy');
+
+  // A new version of email-guardrail lands in dev, where email-referrer
+  // decides with it: the publish asks, in one question.
+  await page.getByRole('navigation', { name: 'Policies' }).getByRole('link', { name: /email-guardrail/ }).click();
+  await page.getByRole('heading', { name: 'email-guardrail', level: 1 }).waitFor();
+  await page.getByLabel('Description').fill('Block email to outside domains, reviewed');
+  await page.getByRole('button', { name: 'Save and publish' }).click();
+  await page.getByText('Published version 2. It is active in dev; promote it from the History tab to reach prod.').waitFor();
+  assert.ok(asked.some(m => m.includes('Publishing makes this version active in dev. email-referrer refers to email-guardrail, so its decision can change too.')), `the publish asks about the referrer: ${asked.join(' | ')}`);
+
+  // Promoting version 2 to prod asks in the same words.
+  await page.getByRole('tab', { name: 'History' }).click();
+  await page.getByRole('row').filter({ hasText: 'v2' }).getByRole('cell', { name: 'dev', exact: true }).waitFor();
+  asked.length = 0;
+  await page.getByRole('button', { name: 'Promote version 2 to prod' }).click();
+  await page.getByText('Version 2 is active in prod.').waitFor();
+  assert.ok(asked.some(m => m.includes('Make version 2 of email-guardrail active in prod? It replaces version 1 there. email-referrer refers to email-guardrail, so its decision can change too.')), `the promotion asks about the referrer: ${asked.join(' | ')}`);
+  await shot('9-referrer-promotion');
 
   // A user without a Studio role is told so.
   await signOut();

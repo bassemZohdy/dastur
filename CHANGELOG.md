@@ -28,6 +28,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). There is no re
   - A change to a protected environment (`studio.protectedEnvironments`, empty by default) needs the new permission `release`, which the new role `releaser` and `admin` hold (ADR-020 amendment 1).
   - The trace of a decision has `evaluatorVersion`, the version of the evaluator that answered (ADR-004), as the evaluator reports it or as the evaluators file states it.
 
+- **FEAT-033** (feat): Studio shows which policies refer to a policy (ADR-028). The History tab and `GET /v1/policies/{id}/referrers` name them per environment, also those that depend on it only through another policy. A publish or a promotion that can change their decisions names them and asks first; a version in shadow mode does not ask, because the version before it keeps answering. Nothing that Studio accepts or refuses has changed.
+
 - **FEAT-032** (feat): Rule coverage of the saved test cases. `dastur test`, the run of the saved cases in Studio and its API answer (`coverage`) say how many rules, table rows, evaluator leaves and references the cases reach, and name those that never fired. It is information only: it fails no run and stops no publish.
 
 - **FEAT-031** (feat): The open items of the handoff are closed, with the owner's decisions of 2026-12-22. Includes: FEAT-031.1, FEAT-031.2, FEAT-031.3, FEAT-031.4.

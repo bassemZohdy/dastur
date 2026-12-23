@@ -3,6 +3,11 @@
 export interface Issue { severity: 'error' | 'warning'; code: string; path: string; message: string; line?: number; column?: number }
 export interface Validation { valid: boolean; issues: Issue[] }
 export type Doc = Record<string, any>;
+
+// A policy that refers to another one, active in an environment (ADR-028).
+// direct is false when it refers to the policy only through another policy.
+export interface Referrer { policy: string; environment: string; version: number; direct: boolean }
+export interface ReferrerList { id: string; referrers: Referrer[] }
 export interface Draft { id: string; revision: number; basedOnVersion?: number; document: Doc; updatedAt?: string; validation: Validation }
 export interface PolicySummary { id: string; namespace?: string; description?: string; owner?: string; scopeKind?: string; latestVersion?: number; hasDraft: boolean; retired?: boolean; draftValid?: boolean; updatedAt?: string; deployed?: { environment: string; version: number; mode: string; answering?: number }[] }
 export interface ModelWarning { model: string; state: string; nodes?: Record<string, number> }
@@ -326,6 +331,8 @@ export const api = {
   // The import a policy came from, when another language made it; undefined (204) when none did.
   getPolicyImport: (id: string) => call<ImportOrigin | undefined>('GET', `/v1/policies/${id}/import`),
   getPolicy: (id: string) => call<PolicySummary>('GET', `/v1/policies/${id}`),
+  // The policies whose decisions depend on this one, per environment (ADR-028).
+  referrers: (id: string) => call<ReferrerList>('GET', `/v1/policies/${id}/referrers`),
   createPolicy: (document: Doc) => call<Draft>('POST', '/v1/policies', { document }),
   getDraft: (id: string) => call<Draft>('GET', `/v1/policies/${id}/draft`),
   saveDraft: (id: string, document: Doc, revision: number) => call<Draft>('PUT', `/v1/policies/${id}/draft`, { document, revision }),
