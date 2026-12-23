@@ -13,9 +13,12 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/types/known/structpb"
 
 	"github.com/bassemZohdy/dastur/config"
 	"github.com/bassemZohdy/dastur/core"
+	"github.com/bassemZohdy/dastur/core/authn/authntest"
+	pb "github.com/bassemZohdy/dastur/spec/decisionpb"
 )
 
 func adapterPolicy(t *testing.T, id, mode, rules string) map[string]any {
@@ -127,10 +130,13 @@ func TestExtAuthz(t *testing.T) {
 		t.Errorf("advisory: %v", resp)
 	}
 
-	// The listener's authentication applies to the adapter.
-	if _, err := client.Check(context.Background(), checkRequest("GET", "/healthz", nil, nil)); status.Code(err) != codes.Unauthenticated {
-		t.Errorf("without the key: %v", err)
+	// The listener's authentication applies to the adapter, and a refused
+	// key is a denial: a gRPC error would be read as a failure of Verdict.
+	resp, err = client.Check(context.Background(), checkRequest("GET", "/healthz", nil, nil))
+	if err != nil {
+		t.Fatalf("without the key the check is a denial, not a gRPC error: %v", err)
 	}
+	assertRefusedCredentials(t, resp, "a valid API key is required")
 
 	// Every check is a decision record like any other.
 	shut, cancel := context.WithCancel(context.Background())
@@ -145,6 +151,122 @@ func TestExtAuthz(t *testing.T) {
 	source, _ := first.Input["source"].(map[string]any)
 	if first.Interface != InterfaceExtAuthz || request["path"] != "/admin/users" || request["headers"].(map[string]any)["x-role"] != "admin" || source["address"] != "10.0.0.7" || source["principal"] != "spiffe://cluster/ns/web/sa/frontend" {
 		t.Errorf("the record of a check: %+v", first)
+	}
+}
+
+// credentialsBody is what an end user reads when Verdict refuses the
+// proxy's credentials: nothing about Verdict's keys.
+const credentialsBody = "The request could not be checked\n"
+
+// assertRefusedCredentials checks the answer to a check whose credentials
+// Verdict refuses: a denial with status 503 and the neutral body. The
+// detail stays in the status message, for the logs.
+func assertRefusedCredentials(t *testing.T, resp *authv3.CheckResponse, detail string) {
+	t.Helper()
+	denied := resp.GetDeniedResponse()
+	if resp.GetStatus().GetCode() != int32(codes.Unauthenticated) || denied.GetStatus().GetCode() != 503 {
+		t.Errorf("want a denial with UNAUTHENTICATED and status 503: %v", resp)
+	}
+	if denied.GetBody() != credentialsBody || strings.Contains(denied.GetBody(), detail) {
+		t.Errorf("the body tells the end user about Verdict's credentials: %q", denied.GetBody())
+	}
+	if !strings.Contains(resp.GetStatus().GetMessage(), detail) {
+		t.Errorf("the status message lost the detail: %q", resp.GetStatus().GetMessage())
+	}
+}
+
+// A wrong key is a denial for Envoy, and counted as ext_authz. Decide keeps
+// its gRPC error, and that one is counted as grpc.
+func TestExtAuthzRefusedKeysAreDenials(t *testing.T) {
+	const key = "envoy-key-0123456789abcdef"
+	rt, _, _ := start(t, "DASTUR_VERDICT_INTERFACES_GRPC_ENABLED=true", "DASTUR_VERDICT_INTERFACES_GRPC_ADAPTERS_EXT_AUTHZ=true",
+		"DASTUR_VERDICT_INTERFACES_GRPC_EXT_AUTHZ_POLICY=api-access", "DASTUR_VERDICT_INTERFACES_GRPC_AUTH_MODE=apiKey", "DASTUR_VERDICT_INTERFACES_GRPC_AUTH_API_KEY="+key)
+	conn, err := grpc.NewClient(rt.Addr(InterfaceGRPC), grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	wrong := metadata.AppendToOutgoingContext(context.Background(), "authorization", "Bearer wrong-key")
+	resp, err := authv3.NewAuthorizationClient(conn).Check(wrong, checkRequest("GET", "/healthz", nil, nil))
+	if err != nil {
+		t.Fatalf("a wrong key is a denial, not a gRPC error: %v", err)
+	}
+	assertRefusedCredentials(t, resp, "a valid API key is required")
+	if _, err := pb.NewDecisionServiceClient(conn).Decide(wrong, &pb.DecideRequest{Policy: "api-access"}); status.Code(err) != codes.Unauthenticated {
+		t.Errorf("Decide with a wrong key keeps its gRPC error: %v", err)
+	}
+	_, m := mgmtRaw(t, rt, "/metrics")
+	if !strings.Contains(m, `verdict_request_errors_total{interface="ext_authz",code="UNAUTHENTICATED"} 1`) || !strings.Contains(m, `verdict_request_errors_total{interface="grpc",code="UNAUTHENTICATED"} 1`) {
+		t.Errorf("the refusals are counted per interface, Check as ext_authz and Decide as grpc: %s", m)
+	}
+}
+
+// slowRules takes time on a large body: the regular expression reads the
+// whole body before it fails, so a millisecond request timeout cuts it off.
+const slowRules = `    - {id: slow, when: 'input.request.body.matches("(a|b)*c(a|b)*d(a|b)*e$")', then: {outcome: ALLOW}}`
+
+// A check that does not finish within the request timeout is a denial
+// with status 503 and UNAVAILABLE (spec/ext-authz.md). Decide keeps its
+// gRPC error, DEADLINE_EXCEEDED.
+func TestExtAuthzTimeoutIsADenial(t *testing.T) {
+	const key = "envoy-key-0123456789abcdef"
+	const bodyBytes = 900000
+	rt, src, _ := start(t, "DASTUR_VERDICT_INTERFACES_GRPC_ENABLED=true", "DASTUR_VERDICT_INTERFACES_GRPC_ADAPTERS_EXT_AUTHZ=true",
+		"DASTUR_VERDICT_INTERFACES_GRPC_EXT_AUTHZ_POLICY=slow", "DASTUR_VERDICT_INTERFACES_GRPC_AUTH_MODE=apiKey", "DASTUR_VERDICT_INTERFACES_GRPC_AUTH_API_KEY="+key,
+		"DASTUR_VERDICT_INTERFACES_GRPC_REQUEST_TIMEOUT=1ms")
+	src.Set(buildBundle(t, adapterPolicy(t, "slow", "enforce", slowRules)))
+	rt.SyncOnce(context.Background())
+	conn, err := grpc.NewClient(rt.Addr(InterfaceGRPC), grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	ctx := metadata.AppendToOutgoingContext(context.Background(), "authorization", "Bearer "+key)
+	req := checkRequest("POST", "/orders", nil, nil)
+	req.Attributes.Request.Http.Body = strings.Repeat("a", bodyBytes)
+	resp, err := authv3.NewAuthorizationClient(conn).Check(ctx, req)
+	if err != nil {
+		t.Fatalf("a timed out check is a denial, not a gRPC error: %v", err)
+	}
+	denied := resp.GetDeniedResponse()
+	if resp.GetStatus().GetCode() != int32(codes.Unavailable) || denied.GetStatus().GetCode() != 503 || denied.GetBody() != "the request did not finish within the request timeout\n" {
+		t.Errorf("a timed out check: %v", resp)
+	}
+	input, err := structpb.NewStruct(map[string]any{"request": map[string]any{"body": strings.Repeat("a", bodyBytes)}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pb.NewDecisionServiceClient(conn).Decide(ctx, &pb.DecideRequest{Policy: "slow", Input: input}); status.Code(err) != codes.DeadlineExceeded {
+		t.Errorf("Decide keeps DEADLINE_EXCEEDED: %v", err)
+	}
+	_, m := mgmtRaw(t, rt, "/metrics")
+	if !strings.Contains(m, `verdict_request_errors_total{interface="ext_authz",code="TIMEOUT"} 1`) || !strings.Contains(m, `verdict_request_errors_total{interface="grpc",code="TIMEOUT"} 1`) {
+		t.Errorf("the timeouts are counted per interface: %s", m)
+	}
+}
+
+// With the issuer's keys unavailable the proxy's token is refused: for
+// ext_authz a denial, with the detail kept out of the body.
+func TestExtAuthzJWTKeysUnavailable(t *testing.T) {
+	iss := authntest.New("verdict-test")
+	defer iss.Close()
+	iss.SetDown(true)
+	rt, _, _ := start(t, "DASTUR_VERDICT_INTERFACES_GRPC_ENABLED=true", "DASTUR_VERDICT_INTERFACES_GRPC_ADAPTERS_EXT_AUTHZ=true",
+		"DASTUR_VERDICT_INTERFACES_GRPC_EXT_AUTHZ_POLICY=api-access", "DASTUR_VERDICT_INTERFACES_GRPC_AUTH_MODE=jwt",
+		"DASTUR_VERDICT_INTERFACES_GRPC_AUTH_JWT_ISSUER="+iss.URL, "DASTUR_VERDICT_INTERFACES_GRPC_AUTH_JWT_AUDIENCE=verdict-test")
+	conn, err := grpc.NewClient(rt.Addr(InterfaceGRPC), grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	ctx := metadata.AppendToOutgoingContext(context.Background(), "authorization", "Bearer "+iss.Token("svc", nil))
+	resp, err := authv3.NewAuthorizationClient(conn).Check(ctx, checkRequest("GET", "/healthz", nil, nil))
+	if err != nil {
+		t.Fatalf("keys unavailable is a denial, not a gRPC error: %v", err)
+	}
+	assertRefusedCredentials(t, resp, "signing keys are not available")
+	if strings.Contains(resp.GetStatus().GetMessage(), "127.0.0.1") {
+		t.Errorf("the status shows where the issuer is: %q", resp.GetStatus().GetMessage())
 	}
 }
 

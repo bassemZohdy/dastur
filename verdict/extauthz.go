@@ -41,8 +41,10 @@ type extAuthz struct {
 
 // Check answers one request Envoy asks about. It always answers with a
 // response: a request that cannot be evaluated is denied, with the reason
-// (NFR-12). Whether Envoy lets requests through when this service cannot
-// be reached at all is Envoy's failure_mode_allow.
+// (NFR-12). The interceptor in newGRPCServer does the same when the
+// credentials are refused or the request times out. The cases in which Envoy
+// gets no answer, and so failure_mode_allow applies, are listed in
+// spec/ext-authz.md under "When Envoy gets no answer".
 func (a *extAuthz) Check(ctx context.Context, in *authv3.CheckRequest) (*authv3.CheckResponse, error) {
 	attrs := in.GetAttributes()
 	policy := attrs.GetContextExtensions()[extAuthzPolicyKey]
@@ -120,6 +122,16 @@ func extAuthzLimited(e *service.Error) *authv3.CheckResponse {
 		denied := resp.GetDeniedResponse()
 		denied.Headers = append(denied.Headers, &corev3.HeaderValueOption{Header: &corev3.HeaderValue{Key: "retry-after", Value: strconv.Itoa(secs)}})
 	}
+	return resp
+}
+
+// extAuthzRefusedCredentials answers a check whose credentials Verdict
+// refuses. The fault is the proxy's credentials, which the end user cannot
+// fix by signing in, so the status is 503 and not 401. The end user gets a
+// neutral body; the detail stays in the status message for the logs.
+func extAuthzRefusedCredentials(detail string) *authv3.CheckResponse {
+	resp := extAuthzDenied(codes.Unauthenticated, http.StatusServiceUnavailable, detail, nil)
+	resp.GetDeniedResponse().Body = "The request could not be checked\n"
 	return resp
 }
 

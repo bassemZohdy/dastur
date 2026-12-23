@@ -1,0 +1,18 @@
+{
+  "id": "orders-slow",
+  "description": "A rule that takes time on a large body, so that a short request timeout cuts it off (the ext_authz test)",
+  "scope": { "kind": "api-access" },
+  "inputSchema": { "type": "object", "required": ["request"] },
+  "language": "cel@1",
+  "outcomeType": { "kind": "enum", "values": ["ALLOW", "DENY"], "closed": "DENY", "open": "ALLOW" },
+  "body": {
+    "kind": "ruleSet",
+    "combinator": "first-match",
+    "rules": [
+      { "id": "slow", "when": "input.request.body.matches(\"(a|b)*c(a|b)*d(a|b)*e$\")", "then": { "outcome": "ALLOW" } }
+    ]
+  },
+  "default": { "outcome": "DENY", "reason": "Nothing allows this" },
+  "onIndeterminate": "fail-closed",
+  "mode": "enforce"
+}

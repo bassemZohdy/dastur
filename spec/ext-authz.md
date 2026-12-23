@@ -61,21 +61,42 @@ JWT filter set, the peer's principal), not a raw `authorization` header.
 | An advisory policy, whatever it says | OK | the upstream's |
 | No policy is mapped, or the mapped policy is not in the bundle | denied, `NOT_FOUND` | 403 |
 | No bundle is loaded, or the check could not be evaluated in time | denied, `UNAVAILABLE` | 503 |
+| Verdict refuses the credentials that Envoy sent | denied, `UNAUTHENTICATED` | 503 |
 
-A check that cannot be evaluated is never OK. What Envoy does when Verdict
-cannot be reached at all is Envoy's `failure_mode_allow`; leave it off for
-a policy that protects something.
+A check that cannot be evaluated is never OK. A caller over the rate limit
+(`verdict.limits.rate`, ADR-049) gets a denied response of status 429 with a
+`retry-after` header.
 
-A caller over the rate limit (`verdict.limits.rate`, ADR-049) gets a denied
-response of status 429 with a `retry-after` header, not a gRPC error, so
-`failure_mode_allow` cannot let its requests through.
+Wrong credentials are Envoy's, not the end user's, so the answer is 503 and
+its body says only that the request could not be checked. The reason is in
+`status.message` of the response, and
+`verdict_request_errors_total{interface="ext_authz"}` counts the refusals and
+the timeouts by code.
 
-Every answer carries dynamic metadata under the namespace
-`dastur`: `policy`, `version`, `mode`, `status`, `bundle`, and
+Every answer that comes from a policy carries dynamic metadata under the
+namespace `dastur`: `policy`, `version`, `mode`, `status`, `bundle`, and
 `outcome` and `reason` when there are any. For an advisory policy it also
 has `advisory: true` and `advice: allow` or `deny`, which is what the
 policy would have answered had it been enforcing. An access log or a later
 filter can read it.
+
+## When Envoy gets no answer
+
+Every refusal above is a denied response and not a gRPC error, so Envoy's
+`failure_mode_allow` does not apply to it. The setting applies when Envoy gets
+no answer from the adapter. Leave it off for a policy that protects something.
+With it on, a request goes through unchecked in these cases:
+
+- **Verdict cannot be reached,** or the adapter is switched off.
+- **Envoy stops waiting first.** Its `timeout` for the service is 200 ms when
+  none is set, and `verdict.interfaces.grpc.requestTimeout` is 2 s. Set
+  Verdict's below Envoy's, so that a slow check ends as Verdict's denial.
+- **The check is larger than `verdict.interfaces.grpc.maxRequestBytes`** (1 MiB
+  by default). The gRPC library refuses it before the adapter sees it. The
+  size of a body is the client's choice, so with `with_request_body` a client
+  could reach this on purpose. Set Envoy's `max_request_bytes` at least
+  256 KiB below Verdict's limit: the headers and the path are in the check
+  too, the path more than once.
 
 ## What the mapping loses
 
@@ -111,7 +132,7 @@ http_filters:
       failure_mode_allow: false
       grpc_service:
         envoy_grpc: { cluster_name: verdict }
-        timeout: 0.25s
+        timeout: 0.25s   # longer than verdict.interfaces.grpc.requestTimeout, here 200ms
         initial_metadata:
           - { key: authorization, value: "Bearer <the listener's API key>" }
 ```
@@ -141,5 +162,8 @@ with the filter disabled, the dynamic metadata in Envoy's access log
 (`%DYNAMIC_METADATA(envoy.filters.http.ext_authz:dastur:policy)%` and the
 others), one decision record of interface `ext_authz` for each check that
 reached a policy, and a denial both with a wrong API key and with Verdict
-stopped (`failure_mode_allow: false`). Other Envoy versions and Envoy with
-TLS or mTLS to Verdict were not run.
+stopped (`failure_mode_allow: false`). With `failure_mode_allow: true` it
+checks that a wrong API key and a check that runs out of time still deny, that
+a body over Envoy's limit with a 50,000 character query is still decided by
+the policy, and that a request goes through when Verdict is stopped. Other
+Envoy versions and Envoy with TLS or mTLS to Verdict were not run.
