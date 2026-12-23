@@ -1,6 +1,6 @@
 # ADR-050: AI agents write policy drafts through `dastur mcp`, and only people publish
 
-- Status: Proposed (2026-12-23)
+- Status: Accepted (2026-12-23)
 - Date: 2026-12-23
 - Decision ID: D46
 - Related: ADR-003, ADR-016, ADR-019, ADR-024, ADR-025, ADR-041
@@ -16,7 +16,7 @@ An assistant can be wrong, and it can be misled by text it reads, including the 
 
 What was checked on 2026-12-23: the current MCP specification is 2026-07-28. It removed the start-up handshake and the sessions that earlier versions have, so a server that serves old and new assistants has to speak both. The official Go SDK (`github.com/modelcontextprotocol/go-sdk`, 1.9.1, Apache 2.0 and MIT) does, for every version since 2024-11-05. A trial server with one tool, built into the command line, answered an assistant of 2025-06-18 and one of 2026-07-28.
 
-## Decision (proposed)
+## Decision
 
 - **A command, not a service.** `dastur mcp` is a new command of the command line. The assistant starts it on the user's machine and talks to it over standard input and output. It opens no port, and Studio gets no new interface.
 - **It is a client of Studio** like the rest of the command line: the address and the token come from `DASTUR_CLI_STUDIO_URL` and `DASTUR_CLI_STUDIO_TOKEN`. Studio checks the token, the role and the namespace of every call and writes its audit log, as for any other client. The token is never part of an answer or a log line.
@@ -42,6 +42,7 @@ What was checked on 2026-12-23: the current MCP specification is 2026-07-28. It 
 ## Consequences
 
 - An assistant can go from a sentence to a tested draft by itself, and a person decides whether it runs.
+- The module has a new direct dependency. In the trial the command line grew from 15.2 to 17.1 MB and linked nine more modules: the SDK, `google/jsonschema-go`, `segmentio/encoding` and `segmentio/asm`, `yosida95/uritemplate`, and `oauth2`, `sync`, `sys` and `time` of `golang.org/x`. No package of Verdict, Studio or Core reached the SDK.
 - Where review is required (ADR-025), a second person is still needed. The draft counts as written by the owner of the token, so that person cannot approve it.
 - With the shared token the audit log cannot tell the assistant from people, and nothing but the list of tools keeps it from publishing. A token of its own, from the identity provider, solves both.
 - Studio does not mark a draft as written by an assistant. The person who publishes has to look at the comparison; Studio does not make them.
@@ -54,8 +55,3 @@ What was checked on 2026-12-23: the current MCP specification is 2026-07-28. It 
 - **An MCP endpoint in Studio over HTTP:** works without an installed command, but adds a public interface with its own sign-in flow. It can be added later with the same tools.
 - **The protocol written by hand:** a small server for one version is short. Serving the old and the new versions is not, and they still change.
 - **A tool for decisions:** rejected in ADR-016 and unchanged.
-
-## Open points for the owner
-
-- Whether this is built now. Until this record it was listed as not planned.
-- Whether the official Go SDK may become a dependency of the module. In the trial the command line grew from 15.2 to 17.1 MB and linked nine more modules: the SDK, `google/jsonschema-go`, `segmentio/encoding` and `segmentio/asm`, `yosida95/uritemplate`, and `oauth2`, `sync`, `sys` and `time` of `golang.org/x`. No package of Verdict, Studio or Core reached the SDK.
