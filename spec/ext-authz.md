@@ -66,6 +66,10 @@ A check that cannot be evaluated is never OK. What Envoy does when Verdict
 cannot be reached at all is Envoy's `failure_mode_allow`; leave it off for
 a policy that protects something.
 
+A caller over the rate limit (`verdict.limits.rate`, ADR-049) gets a denied
+response of status 429 with a `retry-after` header, not a gRPC error, so
+`failure_mode_allow` cannot let its requests through.
+
 Every answer carries dynamic metadata under the namespace
 `dastur`: `policy`, `version`, `mode`, `status`, `bundle`, and
 `outcome` and `reason` when there are any. For an advisory policy it also

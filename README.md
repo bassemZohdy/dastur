@@ -43,6 +43,7 @@ Plan ~92% · 2026-12-22
 - Kubernetes operator (L · built · 2026-12-21)
 - Feedback analytics (M · built · 2026-12-21)
 - OpenTelemetry tracing (S · built · 2026-12-21)
+- Rate limit per caller on the decide API (S · built · 2026-12-23)
 - Import and export: policies, rules, decision tables as CSV (M · built · 2026-12-21)
 - Importers for DMN decision tables and Cedar policies (L · built · 2026-12-21)
 - Importer for simple Rego rules (M · built · 2026-12-22)
@@ -58,7 +59,7 @@ Plan ~92% · 2026-12-22
 - Kafka or NATS adapter, OpenFeature provider, Rust runtime or SDK, .NET SDK (only if wanted) (L · not planned · 2026-12-22)
 - Importer for XACML (M · not planned · 2026-12-21)
 - Authoring layers per purpose (M · not planned · 2026-12-21)
-- Rate limiting and quotas on the decide API (S · not planned · 2026-12-21)
+- Quotas on the decide API (S · not planned · 2026-12-23)
 - Asynchronous decide over a message bus (M · not planned · 2026-12-21)
 - An MCP interface for authoring policies (M · not planned · 2026-12-21)
 - Runtime reload of interface flags (S · not planned · 2026-12-21)
@@ -404,7 +405,7 @@ The whole solution is externally configurable. Operational settings come from ou
 | FR-7.6 | The effective configuration, with secrets masked, is logged at startup. | 1 |
 | FR-7.7 | Purpose profiles (guardrail, authorization, business rule) are configuration data, not code. Built-in profiles ship as files and pre-fill new policies, including the default. Custom profiles can be added without a code change. | 1 (built-in), 2 (custom) |
 | FR-7.8 | Namespace constraints are configurable and enforced at publish, for example "the security namespace requires default DENY and `onIndeterminate: { outcome: DENY }`". | 3 |
-| FR-7.9 | Selected operational settings, such as log level, can change without a restart. The log level of Verdict and Studio follows the configuration on SIGHUP and when the config file changes; every other setting keeps its value until a restart, and a reload logs each one that differs. | 3 |
+| FR-7.9 | Selected operational settings, such as log level, can change without a restart. The log level of Verdict and Studio and the rate limit of Verdict follow the configuration on SIGHUP and when the config file changes; every other setting keeps its value until a restart, and a reload logs each one that differs. | 3 |
 
 ### 5.8 Interfaces
 

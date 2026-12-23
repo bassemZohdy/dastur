@@ -25,6 +25,12 @@ least the size of the largest object the API server sends, which is about
 ConfigMap of 1.048 MB is over the default of 1 MiB and is refused with a 413
 under `failurePolicy: Fail`, so the example manifest sets 4 MiB.
 
+A caller over the rate limit (`verdict.limits.rate`, ADR-049) gets an HTTP
+429 with `RATE_LIMITED` and a `Retry-After` header. The API server then applies
+the webhook's `failurePolicy`: `Fail` refuses the write and `Ignore` lets it
+through unchecked, so an operator who uses `Ignore` should set no limit or a
+high one.
+
 ## Request
 
 The API server sends an AdmissionReview. A minimal example, for a

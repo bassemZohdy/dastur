@@ -729,6 +729,9 @@ func (c *Config) Warnings() []string {
 			}
 		}
 	}
+	if c.component == Verdict && c.Int("limits.rate.requestsPerSecond") == 0 && c.Int("limits.rate.burst") > 0 {
+		out = append(out, "limits.rate.burst is set but limits.rate.requestsPerSecond is 0, so no rate limit applies")
+	}
 	sort.Strings(out)
 	return out
 }

@@ -18,6 +18,7 @@ import (
 	"google.golang.org/grpc/keepalive"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/types/known/durationpb"
 	"google.golang.org/protobuf/types/known/structpb"
 
 	"github.com/bassemZohdy/dastur/core"
@@ -46,6 +47,13 @@ func grpcError(e *service.Error) error {
 	if with, err := st.WithDetails(&errdetails.ErrorInfo{Reason: e.Code, Domain: ErrorDomain}); err == nil {
 		st = with
 	}
+	// A refusal that says when to come back carries the delay too (ADR-049).
+	if secs, ok := retryAfter(e); ok {
+		delay := durationpb.New(time.Duration(secs) * time.Second)
+		if with, err := st.WithDetails(&errdetails.RetryInfo{RetryDelay: delay}); err == nil {
+			st = with
+		}
+	}
 	return st.Err()
 }
 
@@ -59,7 +67,8 @@ type grpcAdapter struct {
 func (r *Runtime) newGRPCServer(tc *tls.Config, auth *authenticator) *grpc.Server {
 	const prefix = "interfaces.grpc"
 	timeout := r.cfg.Duration(prefix + ".requestTimeout")
-	checked := func(ctx context.Context, req any, _ *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (any, error) {
+	batchOn := r.cfg.Bool(prefix + ".endpoints.batch")
+	checked := func(ctx context.Context, req any, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (any, error) {
 		md, _ := metadata.FromIncomingContext(ctx)
 		var certs []*x509.Certificate
 		if p, ok := peer.FromContext(ctx); ok {
@@ -75,6 +84,19 @@ func (r *Runtime) newGRPCServer(tc *tls.Config, auth *authenticator) *grpc.Serve
 			}
 			r.requestError(InterfaceGRPC, codeUnauthenticated)
 			return nil, grpcError(&service.Error{Code: codeUnauthenticated, Message: err.Error()})
+		}
+		// The limit comes after authentication and before the handler
+		// (ADR-049). A disabled batch is not counted: it is answered as
+		// disabled, as it is without a limit.
+		if info.FullMethod != pb.DecisionService_DecideBatch_FullMethodName || batchOn {
+			if perr := r.admit(InterfaceGRPC, caller); perr != nil {
+				if info.FullMethod == authv3.Authorization_Check_FullMethodName {
+					r.requestError(InterfaceExtAuthz, perr.Code)
+					return extAuthzLimited(perr), nil
+				}
+				r.requestError(InterfaceGRPC, perr.Code)
+				return nil, grpcError(perr)
+			}
 		}
 		type result struct {
 			v   any

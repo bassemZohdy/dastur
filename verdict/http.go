@@ -210,6 +210,14 @@ func (r *Runtime) decideHandler(auth *authenticator) http.Handler {
 			fail(w, codeUnauthenticated, err.Error())
 			return
 		}
+		// The limit comes after authentication and before the body is read,
+		// so a refused request costs little (ADR-049).
+		if perr := r.admit(InterfaceHTTP, caller); perr != nil {
+			r.requestError(InterfaceHTTP, perr.Code)
+			setRetryAfter(w, perr)
+			writeError(w, perr)
+			return
+		}
 		body, err := io.ReadAll(http.MaxBytesReader(w, req.Body, maxBytes))
 		if err != nil {
 			var tooLarge *http.MaxBytesError

@@ -68,6 +68,12 @@ mapped, no bundle) gets an error of the one error model with its HTTP
 status, never a `decision`. An enforcement point must treat every answer
 that is not a 200 with `decision: true` as a no.
 
+A caller over the rate limit (`verdict.limits.rate`, ADR-049) gets an HTTP
+429 with `RATE_LIMITED` and a `Retry-After` header, for an evaluation and for
+an evaluations request alike; a batch is refused whole. The enforcement point
+treats it as a no, as it treats every answer that is not a 200 with
+`decision: true`.
+
 ## Several evaluations
 
 `subject`, `resource`, `action` and `context` at the top level are the
