@@ -113,18 +113,23 @@ func TestValidExamples(t *testing.T) {
 	}
 }
 
-// The command line reads DASTUR_CLI_STUDIO_URL and DASTUR_CLI_STUDIO_TOKEN.
-// Every component, Studio included, must ignore them, and must not show them as
-// options or leak the token into the effective configuration.
+// The command line reads DASTUR_CLI_STUDIO_URL, DASTUR_CLI_STUDIO_TOKEN and
+// DASTUR_CLI_STUDIO_TOKEN_FILE. Every component, Studio included, must ignore
+// them, and must not show them as options or leak the token into the effective
+// configuration. The token file is not even opened: it does not exist here.
 func TestCLIVariablesAreIgnoredByEveryComponent(t *testing.T) {
 	const cliToken = "cli-only-token-0123456789"
-	cliEnv := []string{"DASTUR_CLI_STUDIO_URL=http://127.0.0.1:18400", "DASTUR_CLI_STUDIO_TOKEN=" + cliToken}
+	cliEnv := []string{
+		"DASTUR_CLI_STUDIO_URL=http://127.0.0.1:18400",
+		"DASTUR_CLI_STUDIO_TOKEN=" + cliToken,
+		"DASTUR_CLI_STUDIO_TOKEN_FILE=" + filepath.Join(t.TempDir(), "no-such-token"),
+	}
 	opts, err := Options()
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, o := range opts {
-		if o.Env() == "DASTUR_CLI_STUDIO_URL" || o.Env() == "DASTUR_CLI_STUDIO_TOKEN" {
+		if strings.HasPrefix(o.Env(), "DASTUR_CLI_") {
 			t.Errorf("%s must not be a component option", o.Env())
 		}
 	}
@@ -141,10 +146,11 @@ func TestCLIVariablesAreIgnoredByEveryComponent(t *testing.T) {
 	}
 }
 
-// Only the two exact command-line names are known. Other names that carry a
+// Only the three exact command-line names are known. Other names that carry a
 // component's prefix or the DASTUR_ prefix are still refused, the old
-// DASTUR_STUDIO_URL and DASTUR_STUDIO_TOKEN included, and the value of a
-// refused name never appears in the error.
+// DASTUR_STUDIO_URL and DASTUR_STUDIO_TOKEN included, and so are near misses
+// of the command-line names such as a plural token file. The value of a refused
+// name never appears in the error.
 func TestOnlyTheCLINamesAreKnown(t *testing.T) {
 	const secret = "must-not-leak-0123456789"
 	refused := []string{
@@ -154,6 +160,8 @@ func TestOnlyTheCLINamesAreKnown(t *testing.T) {
 		"DASTUR_STUDIO_URL_FILE",
 		"DASTUR_STUDIO_TOKENS",
 		"DASTUR_STUDIO_TOKEN_FILE",
+		"DASTUR_CLI_STUDIO_TOKEN_FILES",
+		"DASTUR_CLI_STUDIO_TOKENFILE",
 		"DASTUR_LOG_LEVEL",
 	}
 	for _, component := range []string{Verdict, Studio, Mirror, Operator} {

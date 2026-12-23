@@ -24,7 +24,11 @@ import (
 type Client struct {
 	Base  string // for example https://studio.internal:8080, without a trailing slash
 	Token string // sent as a bearer token when set
-	HTTP  *http.Client
+	// Credential, when set, supplies the token for every request instead of
+	// Token. It runs before each request, so a token that is read from a file
+	// is read again each time. A failure stops the request before it is sent.
+	Credential func() (string, error)
+	HTTP       *http.Client
 }
 
 // Error is an error answer of Studio (spec/error.schema.json).
@@ -84,6 +88,14 @@ func (c *Client) Call(method, path string, body, out any) (int, error) {
 // decodes the answer into out. A status of 400 or more is an *Error.
 func (c *Client) send(method, path, contentType string, rd io.Reader, out any) (int, error) {
 	base := strings.TrimRight(c.Base, "/")
+	token := c.Token
+	if c.Credential != nil {
+		t, err := c.Credential()
+		if err != nil {
+			return 0, err
+		}
+		token = t
+	}
 	req, err := http.NewRequest(method, base+path, rd)
 	if err != nil {
 		return 0, err
@@ -91,8 +103,8 @@ func (c *Client) send(method, path, contentType string, rd io.Reader, out any) (
 	if rd != nil {
 		req.Header.Set("Content-Type", contentType)
 	}
-	if c.Token != "" {
-		req.Header.Set("Authorization", "Bearer "+c.Token)
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
 	}
 	client := c.HTTP
 	if client == nil {

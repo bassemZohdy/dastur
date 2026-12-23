@@ -36,8 +36,9 @@ const (
 // which every component uses to ignore them. The token has no flag, so it
 // does not show in process lists or shell history.
 const (
-	EnvStudioURL   = config.CLIEnvStudioURL
-	EnvStudioToken = config.CLIEnvStudioToken
+	EnvStudioURL       = config.CLIEnvStudioURL
+	EnvStudioToken     = config.CLIEnvStudioToken
+	EnvStudioTokenFile = config.CLIEnvStudioTokenFile
 )
 
 const usage = `dastur validates, tests, compares and publishes policy files.
@@ -59,6 +60,7 @@ Usage:
   dastur table import [--studio URL] POLICY FILE
   dastur models   list [--json] | get NAME | put FILE [--studio URL]
   dastur keygen   --out FILE
+  dastur mcp      [--studio URL]
   dastur version
 
 A policy file is YAML or JSON. The test cases of policy.yaml are read from
@@ -88,14 +90,22 @@ before the policies. A declaration that is the same as Studio's changes nothing.
 keygen makes a key pair for signing bundles: the private key is written to
 FILE for Studio, and the public key is printed for Verdict.
 
+mcp serves the Model Context Protocol on standard input and output, so that an
+AI assistant can read, check and save policy drafts in Studio. It offers no tool
+that publishes, promotes, retires or reads decisions: a person publishes in
+Studio. It runs until standard input closes. Its standard output carries only
+protocol messages.
+
 Studio is found through --studio or ` + EnvStudioURL + `, and the token is read
-from ` + EnvStudioToken + `.
+from ` + EnvStudioToken + ` or from the file that ` + EnvStudioTokenFile + `
+names. The file is read again for every request. Setting both is an error.
 
 Exit codes: 0 success; 1 the policy is invalid, a test case failed, or the
 documents differ; 2 the command could not run.
 `
 
 type app struct {
+	in       io.Reader // standard input, read by dastur mcp only
 	out, err io.Writer
 	env      func(string) string
 	engines  engine.Resolver
@@ -113,8 +123,15 @@ func (e usageError) Error() string { return e.msg }
 // printed.
 var errFailed = errors.New("failed")
 
-// Run runs one command and returns its exit code.
+// Run runs one command and returns its exit code. Only dastur mcp reads
+// standard input; the others ignore it.
 func Run(args []string, stdout, stderr io.Writer, env func(string) string) int {
+	return run(os.Stdin, args, stdout, stderr, env)
+}
+
+// run is Run with the standard input given, so that tests can serve dastur mcp
+// over pipes.
+func run(stdin io.Reader, args []string, stdout, stderr io.Writer, env func(string) string) int {
 	if len(args) == 0 || args[0] == "help" || args[0] == "-h" || args[0] == "--help" {
 		fmt.Fprint(stdout, usage)
 		if len(args) == 0 {
@@ -122,9 +139,10 @@ func Run(args []string, stdout, stderr io.Writer, env func(string) string) int {
 		}
 		return ExitOK
 	}
-	a := &app{out: stdout, err: stderr, env: env, http: &http.Client{Timeout: 30 * time.Second}}
+	a := &app{in: stdin, out: stdout, err: stderr, env: env, http: &http.Client{Timeout: 30 * time.Second}}
 	commands := map[string]func([]string) error{
 		"validate": a.validate, "test": a.test, "diff": a.diff, "publish": a.publish, "sync": a.sync, "promote": a.promote, "export": a.export, "import": a.importCmd, "rules": a.rules, "table": a.table, "models": a.models, "keygen": a.keygen,
+		"mcp":     a.mcp,
 		"version": func([]string) error { fmt.Fprintln(stdout, "dastur", Version); return nil },
 	}
 	cmd, ok := commands[args[0]]
@@ -585,7 +603,13 @@ func (a *app) studio(flagURL string) *studioclient.Client {
 	if base == "" {
 		base = a.env(EnvStudioURL)
 	}
-	return &studioclient.Client{Base: strings.TrimRight(base, "/"), Token: a.env(EnvStudioToken), HTTP: a.http}
+	// The token is read at each request, not here: a token file is read again
+	// every time, and an error in it stops the request before anything is sent.
+	return &studioclient.Client{
+		Base:       strings.TrimRight(base, "/"),
+		Credential: func() (string, error) { return studioToken(a.env) },
+		HTTP:       a.http,
+	}
 }
 
 func ready(s *studioclient.Client) error {
