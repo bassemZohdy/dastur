@@ -79,6 +79,8 @@ func opaStatus(code string) (int, string) {
 		return http.StatusRequestEntityTooLarge, "invalid_argument"
 	case service.NoBundle, codeTimeout, "OVERLOADED":
 		return http.StatusServiceUnavailable, "unavailable"
+	case codeRateLimited:
+		return http.StatusTooManyRequests, "unavailable"
 	}
 	return http.StatusInternalServerError, "internal_error"
 }
@@ -145,6 +147,13 @@ func (o *opa) handle(r *Runtime, w http.ResponseWriter, req *http.Request, auth 
 		}
 		w.Header().Set("WWW-Authenticate", `Bearer realm="verdict"`)
 		fail(codeUnauthenticated, err.Error())
+		return
+	}
+	// The limit comes after authentication and before the body is read
+	// (ADR-049). The refusal is counted by fail, under the name of OPA.
+	if perr := r.admit(InterfaceHTTP, caller); perr != nil {
+		setRetryAfter(w, perr)
+		fail(perr.Code, perr.Message)
 		return
 	}
 	query := req.URL.Query()

@@ -3,6 +3,7 @@ package verdict
 import (
 	"context"
 	"net/http"
+	"strconv"
 	"strings"
 
 	corev3 "github.com/envoyproxy/go-control-plane/envoy/config/core/v3"
@@ -107,6 +108,19 @@ func extAuthzDenied(code codes.Code, status int, message string, meta *structpb.
 		}},
 		DynamicMetadata: meta,
 	}
+}
+
+// extAuthzLimited answers a check that the rate limit refuses (ADR-049): a
+// denied response of status 429 with the seconds in a retry-after header. It
+// is a response and not a gRPC error, so that failure_mode_allow cannot let
+// the request through.
+func extAuthzLimited(e *service.Error) *authv3.CheckResponse {
+	resp := extAuthzDenied(codes.ResourceExhausted, http.StatusTooManyRequests, e.Message, nil)
+	if secs, ok := retryAfter(e); ok {
+		denied := resp.GetDeniedResponse()
+		denied.Headers = append(denied.Headers, &corev3.HeaderValueOption{Header: &corev3.HeaderValue{Key: "retry-after", Value: strconv.Itoa(secs)}})
+	}
+	return resp
 }
 
 // extAuthzInput is the input of the policy: what Envoy says about the

@@ -190,6 +190,9 @@ func (a *authzen) serve(r *Runtime, caller string, body []byte, many bool, maxIt
 		}
 		inputs[i] = input
 	}
+	// The first evaluation was taken with the request; the others cost here,
+	// before any is evaluated (ADR-049).
+	r.charge(InterfaceHTTP, caller, len(inputs)-1)
 	results := make([]map[string]any, 0, len(inputs))
 	for _, input := range inputs {
 		res, perr := a.decide(r, caller, input)

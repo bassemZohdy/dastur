@@ -78,6 +78,11 @@ stage or the policy is not in the bundle), `NO_BUNDLE` (503), `TIMEOUT`
 (504). **A gateway must treat everything but a 200 with `"action":
 "allow"` as block.**
 
+A caller over the rate limit (`verdict.limits.rate`, ADR-049) gets an HTTP
+429 with `RATE_LIMITED` and a `Retry-After` header, never an answer. The
+caller's own failure setting then decides, such as `failClosed` for
+agentgateway; a setting that fails open lets the request through unchecked.
+
 ## agentgateway's prompt guard
 
 agentgateway (run standalone) can call a webhook before a prompt goes to the

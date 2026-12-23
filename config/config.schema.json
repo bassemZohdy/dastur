@@ -186,6 +186,29 @@
               "minimum": 1,
               "maximum": 10000,
               "default": 100
+            },
+            "rate": {
+              "description": "Rate limit per caller, per instance and off by default (ADR-049). Three instances allow a caller three times the rate. A request refused by the limit is answered RATE_LIMITED.",
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "requestsPerSecond": {
+                  "description": "How many decisions each caller may ask for each second over time; 0 switches the limit off. A caller is its JWT subject or its certificate name. Everybody on a listener with an API key, or without authentication, is one caller, and so is a gateway that signs in as itself. A batch costs one for each of its entries. Changes in a running process, like log.level.",
+                  "x-reloadable": true,
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000000,
+                  "default": 0
+                },
+                "burst": {
+                  "description": "How many decisions a caller may ask for at once after a pause; 0 means the same number as requestsPerSecond. A burst set while requestsPerSecond is 0 does nothing. A batch larger than the burst is answered, and the caller waits for the rest of its cost before the next call. Changes in a running process, like log.level.",
+                  "x-reloadable": true,
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000000,
+                  "default": 0
+                }
+              }
             }
           }
         },
@@ -1543,7 +1566,7 @@
       "additionalProperties": false,
       "properties": {
         "level": {
-          "description": "Lowest level that is logged. Changes in a running process: send it SIGHUP or change the config file, and the configuration is read again (FR-7.9). Every other option keeps the value the process started with until a restart, and a reload logs each one that differs.",
+          "description": "Lowest level that is logged. Changes in a running process: send it SIGHUP or change the config file, and the configuration is read again (FR-7.9). An option whose description says that it changes in a running process does so in the same way; every other option keeps the value the process started with until a restart, and a reload logs each one that differs.",
           "x-reloadable": true,
           "enum": [
             "debug",

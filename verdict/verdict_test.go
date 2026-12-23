@@ -40,6 +40,12 @@ const allowUnsignedFixtures = "DASTUR_VERDICT_SYNC_ALLOW_UNSIGNED=true"
 // start runs a Verdict on free loopback ports with in-memory ports.
 func start(t *testing.T, env ...string) (*Runtime, *MemorySource, *MemorySink) {
 	t.Helper()
+	return startWith(t, nil, env...)
+}
+
+// startWith is start with the clock of the runtime given; nil is the real clock.
+func startWith(t *testing.T, now func() time.Time, env ...string) (*Runtime, *MemorySource, *MemorySink) {
+	t.Helper()
 	base := []string{
 		"DASTUR_VERDICT_SYNC_URL=http://unused.invalid/v1/bundles/latest",
 		allowUnsignedFixtures,
@@ -53,7 +59,7 @@ func start(t *testing.T, env ...string) (*Runtime, *MemorySource, *MemorySink) {
 		t.Fatal(err)
 	}
 	src, sink := &MemorySource{}, &MemorySink{}
-	rt, err := New(cfg, Options{Source: src, Decisions: sink, Log: io.Discard, Evaluators: conformance.Evaluators()})
+	rt, err := New(cfg, Options{Source: src, Decisions: sink, Log: io.Discard, Evaluators: conformance.Evaluators(), Now: now})
 	if err != nil {
 		t.Fatal(err)
 	}

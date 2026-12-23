@@ -187,6 +187,8 @@ paths:
                   value: { error: { code: ENDPOINT_DISABLED, message: "the decide endpoint is disabled on this interface" } }
         '413':
           $ref: '#/components/responses/RequestTooLarge'
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '500':
           $ref: '#/components/responses/Internal'
         '503':
@@ -273,6 +275,8 @@ paths:
                 $ref: 'error.schema.json'
         '413':
           $ref: '#/components/responses/RequestTooLarge'
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '500':
           $ref: '#/components/responses/Internal'
         '504':
@@ -343,6 +347,8 @@ paths:
                 $ref: 'error.schema.json'
         '413':
           $ref: '#/components/responses/RequestTooLarge'
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '500':
           $ref: '#/components/responses/Internal'
         '503':
@@ -419,6 +425,8 @@ paths:
                 $ref: 'error.schema.json'
         '413':
           $ref: '#/components/responses/RequestTooLarge'
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '500':
           $ref: '#/components/responses/Internal'
         '503':
@@ -514,6 +522,8 @@ paths:
                 $ref: 'error.schema.json'
         '413':
           $ref: '#/components/responses/RequestTooLarge'
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '500':
           $ref: '#/components/responses/Internal'
         '504':
@@ -635,6 +645,24 @@ components:
           examples:
             timeout:
               value: { error: { code: TIMEOUT, message: "request timed out" } }
+    RateLimited:
+      description: |
+        The caller is over the rate limit of this instance (`RATE_LIMITED`, ADR-049).
+        `Retry-After` and `details.retryAfterSeconds` say when to call again.
+        A batch costs one for each of its entries, and is refused whole.
+      headers:
+        Retry-After:
+          description: Whole seconds to wait before the next call.
+          schema:
+            type: integer
+            minimum: 1
+      content:
+        application/json:
+          schema:
+            $ref: 'error.schema.json'
+          examples:
+            rateLimited:
+              value: { error: { code: RATE_LIMITED, message: "the rate limit of this caller is reached; retry after the seconds in details.retryAfterSeconds", details: { retryAfterSeconds: 1 } } }
     Internal:
       description: Unexpected failure (`INTERNAL`).
       content:

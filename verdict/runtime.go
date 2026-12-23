@@ -89,6 +89,7 @@ type Runtime struct {
 	pushState     atomic.Int32
 	pushDone      chan struct{}
 	cancel        context.CancelFunc
+	rate          *limiter // the rate limit per caller (ADR-049); off unless limits.rate says otherwise
 
 	mu        sync.Mutex
 	listeners map[string]net.Listener
@@ -128,6 +129,9 @@ func New(cfg *config.Config, opts Options) (*Runtime, error) {
 		r.now = time.Now
 	}
 	r.started = r.now()
+	r.rate = newLimiter()
+	r.rate.set(rateFromConfig(cfg))
+	cfg.OnReload(r.applyRate)
 	r.evalReload = evalReload
 	r.health = newModelHealth(cfg.Duration("evaluators.probe.interval"))
 	if reg, ok := leafEvaluators.(*evaluator.Registry); ok {
@@ -519,6 +523,9 @@ func (r *Runtime) decideBatch(iface, caller string, parse func() ([]any, *servic
 		r.requestError(iface, perr.Code)
 		return nil, perr
 	}
+	// The first entry was taken with the request; the others cost here,
+	// before any is evaluated (ADR-049).
+	r.charge(iface, caller, len(items)-1)
 	results = r.svc.DecideBatch(items)
 	took := time.Since(start)
 	r.metrics.inc("verdict_batches_total", labels("interface", iface))

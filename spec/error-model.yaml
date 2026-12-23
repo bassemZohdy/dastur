@@ -119,8 +119,8 @@ errors:
     http: 422
     grpc: FAILED_PRECONDITION
   - code: RATE_LIMITED
-    situation: The same request was made again within its minimum interval, for example a second check of the models of an environment within ten seconds. Retry after the seconds in details.retryAfterSeconds
-    scope: studio
+    situation: The caller is over the rate limit of the instance (ADR-049), or in Studio the same request was made again within its minimum interval, for example a second check of the models of an environment within ten seconds. Retry after the seconds in details.retryAfterSeconds
+    scope: interface
     http: 429
     grpc: RESOURCE_EXHAUSTED
   - code: OVERLOADED

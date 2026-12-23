@@ -13,8 +13,9 @@ import (
 
 // Settings that change in a running process (FR-7.9). An option marked
 // x-reloadable in the schema is applied when the configuration is read
-// again; every other option keeps the value the process started with, and
-// a reload says so for each one that differs.
+// again: the log level here, and the other ones by the component that owns
+// them, through OnReload. Every other option keeps the value the process
+// started with, and a reload says so for each one that differs.
 
 // File is the config file this configuration was read from, or "".
 func (c *Config) File() string { return c.file }
@@ -37,6 +38,19 @@ type reloadState struct {
 	reloading sync.Mutex
 	// loadedStamp identifies the config file as it was when it was read.
 	loadedStamp string
+	// hooks are the owners of reloadable settings other than the log level.
+	hooks []func(next *Config) (changed bool)
+}
+
+// OnReload registers the owner of a reloadable setting. Reload calls f with
+// the new configuration when it is valid, under the reload lock, so f must
+// not call Reload or OnReload. f applies what it owns, reading next and not
+// this configuration, and reports whether it changed something. Register
+// before the first reload.
+func (c *Config) OnReload(f func(next *Config) (changed bool)) {
+	c.reloading.Lock()
+	defer c.reloading.Unlock()
+	c.hooks = append(c.hooks, f)
 }
 
 // fileStamp changes when the file does; "" when it cannot be looked at.
@@ -81,6 +95,11 @@ func (c *Config) Reload(src Source, log *slog.Logger) (restartOnly []string, err
 				c.LogLevel().Set(l)
 				applied++
 			}
+		}
+	}
+	for _, f := range c.hooks {
+		if f(next) {
+			applied++
 		}
 	}
 	sort.Strings(restartOnly)

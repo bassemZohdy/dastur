@@ -36,8 +36,8 @@ func run() error {
 	if err := rt.Start(ctx); err != nil {
 		return err
 	}
-	// The log level follows the configuration without a restart: on
-	// SIGHUP, and when the config file changes (FR-7.9).
+	// The log level and the rate limit follow the configuration without a
+	// restart: on SIGHUP, and when the config file changes (FR-7.9).
 	hup := make(chan os.Signal, 1)
 	signal.Notify(hup, syscall.SIGHUP)
 	go cfg.ReloadLoop(ctx, hup, 5*time.Second, config.FromProcess, rt.Log())
