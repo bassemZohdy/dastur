@@ -12,6 +12,3 @@
   - [ ] **FEAT-014.4** · low · Turn the Unreleased section of CHANGELOG.md into the 0.1.0 release notes
     - Done when: `grep -c "## \[0.1.0\]" CHANGELOG.md` prints 1 and `bash .todo/todo-lint.sh TODO.md CHANGELOG.md` passes
     - Links: Depends: FEAT-014.2, FEAT-014.6 · Ref: tier=cheap; files=CHANGELOG.md,VERSION
-- [ ] **FEAT-034** · P1 · mid · A rate limit per caller on the decision interfaces of Verdict (ADR-049)
-  - Done when: `go test -race ./verdict/... ./config/... ./spec/...` and `bash .todo/check.sh` pass
-  - Links: Ref: tier=mid; files=verdict/http.go,verdict/grpc.go,config/config.schema.json; docs=docs/adr/049-decide-rate-limit.md · Lane: adapters

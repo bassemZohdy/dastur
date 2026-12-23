@@ -176,9 +176,50 @@ docker compose -f deploy/compose.yaml kill -s HUP verdict   # the Compose demo
 
 A level given in an environment variable is fixed for the life of the
 process, because the environment of a running process does not change; put
-`log.level` in a config file to change it later. Every other setting keeps
+`log.level` in a config file to change it later. The rate limit of Verdict
+(next section) changes in the same way. Every other setting keeps
 the value the process started with. A reload logs a warning for each one
 that differs, and a configuration that is not valid changes nothing.
+
+## A rate limit per caller
+
+Verdict can limit how many decisions one caller asks for, so that one busy
+client does not slow down the others (ADR-049). It is off by default. Turn
+it on in the config file:
+
+```yaml
+verdict:
+  limits:
+    rate:
+      requestsPerSecond: 200   # over time, for each caller; 0 is off
+      burst: 400               # at once after a pause; 0 is the same as requestsPerSecond
+```
+
+or with `DASTUR_VERDICT_LIMITS_RATE_REQUESTS_PER_SECOND` and
+`DASTUR_VERDICT_LIMITS_RATE_BURST`, or the flags of the same options. A
+change in the config file takes effect within five seconds, without a
+restart. A value from an environment variable is fixed until a restart.
+
+A caller over the limit gets `RATE_LIMITED`: HTTP 429 with `Retry-After`, or
+`RESOURCE_EXHAUSTED` over gRPC. A batch costs one for each of its entries.
+`verdict_request_errors_total{code="RATE_LIMITED"}` counts the refusals, and
+the log names the caller, at most once a minute.
+
+Before you choose a number:
+
+- **Who counts as one caller depends on the sign-in.** With `jwt` it is the
+  subject of the token, with `mtls` the name in the certificate. With
+  `apiKey` or `none` Verdict cannot tell callers apart, and everybody on that
+  listener shares one limit.
+- **A gateway is one caller.** When Envoy or an agent gateway asks for all
+  its users, the limit has to fit all of its traffic.
+- **The limit is per instance.** Behind a load balancer with three
+  instances, a caller can get up to three times the number.
+- **Check what your gateway does when it gets no answer.** With
+  `failurePolicy: Ignore` on a Kubernetes webhook, or an agent gateway that
+  fails open, a request over the limit goes through unchecked. Use a limit
+  only where the caller fails closed. Envoy is the exception: Verdict answers
+  it with a denial (429), so `failure_mode_allow` does not apply.
 
 ## Signed bundles
 
