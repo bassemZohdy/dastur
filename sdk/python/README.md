@@ -2,11 +2,13 @@
 
 A client of Verdict's HTTP decision interface. Standard library only, Python 3.9 or later.
 
-The package is not published to a registry. Install it from a checkout:
+Version 0.1.0 and later are on PyPI:
 
 ```bash
-pip install ./sdk/python
+pip install dastur
 ```
+
+From a checkout of the [repository](https://github.com/bassemZohdy/dastur), or before 0.1.0 is released: `pip install ./sdk/python`.
 
 ```python
 import os

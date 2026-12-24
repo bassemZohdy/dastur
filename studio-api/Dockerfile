@@ -3,7 +3,9 @@
 #   docker build -f studio-api/Dockerfile -t dastur/studio .
 # One static binary with the UI built in, non-root, no shell. All
 # configuration comes from outside (docs/configuration.md).
-FROM golang:1.26 AS build
+# The compiler runs on the machine that builds and compiles for the target,
+# so an image for another architecture needs no emulation.
+FROM --platform=$BUILDPLATFORM golang:1.26 AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
@@ -13,7 +15,8 @@ COPY evaluators ./evaluators
 COPY spec ./spec
 COPY telemetry ./telemetry
 COPY studio-api ./studio-api
-RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/studio ./studio-api/cmd/studio
+ARG TARGETOS TARGETARCH
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /out/studio ./studio-api/cmd/studio
 
 FROM gcr.io/distroless/static-debian12:nonroot
 COPY --from=build /out/studio /studio

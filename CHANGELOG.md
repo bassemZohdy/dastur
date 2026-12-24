@@ -45,6 +45,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). There is no re
 
 ### Fixed
 
+- **FEAT-014.7** (fix): The release workflow, which had never run, would have failed halfway or published without an approval.
+  - A run with `publish` stops at the start when the environment `release` has no required reviewers, or when it is not on `main`. GitHub creates a missing environment without any rule, so nothing would have waited.
+  - The npm package names its repository. npm refuses a publish with provenance otherwise, and the images and the Python package would have been public by then.
+  - The images, PyPI and npm are published by three jobs, so that one that fails can be repeated alone. A published version cannot be published twice.
+  - The images for linux/arm64 are cross-compiled and need no emulation.
+  - The npm and Python packages contain the license text and say how to install them from their registry. `sdk/versions.sh` checks the license and the repository.
 - **FEAT-037** (fix): Verdict no longer crashes while it stops when an evaluation has outlived its request timeout, or when requests are still running at the end of the drain time. Such an evaluation wrote to the decision log after it was closed, and the crash came before the last decision records were sent to Studio. A record that arrives after the close is now dropped and counted, like one that finds the buffer full.
 - **FEAT-036** (fix): **A check that Verdict refuses stays a denial in Envoy, also with `failure_mode_allow: true`.** With credentials that Verdict refuses, and with a check that ran out of time, the ext_authz adapter answered with a gRPC error. Envoy counts that as a failure of the service, and with this setting on it let the request through; a run with Envoy 1.33.14 showed it. Both are now denied responses of status 503. With `failure_mode_allow: false` a client now sees 503 in these cases instead of 403. The gRPC decision API keeps its errors. [spec/ext-authz.md](spec/ext-authz.md#when-envoy-gets-no-answer) says when Envoy's setting still applies and how to set its body limit.
 - **FEAT-032** (fix): `dastur publish` and `dastur sync` keep the stand-in answers (`standIns`) of saved test cases. They were dropped, so a policy with an evaluator leaf could pass its cases on the command line and fail them in Studio.

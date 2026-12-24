@@ -3,7 +3,9 @@
 # The image holds one static binary, runs as a non-root user and has no
 # shell. All configuration comes from outside (docs/configuration.md,
 # docs/mirror.md).
-FROM golang:1.26 AS build
+# The compiler runs on the machine that builds and compiles for the target,
+# so an image for another architecture needs no emulation.
+FROM --platform=$BUILDPLATFORM golang:1.26 AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
@@ -11,7 +13,8 @@ COPY config ./config
 COPY core ./core
 COPY spec ./spec
 COPY mirror ./mirror
-RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/mirror ./mirror/cmd/mirror
+ARG TARGETOS TARGETARCH
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /out/mirror ./mirror/cmd/mirror
 
 FROM gcr.io/distroless/static-debian12:nonroot
 COPY --from=build /out/mirror /mirror

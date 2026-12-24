@@ -2,7 +2,9 @@
 #   docker build -f verdict/Dockerfile -t dastur/verdict .
 # The image holds one static binary, runs as a non-root user and has no
 # shell. All configuration comes from outside (docs/configuration.md).
-FROM golang:1.26 AS build
+# The compiler runs on the machine that builds and compiles for the target,
+# so an image for another architecture needs no emulation.
+FROM --platform=$BUILDPLATFORM golang:1.26 AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
@@ -12,7 +14,8 @@ COPY evaluators ./evaluators
 COPY spec ./spec
 COPY telemetry ./telemetry
 COPY verdict ./verdict
-RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/verdict ./verdict/cmd/verdict
+ARG TARGETOS TARGETARCH
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /out/verdict ./verdict/cmd/verdict
 
 FROM gcr.io/distroless/static-debian12:nonroot
 COPY --from=build /out/verdict /verdict

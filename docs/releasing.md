@@ -7,20 +7,23 @@ A release is cut by hand from the Actions tab: the workflow [`.github/workflows/
 1. Set `VERSION` (and the versions of the SDKs, which `bash sdk/versions.sh` checks), update `CHANGELOG.md`, and merge to `main`.
 2. Do a **dry run**: Actions, Release, Run workflow, `version` = the content of `VERSION`, `publish` = false (the default).
 3. Read the run. Jobs: `verify` (the version equals `VERSION`, then `bash .todo/check.sh`), `images` (the four images for linux/amd64 and linux/arm64 as OCI archives with SBOM and provenance), `sdks` (Python sdist and wheel, `npm pack`, the Java jar, the Go tag instructions), `bundle` (an SBOM of the source and `SHA256SUMS`). The artifact `release-bundle` holds all of it; the summary lists the checksums. A dry run pushes, signs and publishes nothing.
-4. Run it again with `publish` = true. The job `publish` waits for the required reviewers of the environment `release`. After the approval it:
-   - pushes `ghcr.io/<owner>/dastur-{verdict,studio,mirror,operator}:<version>` for both architectures, with the SBOM and provenance of BuildKit, and signs each digest keylessly with cosign (the identity is this workflow);
-   - publishes the Python packages to PyPI by trusted publishing, and the npm package with provenance;
-   - leaves Maven Central as a marked TODO in the workflow (see below).
+4. Run it again from `main` with `publish` = true. The run refuses to start if the environment `release` has no required reviewers, because nothing would then wait for an approval. When everything is built, three jobs wait for the reviewers of the environment; approve them together:
+   - `publish-images` pushes `ghcr.io/<owner>/dastur-{verdict,studio,mirror,operator}:<version>` for both architectures, with the SBOM and provenance of BuildKit, and signs each digest keylessly with cosign (the identity is this workflow);
+   - `publish-pypi` publishes the Python package to PyPI by trusted publishing;
+   - `publish-npm` publishes the npm package with provenance.
+
+   A published version cannot be published again. If one of the three fails, use "Re-run failed jobs", which repeats that one only. Maven Central is a marked TODO in the workflow (see below).
 5. Tag the released commit for the Go modules (the artifact `sdk-packages` has `go/TAGS.txt`):
    `git tag v<version> && git tag sdk/go/v<version> && git push origin v<version> sdk/go/v<version>`. The workflow does not tag.
+6. After the first release, correct the texts that say nothing is released: `sdk/README.md`, `docs/ecosystem.md`, `docs/development.md` and `website/src/landing.html`.
 
 ## Set up once
 
 | What | Where |
 |---|---|
-| Environment `release` with required reviewers | Settings, Environments. Without reviewers there is no gate: set them before the first run with `publish` true. Restrict it to the `main` branch. |
-| Secret `NPM_TOKEN` | The environment `release`: an npm automation token that may publish the package. |
-| PyPI trusted publisher | On pypi.org, for the project: this repository, workflow `release.yml`, environment `release`. No secret. |
+| Environment `release` with required reviewers | Settings, Environments. GitHub creates a missing environment by itself, without any rule, so the workflow checks that reviewers are set. Restrict it to the `main` branch. If you start the run and approve it yourself, leave "Prevent self-review" off. |
+| Secret `NPM_TOKEN` | The environment `release`: a [granular access token](https://docs.npmjs.com/creating-and-viewing-access-tokens) of npm with "Read and write (publish and stage)" and "Bypass two-factor authentication". For the first release it has to cover all packages, because `dastur` cannot be selected before it exists. It expires: create it shortly before the release. Afterwards, set up [trusted publishing](https://docs.npmjs.com/trusted-publishers) on npm and delete the token. |
+| PyPI trusted publisher | On pypi.org, in the Publishing page of the account: a [pending publisher](https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/) for the project `dastur`, owner `bassemZohdy`, repository `dastur`, workflow `release.yml`, environment `release`. The first publish creates the project. It does not reserve the name before that. No secret. |
 | GHCR | `GITHUB_TOKEN` is enough (`packages: write`). After the first push, set the packages public if the images are public. |
 | Maven Central | Not part of 0.1.0 (owner, 2026-12-22), and not automated yet: the group `dev.dastur` must be verified in the Central Portal (proof of control of `dastur.dev`). Then add the secrets `MAVEN_CENTRAL_USERNAME`, `MAVEN_CENTRAL_PASSWORD`, `MAVEN_GPG_PRIVATE_KEY`, `MAVEN_GPG_PASSPHRASE`, the sources and javadoc jars and the signing and publishing plugins to `sdk/java/pom.xml`, and replace the TODO block in the workflow. Until then, build with `mvn -B package` in `sdk/java` and upload by hand. |
 
@@ -38,6 +41,11 @@ ADR-014 and ADR-045 make these checks a condition of the first publish. After it
 
 - **Trademarks:** search the UAE and the Saudi registers (software classes 9 and 42, and class 45), and look again at Dastra (France, EU) and M.N. Dastur & Company (India, class 42).
 - **Artifact names:** check once more that the names are free on GHCR, PyPI, Maven Central and npm. Maven Central is checked although 0.1.0 does not publish there, because the Java package name is fixed with the first release.
+
+| Checked | Result |
+|---|---|
+| Artifact names, 2026-12-24 | Free: `dastur` on npm and on PyPI (404), nothing under the group `dev.dastur` on Maven Central, no package `dastur-{verdict,studio,mirror,operator}` under the owner on GHCR. A name is free only until somebody takes it, so check again on the day of the release. |
+| Trademarks | The UAE and Saudi registers are not searched yet. The WIPO database was, for ADR-045, which names Dastra and M.N. Dastur & Company. |
 
 ## The npm name
 
