@@ -4,10 +4,48 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). There is no re
 
 ## [Unreleased]
 
-### Known limits
+### Release notes for 0.1.0
 
-- **Sign-in is not tested at a cloud identity provider.** It is verified against a real Keycloak only. Entra ID, Google, Okta and Auth0 have not been tried, and the session renewal there usually needs the `offline_access` scope, which is untested as well ([docs/ecosystem.md](docs/ecosystem.md#what-remains-unverified)).
+The first release of Dastur, a policy platform: people write, test and publish policies in Studio, and Verdict applies them when a program asks for a decision. Nothing was released before, so there is nothing to migrate.
+
+**What is in it**
+
+- **Policies:** rules, rule sets with six ways to combine them, decision tables, references between policies, shared outcome types. A rule that cannot be evaluated is INDETERMINATE, and every policy states what it answers then and when no rule fires.
+- **Studio:** a web UI, an API and the `dastur` command line. Saved test cases stop a publish that breaks them, and show which rules they never reach. Versions, comparison, rollback, review and approval, namespaces, environments with promotion, gradual rollout, shadow mode, an audit log, and "what if" on recorded decisions.
+- **Verdict:** HTTP, gRPC, batch and Unix sockets; signed bundles, swapped without a restart; start and decide without Studio; an API key, JWT or mutual TLS; a rate limit per caller.
+- **Works with:** Envoy (ext_authz), Kubernetes admission, OPA's data API, AuthZEN, and guardrail webhooks (agentgateway). All are off by default.
+- **Outside help for a decision:** other engines over HTTP, OPA and DMN; classifiers and language models. A model that is declared in Studio as external needs the approval of a second person before a policy can use it.
+- **Moving in:** DMN decision tables, Cedar policies and simple Rego rules are imported as drafts in shadow mode. What is outside the subset is refused and reported.
+- **Operating it:** a Kubernetes operator, a bundle mirror, GitOps with `dastur sync`, OpenTelemetry tracing, a view of the running nodes, and feedback analytics.
+- **For programs and assistants:** SDKs for Go, Python, TypeScript and Java, an in-process library for Go, and `dastur mcp`, with which an AI assistant writes drafts and cannot publish.
+
+**Where to get it**
+
+| What | How |
+|---|---|
+| Images for linux/amd64 and linux/arm64 | `ghcr.io/bassemzohdy/dastur-verdict:0.1.0`, and the same with `studio`, `mirror` and `operator` |
+| Command line | `go install github.com/bassemZohdy/dastur/cli/cmd/dastur@v0.1.0` |
+| Python | `pip install dastur` |
+| TypeScript and JavaScript | `npm install dastur` |
+| Go | `go get github.com/bassemZohdy/dastur/sdk/go@v0.1.0` |
+| Java | Built from a checkout; it is not on Maven Central ([sdk/java](sdk/java/README.md)) |
+
+To try it, start the [quickstart](deploy/README.md) with its three demo policies.
+
+**Known limits**
+
+- **Sign-in is not tested at a cloud identity provider.** It is verified against a real Keycloak only. Entra ID, Google, Okta and Auth0 have not been tried, and the session renewal there usually needs the `offline_access` scope, which is untested as well.
 - **The performance numbers do not come from dedicated hardware.** They were measured on a laptop and, for the first baseline, on a shared cloud VM. Read them as an indication, and measure on your own machines before you plan capacity ([bench/BASELINE.md](bench/BASELINE.md)).
+- **The in-process library is experimental.** Its API can change in any release until it meets the criteria of [ADR-035](docs/adr/035-in-process-library.md).
+- **The arm64 images are built and not run.** The checks on GitHub run on amd64.
+- **The adapters for OpenAI-compatible and KServe models** are tested against stand-in servers only.
+- **The operator runs as one replica.** There is no leader election.
+
+The other parts that are not verified are listed in [docs/ecosystem.md](docs/ecosystem.md#what-remains-unverified).
+
+### Work log
+
+One entry for each finished task, in the words of its day. A later task can overtake an earlier entry; where they disagree, the notes above are right.
 
 ### Added
 
@@ -51,6 +89,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). There is no re
   - The images, PyPI and npm are published by three jobs, so that one that fails can be repeated alone. A published version cannot be published twice.
   - The images for linux/arm64 are cross-compiled and need no emulation.
   - The npm and Python packages contain the license text and say how to install them from their registry. `sdk/versions.sh` checks the license and the repository.
+  - The actions `checkout`, `setup-go` and `setup-node` are at their current versions in every workflow; the old ones target Node.js 20, which GitHub has deprecated. The website workflow, whose deploy job holds the Cloudflare token, pins its actions by commit and `wrangler` by version, as the other workflows pin theirs.
 - **FEAT-037** (fix): Verdict no longer crashes while it stops when an evaluation has outlived its request timeout, or when requests are still running at the end of the drain time. Such an evaluation wrote to the decision log after it was closed, and the crash came before the last decision records were sent to Studio. A record that arrives after the close is now dropped and counted, like one that finds the buffer full.
 - **FEAT-036** (fix): **A check that Verdict refuses stays a denial in Envoy, also with `failure_mode_allow: true`.** With credentials that Verdict refuses, and with a check that ran out of time, the ext_authz adapter answered with a gRPC error. Envoy counts that as a failure of the service, and with this setting on it let the request through; a run with Envoy 1.33.14 showed it. Both are now denied responses of status 503. With `failure_mode_allow: false` a client now sees 503 in these cases instead of 403. The gRPC decision API keeps its errors. [spec/ext-authz.md](spec/ext-authz.md#when-envoy-gets-no-answer) says when Envoy's setting still applies and how to set its body limit.
 - **FEAT-032** (fix): `dastur publish` and `dastur sync` keep the stand-in answers (`standIns`) of saved test cases. They were dropped, so a policy with an evaluator leaf could pass its cases on the command line and fail them in Studio.
