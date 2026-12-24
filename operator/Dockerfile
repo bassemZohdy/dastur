@@ -3,7 +3,9 @@
 # The image holds one static binary, runs as a non-root user and has no
 # shell. All configuration comes from outside (docs/configuration.md,
 # docs/kubernetes.md).
-FROM golang:1.26 AS build
+# The compiler runs on the machine that builds and compiles for the target,
+# so an image for another architecture needs no emulation.
+FROM --platform=$BUILDPLATFORM golang:1.26 AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
@@ -12,7 +14,8 @@ COPY core ./core
 COPY spec ./spec
 COPY studioclient ./studioclient
 COPY operator ./operator
-RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/operator ./operator/cmd/operator
+ARG TARGETOS TARGETARCH
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /out/operator ./operator/cmd/operator
 
 FROM gcr.io/distroless/static-debian12:nonroot
 COPY --from=build /out/operator /operator

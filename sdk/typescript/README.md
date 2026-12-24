@@ -2,11 +2,13 @@
 
 A client of Verdict's HTTP decision interface. No dependencies: it uses `fetch`, so it runs on Node.js 18 and later, Deno, Bun and browsers.
 
-The package is not published to a registry. Build and install it from a checkout:
+Version 0.1.0 and later are on npm:
 
 ```bash
-cd sdk/typescript && npm ci && npm pack
+npm install dastur
 ```
+
+From a checkout of the [repository](https://github.com/bassemZohdy/dastur), or before 0.1.0 is released: `cd sdk/typescript && npm ci && npm pack`, then install the file it writes.
 
 ```ts
 import { Client, DasturError } from "dastur";

@@ -144,10 +144,13 @@ func TestDecisionLogConcurrentWritesDuringClose(t *testing.T) {
 	}
 }
 
-// An evaluation that outlives its request timeout is still running when the
-// runtime shuts down. When it finishes it logs its decision into a closed
-// log: that is dropped and counted, and nothing panics.
-func TestShutdownWithAnEvaluationStillRunning(t *testing.T) {
+// startWithStuckEvaluator starts a Verdict whose stuck-policy calls an
+// evaluator that hangs until the returned release is called. The request
+// timeout is 100ms. entered receives when an evaluation reaches the stuck
+// server. env adds settings, decisions is the local sink, and extra adds
+// policies to the bundle. The caller shuts the runtime down.
+func startWithStuckEvaluator(t *testing.T, decisions DecisionSink, env []string, extra ...map[string]any) (*Runtime, <-chan struct{}, func()) {
+	t.Helper()
 	entered := make(chan struct{}, 1)
 	release := make(chan struct{})
 	var releaseOnce sync.Once
@@ -163,26 +166,36 @@ func TestShutdownWithAnEvaluationStillRunning(t *testing.T) {
 	if err := os.WriteFile(file, []byte("evaluators:\n  - {name: stuck, type: engine, protocol: http, url: \""+stuck.URL+"\"}\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	cfg, err := config.Load(config.Verdict, config.Source{Env: []string{
+	base := []string{
 		"DASTUR_VERDICT_SYNC_URL=http://unused.invalid/v1/bundles/latest", "DASTUR_VERDICT_INTERFACES_HTTP_LISTEN=127.0.0.1:0",
 		allowUnsignedFixtures, "DASTUR_VERDICT_INTERFACES_MANAGEMENT_LISTEN=127.0.0.1:0", "DASTUR_VERDICT_SYNC_INTERVAL=1h",
 		"DASTUR_VERDICT_EVALUATORS_FILE=" + file, "DASTUR_VERDICT_INTERFACES_HTTP_REQUEST_TIMEOUT=100ms",
-	}})
+	}
+	cfg, err := config.Load(config.Verdict, config.Source{Env: append(base, env...)})
 	if err != nil {
 		t.Fatal(err)
 	}
 	src := &MemorySource{}
-	rt, err := New(cfg, Options{Source: src, Decisions: Discard{}, Log: io.Discard})
+	rt, err := New(cfg, Options{Source: src, Decisions: decisions, Log: io.Discard})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := rt.Start(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	src.Set(buildBundle(t, leafPolicy(t, "stuck-policy", `{kind: evaluator, id: risk, evaluator: stuck, type: engine, timeout: 5s}`)))
+	policies := append([]map[string]any{leafPolicy(t, "stuck-policy", `{kind: evaluator, id: risk, evaluator: stuck, type: engine, timeout: 5s}`)}, extra...)
+	src.Set(buildBundle(t, policies...))
 	if r, err := rt.SyncOnce(context.Background()); r != "updated" || err != nil {
 		t.Fatalf("sync: %s %v", r, err)
 	}
+	return rt, entered, releaseStuck
+}
+
+// An evaluation that outlives its request timeout is still running when the
+// runtime shuts down. When it finishes it logs its decision into a closed
+// log: that is dropped and counted, and nothing panics.
+func TestShutdownWithAnEvaluationStillRunning(t *testing.T) {
+	rt, entered, releaseStuck := startWithStuckEvaluator(t, Discard{}, nil)
 
 	status, body, _ := httpDo(t, "POST", "http://"+rt.Addr(InterfaceHTTP)+"/v1/decide", "", map[string]any{"policy": "stuck-policy", "input": map[string]any{"tool": "search"}})
 	if code := errCode(body); code != codeTimeout {
@@ -206,5 +219,69 @@ func TestShutdownWithAnEvaluationStillRunning(t *testing.T) {
 			t.Fatal("the abandoned evaluation did not log its decision after shutdown")
 		}
 		time.Sleep(time.Millisecond)
+	}
+}
+
+// FEAT-037: when Verdict stops while an evaluation is still running, the
+// records already buffered for shipping reach the store. The record of the
+// evaluation that outlived its timeout is dropped and counted, not shipped.
+func TestShutdownShipsBufferedRecordsAndDropsTheLateOne(t *testing.T) {
+	store := newDecisionStore(t)
+	sink := &MemorySink{}
+	rt, entered, releaseStuck := startWithStuckEvaluator(t, sink, []string{
+		"DASTUR_VERDICT_DECISION_LOG_SHIP_ENABLED=true", "DASTUR_VERDICT_DECISION_LOG_SHIP_URL=" + store.srv.URL + "/v1/decisions",
+		// Nothing is sent before shutdown: the interval is an hour and the batch is larger than the records.
+		"DASTUR_VERDICT_DECISION_LOG_SHIP_INTERVAL=1h", "DASTUR_VERDICT_DECISION_LOG_SHIP_BATCH_SIZE=100",
+	}, examplePolicy(t, "guardrail-agent-tool.yaml", 1))
+	decideN(t, rt, 3)
+
+	status, body, _ := httpDo(t, "POST", "http://"+rt.Addr(InterfaceHTTP)+"/v1/decide", "", map[string]any{"policy": "stuck-policy", "input": map[string]any{"tool": "search"}})
+	if code := errCode(body); code != codeTimeout {
+		t.Fatalf("the request times out: %d %v", status, body)
+	}
+	select {
+	case <-entered:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the evaluation never reached the stuck server")
+	}
+	// The timed-out request logs nothing itself, so only the 3 answered ones are buffered.
+	store.mu.Lock()
+	before := len(store.records)
+	store.mu.Unlock()
+	if before != 0 {
+		t.Fatalf("the store holds %d records before shutdown, want 0", before)
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := rt.Shutdown(ctx); err != nil {
+		t.Fatalf("shutdown: %v", err)
+	}
+	// Shutdown ships what it holds before it returns, so the store is complete here.
+	local := exactRecords(t, sink, 3)
+	releaseStuck()
+	deadline := time.Now().Add(10 * time.Second)
+	for rt.metrics.counter("verdict_decision_log_dropped_total", "") < 1 {
+		if time.Now().After(deadline) {
+			t.Fatal("the abandoned evaluation did not log its decision after shutdown")
+		}
+		time.Sleep(time.Millisecond)
+	}
+	if n := rt.metrics.counter("verdict_decision_log_dropped_total", ""); n != 1 {
+		t.Fatalf("dropped %v records, want 1", n)
+	}
+
+	store.mu.Lock()
+	defer store.mu.Unlock()
+	if len(store.records) != len(local) {
+		t.Fatalf("the store holds %d records, want the %d ordinary ones", len(store.records), len(local))
+	}
+	seen := map[string]bool{}
+	for i, r := range store.records {
+		id, _ := r["id"].(string)
+		if id == "" || seen[id] || id != local[i].ID {
+			t.Fatalf("record %d: id %q, locally %q, seen before: %v", i, id, local[i].ID, seen[id])
+		}
+		seen[id] = true
 	}
 }
