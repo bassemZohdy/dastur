@@ -15,7 +15,7 @@ A release is cut by hand from the Actions tab: the workflow [`.github/workflows/
    A published version cannot be published again. If one of the three fails, use "Re-run failed jobs", which repeats that one only. Maven Central is a marked TODO in the workflow (see below).
 5. Tag the released commit for the Go modules (the artifact `sdk-packages` has `go/TAGS.txt`):
    `git tag v<version> && git tag sdk/go/v<version> && git push origin v<version> sdk/go/v<version>`. The workflow does not tag.
-6. After the first release, correct the texts that say nothing is released: `sdk/README.md`, `docs/ecosystem.md`, `docs/development.md` and `website/src/landing.html`.
+6. After the first release, correct the texts that say nothing is released: `sdk/README.md`, `docs/ecosystem.md`, `docs/development.md`, `SECURITY.md` (which versions get fixes) and `website/src/landing.html`.
 
 ## Set up once
 

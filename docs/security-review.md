@@ -4,6 +4,7 @@
 - Scope: Studio (management API, sign-in, web UI, Registry, bundle endpoint, notification stream, fleet view), the bundle path (build, sign, serve, pull, verify, activate) and Verdict's listeners and authentication, as they are at the end of Phase 2 (FEAT-005).
 - Method: the code was read end to end by two passes, one of them independent of the people and sessions that wrote it. Every finding below was confirmed in the code before it was listed, and every fix has a test that fails without it. No penetration test was run and no external tool scanned the code.
 - Not covered: the container images and the Compose quickstart (never built in the development environment), the CI workflow, dependencies (no vulnerability database was reachable), and a real identity provider (sign-in is tested against an issuer that runs inside the tests).
+- Found something new? Report it privately, as [SECURITY.md](../SECURITY.md) says.
 
 ## Result
 

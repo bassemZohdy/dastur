@@ -80,6 +80,7 @@ One entry for each finished task, in the words of its day. A later task can over
   - **The command line reads `DASTUR_CLI_STUDIO_URL` and `DASTUR_CLI_STUDIO_TOKEN`.** `DASTUR_STUDIO_URL` and `DASTUR_STUDIO_TOKEN` are no longer read, and a component that finds one refuses to start with an unknown option.
   - Two operator tests no longer depend on the speed of the machine.
 - **FEAT-009** (test): Verification against the real thing is closed. Two items are known limits, not done, by the owner's decision of 2026-12-22 ([docs/ecosystem.md](docs/ecosystem.md#what-remains-unverified)): sign-in at a cloud identity provider (FEAT-009.2) and the benchmark on a dedicated Linux machine (FEAT-009.8). FEAT-015 (Kafka or NATS, OpenFeature, a Rust runtime, a .NET SDK) is dropped from the backlog and listed under "Not scheduled" in `docs/development.md`.
+- **FEAT-038** (docs): Security problems can be reported privately. "Private vulnerability reporting" is switched on for the repository on GitHub, and `SECURITY.md` says how to use it, what to put in a report and what to expect. The README and the security review point to it.
 
 ### Fixed
 
