@@ -661,3 +661,9 @@ VERSION        the product version, which the SDKs take
 ## 10. License
 
 MIT. See [LICENSE](LICENSE).
+
+---
+
+## 11. Reporting a security problem
+
+Report it privately, not in a public issue. [SECURITY.md](SECURITY.md) says how.
