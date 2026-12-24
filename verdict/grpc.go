@@ -6,6 +6,8 @@ import (
 	"crypto/x509"
 	"encoding/json"
 	"errors"
+	"net/http"
+
 	authv3 "github.com/envoyproxy/go-control-plane/envoy/service/auth/v3"
 	"google.golang.org/grpc/peer"
 	"strings"
@@ -68,7 +70,11 @@ func (r *Runtime) newGRPCServer(tc *tls.Config, auth *authenticator) *grpc.Serve
 	const prefix = "interfaces.grpc"
 	timeout := r.cfg.Duration(prefix + ".requestTimeout")
 	batchOn := r.cfg.Bool(prefix + ".endpoints.batch")
+	// Envoy's check answers with a response even when it refuses or runs out
+	// of time. Envoy reads a gRPC error as a failure of this service, and
+	// failure_mode_allow would let the denied request through.
 	checked := func(ctx context.Context, req any, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (any, error) {
+		isCheck := info.FullMethod == authv3.Authorization_Check_FullMethodName
 		md, _ := metadata.FromIncomingContext(ctx)
 		var certs []*x509.Certificate
 		if p, ok := peer.FromContext(ctx); ok {
@@ -82,6 +88,10 @@ func (r *Runtime) newGRPCServer(tc *tls.Config, auth *authenticator) *grpc.Serve
 				r.log.Warn("authentication is failing", "interface", InterfaceGRPC, "error", err.Error())
 				err = errKeysUnavailable
 			}
+			if isCheck {
+				r.requestError(InterfaceExtAuthz, codeUnauthenticated)
+				return extAuthzRefusedCredentials(err.Error()), nil
+			}
 			r.requestError(InterfaceGRPC, codeUnauthenticated)
 			return nil, grpcError(&service.Error{Code: codeUnauthenticated, Message: err.Error()})
 		}
@@ -90,7 +100,7 @@ func (r *Runtime) newGRPCServer(tc *tls.Config, auth *authenticator) *grpc.Serve
 		// disabled, as it is without a limit.
 		if info.FullMethod != pb.DecisionService_DecideBatch_FullMethodName || batchOn {
 			if perr := r.admit(InterfaceGRPC, caller); perr != nil {
-				if info.FullMethod == authv3.Authorization_Check_FullMethodName {
+				if isCheck {
 					r.requestError(InterfaceExtAuthz, perr.Code)
 					return extAuthzLimited(perr), nil
 				}
@@ -107,8 +117,13 @@ func (r *Runtime) newGRPCServer(tc *tls.Config, auth *authenticator) *grpc.Serve
 			return result{v, err}
 		})
 		if !ok {
+			timedOut := &service.Error{Code: codeTimeout, Message: "the request did not finish within the request timeout"}
+			if isCheck {
+				r.requestError(InterfaceExtAuthz, codeTimeout)
+				return extAuthzDenied(codes.Unavailable, http.StatusServiceUnavailable, timedOut.Message, nil), nil
+			}
 			r.requestError(InterfaceGRPC, codeTimeout)
-			return nil, grpcError(&service.Error{Code: codeTimeout, Message: "the request did not finish within the request timeout"})
+			return nil, grpcError(timedOut)
 		}
 		return res.v, res.err
 	}

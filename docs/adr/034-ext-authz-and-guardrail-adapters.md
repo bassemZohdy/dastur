@@ -131,3 +131,9 @@ Open point 2 is answered: the own contract (`/guardrail/v1/check`) stays, and ag
 The test ran against agentgateway 1.8.1 on a machine that reaches the registry, and the CI job `agentgateway` now runs it. The mapping needed no change: the paths, the `:path` and `authorization` header expressions, the pass and the reject are as written above. With Verdict stopped the gateway answers 503.
 
 One consequence above is now a fact. agentgateway 1.8.1 does not call the response webhook for a streamed answer, and the client sets `"stream": true`. An answer policy is therefore skipped by any client that asks for a stream. The example configuration sets `overrides: {stream: false}` on the model, which makes the gateway ask for a whole answer and check it; the client gets one JSON answer. The test fails without the override. `spec/guardrail-webhook.md` says so under "Streamed answers". Whether to accept that loss of streaming, or to leave answers unchecked where streaming is needed, is a choice for each deployment.
+
+## Corrected on 2026-12-23: ext_authz checks that Verdict refuses
+
+The decision is unchanged: a check that cannot be evaluated is never yes. The code did not keep it in two cases. With credentials that Verdict refuses, and with a check that ran out of time, the ext_authz adapter answered with a gRPC error. Envoy counts that as a failure of the service, and a run with Envoy 1.33.14 and `failure_mode_allow: true` let a request through that the policy denies. Both are now denied responses of status 503 (FEAT-036), as the refusal of the rate limit already was (ADR-049).
+
+One case is left and cannot be closed in Verdict: the gRPC library refuses a check larger than `verdict.interfaces.grpc.maxRequestBytes` before the adapter sees it. `spec/ext-authz.md` says how to set Envoy's body limit so that no client can reach it.
