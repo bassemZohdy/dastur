@@ -198,3 +198,7 @@ Still the owner's to do: rename the GitHub repository `policy-manager` to `dastu
 ## Note of 2026-12-22
 
 The command line's variables became `DASTUR_CLI_STUDIO_URL` and `DASTUR_CLI_STUDIO_TOKEN` (FEAT-031.4). The `DASTUR_STUDIO_URL` and `DASTUR_STUDIO_TOKEN` names of the earlier rename are not read: the token sat next to Studio's own `DASTUR_STUDIO_AUTH_TOKEN`, and nothing is released, so there is no fallback.
+
+## Note of 2026-12-25
+
+The trademark searches that this record asks for were made on 2026-12-25; the results are in [docs/releasing.md](../releasing.md#names-before-the-first-publish). No mark `dastur` was found for the UAE and Saudi Arabia. Dastra (EU, UK, Switzerland) and M.N. Dastur & Company (India) hold marks in class 42, as in the search of 2026-12-16. With these results the owner decided on the same day to **keep the name Dastur**. The searches are not a legal opinion, so the name is still not cleared as a trademark; the checks no longer hold the first publish.

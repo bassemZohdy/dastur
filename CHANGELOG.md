@@ -140,6 +140,7 @@ One entry for each finished task, in the words of its day. A later task can over
 
 ### Decided
 
+- **FEAT-014.6** (docs): The owner keeps the name Dastur (2026-12-25). The trademarks were searched before that: no mark `dastur` was found for the UAE and Saudi Arabia, and Dastra (EU, UK, Switzerland) and M.N. Dastur & Company (India) hold marks in class 42. The artifact names were free on 2026-12-24 and are checked again on the day of the release (`docs/releasing.md`).
 - **FEAT-011.1** (docs): ADR-042 (Kubernetes admission adapter), ADR-043 (OPA-compatible endpoint) and ADR-044 (policy importers) are written; the owner accepted them on 2026-12-22, with ADR-046 to ADR-048 and amendment 1 of ADR-019. Includes: FEAT-012.1, FEAT-013.3.
 
 ### Changed
