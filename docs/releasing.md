@@ -7,7 +7,7 @@ A release is cut by hand from the Actions tab: the workflow [`.github/workflows/
 1. Set `VERSION` (and the versions of the SDKs, which `bash sdk/versions.sh` checks), give the Unreleased section of `CHANGELOG.md` the heading `[<version>] - <date>`, read its release notes once more, and merge to `main`.
 2. Do a **dry run**: Actions, Release, Run workflow, `version` = the content of `VERSION`, `publish` = false (the default).
 3. Read the run. Jobs: `verify` (the version equals `VERSION`, then `bash .todo/check.sh`), `images` (the four images for linux/amd64 and linux/arm64 as OCI archives with SBOM and provenance), `sdks` (Python sdist and wheel, `npm pack`, the Java jar, the Go tag instructions), `bundle` (an SBOM of the source and `SHA256SUMS`). The artifact `release-bundle` holds all of it; the summary lists the checksums. A dry run pushes, signs and publishes nothing.
-4. Run it again from `main` with `publish` = true. The run refuses to start if the environment `release` has no required reviewers, because nothing would then wait for an approval. When everything is built, three jobs wait for the reviewers of the environment; approve them together:
+4. For the first release, check once more that the artifact names are free ([below](#names-before-the-first-publish)). Then run it again from `main` with `publish` = true. The run refuses to start if the environment `release` has no required reviewers, because nothing would then wait for an approval. When everything is built, three jobs wait for the reviewers of the environment; approve them together:
    - `publish-images` pushes `ghcr.io/<owner>/dastur-{verdict,studio,mirror,operator}:<version>` for both architectures, with the SBOM and provenance of BuildKit, and signs each digest keylessly with cosign (the identity is this workflow);
    - `publish-pypi` publishes the Python package to PyPI by trusted publishing;
    - `publish-npm` publishes the npm package with provenance.
@@ -37,10 +37,10 @@ cosign verify ghcr.io/<owner>/dastur-verdict@<digest> \
 
 ## Names, before the first publish
 
-ADR-014 and ADR-045 make these checks a condition of the first publish. After it the Go module, the Maven group and the CRD group cannot be renamed. Whether the name stays is the owner's decision:
+ADR-014 and ADR-045 make these checks a condition of the first publish. After it the Go module, the Maven group and the CRD group cannot be renamed.
 
-- **Trademarks:** search the UAE and the Saudi registers (software classes 9 and 42, and class 45), and look again at Dastra (France, EU) and M.N. Dastur & Company (India, class 42).
-- **Artifact names:** check once more that the names are free on GHCR, PyPI, Maven Central and npm. Maven Central is checked although 0.1.0 does not publish there, because the Java package name is fixed with the first release.
+- **Trademarks:** done. The UAE and the Saudi registers were searched (software classes 9 and 42, and class 45), and Dastra (France, EU) and M.N. Dastur & Company (India, class 42) were looked at again. With the results below, the owner decided on 2026-12-25 to keep the name.
+- **Artifact names:** on the day of the first release, check once more that the names are free on GHCR, PyPI, Maven Central and npm. Maven Central is checked although 0.1.0 does not publish there, because the Java package name is fixed with the first release.
 
 | Checked | Result |
 |---|---|
