@@ -133,10 +133,12 @@ jobs:
         run: docker logs dmn-engine 2>&1 | grep -iE 'dmn|transform|exception|caused|error' | head -60
 
   component-images:
-    name: ${{ matrix.component }} container smoke test
-    runs-on: ubuntu-latest
+    name: ${{ matrix.component }} container smoke test (${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
     strategy:
       matrix:
+        runner: [ubuntu-latest, ubuntu-24.04-arm] # the release ships both architectures
+        component: [mirror, operator]
         include:
           - component: mirror
             missing_upstream: 'mirror.upstream.url is required: the mirror has nothing to serve without an upstream'
@@ -357,9 +359,15 @@ jobs:
         run: bash deploy/ci/tracing-collector.sh
 
   # The quickstart exactly as a new user runs it: build the images, start the
-  # stack, and expect every demo request to get its decision.
+  # stack, and expect every demo request to get its decision. On amd64 and on
+  # arm64, because the release ships images for both.
   quickstart:
-    runs-on: ubuntu-latest
+    name: quickstart (${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, ubuntu-24.04-arm]
     defaults:
       run:
         working-directory: deploy
