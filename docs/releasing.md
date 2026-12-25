@@ -21,7 +21,7 @@ A release is cut by hand from the Actions tab: the workflow [`.github/workflows/
 
 | What | Where |
 |---|---|
-| Environment `release` with required reviewers | Settings, Environments. GitHub creates a missing environment by itself, without any rule, so the workflow checks that reviewers are set. Restrict it to the `main` branch. If you start the run and approve it yourself, leave "Prevent self-review" off. |
+| Environment `release` with required reviewers | Settings, Environments. GitHub creates a missing environment by itself, without any rule, so the workflow checks that reviewers are set. Restrict it to the `main` branch. If you start the run and approve it yourself, leave "Prevent self-review" off. Created on 2026-12-25 with the owner as the reviewer, for `main` only. |
 | Secret `NPM_TOKEN` | The environment `release`: a [granular access token](https://docs.npmjs.com/creating-and-viewing-access-tokens) of npm with "Read and write (publish and stage)" and "Bypass two-factor authentication". For the first release it has to cover all packages, because `dastur` cannot be selected before it exists. It expires: create it shortly before the release. Afterwards, set up [trusted publishing](https://docs.npmjs.com/trusted-publishers) on npm and delete the token. |
 | PyPI trusted publisher | On pypi.org, in the Publishing page of the account: a [pending publisher](https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/) for the project `dastur`, owner `bassemZohdy`, repository `dastur`, workflow `release.yml`, environment `release`. The first publish creates the project. It does not reserve the name before that. No secret. |
 | GHCR | `GITHUB_TOKEN` is enough (`packages: write`). After the first push, set the packages public if the images are public. |
@@ -37,7 +37,7 @@ cosign verify ghcr.io/<owner>/dastur-verdict@<digest> \
 
 ## Names, before the first publish
 
-ADR-014 and ADR-045 make these checks a condition of the first publish. After it the Go module, the Maven group and the CRD group cannot be renamed. They are the owner's to do:
+ADR-014 and ADR-045 make these checks a condition of the first publish. After it the Go module, the Maven group and the CRD group cannot be renamed. Whether the name stays is the owner's decision:
 
 - **Trademarks:** search the UAE and the Saudi registers (software classes 9 and 42, and class 45), and look again at Dastra (France, EU) and M.N. Dastur & Company (India, class 42).
 - **Artifact names:** check once more that the names are free on GHCR, PyPI, Maven Central and npm. Maven Central is checked although 0.1.0 does not publish there, because the Java package name is fixed with the first release.
@@ -45,7 +45,12 @@ ADR-014 and ADR-045 make these checks a condition of the first publish. After it
 | Checked | Result |
 |---|---|
 | Artifact names, 2026-12-24 | Free: `dastur` on npm and on PyPI (404), nothing under the group `dev.dastur` on Maven Central, no package `dastur-{verdict,studio,mirror,operator}` under the owner on GHCR. A name is free only until somebody takes it, so check again on the day of the release. |
-| Trademarks | The UAE and Saudi registers are not searched yet. The WIPO database was, for ADR-045, which names Dastra and M.N. Dastur & Company. |
+| Saudi register, 2026-12-25 | Searched in the [register itself](https://ipsearch.saip.gov.sa/), all classes, exact words. No result for `dastur`, `dustur`, `dastour`, `dostour`, `dastra` and الدستور. One for دستور: "Dstoor / دستور", TM-01-00-26490-26, registered 2026-09-08 in class 3 (perfumes and cosmetics). |
+| UAE register, 2026-12-25 | Searched in the copy of the [WIPO Global Brand Database](https://branddb.wipo.int/), which has the UAE register up to 2026-12-01 (it does not have the Saudi one). No mark `dastur` in any class, and no international registration for the UAE in classes 9 and 42. Of the 51 marks that sound like it, two are in class 9, 42 or 45: "DISTAR" (033367, class 9, term ended in 2008) and "DESTER" (236564, class 42, term ended on 2025-07-01). The same "Dstoor / دستور" as in Saudi Arabia is registered in class 3 (484852, 2026-10-12). No other mark has دستور or الدستور as a word of its own; the search misses an Arabic word that the database joins to a Latin one, as it does for this mark. |
+| Dastra, 2026-12-25 | Unchanged: two French marks (4652990 and 5186537) and the international registration 1886830, classes 42 and 45. The last one covers the EU, the UK and Switzerland, not the UAE or Saudi Arabia. |
+| M.N. Dastur & Company, 2026-12-25 | Unchanged: `dastur` (2446666) and `D DASTUR` (3074494) in India, class 42, shown as registered. Their terms ended on 2022-12-21 and 2025-10-09 in the copy of WIPO, which can be behind; a renewal was not checked. No mark `dastur` in class 9 in any register of that database. |
+
+The Saudi search finds exact words only; the UAE one also looked for marks that sound like the name. Neither is a legal opinion on whether a similar mark is a problem. The [official UAE inquiry](https://www.moet.gov.ae/en/w/trademark-inquiry) (AED 350) searches the register itself.
 
 ## The npm name
 
