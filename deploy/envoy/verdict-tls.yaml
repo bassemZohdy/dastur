@@ -1,0 +1,21 @@
+# The transport socket of the verdict cluster in envoy.yaml, for TLS and mutual
+# TLS to Verdict. Insert it under the cluster's name line (indent 6). The
+# certificate paths are filled in by ci/extauthz-test.sh; the client
+# certificate lines are optional (server TLS only: remove tls_certificates).
+# The server certificate must carry the DNS name in match_typed_subject_alt_names
+# and in sni, and it must chain to the CA in trusted_ca.
+      transport_socket:
+        name: envoy.transport_sockets.tls
+        typed_config:
+          "@type": type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.UpstreamTlsContext
+          sni: verdict.example.internal
+          common_tls_context:
+            alpn_protocols: [h2]
+            validation_context:
+              trusted_ca: { filename: __SERVER_CA__ }
+              match_typed_subject_alt_names:
+                - san_type: DNS
+                  matcher: { exact: verdict.example.internal }
+            tls_certificates:
+              - certificate_chain: { filename: __CLIENT_CERT__ }
+                private_key: { filename: __CLIENT_KEY__ }

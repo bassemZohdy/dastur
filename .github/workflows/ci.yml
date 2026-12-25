@@ -267,11 +267,19 @@ jobs:
 
   # Verdict as the ext_authz service of a real Envoy (FEAT-009.3): a client
   # through Envoy is allowed, denied with the policy's reason, and denied
-  # when Verdict is down; the dynamic metadata reaches Envoy's access log.
+  # when Verdict is down; the dynamic metadata reaches Envoy's access log. Also
+  # over TLS and mutual TLS (FEAT-041). 1.33 is the oldest version known to
+  # work and no longer supported by Envoy; 1.40 is the current one.
   envoy:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    name: envoy ext_authz (Envoy 1.33.14)
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { version: 1.33.14, digest: "sha256:f91c972d5c99bc133233a079b5663b903e7d56b3b0b0216398924f7b80d09e47" }
+          - { version: 1.40.2, digest: "sha256:8de97e654644827d62afdbf7e1d3dc9fee01a8690d410dd1c63a30dc6b6cecbb" }
+    name: envoy ext_authz (Envoy ${{ matrix.version }})
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -279,7 +287,7 @@ jobs:
           go-version-file: go.mod
       - name: Envoy asks Verdict for each request
         env:
-          ENVOY_IMAGE: envoyproxy/envoy:v1.33.14@sha256:f91c972d5c99bc133233a079b5663b903e7d56b3b0b0216398924f7b80d09e47
+          ENVOY_IMAGE: envoyproxy/envoy:v${{ matrix.version }}@${{ matrix.digest }}
         run: bash deploy/envoy/ci/extauthz-test.sh
 
   # Verdict as the prompt guard webhook of a real agentgateway (FEAT-009.3,

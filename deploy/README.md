@@ -416,7 +416,10 @@ cannot reach the issuer.
 **Verdict with client certificates.** Set `..._TLS_ENABLED=true` with
 `..._TLS_CERT_FILE` and `..._TLS_KEY_FILE`, then `..._AUTH_MODE=mtls` and
 `..._AUTH_MTLS_CLIENT_CA_FILE`. Every client certificate signed by that CA is
-accepted, so use a CA that signs certificates for Verdict's callers only.
+accepted, so use a CA that signs certificates for Verdict's callers only. A
+refused certificate ends the TLS handshake, so the caller gets no answer at all: a
+caller that fails open (Envoy with `failure_mode_allow: true`, a webhook with
+`failurePolicy: Ignore`) then lets requests through unchecked.
 
 ## Without Docker
 

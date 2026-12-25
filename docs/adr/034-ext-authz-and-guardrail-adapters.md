@@ -137,3 +137,5 @@ One consequence above is now a fact. agentgateway 1.8.1 does not call the respon
 The decision is unchanged: a check that cannot be evaluated is never yes. The code did not keep it in two cases. With credentials that Verdict refuses, and with a check that ran out of time, the ext_authz adapter answered with a gRPC error. Envoy counts that as a failure of the service, and a run with Envoy 1.33.14 and `failure_mode_allow: true` let a request through that the policy denies. Both are now denied responses of status 503 (FEAT-036), as the refusal of the rate limit already was (ADR-049).
 
 One case is left and cannot be closed in Verdict: the gRPC library refuses a check larger than `verdict.interfaces.grpc.maxRequestBytes` before the adapter sees it. `spec/ext-authz.md` says how to set Envoy's body limit so that no client can reach it.
+
+Added on 2026-12-25 (FEAT-041): a second case is left. With `auth.mode: mtls` a client certificate is refused in the TLS handshake, so Envoy gets no answer, and with `failure_mode_allow: true` it lets the request through. A run with Envoy 1.40.2 showed it. The refusal belongs in the handshake, so this is documented and not changed.
