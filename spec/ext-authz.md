@@ -61,7 +61,8 @@ JWT filter set, the peer's principal), not a raw `authorization` header.
 | An advisory policy, whatever it says | OK | the upstream's |
 | No policy is mapped, or the mapped policy is not in the bundle | denied, `NOT_FOUND` | 403 |
 | No bundle is loaded, or the check could not be evaluated in time | denied, `UNAVAILABLE` | 503 |
-| Verdict refuses the credentials that Envoy sent | denied, `UNAUTHENTICATED` | 503 |
+| Verdict refuses the API key or the token that Envoy sent | denied, `UNAUTHENTICATED` | 503 |
+| Verdict refuses Envoy's client certificate (`auth.mode: mtls`) | none, the TLS handshake fails | 403, or unchecked: see [below](#when-envoy-gets-no-answer) |
 
 A check that cannot be evaluated is never OK. A caller over the rate limit
 (`verdict.limits.rate`, ADR-049) gets a denied response of status 429 with a
@@ -82,12 +83,20 @@ filter can read it.
 
 ## When Envoy gets no answer
 
-Every refusal above is a denied response and not a gRPC error, so Envoy's
+Every denial above is a response and not a gRPC error, so Envoy's
 `failure_mode_allow` does not apply to it. The setting applies when Envoy gets
 no answer from the adapter. Leave it off for a policy that protects something.
 With it on, a request goes through unchecked in these cases:
 
 - **Verdict cannot be reached,** or the adapter is switched off.
+- **The TLS handshake fails.** With `auth.mode: mtls` Verdict checks Envoy's
+  certificate in the handshake, before there is a check to answer. A
+  certificate that is missing, expired, of another authority or not in
+  `auth.mtls.allowedSubjects` therefore lets every request through, where a
+  wrong API key or token denies them. The same happens when Envoy does not
+  accept Verdict's certificate. Watch the expiry of both. Envoy counts these
+  in `cluster.<name>.ssl.connection_error`, `ssl.fail_verify_error` and
+  `ssl.fail_verify_san`; Verdict does not log them.
 - **Envoy stops waiting first.** Its `timeout` for the service is 200 ms when
   none is set, and `verdict.interfaces.grpc.requestTimeout` is 2 s. Set
   Verdict's below Envoy's, so that a slow check ends as Verdict's denial.
@@ -147,12 +156,18 @@ typed_per_filter_config:
       context_extensions: { policy: orders-access }
 ```
 
+For TLS to Verdict, give the cluster the transport socket of
+[`deploy/envoy/verdict-tls.yaml`](../deploy/envoy/verdict-tls.yaml). Keep its
+`match_typed_subject_alt_names`: with `trusted_ca` alone Envoy accepts any
+certificate of that authority as Verdict's. For mutual TLS it also holds
+Envoy's certificate, and `initial_metadata` with the API key is not needed.
+
 ## What is verified
 
 The adapter is tested with a gRPC client built from Envoy's published
 protocol definitions (`verdict/adapters_test.go`), and behind a running
 Envoy: the CI job `envoy` runs `deploy/envoy/ci/extauthz-test.sh`, which
-puts Envoy 1.33.14 with the configuration `deploy/envoy/envoy.yaml` in front
+puts Envoy 1.33.14 and 1.40.2 with the configuration `deploy/envoy/envoy.yaml` in front
 of an upstream, with Verdict and Studio built from the checkout. Through
 Envoy it checks: a request allowed by the route's context and one by a
 header, a denial with the policy's reason as the body, a request body that
@@ -165,5 +180,16 @@ reached a policy, and a denial both with a wrong API key and with Verdict
 stopped (`failure_mode_allow: false`). With `failure_mode_allow: true` it
 checks that a wrong API key and a check that runs out of time still deny, that
 a body over Envoy's limit with a 50,000 character query is still decided by
-the policy, and that a request goes through when Verdict is stopped. Other
-Envoy versions and Envoy with TLS or mTLS to Verdict were not run.
+the policy, and that a request goes through when Verdict is stopped.
+
+Over TLS with an API key, and over mutual TLS with `allowedSubjects`, it checks
+a request that is allowed and one that the policy denies, and that the decision
+record names Envoy's certificate as the caller. With `failure_mode_allow: false`
+a request the policy allows is denied (403) when Envoy sends no certificate, an
+expired one, one of another authority or one with another name, and when Verdict's certificate is
+of another authority or has another name. With `failure_mode_allow: true` and an
+expired client certificate, or one with another name, a request the policy denies reaches the upstream.
+
+Envoy 1.37.11 passed the same script by hand on 2026-12-25. Envoy 1.33 has had
+no security fixes since January 2026; it stays in the check as the oldest version
+known to work. Other versions were not run.
