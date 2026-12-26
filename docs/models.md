@@ -61,6 +61,12 @@ Two more protocols reach models through standard APIs. Both are classifiers, and
 
 The node asks for one number from 0 to 1 per label, with a strict JSON schema (`response_format: json_schema`) and temperature 0. The message to the model gives the meaning of each label: the `instructions` of the declaration's question with that id (and, for `question:option`, the option), or else the label itself. A leaf may add `params: {instructions: "..."}`, a sentence about the task. The numbers are what the model states, not calibrated probabilities: choose the thresholds from samples and run the leaf in shadow first. An answer that was cut off, refused, is not the JSON object asked for, lacks a label or has a number outside 0 to 1 makes the leaf unavailable. A server that does not support structured outputs answers with an error, which is the same.
 
+Three settings matter on a server you run yourself, seen with llama.cpp's server (FEAT-043):
+
+- **The name it answers with.** Start it with `--alias` and the name you pin. Without it, it answers with the path of the model file, and every leaf is unavailable with `MODEL_DRIFT`.
+- **The prompt cache.** With the cache on, the same request at temperature 0 gave different numbers the first and the second time (0.99 and 0.1 for one label). With `--no-cache-prompt` they were equal. Leave the cache off where a decision must be repeatable.
+- **Speed.** Three labels took about 5 s with a model of 0.5 billion parameters on two CPU cores, and a leaf waits 30 s at most. In a container with a CPU limit, set `--threads` to that limit.
+
 **`kserve`**: the Open Inference Protocol (the V2 protocol of KServe, Triton, Seldon MLServer and others), for a classifier model that returns probabilities.
 
 ```yaml
@@ -73,6 +79,8 @@ The node asks for one number from 0 to 1 per label, with a strict JSON schema (`
     outputTensor: probabilities                    # one value from 0 to 1 per label
     labels: [clean, toxic, threat]                 # the label of each value, in order
 ```
+
+The name of the output tensor is the server's. The scikit-learn runtime of Seldon MLServer calls the probabilities `predict_proba`, and answers a name it does not know (such as `probabilities`) with HTTP 400; it needs no other setting, and its values are in the order in which scikit-learn sorts the classes, so write `labels` in that order.
 
 The output tensor must be `FP16`, `FP32` or `FP64` with exactly as many values as `labels` (shape `[1, n]` or `[n]`); a leaf asks about some or all of the labels. Logits are refused (a value outside 0 to 1): serve the model with its softmax or sigmoid. A leaf gives no `params`.
 
@@ -169,7 +177,11 @@ Aliases such as `jev-latest` move when a release ships. A declaration pins a ver
 
 The `systemone` adapter was written from the TypeSafe documentation (docs.typesafe.ai, read on 2026-12-16) and tested against a stand-in server that behaves as that documentation says. On 2026-12-16 it was also run once against the real Jev API (`TestSystemOneLive`, opt-in: `DASTUR_TEST_LIVE_JEV=1 TYPESAFE_API_KEY=... go test ./evaluators -run TestSystemOneLive -v`): the probe, a yes-no, a choice and a score question came back as documented, from `jev-1.14.0`. What the run does not cover: a rate limit (`429`, a failure like any other, with no retry), a large state, images, `box` questions and other Jev versions. Run a new model in shadow mode first, watching for a different response shape or a `model` that differs from the pin.
 
-The `openai` and `kserve` adapters were written from the OpenAI API reference (chat completions with structured outputs) and the Open Inference Protocol specification, and are tested against stand-in servers that answer as those describe (`evaluators/models_test.go`, and through a policy in `core/model_flow_test.go`). They have not been run against OpenAI, vLLM, KServe or Triton.
+The `openai` and `kserve` adapters were written from the OpenAI API reference (chat completions with structured outputs) and the Open Inference Protocol specification, and are tested against stand-in servers that answer as those describe (`evaluators/models_test.go`, and through a policy in `core/model_flow_test.go`).
+
+On 2026-12-26 both were run against real servers, and neither adapter had to change: `openai` against llama.cpp's server (build b13719) with Qwen2.5-0.5B-Instruct, `kserve` against Seldon MLServer 1.6.1 with a small scikit-learn classifier. The run covers the probe, the scores, the name of the model that answers, and a model the server does not have: llama.cpp answers under its own name, which is `MODEL_DRIFT`, and MLServer answers 404, which is an error like any other. `bash deploy/ci/model-servers.sh` repeats it. It needs Docker, Go, and about 16 GB of disk, nearly all of it for the MLServer image; no CI job runs it.
+
+Neither has been run against OpenAI, Azure OpenAI, vLLM, KServe itself or Triton. The run says nothing about the quality of a model: the small language model gave 0.99 to the billing team for a message about a database that is down.
 
 ## Health in Studio
 
