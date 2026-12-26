@@ -189,8 +189,8 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/bin"
           base="https://dl.k8s.io/release/$KUBERNETES_VERSION/bin/linux/amd64"
-          curl -fsSL -o "$RUNNER_TEMP/bin/kube-apiserver" "$base/kube-apiserver"
-          echo "$(curl -fsSL "$base/kube-apiserver.sha256")  $RUNNER_TEMP/bin/kube-apiserver" | sha256sum -c -
+          curl -fsSL --retry 5 --retry-all-errors -o "$RUNNER_TEMP/bin/kube-apiserver" "$base/kube-apiserver"
+          echo "$(curl -fsSL --retry 5 --retry-all-errors "$base/kube-apiserver.sha256")  $RUNNER_TEMP/bin/kube-apiserver" | sha256sum -c -
           chmod +x "$RUNNER_TEMP/bin/kube-apiserver"
       - name: Build etcd
         run: go build -o "$RUNNER_TEMP/bin/etcd" .
@@ -233,8 +233,8 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/bin"
           base="https://github.com/kubernetes-sigs/kind/releases/download/$KIND_VERSION"
-          curl -fsSL -o "$RUNNER_TEMP/bin/kind" "$base/kind-linux-amd64"
-          echo "$(curl -fsSL "$base/kind-linux-amd64.sha256sum" | cut -d' ' -f1)  $RUNNER_TEMP/bin/kind" | sha256sum -c -
+          curl -fsSL --retry 5 --retry-all-errors -o "$RUNNER_TEMP/bin/kind" "$base/kind-linux-amd64"
+          echo "$(curl -fsSL --retry 5 --retry-all-errors "$base/kind-linux-amd64.sha256sum" | cut -d' ' -f1)  $RUNNER_TEMP/bin/kind" | sha256sum -c -
           chmod +x "$RUNNER_TEMP/bin/kind"
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
       - name: Operator pod publishes a Policy object in a kind cluster
@@ -272,8 +272,8 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/bin"
           base="https://github.com/kubernetes-sigs/kind/releases/download/$KIND_VERSION"
-          curl -fsSL -o "$RUNNER_TEMP/bin/kind" "$base/kind-linux-amd64"
-          echo "$(curl -fsSL "$base/kind-linux-amd64.sha256sum" | cut -d' ' -f1)  $RUNNER_TEMP/bin/kind" | sha256sum -c -
+          curl -fsSL --retry 5 --retry-all-errors -o "$RUNNER_TEMP/bin/kind" "$base/kind-linux-amd64"
+          echo "$(curl -fsSL --retry 5 --retry-all-errors "$base/kind-linux-amd64.sha256sum" | cut -d' ' -f1)  $RUNNER_TEMP/bin/kind" | sha256sum -c -
           chmod +x "$RUNNER_TEMP/bin/kind"
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
       - name: The API server admits and refuses pods through Verdict in a kind cluster

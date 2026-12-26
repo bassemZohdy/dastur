@@ -24,7 +24,7 @@ fail() { echo "FAIL: $*" >&2; tail -20 "$work/verdict.log" >&2 || true; exit 1; 
 eventually() { local what=$1; shift; for _ in $(seq 1 100); do "$@" >/dev/null 2>&1 && return 0; sleep 0.2; done; fail "timed out waiting for $what"; }
 
 while read -r sum name; do
-  curl -fsSL -o "$work/$name" "$BASE/$name"
+  curl -fsSL --retry 5 --retry-all-errors -o "$work/$name" "$BASE/$name"
   echo "$sum  $work/$name" | sha256sum -c --quiet - || fail "$name is not the file the test was written for"
 done <<'SUMS'
 0e39a9eff911edcd42f61b29164907beadec3773869956b7a2341603434dbb31 decisions-authorization-api-1_0-00.json
