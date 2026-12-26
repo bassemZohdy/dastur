@@ -148,10 +148,12 @@ When Verdict cannot give an answer (it is stopped, unreachable, too slow, or ans
 
 | `failurePolicy` | Verdict is down | Choose it when |
 |---|---|---|
-| `Fail` | Every matched write is refused: `failed calling webhook "...": failed to call webhook: ... connection refused` (an `InternalError`). The pods that exist go on running; nothing new can be created, and a controller that needs a pod waits. | The policy is a control that must not be skipped. Run at least two replicas, and keep Verdict's namespace out of the selector. |
+| `Fail` | Every matched write is refused: `failed calling webhook "...": failed to call webhook: ... connection refused` (an `InternalError`). The pods that exist go on running; nothing new can be created, and a controller that needs a pod waits. | The policy is a control that must not be skipped. Run at least two replicas, keep the `preStop` pause of the manifest (below), and keep Verdict's namespace out of the selector. |
 | `Ignore` | The writes are admitted, as if there were no webhook, and the policy is not applied. | The policy is advice, or a gap of a few minutes is better than a stopped cluster. |
 
 Both were checked: with Verdict scaled to zero a pod with the label was refused under `Fail` and a pod without it was admitted under `Ignore`. `onIndeterminate`, `onEscalate` and `onShadowOnly` (see [configuration](configuration.md)) set what Verdict itself answers when a policy cannot decide, so that `deny` or `allow-with-warning` can replace the HTTP error and the `failurePolicy`.
+
+**A rolling update needs the `preStop` pause.** Verdict closes its listeners as soon as it is told to stop, and the cluster can still send calls to that pod for a moment. Under `Fail` those writes are refused with `connection refused`: without the pause that happened in 4 of 7 rolling restarts with two replicas, one to three writes each. The manifest therefore has `lifecycle.preStop.sleep.seconds: 5`, and with it no write was refused in 10 restarts. The `sleep` action is on by default from Kubernetes 1.30; an older cluster does not accept it. Keep it when you write a manifest of your own.
 
 ### Certificates
 
@@ -159,13 +161,13 @@ The webhook needs a serving certificate for `verdict.verdict-system.svc` (the na
 
 ### Authentication
 
-The API server sends no credentials unless its admission configuration says so. The listener's `auth.mode` decides what Verdict accepts; the script runs both of the first two against a real API server.
+The API server sends no credentials unless its admission configuration says so. The listener's `auth.mode` decides what Verdict accepts; the script runs all three against a real API server.
 
 - **`mtls` (recommended).** The API server presents a client certificate that chains to `auth.mtls.clientCaFile`. The decision record's caller is `mtls:<certificate CN>`. Any certificate that chains to that CA may call the webhook unless `auth.mtls.allowedSubjects` names the ones that may: a certificate whose common name, DNS names and URI names are all absent from the list is refused in the TLS handshake. Set it to the name in the API server's admission client certificate, or give the listener a CA that signs nothing else. The CI cluster reuses one CA for the server and the client, and allows the subject `client`. Keep port 8443 reachable only from the control plane where the cluster's network policy can express it.
 - **`apiKey` (bearer).** The kubeconfig of the API server gives the user a `token`, and the API server sends it as `Authorization: Bearer`. Verdict accepts it in `apiKey` mode. The token is static, so rotating it means editing the file and restarting the API server.
-- **`jwt`.** The same as a bearer token, with a token from an issuer Verdict trusts. Not run in a cluster; a static kubeconfig token expires with the JWT, so it is not a good fit.
+- **`jwt`.** The same header, with a signed token from an issuer Verdict trusts. Give it to the API server as `tokenFile`, not as `token`: the API server reads the file again about once a minute (51 to 55 s in the test), so whatever issues the token only has to replace the file before the old one expires, and the API server is not restarted. A token that has expired is a failed call (401), so `failurePolicy` decides. The caller in the decision record is `jwt:<sub>`.
 
-Both need the API server to read an `AdmissionConfiguration` file, given to `kube-apiserver` as `--admission-control-config-file`, with the plugin `ValidatingAdmissionWebhook` and a `kubeConfigFile`:
+All three need the API server to read an `AdmissionConfiguration` file, given to `kube-apiserver` as `--admission-control-config-file`, with the plugin `ValidatingAdmissionWebhook` and a `kubeConfigFile`:
 
 ```yaml
 apiVersion: apiserver.config.k8s.io/v1
@@ -187,6 +189,7 @@ users:
       client-certificate: /etc/kubernetes/admission/apiserver-client.pem
       client-key: /etc/kubernetes/admission/apiserver-client-key.pem
       # token: <bearer token>               # instead, for apiKey mode
+      # tokenFile: /etc/kubernetes/admission/verdict-token   # instead, for jwt mode
 ```
 
 The kubeconfig needs only `users`: no `clusters` or `contexts` (the address comes from the webhook). The user name is how the API server picks the credentials, by the host of the webhook (`<service>.<namespace>.svc` for a service, `host[:port]` for a URL); the files must be readable inside the API server's container. The script's kind configuration mounts a directory into the node and adds it to the API server pod with a kubeadm `extraVolumes` patch. A managed cluster usually does not let you set `--admission-control-config-file`; there the API server sends no credentials, so limit who may reach Verdict with a network policy or a mesh, or use `none` only on an address you have acknowledged (ADR-041).
@@ -197,9 +200,15 @@ The API server sends the whole object, and on an `UPDATE` the old one too. Verdi
 
 ### Verified here
 
-`deploy/kubernetes/ci/admission-test.sh` ran (kind v0.32.0, Kubernetes 1.36.1, stand-in images built from the repository's binaries) for `AUTH=mtls`, `AUTH=bearer`, and the wildcard user name. It checks: a pod with `owner` admitted, one without refused with the policy's message (`kubectl run` and `kubectl apply`), the same answers for `--dry-run=server`, the warning of an advisory policy, the refusal at the size limit and the admission after raising it, the excluded namespace not asked, and `Fail` refusing and `Ignore` admitting with Verdict stopped. The CI job `admission` runs it on Kubernetes 1.36.1.
+`deploy/kubernetes/ci/admission-test.sh` ran with the images of the Dockerfiles and the two replicas of the manifest: `AUTH=mtls` on Kubernetes 1.36.1, `AUTH=jwt` and `AUTH=bearer` on 1.37.0. The wildcard user name was checked earlier, on 1.36.1. It checks: a pod with `owner` admitted, one without refused with the policy's message (`kubectl run` and `kubectl apply`), the same answers for `--dry-run=server`, the warning of an advisory policy, the refusal at the size limit and the admission after raising it, the excluded namespace not asked, `Fail` refusing and `Ignore` admitting with Verdict stopped, the caller in the decision log, and with `jwt` a token file replaced under a running API server.
 
-Not verified: a `jwt` token in a cluster; `requestKind` (the adapter passes `kind`, which is the object's type in the version the rule matched; a request converted through `matchPolicy: Equivalent` carries the original in `requestKind`, which the policy does not see); Kubernetes 1.37; a cluster where the API server is not started with the admission configuration (managed clusters); rotation of the certificates under load; more than one Verdict replica behind the Service (the script runs one).
+It also writes all the time, several times a second under `Fail`, while three things happen. The serving certificate is replaced, until both pods serve the new one: no write refused and no pod restarted. The Deployment is restarted: no write refused. One pod is killed without a grace period: writes have to work again within 60 s, and no refusal was seen.
+
+The CI job `admission` runs it with `mtls` on Kubernetes 1.36.1 and with `jwt` on 1.37.0.
+
+A policy sees the object in the version the rule names, whatever version the client used: an `autoscaling/v1` autoscaler reaches a rule for `autoscaling/v2` as `v2` (checked). The original version is in `requestKind`, which the adapter does not pass.
+
+Not verified: a cluster where the API server is not started with the admission configuration (managed clusters); replicas on more than one node; replacing the client certificate of the API server, or the CA, without a restart.
 
 ## Limits
 
