@@ -279,7 +279,8 @@ What a caller has to do:
 
 How to run it: `DASTUR_TEST_OPA_CLIENTS=1 go test -count=1 ./e2e/ -run TestOPAClients` needs Node 22 with npm, a JDK 17 with `javac` and Maven 3.8. In the Linux build container it took about 8 seconds with the dependencies cached. The CI job `external-engines` runs it.
 
+The `opa` binary itself was run as a client too: `verdict/opaapi_conformance_test.go` (`TestAgainstOPAClient`) calls the endpoint with `http.send` from `opa eval`, since OPA has no client for a remote Data API. The CI job `external-engines` runs it with OPA 1.23.2.
+
 ## Not verified
 
-- **The real `opa` client.** `verdict/opaapi_conformance_test.go` runs the `opa` binary as a client (it calls the endpoint with `http.send` from `opa eval`, since OPA has no client for a remote Data API); the CI job `external-engines` runs it with OPA 1.23.2 (`TestAgainstOPAClient`) and it passes.
 - **C#.** The OPA C# SDK (`open-policy-agent/opa-csharp`) was not run: no .NET toolchain was available in the build container.

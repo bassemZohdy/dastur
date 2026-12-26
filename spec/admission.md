@@ -271,8 +271,9 @@ Studio. The modes are:
   kubeconfig it reads has one. Checked in a kind cluster (FEAT-011.5): the
   `token` of the kubeconfig user is sent and accepted.
 - **`jwt`.** The API server sends a JWT from an issuer that Verdict trusts,
-  in the same way as `bearer`. A kubeconfig token is static, so the cluster
-  owner must rotate it. Not run in a cluster.
+  in the same way as `bearer`. Name it as `tokenFile` in the kubeconfig: the
+  API server reads the file again about once a minute, so a new token needs
+  no restart. Checked in a kind cluster (FEAT-042).
 - **`none`.** No authentication. Verdict refuses this mode on a
   non-loopback address unless the acknowledgment of ADR-041 is set. It is
   for local tests only.
@@ -416,24 +417,27 @@ the policy for what must not be kept, or leave inputs out of the records
 
 ## What is not verified
 
-- **A real cluster.** The kind job of FEAT-011.5
-  (`deploy/kubernetes/ci/admission-test.sh`, Kubernetes 1.36.1) runs the
-  adapter against a real API server: mTLS and bearer authentication, an
-  admitted and a refused pod, a dry run, a warning, the size limit, and
-  `failurePolicy` with Verdict stopped. It does not cover `jwt`, a managed
-  cluster, or more than one Verdict replica.
+- **A real cluster.** The kind job of FEAT-011.5 and FEAT-042
+  (`deploy/kubernetes/ci/admission-test.sh`, Kubernetes 1.36.1 and 1.37.0)
+  runs the adapter against a real API server with two Verdict replicas:
+  mTLS, bearer and JWT authentication, an admitted and a refused pod, a dry
+  run, a warning, the size limit, `failurePolicy` with Verdict stopped, and
+  writes during a certificate rotation, a rolling restart and the loss of a
+  pod. It does not cover a managed cluster or more than one node.
 - **The request field name.** ADR-042 lists `requestKind` among the input
   fields, and the owner's brief lists `kind`. This contract passes `kind`
   only, which is the AdmissionRequest field for the object's kind. Whether
   `requestKind` is also needed (for a request converted by `matchPolicy`)
   is to verify in FEAT-011.3. In the kind run (FEAT-011.5) the `kind` seen
-  by the policy was the object's own (`Pod`, `v1`), as sent; `requestKind`
-  was not looked at, because the adapter does not pass it, and it differs
-  from `kind` only for a request converted through `matchPolicy: Equivalent`.
+  by the policy was the object's own (`Pod`, `v1`), as sent. A request
+  converted through `matchPolicy: Equivalent` has the version of the rule in
+  `kind` (checked in FEAT-042: `autoscaling/v1` sent, `v2` seen). Only
+  `requestKind` holds the version the client sent, and the adapter does not
+  pass it.
 - **The kubeconfig user name** that matches the webhook host in
   `kubeConfigFile`: `<service>.<namespace>.svc` or the wildcard
   `*.<namespace>.svc`, both checked. A kubeconfig `token` is accepted for
-  `bearer` (checked); for `jwt` it is the same mechanism and was not run.
+  `bearer`, and a `tokenFile` for `jwt` (both checked).
 - **`sideEffects`.** `None`, checked: the API server sends a dry run to the
   webhook and the answer is the same as for the real request.
 - **The `namespaceSelector` label.** `kubernetes.io/metadata.name` is set by

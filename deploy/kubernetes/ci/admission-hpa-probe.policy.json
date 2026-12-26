@@ -1,0 +1,23 @@
+{
+  "id": "hpa-probe",
+  "description": "The version a horizontal pod autoscaler reaches the webhook as",
+  "owner": "platform",
+  "scope": { "kind": "api-access" },
+  "inputSchema": { "type": "object" },
+  "language": "cel@1",
+  "outcomeType": { "kind": "enum", "values": ["ALLOW", "DENY"], "closed": "DENY", "open": "ALLOW" },
+  "body": {
+    "kind": "ruleSet",
+    "combinator": "first-match",
+    "rules": [
+      {
+        "id": "reached-v2",
+        "when": "input.kind.version == \"v2\"",
+        "then": { "outcome": "DENY", "reason": "The horizontal pod autoscaler reached the webhook as autoscaling/v2" }
+      }
+    ]
+  },
+  "default": { "outcome": "ALLOW" },
+  "onIndeterminate": "fail-closed",
+  "mode": "enforce"
+}
