@@ -65,11 +65,13 @@ spec:
           ports:
             - { name: https, containerPort: 8443 }
             - { name: ops, containerPort: 9090 }
-          # On SIGTERM Verdict closes its listeners at once, while kube-proxy may
-          # still route to this pod for a moment; under failurePolicy Fail those
-          # writes would be refused. The sleep keeps the listeners open until the
-          # endpoints are gone (native sleep action, no shell in the image). It
-          # is well within the default terminationGracePeriodSeconds of 30.
+          # kube-proxy may still route new connections to this pod for a moment
+          # after it is told to stop; under failurePolicy Fail those writes would
+          # be refused once the listeners are closed. The sleep keeps them open
+          # until the endpoints are gone (native sleep action, no shell in the
+          # image). The connections the API server keeps open are drained after
+          # it, for up to 5 s (DASTUR_VERDICT_INTERFACES_HTTP_DRAIN_TIMEOUT).
+          # Both are well within the default terminationGracePeriodSeconds of 30.
           lifecycle:
             preStop: { sleep: { seconds: 5 } }
           readinessProbe:

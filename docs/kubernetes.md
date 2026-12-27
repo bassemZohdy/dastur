@@ -153,7 +153,14 @@ When Verdict cannot give an answer (it is stopped, unreachable, too slow, or ans
 
 Both were checked: with Verdict scaled to zero a pod with the label was refused under `Fail` and a pod without it was admitted under `Ignore`. `onIndeterminate`, `onEscalate` and `onShadowOnly` (see [configuration](configuration.md)) set what Verdict itself answers when a policy cannot decide, so that `deny` or `allow-with-warning` can replace the HTTP error and the `failurePolicy`.
 
-**A rolling update needs the `preStop` pause.** Verdict closes its listeners as soon as it is told to stop, and the cluster can still send calls to that pod for a moment. Under `Fail` those writes are refused with `connection refused`: without the pause that happened in 4 of 7 rolling restarts with two replicas, one to three writes each. The manifest therefore has `lifecycle.preStop.sleep.seconds: 5`, and with it no write was refused in 10 restarts. The `sleep` action is on by default from Kubernetes 1.30; an older cluster does not accept it. Keep it when you write a manifest of your own.
+**A rolling update needs the `preStop` pause and the drain.** They cover two different calls, and both are on in the manifest:
+
+- **New connections.** The cluster can still send calls to a pod for a moment after it is told to stop. If Verdict has closed its listeners by then, those writes are refused under `Fail` with `connection refused`: without a pause that happened in 4 of 7 rolling restarts with two replicas, one to three writes each. The manifest therefore has `lifecycle.preStop.sleep.seconds: 5`. The `sleep` action is on by default from Kubernetes 1.30; an older cluster does not accept it. Keep it when you write a manifest of your own.
+- **Connections that are kept open.** The API server sends its calls over connections that it keeps, and a call that is on its way when Verdict closes one fails with `EOF` or `broken pipe`; the API server does not send it again. So Verdict first drains: for up to `interfaces.http.drainTimeout` (default 5 s) it goes on answering and closes each connection after its answer, and only then does it stop. It stops earlier when no connection is left.
+
+Measured with about 40,000 writes per restart, on Kubernetes 1.36.1 and 1.37.0, both with the `preStop` pause: without the drain (`0s`) 19 of 20 restarts refused writes, one to eight each; with it, none of 20. A connection that carries no call during the whole drain and gets one in the instant Verdict stops can still fail, so this is a very small chance and not a guarantee.
+
+The pause, the drain and the stop itself (at most 10 s) have to fit in the pod's `terminationGracePeriodSeconds`. The defaults add up to 20 s of the 30 s that Kubernetes gives; raise it when you raise one of them.
 
 ### Certificates
 
@@ -202,7 +209,7 @@ The API server sends the whole object, and on an `UPDATE` the old one too. Verdi
 
 `deploy/kubernetes/ci/admission-test.sh` ran with the images of the Dockerfiles and the two replicas of the manifest: `AUTH=mtls` on Kubernetes 1.36.1, `AUTH=jwt` and `AUTH=bearer` on 1.37.0. The wildcard user name was checked earlier, on 1.36.1. It checks: a pod with `owner` admitted, one without refused with the policy's message (`kubectl run` and `kubectl apply`), the same answers for `--dry-run=server`, the warning of an advisory policy, the refusal at the size limit and the admission after raising it, the excluded namespace not asked, `Fail` refusing and `Ignore` admitting with Verdict stopped, the caller in the decision log, and with `jwt` a token file replaced under a running API server.
 
-It also writes all the time, several times a second under `Fail`, while three things happen. The serving certificate is replaced, until both pods serve the new one: no write refused and no pod restarted. The Deployment is restarted: no write refused. One pod is killed without a grace period: writes have to work again within 60 s, and no refusal was seen.
+It also writes all the time, several times a second under `Fail`, while three things happen. The serving certificate is replaced, until both pods serve the new one: no write refused and no pod restarted. The Deployment is restarted: no write refused, with the pause and the drain described above. One pod is killed without a grace period: writes have to work again within 60 s, and no refusal was seen.
 
 The CI job `admission` runs it with `mtls` on Kubernetes 1.36.1 and with `jwt` on 1.37.0.
 

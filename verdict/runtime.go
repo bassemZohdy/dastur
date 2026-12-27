@@ -96,6 +96,88 @@ type Runtime struct {
 	httpSrvs  []*http.Server
 	grpcSrv   *grpc.Server
 	serveErr  chan error
+
+	decideSrv    *http.Server  // the decision interface; nil when it is off
+	drainTimeout time.Duration // how long Drain waits: interfaces.http.drainTimeout
+	draining     atomic.Bool   // set when a drain begins: every answer closes its connection
+	connMu       sync.Mutex    // guards open
+	open         int           // connections of the decision interface not yet closed
+	empty        chan struct{} // closed once no connection is open during a drain
+}
+
+// Drain makes the decision interface stop keeping connections alive, so a
+// client that sends its next request on an idle connection gets its answer
+// and a new connection for the one after. It returns when no connection of
+// the interface is open, when the drain time has passed, or when ctx is
+// done. It does nothing when the interface is off or the drain time is zero.
+// Shutdown follows it: the connections that are still open are closed then.
+func (r *Runtime) Drain(ctx context.Context) {
+	empty := r.beginDrain()
+	if empty == nil {
+		return
+	}
+	r.log.Info("draining the decision interface", "limit", r.drainTimeout.String())
+	limit := time.NewTimer(r.drainTimeout)
+	defer limit.Stop()
+	select {
+	case <-empty:
+	case <-limit.C:
+	case <-ctx.Done():
+	}
+}
+
+// beginDrain switches the answers of the decision interface to closing their
+// connection. It returns the channel that is closed when no connection is
+// open, or nil when there is nothing to drain.
+func (r *Runtime) beginDrain() <-chan struct{} {
+	if r.decideSrv == nil || r.drainTimeout <= 0 {
+		return nil
+	}
+	r.connMu.Lock()
+	defer r.connMu.Unlock()
+	r.draining.Store(true)
+	if r.open == 0 {
+		r.signalEmpty()
+	}
+	return r.empty
+}
+
+// signalEmpty closes the empty channel once. The caller holds connMu.
+func (r *Runtime) signalEmpty() {
+	select {
+	case <-r.empty:
+	default:
+		close(r.empty)
+	}
+}
+
+// drainAware makes every answer of the decision interface close its
+// connection once a drain has begun. The header is set before the handler
+// runs, so refusals, errors and decisions all carry it.
+func (r *Runtime) drainAware(h http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		if r.draining.Load() {
+			w.Header().Set("Connection", "close")
+		}
+		h.ServeHTTP(w, req)
+	})
+}
+
+// trackConn counts the open connections of the decision interface, so that
+// a drain ends as soon as the last one closes. It is the ConnState hook of
+// that server.
+func (r *Runtime) trackConn(_ net.Conn, state http.ConnState) {
+	r.connMu.Lock()
+	defer r.connMu.Unlock()
+	switch state {
+	case http.StateNew:
+		r.open++
+	case http.StateClosed, http.StateHijacked:
+		r.open--
+		if r.open == 0 && r.draining.Load() {
+			r.signalEmpty()
+		}
+	}
 }
 
 // New builds a runtime from a validated configuration. It binds nothing.
@@ -119,6 +201,7 @@ func New(cfg *config.Config, opts Options) (*Runtime, error) {
 		cfg: cfg, svc: service.New(), metrics: newMetrics(), now: opts.Now,
 		listeners: map[string]net.Listener{}, serveErr: make(chan error, 4), syncDone: make(chan struct{}),
 		wake: make(chan struct{}, 1), pushDone: make(chan struct{}), instance: instanceName(cfg.String("sync.report.instanceId")),
+		drainTimeout: cfg.Duration("interfaces.http.drainTimeout"), empty: make(chan struct{}),
 		syncInterval: cfg.Duration("sync.interval"), syncTimeout: cfg.Duration("sync.timeout"),
 		loadOptions: bundle.LoadOptions{
 			MaxBytes: cfg.Int("limits.maxBundleBytes"),
@@ -331,7 +414,8 @@ func (r *Runtime) Start(ctx context.Context) (err error) {
 		// A connection is never held open for nothing: a request has to
 		// arrive, be answered and be followed by another within bounds.
 		budget := r.cfg.Duration("interfaces.http.requestTimeout")
-		srv := &http.Server{Handler: r.tracer.HTTP(r.decideHandler(auth), spanName), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 5*time.Second + budget, WriteTimeout: 10*time.Second + budget, IdleTimeout: idleTimeout, ErrorLog: slog.NewLogLogger(r.log.Handler(), slog.LevelDebug)}
+		srv := &http.Server{Handler: r.drainAware(r.tracer.HTTP(r.decideHandler(auth), spanName)), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 5*time.Second + budget, WriteTimeout: 10*time.Second + budget, IdleTimeout: idleTimeout, ErrorLog: slog.NewLogLogger(r.log.Handler(), slog.LevelDebug), ConnState: r.trackConn}
+		r.decideSrv = srv
 		r.httpSrvs = append(r.httpSrvs, srv)
 		start = append(start, pending{InterfaceHTTP, func() error { return srv.Serve(l) }})
 	}
