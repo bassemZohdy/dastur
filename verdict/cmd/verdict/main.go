@@ -48,6 +48,10 @@ func run() error {
 	var failed error
 	select {
 	case <-ctx.Done():
+		// The first signal starts the drain. From now on a second signal
+		// ends the process at once, as it does without a drain.
+		stop()
+		rt.Drain(context.Background())
 	case failed = <-rt.Errors():
 	}
 	sctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)

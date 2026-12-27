@@ -293,6 +293,11 @@
                   "$ref": "#/$defs/duration",
                   "default": "2s"
                 },
+                "drainTimeout": {
+                  "description": "On shutdown, how long the decision interface keeps answering on open connections, closing each after its answer, so clients move to new connections before it stops. 0s turns the drain off.",
+                  "$ref": "#/$defs/duration",
+                  "default": "5s"
+                },
                 "auth": {
                   "$ref": "#/$defs/apiKeyAuth"
                 },

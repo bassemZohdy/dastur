@@ -3,6 +3,7 @@ package config
 import (
 	"strings"
 	"testing"
+	"time"
 )
 
 // The request timeouts of the operations, operator and mirror listeners
@@ -94,5 +95,29 @@ func TestAdmissionWithoutTLSWarns(t *testing.T) {
 	}
 	if warned(append(append([]string{}, base...), "DASTUR_VERDICT_INTERFACES_HTTP_ENABLED=false", "DASTUR_VERDICT_INTERFACES_GRPC_ENABLED=true")) {
 		t.Error("a disabled http listener serves no admission adapter and must not warn")
+	}
+}
+
+// The decision interface keeps answering for a while after SIGTERM, so a
+// client moves to a new connection before the listener closes (FEAT-045).
+// The drain defaults to 5s and zero turns it off.
+func TestDrainTimeoutOption(t *testing.T) {
+	base := []string{"DASTUR_VERDICT_SYNC_URL=http://s/b"}
+	cfg, err := Load(Verdict, Source{Env: base})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := cfg.Duration("interfaces.http.drainTimeout"); got != 5*time.Second {
+		t.Errorf("drainTimeout defaults to %s, want 5s", got)
+	}
+	cfg, err = Load(Verdict, Source{Env: append(append([]string{}, base...), "DASTUR_VERDICT_INTERFACES_HTTP_DRAIN_TIMEOUT=0s")})
+	if err != nil {
+		t.Fatalf("a drain timeout of zero must load: %v", err)
+	}
+	if got := cfg.Duration("interfaces.http.drainTimeout"); got != 0 {
+		t.Errorf("drainTimeout is %s, want 0", got)
+	}
+	if _, err := Load(Verdict, Source{Env: append(append([]string{}, base...), "DASTUR_VERDICT_INTERFACES_HTTP_DRAIN_TIMEOUT=-1s")}); err == nil {
+		t.Error("a negative drain timeout must be refused")
 	}
 }
